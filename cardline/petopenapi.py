@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.14.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.14.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -336,7 +336,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "voltar_chamado": ("lugares", "—", "Sai do chamado de um amigo e volta para onde estava."),
     "voltar_rancho": ("lugares", "o número do morador", "Tira o morador do chefão do Berrante do rancho: ele volta para o rancho e não é chamado de novo naquele chefão."),
     "comprar": ("feira", "o item da quitanda ou do boticário (`/api/pet/feira`)",
-                "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. "
+                "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. No nível 8 do boticário, cada cota ganha uma terceira compra, pelo triplo da segunda. "
                 "O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. "
                 "A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda, oito no 10), cada uma pelo triplo da anterior (da quinta do dia em diante, o triplo de novo); "
                 "`items[].daily` diz o limite do dia e `items[].left` quantas ainda há."),

@@ -346,7 +346,8 @@ BOOST_DAY = 3  # quantos guaranás o boticário vende por dia, cada um o dobro d
 # um remédio de 45 moedas pagava de 3 a 6 guaranás. Agora os três remédios custam caro (o remédio, 600; era 45; o forte,
 # 1.500; o tônico, 2.000). O boticário vende `MED_DAY` por dia em cada cota: a do comum e a do forte com o tônico.
 # Cada compra dobra o preço dentro da sua cota. O guaraná foi de 35
-# para 300 (dobrando: 300, 600 e 1.200 no dia)
+# para 300 (dobrando: 300, 600 e 1.200 no dia). No nível 8 do boticário, um terceiro por cota, pelo triplo do segundo
+# (`petshop.med_day`, `petshop.med_k`)
 MED_DAY = 2
 HEALTH_BANDS = ((70, 1.0, 1.0, "Bem", ""), (30, .75, .9, "Abatido", "25% menos experiência e 10% menos força na luta"),
                 (0, .5, 1.0, "Doente", "metade da experiência, a defesa pela metade e não luta"))  # (a partir de, experiência, força)
@@ -4390,21 +4391,22 @@ def _medicine_field(key: str) -> str:
     return "remedies" if key == "remedio" else "meds"
 
 
-def _boost_k(state: dict, key: str, now: float) -> int:
-    """O quanto o energético ou o remédio custa a mais agora: o dobro a cada um já comprado hoje (o preço que a página
-    mostra)."""
-    field, top = ("boosts", BOOST_DAY) if key in ENERGY_ITEMS else (_medicine_field(key), MED_DAY) if key in MEDS else (None, 1)
+def _boost_k(state: dict, key: str, now: float, med_top: int = MED_DAY) -> int:
+    """O quanto o energético ou o remédio custa a mais agora: o dobro a cada um já comprado hoje, e o terceiro remédio
+    (`med_top`, pelo nível do boticário) o triplo do segundo (o preço que a página mostra)."""
+    field, top = ("boosts", BOOST_DAY) if key in ENERGY_ITEMS else (_medicine_field(key), med_top) if key in MEDS else (None, 1)
     if field is None:
         return 1
     bought = state.get(field) if (state.get(field) or {}).get("day") == _day(now) else {"n": 0}
-    return 2 ** min(bought["n"], top - 1)
+    n = min(bought["n"], top - 1)
+    return petshop.med_k(n) if key in MEDS else 2 ** n
 
 
 def _boost_sold(con: sqlite3.Connection, user_id: int, state: dict, key: str, now: float) -> bool:
     """Se o remédio ou o energético acabou hoje no boticário, pelo limite da sua cota ou do açaí."""
     if key in MEDS:
         meds = state.get(_medicine_field(key)) or {}
-        return meds.get("day") == _day(now) and meds["n"] >= MED_DAY
+        return meds.get("day") == _day(now) and meds["n"] >= petshop.med_day(petshop.level(con, user_id, "boticario"))
     if key not in ENERGY_ITEMS:
         return False
     bought = state.get("boosts") if (state.get("boosts") or {}).get("day") == _day(now) else {"n": 0}
@@ -4482,7 +4484,8 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
         stall = {"key": key, "label": st["label"], "who": st["who"], "text": st["text"]}
         if "items" in st:
             extra = petshop.extra_items(con, user_id, key)  # o que o nível da barraca abre
-            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": (extra.get(k) or ITEMS[k]["price"]) * _boost_k(state, k, now) * petshop.day_k(k, today["n"].get(k, 0)),
+            med_top = petshop.med_day(petshop.level(con, user_id, "boticario"))
+            stall["items"] = [{"key": k, "label": ITEMS[k]["label"], "text": ITEMS[k]["text"], "price": (extra.get(k) or ITEMS[k]["price"]) * _boost_k(state, k, now, med_top) * petshop.day_k(k, today["n"].get(k, 0)),
                                "n": state["items"].get(k, 0), "rarity": ITEMS[k].get("rarity", "comum"), **_day_left(con, user_id, today, k),
                                "sold": _day_left(con, user_id, today, k)["left"] == 0 if k in petshop.daily_items() else _boost_sold(con, user_id, state, k, now),
                                "taste": taste_label(taste(seed, el, k)) if k not in MEDS else None}
@@ -4785,10 +4788,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             meds = state.get(field) or {}
             if meds.get("day") != day:
                 meds = {"day": day, "n": 0}
-            if meds["n"] >= MED_DAY:
+            med_top = petshop.med_day(petshop.level(con, user_id, "boticario"))
+            if meds["n"] >= med_top:
                 group = "remédios comuns" if arg == "remedio" else "unidades entre remédio forte e tônico"
-                raise Limit(f"O boticário só vende {MED_DAY} {group} por dia. Amanhã tem mais.")
-            cost *= 2 ** meds["n"]
+                more = "" if med_top > MED_DAY else f" No nível {petshop.MED_EXTRA_LEVEL} do boticário, vende mais um."
+                raise Limit(f"O boticário só vende {med_top} {group} por dia. Amanhã tem mais.{more}")
+            cost *= petshop.med_k(meds["n"])
         if state["coins"] < cost:
             raise ValueError(f"Faltam moedas: {spec['label']} custa {cost}. Elas vêm das pipelines, dos treinos e das lutas.")
         if arg in MEDS:

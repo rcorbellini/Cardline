@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.14.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.14.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -135,6 +135,8 @@ bom e a bronca logo depois de uma teima (até {_h(pet.JUDGE)} depois) são o que
 Ele adoece com fome e com tristeza (alegria abaixo de {_n(pet.SAD)}). **Doente e com fome, ele morre.** O remédio
 comum devolve {_n(pet.REMEDY)} de saúde. O Boticário vende até {_n(pet.MED_DAY)} comuns por dia e tem uma cota
 separada de {_n(pet.MED_DAY)} compras para o remédio forte e o tônico juntos. A segunda compra de cada cota custa o dobro.
+No nível {_n(petshop.MED_EXTRA_LEVEL)} do Boticário, cada cota ganha uma terceira compra, pelo triplo da segunda
+({_n(petshop.med_k(2))} vezes o preço do remédio).
 
 ### A energia e o energético
 Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O {FOOD['guarana']} dá pique, mas **tira

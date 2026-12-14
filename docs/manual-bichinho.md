@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.14.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -73,6 +73,8 @@ bom e a bronca logo depois de uma teima (até 10 minutos depois) são o que mais
 Ele adoece com fome e com tristeza (alegria abaixo de 20). **Doente e com fome, ele morre.** O remédio
 comum devolve 40 de saúde. O Boticário vende até 2 comuns por dia e tem uma cota
 separada de 2 compras para o remédio forte e o tônico juntos. A segunda compra de cada cota custa o dobro.
+No nível 8 do Boticário, cada cota ganha uma terceira compra, pelo triplo da segunda
+(6 vezes o preço do remédio).
 
 ### A energia e o energético
 Treinar, brincar e o cuidado agitado gastam energia; dormir recupera. O Guaraná dá pique, mas **tira
@@ -353,7 +355,7 @@ Só se compra com ele **na Feira** (ir não gasta energia). Toque numa barraca p
 compra recomeça a contagem.
 
 - **Quitanda** (Dona Couve): As comidas de todo dia e as de cada elemento. O que cada nível abre: no 3, a compra das comuns e raras por 30% do preço e das épicas por 15%; no 5, a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior); no 7, a compra das comuns e raras por 70% do preço e das épicas por 30%; no 8, o bolo de festa, um por dia; no 9, a quarta comida rara de cada elemento por dia; no 10, o prêmio: a Cornucópia, o dobro de comida rara por dia (oito de cada; da quinta em diante o preço triplica de novo).
-- **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 9, dois açaís por dia; no 10, o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho.
+- **Boticário** (Seu Alambique): O que cura e o que dá pique. O que cada nível abre: no 3, o remédio forte (+80 de saúde); no 5, o tônico (saúde e alegria); no 6, o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho); no 8, o terceiro remédio do dia em cada cota (o comum; o forte e o tônico), pelo triplo do segundo; no 9, dois açaís por dia; no 10, o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho.
 - **Ferreiro** (Mestre Bigorna): Equipamento novo todo dia, do tamanho dele. Vai para o baú. O que cada nível abre: no 1, o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana); no 2, um item a mais no estoque; no 3, a encomenda: um item por dia do tipo e conjunto escolhidos; no 4, mais épicos; no 5, a encomenda com a pedra escolhida; no 6, mais épicos; no 7, a pedra de proteção e o Berrante do rancho, um de cada por semana; no 8, a aposta: às cegas, com chance de lendário (0,5%); no 9, a aposta com 1% de lendário; no 10, a aposta com 2% de lendário, e o prêmio: a Prateleira de Mestre, um lugar a mais de item no rancho.
 - **Ateliê** (Mestra Agulha): Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também. O que cada nível abre: no 3, o baú de 80 lugares (uma vez por conta); no 5, o baú de 100 lugares (uma vez por conta); no 7, o baú de 120 lugares (uma vez por conta); no 9, o baú de 140 lugares (uma vez por conta); no 10, o prêmio: o Baú Dobrado, o dobro do espaço do baú que você tem (o de 140 vira 280).
 

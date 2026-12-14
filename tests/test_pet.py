@@ -5754,7 +5754,7 @@ def test_medicine_is_expensive_and_few_a_day_so_energy_keeps_costing_health(sett
     pet.act(con, boss.id, "comprar", "remedio", now=T0 + 4)
     shown = stock(T0 + 5)
     assert shown["remedio"]["sold"] and not shown["tonico"]["sold"]
-    with pytest.raises(pet.Limit, match=f"só vende {pet.MED_DAY} remédios"):
+    with pytest.raises(pet.Limit, match=f"só vende {pet.MED_DAY} remédios comuns por dia. Amanhã tem mais. No nível 8"):
         pet.act(con, boss.id, "comprar", "remedio", now=T0 + 5)
     pet.act(con, boss.id, "comprar", "tonico", now=T0 + 6)
     with pytest.raises(pet.Limit, match="remédio forte e tônico"):
@@ -5763,6 +5763,36 @@ def test_medicine_is_expensive_and_few_a_day_so_energy_keeps_costing_health(sett
     assert state_of(con, pid)["items"]["remedio"] == 2
     shown = stock(T0 + DAY)
     assert all(not shown[k]["sold"] and shown[k]["price"] == pet.ITEMS[k]["price"] for k in pet.MEDS)
+
+
+def test_apothecary_level_8_sells_a_third_medicine_for_triple_the_second(settings, people):
+    """No boticário 8, cada cota ganha uma terceira compra, pelo triplo da segunda (14/12/2026, o dono)."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Doente", now=T0)
+    patch_state(con, pid, **WELL, place="feira", coins=100_000, items={}, xp=pet.xp_for(120), level=120)
+    with con:
+        petgear.give(con, boss.id, "loja:boticario", petshop.MED_EXTRA_LEVEL)
+    price, strong, tonic = (pet.ITEMS[k]["price"] for k in ("remedio", "remedio_forte", "tonico"))
+
+    def stock(now):
+        stall = next(s for s in pet.market(con, boss.id, now=now)["stalls"] if s["key"] == "boticario")
+        return {i["key"]: i for i in stall["items"]}
+
+    for n in range(2):
+        pet.act(con, boss.id, "comprar", "remedio", now=T0 + 1 + n)
+    pet.act(con, boss.id, "comprar", "tonico", now=T0 + 3)
+    pet.act(con, boss.id, "comprar", "remedio_forte", now=T0 + 4)
+    shown = stock(T0 + 5)
+    assert shown["remedio"]["price"] == 6 * price and not shown["remedio"]["sold"]
+    assert shown["tonico"]["price"] == 6 * tonic and not shown["tonico"]["sold"]
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 6)
+    pet.act(con, boss.id, "comprar", "tonico", now=T0 + 7)
+    assert state_of(con, pid)["coins"] == 100_000 - 9 * price - tonic - 2 * strong - 6 * tonic
+    shown = stock(T0 + 8)
+    assert shown["remedio"]["sold"] and shown["tonico"]["sold"] and shown["remedio"]["price"] == 6 * price
+    with pytest.raises(pet.Limit, match="só vende 3 remédios"):
+        pet.act(con, boss.id, "comprar", "remedio", now=T0 + 9)
+    assert "terceiro remédio" in petshop.next_cost("boticario", 7)["opens"]
 
 
 def test_all_three_goals_of_the_day_pay_a_bonus(settings, people, monkeypatch):

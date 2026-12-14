@@ -16,7 +16,9 @@ pequena, real de vir algo bom, como o gamble do Diablo"). A proposta está em `d
   de 120; no 9, o de 140 (os dois últimos de 03/12/2026, o dono: "vamos criar de 120, 140 e redistribuir eles nos lvl do
   ateliê"). Cada baú é uma compra única da conta (`pet_mats`, chave `bau`: quantos lugares), e caro (`CHESTS`). Desde
   03/12/2026 ele vende só o rastro: a tinta e o chapéu saíram (`petlook.RETIRED`).
-- **O boticário**: o remédio forte (nível 3), o tônico (nível 5) e o açaí (nível 6, um por dia; nível 9, dois). O
+- **O boticário**: o remédio forte (nível 3), o tônico (nível 5), o açaí (nível 6, um por dia; nível 9, dois) e o
+  terceiro remédio do dia em cada cota (nível 8, pelo triplo do segundo; 14/12/2026, o dono: "vai liberar mais um no
+  limite de compra de remédio, custando 3* o valor do último remédio"). O
   açaí entra nos mesmos 3 energéticos do dia do guaraná (`pet.BOOST_DAY`): quem compra o açaí leva um guaraná a menos.
   É o pedido do dono (18/11/2026, "de forma controlada e só conforme for upando"): o máximo de energia da loja por dia
   vai de 105 para 170 no nível 6 e 235 no 9.
@@ -53,6 +55,7 @@ UNLOCKS = {  # o que cada nível abre, em palavras (a página)
                10: "o prêmio: o Baú Dobrado, o dobro do espaço do baú que você tem (o de 140 vira 280)"},
     "boticario": {3: "o remédio forte (+80 de saúde)", 5: "o tônico (saúde e alegria)",
                   6: "o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho)",
+                  8: "o terceiro remédio do dia em cada cota (o comum; o forte e o tônico), pelo triplo do segundo",
                   9: "dois açaís por dia", 10: "o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho"},
 }
 PRIZES = {  # o prêmio de quem leva a barraca ao nível 10 (18/12/2026, o dono: "prêmios pra quem chegar no lvl 10 de cada feirante, coisas únicas")
@@ -63,6 +66,8 @@ PRIZES = {  # o prêmio de quem leva a barraca ao nível 10 (18/12/2026, o dono:
 }
 ACAI_PRICE = 4_000  # o açaí do boticário (dobra como o guaraná, pelos energéticos já comprados no dia)
 ACAI_DAY = {6: 1, 9: 2}  # quantos açaís por dia, pelo nível do boticário
+MED_EXTRA_LEVEL = 8  # o nível do boticário que vende o terceiro remédio do dia em cada cota (`pet.MED_DAY` + 1)
+MED_EXTRA_STEP = 3  # o remédio a mais custa o triplo do anterior (o segundo é o dobro do primeiro): 1, 2 e 6 vezes o preço
 RARE_PRICE, CAKE_PRICE = 500, 3_000  # o preço base (o da primeira do dia e o da venda de volta)
 RARE_DAY = {5: 3, 9: 4, 10: 8}  # quantas de cada comida rara a quitanda vende por dia, pelo nível dela
 RARE_BEYOND = 4  # o teto de antes do prêmio (`RARE_DAY[9]`): da quinta compra do dia em diante, o preço triplica de novo
@@ -436,6 +441,17 @@ def extra_items(con: sqlite3.Connection, user_id: int, shop: str) -> dict[str, i
 def acai_day(lvl: int) -> int:
     """Quantos açaís o boticário desse nível vende por dia (0 antes do nível 6)."""
     return max([n for need, n in ACAI_DAY.items() if lvl >= need], default=0)
+
+
+def med_day(lvl: int) -> int:
+    """Quantos remédios o boticário desse nível vende por dia em cada cota (o comum; o forte com o tônico)."""
+    return pet.MED_DAY + (lvl >= MED_EXTRA_LEVEL)
+
+
+def med_k(bought: int) -> int:
+    """O quanto o remédio custa a mais pelos já comprados hoje na cota: o dobro até `pet.MED_DAY`, depois o triplo."""
+    base = pet.MED_DAY - 1
+    return 2 ** min(bought, base) * MED_EXTRA_STEP ** max(0, bought - base)
 
 
 def sell_rate(lvl: int, *, epic: bool = False) -> float:
