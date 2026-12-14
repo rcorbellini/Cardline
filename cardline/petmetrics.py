@@ -60,7 +60,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-14b: a cabeça nova da Rainha (presa no momento do filho até a resposta, no máximo 40 min), os doze momentos acabam
 # pela resposta em todo contexto, e a vida da Rainha da Reunião pelas três cabeças da noite (não pela sala)
 # 2026-12-14c: o boticário 8 vende o terceiro remédio do dia em cada cota, pelo triplo do segundo.
-BALANCE = "2026-12-14c"
+# 2026-12-14d: a defesa luta como a arena (o pacote 2a do motor único: os talentos sem teto e com a potência da arena, o
+# ritmo, o crítico e o alcance); o item segue inteiro na defesa (a decisão A do dono)
+BALANCE = "2026-12-14d"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

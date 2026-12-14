@@ -1137,7 +1137,7 @@ def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):
         pet.act(con, boss.id, "talento", "duplo:1", now=T0 + 4)
     plain = petdefense.fighter(row_of(con, pet_id), state | {"talents": []}, None, T0, True, "praca")
     sharp = petdefense.fighter(row_of(con, pet_id), state | {"talents": ["aguia", "impeto", "duplo"]}, None, T0, True, "praca")
-    assert sharp["reach"] == pytest.approx(plain["reach"] * 1.3 ** .7, abs=.02)
+    assert plain["reach"] < sharp["reach"] <= plain["reach"] * 1.3 ** petfighter.profiles()["defesa"].soft[2] + .01  # a potência da arena e as faixas da tela (o pacote 2a)
     assert sharp["rate"] > plain["rate"] and sharp["double"] == pytest.approx(.14)
     assert petdefense.signature([plain]) != petdefense.signature([sharp])
     view = pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["talents"]
@@ -1211,7 +1211,7 @@ def test_a_completed_talent_unlocks_the_original_unique_choice(settings, people)
     row = row_of(con, pid)
     plain = petdefense.fighter(row, state | {"paths": {}}, None, T0, True, "praca")
     fury = petdefense.fighter(row, state, None, T0, True, "praca")
-    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25, rel=.01)
+    assert fury["dmg"] == pytest.approx(plain["dmg"] * 1.25 ** petfighter.profiles()["defesa"].soft[0], rel=.01)  # a potência da arena (o pacote 2a)
     assert fury["reach"] < plain["reach"] and "furia" in fury["talents"]
     with pytest.raises(ValueError, match="Complete mais um talento"):
         pet.act(con, boss.id, "caminho", "estouro", now=T0 + 7)
@@ -2388,9 +2388,10 @@ def test_the_levels_of_the_defense_never_end_and_grow_for_the_long_run():
     strong = petdefense.fighter(row, state | {"stats": dict.fromkeys(pet.STATS, 300)}, None, T0, True, "vulcao")
     worse = petdefense.fighter(row | {"element": "folha"}, state, None, T0, True, "vulcao")  # a Brasa vence a Folha
     assert wall([strong]) > wall([weak]) >= wall([worse]) > 0  # o elemento pesa pouco (de 0 a 4 níveis, com ruído; medido em 09/12/2026)
-    assert wall([weak, dict(weak, owner=False, lives=0)]) > wall([weak])  # um amigo junto empurra o muro
+    weaker = petdefense.fighter(row, state | {"stats": dict.fromkeys(pet.STATS, 50)}, None, T0, True, "vulcao")
+    assert wall([weaker, dict(weaker, owner=False, lives=0)]) > wall([weaker])  # um amigo junto empurra o muro (de chefão em chefão, de 10 em 10)
     item = {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 40, "element": None, "seed": 1}
-    assert wall([petdefense.fighter(row, state, item, T0, True, "vulcao")]) > wall([weak])  # o equipamento também
+    assert wall([petdefense.fighter(row, state | {"stats": dict.fromkeys(pet.STATS, 50)}, item, T0, True, "vulcao")]) > wall([weaker])  # o equipamento também
     replay = petdefense.simulate("vulcao", 12, [weak], record=True)
     assert replay == petdefense.simulate("vulcao", 12, [weak], record=True) and replay["tracks"] and replay["shots"]
     assert all(t["keys"][0][1] == 0 and t["fate"] in ("caiu", "casa") for t in replay["tracks"])
@@ -2735,7 +2736,7 @@ def test_the_fort_has_a_crystal_in_the_middle_attacked_from_four_sides(settings,
         f = team(n)
         return next((lv for lv in range(1, 120) if not petdefense.simulate("forte", lv, f)["passed"]), 120)
     # os monstrinhos vêm dos quatro lados; quem chega no cristal para e morde
-    weak = petdefense.simulate("forte", 30, team(1), record=True)
+    weak = petdefense.simulate("forte", 35, team(1), record=True)
     assert weak["fort"] and {tr["lane"] for tr in weak["tracks"]} == {0, 1, 2, 3}
     assert weak["core_log"] and weak["lives"] < weak["lives_max"] and not weak["passed"]
     assert all(tr["fate"] != "casa" or tr["id"] in {b[1] for b in weak["core_log"]} for tr in weak["tracks"])
@@ -2989,8 +2990,9 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
     profiles = petfighter.profiles()
     apart = lambda other: {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles[other], f)}  # noqa: E731
     assert apart("chefoes") == {"crit_rule", "crit_top", "guard_top"}
-    assert apart("defesa") == {"caps", "item", "dmg", "splash", "spell_scale", "freq_k", "rate", "reach", "screen", "crit", "star",
-                               "crit_rule", "soft", "hp", "lives_k", "cond_hp", "mood", "asleep", "slow", "slow_d"}
+    # a defesa: o item inteiro (a decisão A, 14/12) e o que é do lugar; a luta é a da arena (o pacote 2a)
+    assert apart("defesa") == {"item", "dmg", "splash", "spell_scale", "freq_k", "hp", "lives_k", "screen", "crit_rule",
+                               "cond_hp", "mood", "asleep", "slow", "slow_d"}
     # cada luta gravada leva o motor
     con = db.connect(tmp_path / "m.db")
     petmetrics.round_row(con, T0, "praca", "passagem", 10, True, False, 60.0, 1, 1, 5, 0, 0, False, None, 0, {"pets": []})
@@ -4107,7 +4109,7 @@ def test_map_types_and_survival_where_the_waves_bite_the_pets_and_the_tank_holds
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     plain = petdefense.fighter(row, base | {"place": "bosque"}, None, T0, True, "bosque")
     assert plain["hp"] > 0 and plain["defense"] == 100
-    res = petdefense.simulate("bosque", 12, [plain], record=True)
+    res = petdefense.simulate("bosque", 16, [plain], record=True)
     assert res["survival"] and res["bites"] and res["post_hp"] == [round(plain["hp"])]
     assert res["passed"] == (res["post_downs"][0] is None and res["leaks"] <= res["survivor_limit"])
     assert res["lives_max"] == 1
@@ -7159,7 +7161,7 @@ def test_the_dragon_asks_for_a_tank():
         return dmg, res["falls"]
 
     held, bare = fight(("tanque", "golpe", "arcano")), fight(("golpe", "golpe", "arcano"))
-    assert held[1] == 0 and bare[1] >= 5
+    assert held[1] * 4 <= bare[1] and bare[1] >= 5  # o tanque segura o fogo (desde o pacote 2a, 14/12/2026, com os talentos na potência da arena: 2 quedas contra 11)
     assert held[0] > bare[0]
 
 

@@ -75,10 +75,14 @@ def profiles() -> dict[str, Profile]:
         crit=(a.CRIT0, a.CRIT_D), star=a.STAR_CRIT, crit_rule="bruto", crit_top=1.0, soft=(a.SOFT, a.SOFT_POWER, a.REACH_SOFT),
         hp=(a.HP0, a.HP_VIDA), lives_k=a.LIFE_K, cond_hp=False, mood=False, asleep=False, slow="aura", slow_d=0.0, guard_top=None)
     d = petdefense
+    # a defesa luta como a arena (o pacote 2a, 14/12/2026: os talentos sem teto, o ritmo, o crítico e o alcance; o muro medido
+    # igual, `bichinho_muro.py --variantes regra:luta`). Fica o que é dela, com nome: o item inteiro (a decisão A do dono, 14/12:
+    # "a defesa é onde o farm aparece inteiro", e o golpe, o poder e a vida na escala dele), a tela, o humor na ficha, a torre
+    # que dorme, a condição na vida e a lentidão em volta
     defesa = replace(
-        arena, name="defesa", caps=True, item="inteiro", dmg=(6.0, .25), splash=(4.0, .3), spell_scale=0.0, freq_k=1.0,
-        rate=(.8, 300.0), reach=(9.0, 45.0), screen="defesa", crit=(0.0, 2500.0), star=0.0, crit_rule="faixas", soft=(1.0, 1.0, 1.0),
-        hp=(d.SURV_HP0, d.SURV_VIDA), lives_k=0.0, cond_hp=True, mood=True, asleep=True, slow="faixas", slow_d=2000.0)
+        arena, name="defesa", item="inteiro", dmg=(6.0, .25), splash=(4.0, .3), spell_scale=0.0, freq_k=1.0,
+        screen="defesa", crit_rule="faixas", hp=(d.SURV_HP0, d.SURV_VIDA), lives_k=0.0, cond_hp=True, mood=True, asleep=True,
+        slow="faixas", slow_d=2000.0)
     chefoes = replace(arena, name="chefoes", crit_rule="teto", crit_top=.75, guard_top=.6)
     return {p.name: p for p in (defesa, arena, chefoes)}
 

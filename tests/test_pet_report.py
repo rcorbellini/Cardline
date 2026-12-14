@@ -67,9 +67,11 @@ def test_the_defense_tells_each_hour_what_it_won_lost_and_let_through(world):
     assert total(rows, "won") == out["best"] and total(rows, "won") + total(rows, "lost") == total(rows, "rounds")
     assert total(rows, "monsters") == total(rows, "kills") + total(rows, "leaks")
     held = [r for r in rows if r.get("lost")]
-    assert held and all(r["lost_to"] == out["level"] for r in held)
+    held.sort(key=lambda r: r["hour"])
+    assert held and held[-1]["lost_to"] == out["level"]  # a última hora segura no nível de agora
+    assert all(a["lost_to"] <= b["lost_to"] <= out["level"] for a, b in zip(held, held[1:]))  # o muro não volta (o filhote cresce na primeira hora)
     assert total(held, "leaks") > 0 and total(held, "lives_lost") > 0  # perdeu porque passaram e tiraram as vidas
-    late = max(held, key=lambda r: r["rounds"])
+    late = max((r for r in held if not r.get("won")), key=lambda r: r["rounds"])  # uma hora inteira parada no muro
     assert late["won"] == 0 and f"não passou no nível {out['level']} nas {late['lost']} rodadas" in late["text"]
     assert "segurou o seu muro sem tentar de novo" in late["text"]  # sozinho, a sala espera no muro dele (a luta de mostra)
     tried = [r for r in rows if r.get("wall_tries")]
