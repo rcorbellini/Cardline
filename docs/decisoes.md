@@ -4553,3 +4553,19 @@ O humor que a rede já calcula decide quanto o bichinho insiste num alvo imune. 
 ## Bolo de festa no Covil (13/12/2026, sugestão #62 da caixa)
 
 Um Bolo de festa cobre até três raras que faltarem no chamado, uma vez por pagamento, inclusive no salto. A pessoa opta na confirmação. A comida comum é cobrada inteira e o bolo só é gasto quando completa as raras que faltam. [Análise da sugestão](bichinho-sugestoes/62-bolo-covil.md)
+
+## O motor único em tudo e a força em todo lugar (14/12/2026, pedido do dono)
+
+O dono: "pode passar tudo pro motor único. Uma coisa que estou com receio é o item futuro, que aparenta que você comentou em
+nivelar a arena ou algo assim: os jogadores precisam ter um objetivo, eles estão farmando e juntando itens pra ficar forte.
+Se todo lugar for nivelado era mais fácil só juntar uns itens e parar de evoluir. Precisamos ter conteúdos variados feito
+pra todo tipo de jogador do early ao late game."
+
+- **A etapa 2:** a arena, a defesa e os chefões respondem pelo lutador único (`petfighter.ON`), um commit por contexto. Para
+  quem joga, nada muda: quatro dias de paralelo sem nenhuma ficha diferente e as lutas refeitas iguais pelos dois motores
+  (`scripts/bichinho_motores.py refaz`). O motor de antes segue conferindo ao lado e responde se o lutador falhar.
+- **A trava nova, "a força conta em todo lugar"** (no mapa, seção 6): o único nivelado é o chefão de evento, com nome. O item
+  18 do checklist não nivela nada: é o tempo de uma vida **entre iguais**, e na Noite de 12/12 a mediana baixa (14,4 s) vinha
+  da mistura de níveis (o topo vive de 33 a 75 s; quem está 300 níveis abaixo, de 1 a 3 s). A escala do item na defesa (a
+  etapa 6) só entra se cada item melhor continuar subindo o muro, sem teto.
+- **A lacuna nova** (no mapa, seção 9): o conteúdo de cada fase e de cada jogador, medido fase a fase antes de propor.

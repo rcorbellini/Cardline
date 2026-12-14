@@ -282,8 +282,13 @@ tabela "As revisões", abaixo.
   (`stage`: `antigo`, as entradas trocadas, `unico`). A leitura: `bichinho_painel.py --parte motor`, e `--motor` nas partes
   da defesa, das builds e do carregar. **A regra da troca:** uma entrada só entra em `ON` depois de uns dias de paralelo
   com zero fichas diferentes e zero erros naquela entrada.
-- [ ] 2. **Etapa 2:** cada contexto chama o lutador, um commit por contexto (a arena, o Apito e a Ficha; a defesa; os chefões;
-  a expedição), com a diferença zero e as lutas gravadas refeitas iguais. Trocar é pôr a entrada em `petfighter.ON`.
+- [x] 2. **Etapa 2** (14/12/2026, o dono: "pode passar tudo pro motor único"): as três entradas em `petfighter.ON`, um commit
+  por contexto (a arena, o Apito e a Ficha; a defesa, com a caça e a expedição; os chefões). Antes, quatro dias de paralelo
+  no jogo de verdade sem nenhuma ficha diferente nem erro (10.449 fichas na arena, 1.081 nos chefões, 10.016 na defesa; o
+  lutador mais rápido nas três) e as lutas refeitas iguais pelos dois motores, com as mesmas sortes (`bichinho_motores.py
+  refaz`: quatro ciclos da Arena com nove bichinhos, a defesa nos níveis 50, 400 e 2.000, os chefões nivelados e de verdade;
+  um golpe 1% mais forte faz as sete diferirem). O motor de hoje segue ao lado, conferindo, e responde se o lutador falhar;
+  cada luta grava `motor: unico`. Os motores velhos saem depois de uns dias assim (a etapa 3 começa sem eles).
 - [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva.
 
 **B. O triângulo e os talentos (muda o jogo; o dono decide junto)**
@@ -354,7 +359,11 @@ tabela "As revisões", abaixo.
   defesa não muda (menos de 0,3% do muro). Os alvos dos chefões: 129 de 129 (um "como tava" por chefão).
 
 **D. A vida na arena**
-- [ ] 18. A regra da vida que acompanha a diferença de força, e não o Poder dos itens.
+- [ ] 18. **O tempo de uma vida entre iguais** (de 20 a 30 s em toda faixa): a vida e o golpe crescendo juntos com o item.
+  **Não é nivelar** (o dono, 14/12/2026, a trava "a força conta em todo lugar" do mapa): quem é mais forte segue derrubando
+  mais depressa, e a régua mede só bichinhos da mesma força. Na Noite de 12/12, a mediana de 14,4 s vinha da mistura de
+  níveis: os do topo vivem 33 s (#72) e 75 s (#163), o do meio 14 s (#105), e os tanques dos níveis 75 a 135, de 1 a 3 s
+  (#178, #179). Entre iguais, a régua é a arena contínua simulada (`bichinho_checklist.py`, "Uma vida").
 
 **E. O item e o covil**
 - [ ] 19. A ficha do chefão e o covil pelo grau (etapa 5).
@@ -389,7 +398,8 @@ tabela "As revisões", abaixo.
 - [ ] 22. A hipótese da Fúria (o −10% de alcance), agora pela árvore.
 - [ ] 23. A Noite de 12/12 (a primeira com gente; `bichinho_arena_dia.py --desde 2026-12-12T20:00 --ate 2026-12-12T22:00`):
   40 ciclos, 7 bichinhos de 5 contas. O #72 com 57,5 pontos por ciclo e 18,2 abates; o #163 com 47,4 e de pé no fim em 62%
-  dos ciclos; os tanques (do nível 75 ao 135) com uns 10. Uma vida durou 14,4 s (a meta é de 20 a 30 s; o item 18).
+  dos ciclos; os tanques (do nível 75 ao 135) com uns 10. Uma vida durou 14,4 s na mediana de todos, pela mistura de níveis
+  (os do topo, de 33 a 75 s; os tanques, de 1 a 3 s; o item 18).
   Conferir em 17/12: o muro na Praça (a lentidão acima de 50%), a Noite de sábado (`bichinho_arena_dia.py --desde`),
   o painel por versão (`bichinho_painel.py --versao 2026-12-10`).
 
