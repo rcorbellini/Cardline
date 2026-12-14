@@ -13,3 +13,14 @@ A quitanda vende um bolo por dia a partir do nível 8 por 3.000 moedas. Paga at�
 Em 13/12, nove bichinhos ativos guardavam 787 bolos em oito contas, com até 193 em uma conta. Nos sete dias anteriores, sete contas fizeram 594 chamados. O estoque observado pode cobrir até 2.361 raras, conforme o déficit dos chamados. O efeito concentra-se no meio e no fim, em quem já chama e guardou bolo. Mais chamados viáveis podem adiantar experiência de graus novos, pó, fragmentos e relíquias. A força da luta, Arena, builds, personalidade e consumo de energia seguem as regras atuais.
 
 Conferir em 20/12/2026 o gasto de bolo no Covil, a compra de raras, os chamados por conta e os prêmios por dia. Acompanhar a mesma medida se a #63 entrar depois, porque as levas de Defesa voltariam a render comida durante os chamados.
+
+## A revisão de 14/12/2026
+
+O dono testou e não gostou: "ele não deixou eu usar o bolo até completar, a experiência ficou ruim, era só um checkbox
+da vida próximo do custo pra completar com bolo e o custo do bolo não podia ser 1:1 com a rara ele teria que ser mais".
+O teto de três raras por bolo impedia o chamado quando faltavam quatro ou mais, e a chave só aparecia na confirmação.
+
+A regra nova: a chave **Completar com bolo** fica ao lado do custo, e cada rara que falta custa **2 bolos**, sem teto,
+inclusive no salto (`petlair.CAKE_PER_RARE`). Sem bolos para completar, nada sai. Com a chave ligada, os graus que o
+bolo completa ficam prontos para chamar na grade. O estoque de 787 bolos de 13/12 cobre até 393 raras (antes, 2.361).
+A medida de 20/12 continua a mesma; se o bolo virar a compra padrão na quitanda, subir para 3.

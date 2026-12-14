@@ -75,7 +75,9 @@ JUMPS = (5, 10)  # os saltos que a página oferece, além do grau seguinte
 # (um dia e meio de defesa) e o covil era 78% a 92% da experiência de quem chama; repetir o grau dá o item, o pó e as moedas
 XP_GRADE = 20
 COMMON_FOOD = 8  # a comida comum do lugar em cada chamado
-CAKE_RARES = 3  # um Bolo de festa cobre até três raras que faltam no chamado inteiro
+# o Bolo de festa completa a rara que falta (14/12/2026, o dono: "o custo do bolo não podia ser 1:1 com a rara, ele teria
+# que ser mais"): ele é curinga de qualquer elemento, então cada rara que falta custa dois bolos, sem teto de quantas
+CAKE_PER_RARE = 2
 EGG_CHANCE = .03  # o ovo do elemento do chefão, na primeira vitória da semana (a raridade pelo grau, `pet.odds`)
 QUEEN_ENERGY = 20  # a energia do chamado avulso da Rainha, que saiu em 14/12/2026 (o dono: ela vem só pela oferenda na Reunião); fica para as réguas antigas
 RELIC_CHANCE = (0, .02, .03, .04, .06, .08, .11, .14, .18, .22, .25)  # na primeira vitória da semana, por grau (do X em diante, a do X)
@@ -278,7 +280,8 @@ def jump_view(place: str, best: int, tier: int) -> dict:
 
 
 def _pay(state: dict, c: dict, use_cake: bool = False) -> dict[str, int] | None:
-    """Tira a comida da bolsa. Qualquer rara: das que ele tem mais. O bolo só cobre o que faltar."""
+    """Tira a comida da bolsa. Qualquer rara: das que ele tem mais. Com `use_cake`, o bolo completa as raras que faltarem
+    (`CAKE_PER_RARE` por rara); sem o bastante, não tira nada (None)."""
     items = state["items"]
     if items.get(c["common"], 0) < c["n"]:
         return None
@@ -286,9 +289,9 @@ def _pay(state: dict, c: dict, use_cake: bool = False) -> dict[str, int] | None:
     missing = max(0, c["rare_n"] - have)
     spent = {c["common"]: c["n"]}
     if missing:
-        if not use_cake or not items.get("bolo", 0) or missing > CAKE_RARES:
+        if not use_cake or items.get("bolo", 0) < missing * CAKE_PER_RARE:
             return None
-        spent["bolo"] = 1
+        spent["bolo"] = missing * CAKE_PER_RARE
     left = c["rare_n"] - missing
     if c["rare"]:
         if left:
@@ -385,7 +388,7 @@ def view(con: sqlite3.Connection, user_id: int, here: str, now: float) -> dict:
                     "jumps": [jump_view(place, best, best + k) for k in JUMPS if k <= JUMP]})
     return {"week": wk, "affixes": affixes(now), "bosses": out, "frag_calls": FRAG_CALLS, "window": WINDOW, "jump": JUMP, "rares": sorted(pet.RARE_OF.values()),
             "foods": {k: pet.ITEMS[k]["label"] for k in {*pet.RARE_OF.values(), *(cost(pl, 1)["common"] for pl in bosses())}}, "stars_max": petgear.STARS_MAX,
-            "stay": STAY, "first": FIRST, "step": STEP, "cake": {"rare_max": CAKE_RARES}, "queen": queen_view(con, user_id, here, now)}
+            "stay": STAY, "first": FIRST, "step": STEP, "cake": {"per_rare": CAKE_PER_RARE}, "queen": queen_view(con, user_id, here, now)}
 
 
 def tell_here(con: sqlite3.Connection, user: auth.User, place: str, slot: int, what: str, until: float, now: float) -> int:
@@ -462,7 +465,7 @@ def _summon(con: sqlite3.Connection, user: auth.User, row: sqlite3.Row, state: d
     spent = _pay(state, c, use_cake)
     if spent is None:
         rare = pet.ITEMS[c["rare"]]["label"].lower() if c["rare"] else "comida rara (qualquer uma)"
-        hint = (f"Confira a sacola. Um Bolo de festa cobre no máximo {CAKE_RARES} raras que faltarem."
+        hint = (f"Para completar com Bolo de festa são {CAKE_PER_RARE} bolos por rara que falta."
                 if use_cake else "A comum cai na defesa e se compra na quitanda. A rara cai nos chefões da defesa.")
         raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} pede {c['n']} de {pet.ITEMS[c['common']]['label'].lower()} e {c['rare_n']} de "
                         f"{rare} no grau {roman(tier)}. {hint}")

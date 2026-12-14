@@ -99,9 +99,12 @@ tema escuro em dois lugares: `@media (prefers-color-scheme: dark)` e `:root[data
 ## Componentes
 
 ### Campos e formulários
-- **Chamado do Covil:** a confirmação mostra o pagamento do grau escolhido antes de cobrar. A chave do Bolo de festa
-  começa desligada a cada abertura. Ao ligar, a prévia mostra a comida comum, as raras que saem da sacola e o bolo.
-  Sem comida suficiente, **Ver custo** abre a mesma prévia com a quantidade que falta. O botão de chamar fica indisponível.
+- **Chamado do Covil:** a chave **Completar com bolo** fica logo abaixo das peças do custo, onde a falta aparece (o
+  dono, 14/12/2026: "era só um checkbox próximo do custo pra completar com bolo"). Ela surge quando falta rara (ou
+  quando já está ligada) e vale para a tela toda (`PET.lairCake`): ligada, o custo ganha a peça do bolo (+ ×N) e os
+  graus que ela completa passam a **chamar**. A confirmação só repete o pagamento, sem outra chave. Sem comida
+  suficiente, **Ver custo** abre a prévia com o que falta na sacola e o botão de chamar indisponível. Com o bolo, o
+  custo tem três peças: a linha quebra (`flex-wrap`) em 320 px.
 - `input` e `select` são um poço raso: o preenchimento leve, a borda fina interna e uma sombra de dentro. Não têm
   lente, halo nem desfoque. O foco é um anel de 2 px na cor do destaque.
 - **Criar ou adicionar algo é um diálogo, nunca um formulário aberto na página** (o dono prefere o pop-up, 15/10/2026):

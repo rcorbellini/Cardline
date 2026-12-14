@@ -4554,6 +4554,14 @@ O humor que a rede já calcula decide quanto o bichinho insiste num alvo imune. 
 
 Um Bolo de festa cobre até três raras que faltarem no chamado, uma vez por pagamento, inclusive no salto. A pessoa opta na confirmação. A comida comum é cobrada inteira e o bolo só é gasto quando completa as raras que faltam. [Análise da sugestão](bichinho-sugestoes/62-bolo-covil.md)
 
+Refeito em 14/12/2026, a pedido do dono: o teto de três raras por bolo deixava o bolo de fora justo quando faltava
+muito, e a chave escondida na confirmação piorava a leitura ("ele não deixou eu usar o bolo até completar"). Agora a
+chave **Completar com bolo** fica ao lado do custo e completa todas as raras que faltarem, a **2 bolos por rara**
+(`petlair.CAKE_PER_RARE`). O dono: "o custo do bolo não podia ser 1:1 com a rara, ele teria que ser mais". O bolo é
+curinga de qualquer elemento e cai no chefão de evento e em 15% dos chefões da defesa, enquanto a rara do elemento cai
+em todo chefão da defesa; dois por rara mantém a rara do elemento como o caminho normal. Em 14/12, as contas ativas
+guardavam até 194 bolos e de 200 a 1.350 raras (a falta é do elemento certo, não de raras).
+
 ## O motor único em tudo e a força em todo lugar (14/12/2026, pedido do dono)
 
 O dono: "pode passar tudo pro motor único. Uma coisa que estou com receio é o item futuro, que aparenta que você comentou em

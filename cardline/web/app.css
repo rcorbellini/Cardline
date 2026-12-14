@@ -2519,6 +2519,15 @@ pet-portrait canvas { display: block; width: 100%; height: 100%; image-rendering
 .petlairfood small, .petoptname .petlairfood small { color: var(--muted); font-size: 11px; overflow-wrap: normal; }  /* o `.petoptname small` vem depois e punha 12,5 px: o "tem 103" quebrava em 320 px */
 .petlairfood.short { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); color: var(--muted); }
 .petlairfood.short .petfood { opacity: .5; }
+.petlaircall .petlairtries { flex-wrap: wrap; }  /* com o bolo são três peças: em 320 px a terceira desce */
+.petlaircall .petlairfood { flex: none; white-space: nowrap; }
+.petlairplus { color: var(--muted); font-size: 13px; }
+/* a chave do bolo, ao lado do custo do chamado (14/12/2026) */
+.petlaircake { display: flex; align-items: center; gap: 8px; margin-top: 6px; cursor: pointer; }
+.petlaircake .switch { flex: none; }
+.petlaircake > span { display: grid; min-width: 0; font-size: 13px; line-height: 1.2; }
+.petlaircake small, .petoptname .petlaircake small { color: var(--muted); font-size: 11px; }
+.petlaircake:has(input:disabled) { cursor: default; opacity: .6; }
 .petlaircost { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; color: var(--muted); font-size: 13px; }
 .petlaircost .petico { width: 8px; }
 .petlairtiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; max-width: 560px; }

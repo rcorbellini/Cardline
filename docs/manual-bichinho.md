@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.14.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -440,8 +440,8 @@ e a rara do elemento do chefão (1 no grau I, 7 no
 46, 12 no 246; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
 grau seguinte. Cada grau tem 10 níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
 
-- **Bolo de festa:** na confirmação, marque a opção para usar um bolo e cobrir até 3 raras que faltarem.
-  A opção começa desmarcada. O bolo só é gasto se faltar rara, vale uma vez para o salto inteiro e não cobre a comida comum.
+- **Bolo de festa:** faltou rara? Ligue **Completar com bolo**, ao lado do custo. Cada rara que falta vale
+  2 bolos, sem limite, inclusive no salto. O bolo só sai se faltar rara e não cobre a comida comum.
 - **O salto:** chame até 10 graus acima do seu melhor de uma vez. O chamado come a comida de cada grau do
   caminho e, se o chefão cair, paga o prêmio de cada um, como se você os tivesse vencido um a um, numa arca só. Se ele não
   cair na hora, a comida de todos os graus foi gasta.

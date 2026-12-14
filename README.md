@@ -443,8 +443,8 @@ bichinhos dos outros e, sem cuidado, **morre**.
   recebe o chefão de evento.
 - **O covil dos chefões** (Lugares, Covil): o chefão de cada lugar de defesa em graus sem fim, com a vida fixa pelo
   grau. Cada chamado custa comida, sem energia e sem limite por dia: 8 da comida comum do lugar e a rara do elemento do
-  chefão, que cresce devagar com o grau (1 no I, 7 no X, 12 no L); a Gosmatriz come biscoito e qualquer rara. Na
-  confirmação, um Bolo de festa opcional cobre até três raras que faltarem no chamado inteiro, inclusive num salto. Duas
+  chefão, que cresce devagar com o grau (1 no I, 7 no X, 12 no L); a Gosmatriz come biscoito e qualquer rara. A
+  chave "Completar com bolo", ao lado do custo, troca cada rara que falta por dois Bolos de festa, inclusive num salto. Duas
   mecânicas por semana (blindado, espelho, furioso, curandeiro, imune a um elemento). A primeira vitória da semana nos
   graus perto do melhor (ele, o seguinte e os dois abaixo) dá o item do grau, pó, às vezes a pedra de proteção, a
   **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele) e um ovo do elemento

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.14.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.14.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -209,7 +209,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, "
                                   "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "
                                   "defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos. "
-                                  "`cake.rare_max` traz o máximo de raras faltantes que um Bolo de festa cobre com `use_cake`. "
+                                  "`cake.per_rare` diz quantos Bolos de festa valem cada rara que falta, com `use_cake`. "
                                   "O equipamento do prêmio sai com 90% do nível de defesa do grau, até o teto do bichinho, em qualquer lugar."),
     ("GET", "/api/pet/eventos"): ("Chefões", "A agenda dos eventos",
                                   "A mesma para todo mundo. `now`: o que está acontecendo agora (o chefão de evento, o da Trombeta do "
@@ -222,8 +222,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica."),
     ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",
                                 "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão "
-                                "mostra que o time consegue derrubar. `use_cake` é opcional (padrão `false`). Com `true`, um Bolo de festa cobre "
-                                "até `cake.rare_max` raras que faltarem no custo total, mesmo em salto. A comum é obrigatória. `result.spent` "
+                                "mostra que o time consegue derrubar. `use_cake` é opcional (padrão `false`). Com `true`, o Bolo de festa completa "
+                                "todas as raras que faltarem no custo total, mesmo em salto: `cake.per_rare` bolos por rara (2). Sem bolos "
+                                "para completar, nada sai da sacola. A comum é obrigatória. `result.spent` "
                                 "informa o que saiu da sacola, incluindo `bolo` se foi gasto. "
                                 "`tier` vai até `jump` graus acima do "
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
