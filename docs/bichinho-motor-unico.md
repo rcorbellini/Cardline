@@ -432,6 +432,16 @@ campo só, o lugar das faixas do crítico (na ficha; na arena, na luta, depois d
   é a regra dos 80%. Nos chefões, a distância é outra (a personalidade: o valente cola, `petreunion` `pref`), e falta saber
   onde o dono viu.
 
+**I. O legado que sobra: o cerco** (14/12/2026, depois do covil)
+- [ ] 28. **O cerco dos chefões** (a luta de antes da luta solta, `petdefense.simulate` com `siege`): nenhuma luta do jogo passa por
+  ele desde 07/12 (as 581 rodadas de chefão gravadas em `pet_live` são da luta solta), mas o código segue lá: os caminhos do
+  chefão fora da luta solta no `petlive` (`_member`, `_room`, `_args`, `_run`, `forecast`, `_close_boss`), o `siege` no
+  `simulate` (25 menções), o `boss_felt` e o `boss_strike`, a Reunião de antes no `petreunion` (`event_of`, `group_event`,
+  `boss_combo`, `felt`), o lutador nivelado da defesa (`petfighter.defense` com "evento", que o Berrante ainda usa para ordenar
+  os amigos, `petcall._friends`) e 14 réguas que medem no cerco (`bichinho_chefao_builds.py`, `bichinho_chefao_golpe.py`,
+  `bichinho_evento_*`, `bichinho_reuniao*`...). Fica a cena (os postos do cerco, `siege_post`, que desenham o time em volta do
+  chefão). Tirar é um pacote com o `bichinho-chefoes`: as réguas dele passam para a luta solta antes.
+
 **F. As réguas e as conferências**
 - [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).
 - [ ] 22. A hipótese da Fúria (o −10% de alcance), agora pela árvore.
