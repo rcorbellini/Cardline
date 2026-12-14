@@ -152,7 +152,7 @@ Cada linha é uma decisão do dono, com a medida na hora. A recomendação de pa
 | O item | exponencial na defesa, logaritmo na arena | o logaritmo em todo lugar | a defesa (etapa 6), com a conversão |
 | Os talentos que multiplicam | inteiros com teto na defesa, potência 0,7 sem teto na arena | uma regra; os tetos viram faixas (a #53) | o tanque e o arcano no fim |
 | A condição (doente, faminto, triste) na vida | só na defesa | em todo lugar, ou em nenhum | — |
-| O covil | o bichinho escala pela força medida no lutador da defesa | o chefão escala pelo grau, como o Mythic+ | o covil inteiro (etapa 5) |
+| O covil | ~~o bichinho escala pela força medida no lutador da defesa~~ | **feito em 14/12/2026:** o chefão escala pelo grau, como o Mythic+ | o covil inteiro (etapa 5) |
 | A curva da defesa (a #53) | cada ponto vale mais que o anterior | linear, com a vida por ponto compensada | o tanque (−6% a −8%) |
 
 ## 7. Os riscos
@@ -392,7 +392,12 @@ campo só, o lugar das faixas do crítico (na ficha; na arena, na luta, depois d
   (#178, #179). Entre iguais, a régua é a arena contínua simulada (`bichinho_checklist.py`, "Uma vida").
 
 **E. O item e o covil**
-- [ ] 19. A ficha do chefão e o covil pelo grau (etapa 5).
+- [x] 19. **O covil pelo grau** (o pacote 3, 14/12/2026, o dono: "bora covil pra fechar"): o bichinho entra de verdade, no
+  perfil "covil" (a regra dos chefões com o item inteiro: o grau é um nível de defesa), e o chefão cresce com o grau
+  (`petreunion.lair_ref`: a carapaça, o golpe e a vida vezes `LAIR_SCALE` × `hp_at`). Saíram `petreunion.force` (a força medida
+  por dois lutadores da defesa, fora do lutador) e o `_forced`. A medida (`scripts/bichinho_covil_grau.py`, a seção 16): a beira
+  igual em 87 de 108 pares e a um grau no resto. A ficha do chefão (a base e o perfil de cada contexto num lugar só) fica para
+  o `bichinho-chefoes`, sem pressa: cada contexto já lê o mesmo `DEFENSE`, `SKILLS` e `MOMENTS`.
 - [ ] 20. O item em logaritmo na defesa, com a conversão (etapa 6). **Medido em 14/12 (a seção 15): a conversão única não
   segura o muro de cada conta** (o item em logaritmo reordena: o tanque e o #113 despencam, o arcano sobe). Volta ao dono:
   manter o item inteiro na defesa como campo com nome (a recomendação) ou refazer a curva dos monstrinhos aceitando a troca
@@ -936,3 +941,45 @@ inteira; o #12 passa em tudo até o 3.800 hoje e com a luta inteira (só os tale
      no muro (de 0% a 4%), um assunto de equilíbrio para os talentos, não do motor.
    - **B: o item em logaritmo, com a curva dos monstrinhos refeita** para a média ficar: os números encolhem e a build pesa
      mais, mas o muro de cada conta troca de lugar (o tanque e o #113 caem muito).
+
+## 16. O pacote 3, o covil pelo grau: a medida (14/12/2026)
+
+O dono (14/12/2026): "Bora covil pra fechar e já poder remover os código legado, pra evitar confusão". A régua:
+`scripts/bichinho_covil_grau.py` (o motor do jogo, `petlive._member`, `petreunion.fight` e `petlive.free_points`, no código de
+antes, a cópia publicada `c56a0b7`, e no novo), com os 9 bichinhos vivos de nível 30 para cima, sozinhos, contra os 12 chefões,
+4 sementes. A beira é o grau mais alto que cai sozinho na hora (na fase 1, a busca); nela, a luta inteira de terço em terço.
+
+### A forma
+
+- **O bichinho:** o perfil "covil" do lutador, a regra dos chefões com o item inteiro (a escala do muro, a decisão A). As
+  fichas, antes da luta: o dano de verdade ÷ o de antes (o nivelado × `force`) vai de 27,9 a 43,2 (0,6 grau entre o maior e o
+  menor), e a ordem do covil fica; a vida não se compara sem a luta (a de antes levava a defesa e a guarda, que a luta contava de
+  novo).
+- **O chefão:** a escala do grau, `LAIR_SCALE` × `hp_at(nível)`, na carapaça (o golpe de quem chega na beira passa por ela como
+  o do nivelado pela do evento), no golpe (`mid` = `LAIR_MID` × a escala) e na vida da luta (`EVENT_HP` × a escala); a vida
+  do grau são `ROUNDS` rodadas de `LAIR_DPS` × a escala.
+
+### O antes e o depois (as constantes calibradas: `LAIR_SCALE` 6,16e-3, `LAIR_MID` 100, `LAIR_DPS` 40)
+
+| Bichinho | Nível | Trilha | Beira antes | Depois | Rodadas no grau de antes (depois ÷ antes) | Quedas por rodada na beira |
+|---|---|---|---|---|---|---|
+| #72 | 542 | arcano | 296 | 296 | 1,62 | 0,0 → 0,7 |
+| #90 | 133 | — | 0 | 0 | 0,71 | 5,5 → 4,8 |
+| #105 | 379 | arcano | 422 | 421 | 1,02 | 0,0 → 0,0 |
+| #112 | 133 | tanque | 44,5 | 44,5 | 1,05 | 0,0 → 0,0 |
+| #113 | 108 | arcano | 15 | 15 | 0,82 | 3,7 → 0,4 |
+| #114 | 130 | golpe | 21 | 21 | 1,17 | 0,6 → 0,0 |
+| #163 | 459 | arcano | 433,5 | 433,5 | 0,99 | 0,0 → 0,0 |
+| #178 | 174 | tanque | 108 | 108,5 | 0,82 | 0,0 → 0,0 |
+| #179 | 80 | tanque | 0 | 0 | 0,89 | 3,9 → 3,0 |
+
+A mediana dos 12 chefões de cada bichinho. Todos: a beira igual em 87 de 108 pares e a um grau nos outros (por trilha e por
+chefão, a mediana é 0); no grau da beira de antes, as rodadas em 1,02 vez (de 0,32 a 5,10; 92% entre a metade e o dobro) e as
+quedas na mesma faixa (menos de 1, de 1 a 5, 5 ou mais por rodada) em 81%; um grau acima, 1,06 vez e 85%.
+
+### O que fica de fora
+
+A sala com mais de um (a conta é a soma das partes, como antes: o golpe do grau mede a vida de cada um pelo grau, e não pela
+sala), as mecânicas da semana e o Furioso, a chegada aos poucos, o sono e a fome no meio da hora. A publicação espera não haver
+rodada do covil aberta: a rodada guardada antes leva o bichinho nivelado com a força, e a conta nova não a refaz.
+

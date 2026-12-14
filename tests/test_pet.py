@@ -2953,10 +2953,10 @@ def test_the_reach_never_covers_the_screen_but_the_talent_still_counts():
 
 
 def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_named_profile_fields(tmp_path):
-    """O motor único (etapas 1 e 2, 10 a 14/12/2026, docs/bichinho-motor-unico.md): a defesa, a arena e os chefões montam o
-    bichinho pelo lutador (`petfighter`), e os motores de antes saíram (o dono: "quanto mais tempo ficar motor divergente,
-    mais chance de colocarem código espalhado"). O que ainda muda de um contexto para outro é campo com nome no perfil: a
-    dívida que a etapa 4 (os chefões) e a 6 (o item na defesa) apagam. Cada luta gravada leva o motor que a calculou."""
+    """O motor único (10 a 14/12/2026, docs/bichinho-motor-unico.md): a defesa, a arena e os chefões montam o bichinho pelo
+    lutador (`petfighter`), e os motores de antes saíram (o dono: "quanto mais tempo ficar motor divergente, mais chance de
+    colocarem código espalhado"), e com eles a força do covil medida fora do lutador. O que ainda muda de um contexto para
+    outro é campo com nome no perfil. Cada luta gravada leva o motor que a calculou."""
     from cardline import petmetrics
     row = {"id": 1, "user_id": 1, "name": "A", "element": "brasa", "seed": 7}
     base = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
@@ -2978,6 +2978,11 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
                         assert petdefense.fighter(row, st, items, T0, owner, place, ctx) == petfighter.defense(row, st, items, T0, owner, place, ctx)
             for place, ctx in ((petarena.ARENA, None), ("campo", "pvp")):
                 assert petarena.fighter(row, st, items, T0, place, ctx) == petfighter.arena(row, st, items, T0, place, ctx)
+            lair = petreunion.brawler(row, st, items, T0, "praca", False, "covil")  # o covil: de verdade, na escala do muro
+            assert lair == petfighter.brawler(row, st, items, T0, "praca", False, "covil")
+            if items:  # o item inteiro: o poder dos itens multiplica o golpe e a vida
+                real = petreunion.brawler(row, st, items, T0, "praca", False)
+                assert lair["dmg"] > real["dmg"] and lair["hp_max"] > real["hp_max"]
             for level in (True, False):
                 boss = petreunion.brawler(row, st, items, T0, "praca", level)
                 assert boss == petfighter.brawler(row, st, items, T0, "praca", level)
@@ -2988,12 +2993,13 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
                 assert boss["guard"] == pytest.approx(raw["guard"])  # a guarda da arena, sem o teto de 0,6 (o pacote 1)
     assert petdefense.fighter(row, asleep, [], T0, True, "praca")["dmg"] == 0.0  # a torre que dorme não defende (o perfil)
     assert petarena.fighter(row, asleep, [], T0)["dmg"] > 0  # na arena, quem dorme luta igual
-    for module, name in ((petdefense, "_fighter"), (petarena, "_fighter"), (petreunion, "_brawler")):
-        assert not hasattr(module, name)  # um motor só: a conta do lutador não volta para o campo de luta
+    for module, name in ((petdefense, "_fighter"), (petarena, "_fighter"), (petreunion, "_brawler"), (petreunion, "force"), (petreunion, "_forced")):
+        assert not hasattr(module, name)  # um motor só: a conta do lutador não volta para o campo de luta (o covil saiu em 14/12)
     # a dívida: cada diferença entre os contextos é um campo com nome no perfil
     profiles = petfighter.profiles()
     apart = lambda other: {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles[other], f)}  # noqa: E731
     assert apart("chefoes") == {"crit_rule"}  # o crítico: as faixas na ficha (na arena, na luta, depois do humor)
+    assert apart("covil") == {"crit_rule", "item"}  # e o item inteiro: o grau é um nível de defesa (o pacote 3, 14/12)
     # a defesa: o item inteiro (a decisão A, 14/12) e o que é do lugar; a luta é a da arena (o pacote 2a)
     assert apart("defesa") == {"item", "dmg", "splash", "spell_scale", "freq_k", "hp", "lives_k", "screen", "crit_rule",
                                "cond_hp", "mood", "asleep", "slow", "slow_d"}
@@ -6925,11 +6931,11 @@ def test_forecast_matches_points_debited_for_a_full_event_round(settings, people
 
 def test_a_catchup_switches_from_the_periodic_boss_to_the_same_boss_called_in_the_lair(people, monkeypatch):
     con, user, _, _ = people
-    monkeypatch.setattr(petreunion, "force", lambda *a, **k: [1.0, 1.0])  # o bichinho na régua do grau (a luta solta do covil)
-    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
-    monkeypatch.setattr(petreunion, "LAIR_DPS", 1e3)
+    # o chefão do covil na escala 1 (a carapaça e o golpe do chefão de evento), contra o bichinho de verdade (a luta solta do covil)
+    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "scale": 1.0, "dps": 1e3})
     pid = pet.hatch(con, user.id, None, "Luz", now=T0)
-    patch_state(con, pid, **WELL)
+    patch_state(con, pid, **WELL)  # e as forças do nivelado do evento: no covil ele entra de verdade
+    patch_state(con, pid, stats={k: petdefense.EVENT_STATS / 6 for k in state_of(con, pid)["stats"]})
     dt = petdefense.LEVEL_TIME
     boss = dict(petdefense.BOSSES["praca"], slot=7, start=T0, end=T0+2*dt, place="praca")
     monkeypatch.setattr(petdefense, "boss_at", lambda t: boss if T0 <= t < boss["end"] else None)

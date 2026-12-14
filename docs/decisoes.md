@@ -4593,3 +4593,27 @@ se for pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lug
 - **Fora, para o dono decidir:** o efeito do elemento no poder contra chefão (a Reunião cairia 27% mais depressa, quase toda pelo
   tropeço da arena, e o escuro da Sombra deixaria de pesar mais que a guarda) e o golpe que erra enchendo a garra (o arcano passaria
   na frente nos equilibrados). Os números: `docs/bichinho-chefoes-identidade.md`, "O pacote 1 do motor único nos chefões".
+
+## O covil pelo grau (o pacote 3 do motor único, 14/12/2026, pedido do dono)
+
+O dono aprovou os três pacotes (14/12/2026; o 3: "o chefão sobe com o grau, e o bichinho entra com a força de verdade") e pediu
+pressa: "Bora covil pra fechar e já poder remover os código legado, pra evitar confusão".
+
+- **O bichinho entra de verdade:** o perfil "covil" do lutador é a regra dos chefões com o item inteiro. O grau é um nível de
+  defesa, e o item inteiro é onde o farm aparece (a decisão A do pacote 2); no logaritmo da arena, a ordem das contas no covil
+  mudaria como mudou no muro (a seção 15 de `docs/bichinho-motor-unico.md`). O perfil difere do da arena em dois campos
+  (`crit_rule` e `item`).
+- **Quem cresce com o grau é o chefão** (`petreunion.lair_ref`), como o Mythic+: a carapaça, o golpe e a vida vezes a escala do
+  grau (`LAIR_SCALE` × a vida do monstrinho do nível, a mesma conta da vida do grau). O jeito fica o mesmo em todo grau: a
+  carapaça cresce com o golpe de quem chega na beira, e o mesmo bichinho mil vezes mais forte no grau mil vezes maior luta a
+  mesma luta (um teste confere).
+- **Saiu:** a força medida fora do lutador (`petreunion.force`: dois lutadores da defesa, a guarda com o teto de 0,6 e a vida
+  com a defesa) e o bichinho nivelado com o dano multiplicado depois da defesa do chefão (`_forced`, `q`). A defesa e a guarda
+  contavam duas vezes (na força e na luta); agora contam uma, como na Reunião.
+- **A medida** (`scripts/bichinho_covil_grau.py`, o código publicado de antes contra o novo, 9 bichinhos × 12 chefões, 4
+  sementes): a beira (o grau mais alto que cai sozinho na hora) igual em 87 de 108 pares e a um grau nos outros; no grau da beira
+  de antes, as rodadas em 1,02 vez as de antes (92% entre a metade e o dobro); as quedas na mesma faixa em 81%. Quem tem pouca
+  defesa cai menos (o #113 de 3,7 para 0,4 queda por rodada na beira). As constantes: `LAIR_SCALE` 6,16e-3, `LAIR_MID` 100 e
+  `LAIR_DPS` 40 (eram `LAIR_DMG` 2e-4, `LAIR_HP` 3,6 e `LAIR_DPS` 29,2).
+- **Um erro achado na medida:** a vida "sem fim" do chefão na luta (`EVENT_HP`, 10¹⁸) era menor que o golpe de verdade (10²²);
+  no covil ela é vezes a escala do grau.

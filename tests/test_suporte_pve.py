@@ -67,7 +67,7 @@ def test_call_advances_an_ally_once_per_fall_in_a_live_boss():
         assert up == pytest.approx(call + .7 * (down + petreunion.DOWN - call), abs=petreunion.DT)
 
 
-@pytest.mark.parametrize("event", [{}, {"queen": True}, {"ref": {"rounds": 5}}])
+@pytest.mark.parametrize("event", [{}, {"queen": True}, {"ref": {"rounds": 5, "dps": 1.0}}])
 def test_support_credit_redistributes_existing_boss_points(event):
     room = {"pets": [{"user": 1}, {"user": 2}], "event": event, "crowd": 2, "hp_max": 100}
     stats = {"net": [1.0], "pets": [{"dealt": [500.]}, {"dealt": [0.]}]}

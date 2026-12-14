@@ -85,7 +85,12 @@ def profiles() -> dict[str, Profile]:
     # os chefões: o lutador da arena, com as faixas do crítico já na ficha (a luta dos chefões não tem o humor no meio). Até
     # 15/12/2026 o crítico era o bruto até 75% e a guarda ia até 0,6 (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
     chefoes = replace(arena, name="chefoes", crit_rule="faixas")
-    return {p.name: p for p in (defesa, arena, chefoes)}
+    # o covil (o pacote 3 do motor único, 14/12/2026): a regra dos chefões com o item inteiro. O grau é um nível de defesa, e o
+    # bichinho entra com a força da escala do muro (a decisão A do dono: o item inteiro é onde o farm aparece); quem cresce com
+    # o grau é o chefão (`petreunion.lair_ref`), como o Mythic+. Até 14/12 ele entrava nivelado, com a força medida pelo
+    # lutador da defesa multiplicando o dano (`petreunion.force`)
+    covil = replace(chefoes, name="covil", item="inteiro")
+    return {p.name: p for p in (defesa, arena, chefoes, covil)}
 
 
 def leveled(state: dict, items) -> tuple[dict, list]:
@@ -209,11 +214,11 @@ def arena(row, state: dict, items, now: float, place: str | None = None, ctx: st
     return as_arena(fighter(row, state, items, now, place or petarena.ARENA, "arena", ctx))
 
 
-def brawler(row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
-    """O bichinho na luta dos chefões pelo lutador (o `petreunion.brawler` de hoje): nivelado no evento e no covil, de verdade
-    na Reunião e na Rainha."""
+def brawler(row, state: dict, items, now: float, place: str, level: bool = True, profile: str = "chefoes") -> dict:
+    """O bichinho na luta dos chefões pelo lutador (o `petreunion.brawler` de hoje): nivelado no evento, de verdade na Reunião
+    e na Rainha, e de verdade na escala do muro no covil (`profile` "covil")."""
     state, items = leveled(state, items) if level else (state, list(items or ()))
-    return as_brawler(fighter(row, state, items, now, place, "chefoes", "pvm"))
+    return as_brawler(fighter(row, state, items, now, place, profile, "pvm"))
 
 
 # --- o motor de cada luta gravada -------------------------------------------------------------------------------------------

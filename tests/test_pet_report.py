@@ -144,8 +144,8 @@ def test_the_boss_hour_tells_the_falls_and_the_share_of_the_damage(world, monkey
     monkeypatch.setattr(petdefense, "present", lambda con, place, at: dict(spec, slot=7, owner=owner.id, tier=3, start=T0, end=T0 + 2 * HOUR))
     monkeypatch.setattr(petdefense, "_boss_hit", lambda *a, **k: None)
     monkeypatch.setattr(petdefense, "_boss_apply", lambda *a, **k: None)  # o chamado na luta solta grava por aqui (07/12/2026)
-    monkeypatch.setattr(petreunion, "force", lambda *a, **k: [1.0, 1.0])  # o bichinho na régua do grau III
-    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
+    # o chefão do grau III na escala 1 (a carapaça e o golpe do evento), contra o bichinho de verdade
+    monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "scale": 1.0, "dps": 1.0})
     petdefense.view(con, owner, T0 + HOUR)
     rows = reports(con, pid, "chefao")
     assert rows and total(rows, "rounds") == int(HOUR // petdefense.LEVEL_TIME)

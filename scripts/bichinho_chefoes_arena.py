@@ -10,7 +10,7 @@ itens em logaritmo (`petarena.fighter`). Esta régua põe os bichinhos de verdad
     uv run python scripts/bichinho_chefoes_arena.py --banco ~/cardline/data/cardline.db --so evento,rainha
 
 - **A ficha:** o dano por segundo e a vida de cada bichinho na luta solta, hoje (nivelado) e na escala da Arena, com a
-  força na régua da defesa (log10) ao lado.
+  força na escala do muro (o perfil do covil ÷ o nivelado, em log10) ao lado.
 - **O chefão de evento:** a sala com todos os bichinhos e cada um sozinho, em quatro chefões (um de cada defesa). Os pontos
   de cada conta por rodada são a conta côncava do evento (`petdefense.free_points`, o expoente `FREE_EXPONENT`), com a
   referência da A calibrada para a sala de todos tirar o mesmo de hoje (a vida de cada um, `event_hp`, não muda). O golpe do chefão se
@@ -42,10 +42,48 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bichinho_covil_solto as S  # noqa: E402
+import copy  # noqa: E402
+import sqlite3  # noqa: E402
+from dataclasses import dataclass, field  # noqa: E402
+
+from cardline import pet, petgear, pettalents  # noqa: E402
 from cardline import petdefense as D  # noqa: E402
 from cardline import petlair  # noqa: E402
 from cardline import petreunion as R  # noqa: E402
+
+
+@dataclass
+class Pet:
+    """Um bichinho do banco, acordado e em casa (até 14/12/2026 vinha do `bichinho_covil_solto.py`, que saiu com o cerco)."""
+
+    row: dict
+    state: dict
+    items: list
+    now: float
+    level: int
+    lean: str = "-"
+    id: int = 0
+    user: int = 0
+    _c: dict = field(default_factory=dict)
+
+
+def load(db: str, now: float, level_min: int) -> list[Pet]:
+    """Os bichinhos vivos de nível `level_min` para cima, fora do rancho, acordados."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    out = []
+    for row in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} ORDER BY id").fetchall():
+        st = pet._open(row, now)
+        if st.get("dead") or row["place"] in (None, "rancho"):
+            continue
+        lvl = pet.level_of(st.get("xp", 0))
+        if lvl < level_min:
+            continue
+        st = copy.deepcopy(st)
+        st["sleep_until"] = 0.0
+        st.pop("trip", None)
+        out.append(Pet(dict(row), st, petgear.worn(con, row["id"]), now, lvl, pettalents.lean(st) or "-", row["id"], row["user_id"]))
+    return out
 
 L = D.LEVEL_TIME
 NO_AFF = {"keys": []}
@@ -56,7 +94,7 @@ PLACES = ("vulcao", "praia", "pantano", "geleira")  # frágil, anti-golpe, equil
 IMMUNE_ROUNDS = round(D.QUEEN_IMMUNE / L)
 
 
-def member(p: S.Pet, place: str, real: bool, k: int = 0) -> dict:
+def member(p: Pet, place: str, real: bool, k: int = 0) -> dict:
     """O bichinho na luta solta: nivelado (hoje) ou de verdade (a A). `k` faz um gêmeo em outra conta."""
     m = R.brawler(p.row, p.state, p.items, p.now, place, level=not real) | {"awake": True, "seed": p.row["seed"], "st": p.state}
     if k:
@@ -125,24 +163,24 @@ def fmt_min(m: float, cap: float | None = None) -> str:
 
 # --- a ficha ---------------------------------------------------------------------------------------
 
-def ficha(pets: list[S.Pet]) -> None:
+def ficha(pets: list[Pet]) -> None:
     print("\n## A ficha: cada bichinho na luta solta, hoje (nivelado) e na escala da Arena (a A)\n")
     dps = lambda m: m["rate"] * (m["dmg"] + m["splash"] / max(1, m["every"]))  # noqa: E731
     rows = []
     for p in pets:
         lev, real = member(p, "praca", False), member(p, "praca", True)
-        fd, _ = R.force(p.row, p.state, p.items, p.now, "praca")
-        rows.append((p, dps(lev), lev["hp_max"], dps(real), real["hp_max"], math.log10(max(fd, 1e-300))))
+        lair = R.brawler(p.row, p.state, p.items, p.now, "praca", level=False, profile="covil")  # a escala do muro (o covil)
+        rows.append((p, dps(lev), lev["hp_max"], dps(real), real["hp_max"], math.log10(max(dps(lair) / max(dps(lev), 1e-300), 1e-300))))
     med_l = statistics.median(r[1] for r in rows)
     med_r = statistics.median(r[3] for r in rows)
-    print(f"{'bichinho':>8} {'nível':>5} {'trilha':<7} | {'hoje: dano/s':>12} {'vida':>7} {'÷ meio':>7} | {'A: dano/s':>11} {'vida':>9} {'÷ meio':>8} | defesa (log10)")
+    print(f"{'bichinho':>8} {'nível':>5} {'trilha':<7} | {'hoje: dano/s':>12} {'vida':>7} {'÷ meio':>7} | {'A: dano/s':>11} {'vida':>9} {'÷ meio':>8} | muro (log10)")
     for p, dl, hl, dr, hr, lf in sorted(rows, key=lambda r: r[3]):
         print(f"{'#' + str(p.id):>8} {p.level:>5} {p.lean:<7} | {dl:>12.0f} {hl:>7.0f} {dl / med_l:>7.2f} | {dr:>11.0f} {hr:>9.0f} {dr / med_r:>8.2f} | {lf:>6.1f}")
 
 
 # --- o chefão de evento ----------------------------------------------------------------------------
 
-def evento(pets: list[S.Pet], places: list[str]) -> float:
+def evento(pets: list[Pet], places: list[str]) -> float:
     """Devolve a referência da A (a da conta côncava) que deixa a sala de todos com o mesmo de hoje."""
     print("\n## O chefão de evento\n")
     ref0 = D.FREE_REFERENCE
@@ -195,7 +233,7 @@ def evento(pets: list[S.Pet], places: list[str]) -> float:
 OLD_HP_UNIT = 3_330_000.0  # a vida de um irmão de vida 1 na Reunião nivelada (até 08/12/2026)
 
 
-def reuniao(pets: list[S.Pet], trio: list[str]) -> None:
+def reuniao(pets: list[Pet], trio: list[str]) -> None:
     """A Reunião de hoje (nivelada, `OLD_HP_UNIT`) contra a do jogo na A (os de verdade, com o dano pela conta côncava dentro
     da luta, `petreunion.tame`, e a vida `petreunion.HP_UNIT`), na sala de todos, sem a conta mais forte e com ela em dobro.
     Com `--calibrar`, o `HP_UNIT` que leva a sala de todos ao tempo de hoje."""
@@ -271,10 +309,10 @@ def reuniao(pets: list[S.Pet], trio: list[str]) -> None:
 
 # --- a Rainha --------------------------------------------------------------------------------------
 
-def rainha(pets: list[S.Pet], ref_a: float, grid: list[float]) -> None:
+def rainha(pets: list[Pet], ref_a: float, grid: list[float]) -> None:
     forms = [D.queen_form(1, n) for n in (1, 2, 3)]
     print(f"\n## A Rainha das Doze, na escala da Arena, com o golpe de tamanho fixo: as formas {', '.join(D.BOSSES[f]['label'] for f in forms)}\n")
-    best: dict[int, S.Pet] = {}
+    best: dict[int, Pet] = {}
     for p in pets:  # o bichinho mais forte de cada conta
         if p.user not in best or p.level > best[p.user].level:
             best[p.user] = p
@@ -358,9 +396,7 @@ def main() -> None:
     SEEDS[0] = a.sementes
     CROWD[0] = a.multidao
     CALIBRATE[0] = a.calibrar
-    pets = S.load(a.banco, time.time(), a.nivel_min, False)
-    for p in pets:
-        p.user = p.row["user_id"]
+    pets = load(a.banco, time.time(), a.nivel_min)
     print(f"{len(pets)} bichinhos ativos (fora do rancho), de {len({p.user for p in pets})} contas")
     parts = a.so.split(",")
     if "ficha" in parts:

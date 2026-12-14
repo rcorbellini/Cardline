@@ -7,8 +7,9 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
 
 - **O chamado:** a pessoa chama o chefão do lugar onde o bichinho está, num grau (`summon`). Ele chega no campo da defesa
   como o chefão de evento (`petdefense.called_at`) e fica `STAY` segundos. Desde 07/12/2026, a luta é a luta solta do
-  chefão de evento (`petlive`, `petreunion.fight` com a régua do grau): quem estiver no lugar bate nele, cada um com a força
-  de verdade dele contra o grau (`petreunion.force`, `petreunion.lair_ref`), e a vida cai a soma das partes, uma vez. A vida
+  chefão de evento (`petlive`, `petreunion.fight` com o chefão do grau): quem estiver no lugar bate nele, cada um de verdade,
+  na escala do muro (o perfil "covil" do lutador), e o chefão cresce com o grau (`petreunion.lair_ref`, desde 14/12/2026: a
+  carapaça, o golpe e a vida); a vida cai a soma das partes, uma vez. A vida
   é **fixa pelo grau** (não segue a força de ninguém: a trava "sem liga nivelada").
 - **Os graus:** o grau T equivale ao nível de defesa `level(T)` (o I no 600, de 10 em 10 desde 08/12/2026, sem fim; era
   de 50 em 50: um grau tinha 37 vezes a vida do anterior, e quase todo chamado caía num instante ou não saía do lugar,

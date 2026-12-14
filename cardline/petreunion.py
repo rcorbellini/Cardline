@@ -458,31 +458,21 @@ def defense_kind(key: str) -> str:
     if guard >= .85 and not armor:  # a Sombra tem 0,86 (09/12/2026): o escuro faz o resto
         return "anti-golpe"
     return "frágil" if not armor and not guard else "equilibrado"
-# o chamado do covil na luta solta (07/12/2026): a luta é a nivelada do chefão de evento (os papéis, o momento, a defesa de
-# cada chefão), e cada bichinho entra com a força de verdade dele contra o grau (a trava "sem liga nivelada"): `force` (o dano
-# por segundo em vezes o do nivelado e a vida que o golpe do cerco sente) contra a régua do grau (`lair_ref`, em vidas do
-# monstrinho do nível do grau, `petdefense.hp_at`, como a vida do grau). O dano entra depois da defesa do chefão, e a vida
-# conta contra a do meio da sala (`_forced`). A vida do grau é `petlair.ROUNDS` rodadas do nivelado na régua
-# (`petlive.free_points`). A medida (scripts/bichinho_covil_solto.py --calibrar: os 8 bichinhos ativos de nível 30 para cima,
-# sozinhos, contra os doze chefões, a luta inteira de terço em terço, contra o cerco de hoje com o kit de verdade):
-# - `LAIR_DMG`: a força de dano de quem derruba o grau em `ROUNDS` rodadas no cerco (a mediana de força × `SIEGE_K` ÷ o que ele
-#   faz o chefão sentir numa rodada; de 3e-6 a 3e-3 entre bichinho e chefão);
-# - `LAIR_HP`: a vida de quem aguenta o golpe do grau como o bichinho do meio aguenta o do evento, a que deixa as quedas por
-#   rodada perto das do cerco (na beira, nenhuma; um grau acima, 6,6 contra 7,0; dois acima, só cai). 77% dos pares bichinho e
-#   chefão caem na mesma faixa do cerco na beira, e o tanque segue caindo menos;
-# - `LAIR_DPS`: o dano por segundo do nivelado na régua, na luta solta, o que iguala a mediana das rodadas na beira à do
-#   cerco. Entre bichinhos e chefões vai de 0,08 a 13 vezes (a metade entre a metade e o dobro): o chefão frágil cai em 0,2 a
-#   0,4 vez o tempo do cerco e o anti-golpe em 1 a 2,5 vezes, como no evento; a beira de cada um muda em 18 de 74 (um grau).
-#   11/12/2026: × 1,16 (era 22,8). A garra no ritmo do centro (`petpower.GARRA_CENTRO`) solta mais poderes de quem treinou pouca
-#   velocidade, e na luta solta o poder soma ao golpe: com as constantes do jogo e o cerco de sem a garra, a mediana das rodadas
-#   na beira (solta ÷ cerco) caiu de 1,62 para 1,40 (16 sementes, 84 pares de bichinho e chefão: o #105 cai 1,4 vez mais depressa,
-#   o #114 quase nada). Esta régua devolve a beira ao tempo de antes da garra (o dono: "ok na subida da vida se for pra compensar a
-#   dificuldade e manter como tava, o mesmo vale pra todo lugar"). Só a garra: a régua de hoje, sem ela, já mede 14,0, e não 22,8
-#   (a calibragem andou com os motores), e refazê-la é a etapa 5 do motor único
-# 15/12/2026: × 1,106 (era 26,4). O pacote 1 do motor único (a regra da arena contra o chefão) e o 2a (a defesa luta como a
-# arena, e a força do covil sai do lutador da defesa, `force`) juntos: no mesmo grau de antes (a beira de cada bichinho e chefão, 72
-# pares), a solta caía em 0,904 vez as rodadas de antes (a mediana; de 0,69 a 2,42, pelo 2a). Esta régua devolve o tempo do covil
-LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 29.2
+# o covil pelo grau (o pacote 3 do motor único, 14/12/2026; a luta solta desde 07/12): o bichinho entra de verdade, pelo perfil
+# "covil" do lutador (a regra dos chefões com o item inteiro, a escala do muro), e quem cresce com o grau é o chefão, como o
+# Mythic+ (`lair_ref`): a carapaça, o golpe e a vida dele vezes a escala do grau, `LAIR_SCALE` vezes a vida do monstrinho do
+# nível do grau (`petdefense.hp_at`, a mesma conta da vida do grau, `petlair.tier_hp`). O jeito do chefão (o tanque, o
+# anti-golpe, o frágil) fica o mesmo em todo grau: a carapaça cresce com o golpe de quem chega na beira. Até 14/12 o bichinho
+# entrava nivelado, e a força dele medida pelo lutador da defesa (`force`) multiplicava o dano depois da defesa do chefão e a
+# vida contra a do meio da sala (`_forced`): uma conta do bichinho fora do lutador, e a defesa e a guarda contavam duas vezes.
+# - `LAIR_SCALE`: o bichinho da beira, de verdade, em vezes o nivelado (o dano dele: o golpe que a carapaça do grau segura
+#   como a do evento segura o do nivelado), por vida de monstrinho do nível do grau;
+# - `LAIR_MID`: a vida que o golpe do grau mede (o `mid` da luta, como o do bichinho do meio da sala), na escala do grau;
+# - `LAIR_DPS`: o dano por segundo, na escala do grau, que derruba a vida do grau em `petlair.ROUNDS` rodadas
+#   (`petlive.free_points`).
+# A medida: `scripts/bichinho_covil_grau.py` (a beira de cada bichinho em cada chefão, antes e depois, com o motor do jogo).
+# As réguas de antes: `LAIR_DMG` 2e-4 e `LAIR_HP` 3,6 (a força de quem derruba o grau no cerco), `LAIR_DPS` 29,2 (o nivelado)
+LAIR_SCALE, LAIR_MID, LAIR_DPS = 6.16e-3, 100.0, 40.0
 # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro, a língua): vem uma vez só. O Sapo-rei entrou em
 # 08/12/2026: com a língua como golpe da lore, o momento A língua engolia o que mais bate enquanto o tanque já estava na boca
 LORE_MOMENT = ("reigosma", "sombra", "saporei")
@@ -492,7 +482,8 @@ MOMENT_LAG = 8.0  # na Reunião, o momento de cada irmão começa tantos segundo
 # puxou (o tanque), a chance do Golpe firme de cada golpe de perto (o golpe) e os poderes de um bichinho só nele (o arcano: os
 # poderes de todos juntos abriam com qualquer sala grande, e quem solta um poder a cada golpe é a build de arcano)
 END_COUNT = {"combo": "combos", "pass": "passes", "taunt": "taunts", "firm": "firm", "power": "powers"}
-EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`)
+EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`);
+# no covil, vezes a escala do grau (o golpe de verdade passa de 1e18)
 EAT_SECS = 2.5  # no chefão de evento, quem some come quem cai perto e se cura tantos segundos do dano que a sala tira dele (a régua das crias)
 FIRM_K = .5  # o Golpe firme: o golpe da lore do irmão sai pela metade (o mesmo do cerco)
 KEY_EVERY = 3  # de quantos em quantos passos o caminho de cada um entra na reprise (fora os pulos, que entram na hora)
@@ -628,13 +619,14 @@ def tame(p: dict) -> float:
     return (max(dps(p), 1e-9) / TAME_REF) ** (petdefense.FREE_EXPONENT - 1)
 
 
-def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
+def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True, profile: str = "chefoes") -> dict:
     """O bichinho na luta dos chefões, pelo lutador único (`petfighter.brawler`, o motor único desde 14/12/2026): nivelado como
     no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`) ou, com `level`
-    falso, as forças e os itens de verdade, na escala da arena. A personalidade decide a distância: o valente cola, o sensível
-    fica na ponta do alcance. A conta mora no lutador: aqui só o campo de luta (a sala)."""
+    falso, as forças e os itens de verdade: na escala da arena (a Reunião e a Rainha) ou, com o perfil "covil", na do muro.
+    A personalidade decide a distância: o valente cola, o sensível fica na ponta do alcance. A conta mora no lutador: aqui só
+    o campo de luta (a sala)."""
     from . import petfighter  # o petfighter importa este módulo
-    return petfighter.brawler(row, state, items, now, place, level)
+    return petfighter.brawler(row, state, items, now, place, level, profile)
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -651,22 +643,11 @@ def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state:
     return out
 
 
-def force(row: sqlite3.Row, state: dict, items, now: float, place: str) -> list[float]:
-    """A força de verdade do bichinho no covil, pelo kit da defesa: o dano por segundo, em vezes o do nivelado (o kit do
-    evento), e a vida de verdade como o golpe do chefão no cerco a sente (com a defesa e a guarda de verdade)."""
-    real = petdefense.fighter(row, state, items, now, False, place, "pvm")
-    lev = petdefense.fighter(row, state, items, now, False, place, "evento")
-    dps = lambda f: f["rate"] * (f["dmg"] + f["splash"] / max(1, f["every"]))  # noqa: E731
-    guard = min(.6, real["guard"] + real.get("spell_guard", 0.0))  # a conta do golpe do chefão no cerco (`simulate`)
-    return [dps(real) / dps(lev) if dps(lev) > 0 else 1.0, real["hp"] * (100 + .5 * real["defense"]) / 100 / (1 - guard)]
-
-
 def lair_ref(level: int) -> dict:
-    """A régua do grau de nível de defesa `level` (`petlair.level`): a força de quem derruba o chefão sozinho em
-    `petlair.ROUNDS` rodadas no cerco (o dano, em vezes o do nivelado) e aguenta o golpe dele como o bichinho do meio da sala
-    aguenta o do evento (a vida que o golpe do cerco sente), na mesma régua de `force`."""
-    unit = petdefense.hp_at(level)
-    return {"level": level, "dmg": LAIR_DMG * unit, "hp": LAIR_HP * unit}
+    """O chefão do grau de nível de defesa `level` (`petlair.level`): a escala do grau (a carapaça dele, `scale`), a vida que o
+    golpe dele mede (`mid`) e o dano por segundo que derruba a vida do grau em `petlair.ROUNDS` rodadas (`dps`)."""
+    scale = LAIR_SCALE * petdefense.hp_at(level)
+    return {"level": level, "scale": scale, "mid": LAIR_MID * scale, "dps": LAIR_DPS * scale}
 
 
 def solo_event(place: str, affixes: dict, phase: int, fury: bool, ref: dict | None = None, immune: list | None = None) -> dict:
@@ -679,18 +660,6 @@ def solo_event(place: str, affixes: dict, phase: int, fury: bool, ref: dict | No
     out = {"key": b["key"], "skill": b["skill"], "element": b.get("element"), "affixes": affixes,
            "phase": phase, "fury_levels": max(0, phase - 1) + (1 if fury else 0)}
     return out | ({"ref": ref} if ref else {}) | ({"immune": immune} if immune and immune[1] > 0 else {})
-
-
-def _forced(p: dict, ref: dict, mid: float) -> dict:
-    """O bichinho do covil com a força dele contra a régua do grau. O quanto o que ele tira do chefão vale (`q`): o golpe e o
-    poder ficam do tamanho do nivelado na luta, e a razão entra depois da defesa do chefão (`fight`, `bro_hurt`), porque a
-    defesa segura mais o golpe pequeno (`petarena.through`): com o golpe do tamanho de verdade, o tanque não segurava nada de
-    quem está acima do grau e quase tudo de quem está abaixo. E a vida: a de verdade contra a da régua, na vida do meio da
-    sala (`mid`, a régua do golpe do chefão), então o golpe do grau tira de cada um o que tiraria no cerco, pela vida de
-    verdade dele, seja qual for a sala (com a vida nivelada de cada um, o tanque e o frágil sentiam o mesmo golpe)."""
-    fd, fh = p.get("force") or (1.0, 1.0)
-    qd, qh = fd / ref["dmg"], fh / ref["hp"]
-    return dict(p, hp_max=mid * qh, q=[qd, qh])
 
 
 def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], salt: str, crowd: float = 1.0,
@@ -724,11 +693,11 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     W, H = FIELD
     base = [p for p in pets if not p.get("join")] or pets  # a sala do começo da rodada
     lives = sorted(p["hp_max"] for p in base) or [1.0]
-    mid = (event or {}).get("mid") or lives[(len(lives) - 1) // 2]  # a vida do bichinho do meio da sala: a régua do golpe dos
-    # irmãos (com `mid` no evento, um número fixo: o chefão bate do jeito que ele é, seja qual for a sala)
-    ref = (event or {}).get("ref")
-    if ref:  # o chamado do covil: o golpe dele mede a vida nivelada; cada bichinho entra com a força dele contra o grau
-        pets = [_forced(p, ref, mid) for p in pets]
+    ref = (event or {}).get("ref") or {}  # o chamado do covil: o chefão na escala do grau (`lair_ref`)
+    # a vida do bichinho do meio da sala: a régua do golpe dos irmãos (com `mid` no evento, um número fixo: o chefão bate do
+    # jeito que ele é, seja qual for a sala; no covil, o do grau)
+    mid = (event or {}).get("mid") or ref.get("mid") or lives[(len(lives) - 1) // 2]
+    scale = ref.get("scale", 1.0)  # a carapaça do chefão cresce com o grau
     room_dps = sum(dps(p) for p in base if p.get("awake", True)) or 1.0  # o dano por segundo da sala inteira: a régua da vida
     # das crias (a ninhada toma o mesmo pedaço da luta da sala grande e da pequena)
     events = sorted([(p["join"], "entra", i) for i, p in enumerate(pets) if p.get("join")] + [tuple(e) for e in inputs],
@@ -753,11 +722,11 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         quick = QUICK.get(b["key"], 1.0)
         B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": skill,
                   "tune": petdefense.BOSS_TUNE.get(b["key"]) or {}, "pts": 1.0 if event else HP * crowd / top / boss_k,
-                  "hp": EVENT_HP if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
+                  "hp": EVENT_HP * scale if event else float(b["hp"]), "down": None, "x": x, "y": y, "target": None,
                   "cd": 1.0 + .7 * b["k"], "big": 4.0 + 2.0 * b["k"], "quick": quick,
                   "dash": DASH[0] * quick * .5 if b["role"] == "golpe" and skill != "arrancada" else None,
                   "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "meal": None, "bleed": None, "bled": 0.0,
-                  "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0], "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
+                  "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0] * scale, "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
                   "guard_out": (DEFENSE.get(b["key"], (0.0, 0.0)) + (None,))[2],
                   "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
         # o momento dele, em todo contexto (09/12/2026, o dono: "o chefe que dá poder no covil não pode simplesmente não ter esses
@@ -1044,10 +1013,10 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
 
     def bro_hurt(b: dict, amount: float, p: dict) -> float:
         """O dano de um bichinho num irmão (já com a defesa dele): o que ele sente (a fúria do Escudo, a blindagem do Escudo, a
-        ninhada), em pontos de vida. No chamado do covil, vezes a força dele contra o grau (`q`, depois da defesa)."""
+        ninhada), em pontos de vida. Na Reunião, pela conta côncava (`tame`)."""
         nonlocal command
         fz = fury()
-        amount *= p.get("q", (1.0,))[0] * p.get("tame", 1.0)  # a força contra o grau (o covil) e a conta côncava (a Reunião)
+        amount *= p.get("tame", 1.0)
         if b["role"] == "escudo":
             amount *= FURY_TANK[0] ** fz
         esc = next((x for x in alive() if x["role"] == "escudo"), None)
@@ -1410,7 +1379,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                             if record:
                                 key(s, True)
                 if p["spell_heal"]:
-                    gain = min(p["hp_max"] - p["hp"], splash * p.get("q", (1.0,))[0] * p["spell_heal"])
+                    gain = min(p["hp_max"] - p["hp"], splash * p["spell_heal"])
                     if on(p, "fome"):
                         p["starved"] += gain
                     else:

@@ -160,7 +160,7 @@ Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados
    - o evento, por chefão e por build: `uv run python scripts/bichinho_evento_solto.py --motor --builds --chefoes`
      (a tabela "a build sozinha"; a razão golpe ÷ arcano diz a classe);
    - a Reunião: `scripts/bichinho_reuniao_livre.py` e `scripts/bichinho_chefoes_arena.py --so reuniao`;
-   - o covil: `scripts/bichinho_covil_solto.py` e `scripts/bichinho_covil_degrau.py`;
+   - o covil: `scripts/bichinho_covil_grau.py` (a beira de cada bichinho em cada chefão, no código de antes e no de agora; `comparar`);
    - as builds no cerco e o golpe que tira vida: `scripts/bichinho_chefao_builds.py` e `scripts/bichinho_chefao_golpe.py`.
    Quando o script não mede um contexto (hoje, a identidade por chefão na Reunião e na Rainha), diga isso e proponha a
    medida (o ponto 8 da ficha), sem tirar conclusão no olho.

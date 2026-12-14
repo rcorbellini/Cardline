@@ -2,13 +2,14 @@
 
 Desde 14/12/2026 o bichinho vira um lutador só (`cardline/petfighter.py`), com um perfil por contexto: a defesa
 (`petdefense.fighter`: as levas, o Forte, a caça e o chefão de cada dez níveis), a arena (`petarena.fighter`: a Arena, a Noite
-e o Professor Apito) e os chefões (`petreunion.brawler`: nivelado no chefão de evento e no covil, de verdade na Reunião e na
-Rainha). Esta régua mostra os números de cada contexto para os bichinhos vivos (o banco só lendo, `mode=ro`): o que o perfil
-ainda faz diferente, a dívida que as etapas 4 a 6 apagam.
+e o Professor Apito) e os chefões (`petreunion.brawler`: nivelado no chefão de evento, de verdade na Reunião e na Rainha, e na
+escala do muro no covil, desde 14/12/2026). Esta régua mostra os números de cada contexto para os bichinhos vivos (o banco só
+lendo, `mode=ro`) e o que cada perfil ainda faz diferente da arena.
 
 - `fichas`: por bichinho, o golpe, o poder (e de quantos em quantos golpes), o ritmo, o crítico efetivo, o alcance e a vida
   em cada contexto. Os números da defesa crescem em exponencial com o item: saem em notação científica;
-- `regras`: as regras que mudam de um contexto para outro e o valor delas (a roda, o crítico, o acerto, a sorte no dano).
+- `regras`: o mapa da dívida: os campos do perfil de cada contexto que diferem dos da arena, e as regras com nome que moram
+  no campo de luta.
 
 A troca (10 a 14/12/2026) tinha mais duas partes, `paralelo` (o lutador contra os três motores de antes, campo a campo) e
 `refaz` (as mesmas lutas pelos dois, com as mesmas sortes): saíram com os motores de antes (o commit da saída as tem).
@@ -63,35 +64,40 @@ def cmd_fichas(con, now, a) -> None:
         ar = petarena.fighter(r, st, items, now, PLACE, "pvp")
         ev = petreunion.brawler(r, st, items, now, PLACE, level=True)
         re = petreunion.brawler(r, st, items, now, PLACE, level=False)
+        lair = petreunion.brawler(r, st, items, now, PLACE, level=False, profile="covil")
         rows = (("defesa (levas)", d["dmg"], d["splash"], d["every"], d["rate"], d["crit"], d["reach"], d["hp"]),
                 ("arena, Noite e Apito", ar["dmg"], ar["splash"], ar["every"], ar["rate"], petpower.crit(ar["crit"]), ar["reach"], ar["hp_max"]),
-                ("evento e covil (nivel.)", ev["dmg"], ev["splash"], ev["every"], ev["rate"], ev["crit"], ev["reach"], ev["hp_max"]),
-                ("Reunião e Rainha", re["dmg"], re["splash"], re["every"], re["rate"], re["crit"], re["reach"], re["hp_max"]))
+                ("evento (nivelado)", ev["dmg"], ev["splash"], ev["every"], ev["rate"], ev["crit"], ev["reach"], ev["hp_max"]),
+                ("Reunião e Rainha", re["dmg"], re["splash"], re["every"], re["rate"], re["crit"], re["reach"], re["hp_max"]),
+                ("covil (escala do muro)", lair["dmg"], lair["splash"], lair["every"], lair["rate"], lair["crit"], lair["reach"], lair["hp_max"]))
         for name, dmg, spl, every, rate, crit, reach, hp in rows:
             print(f"{name:22} {_n(dmg)} {_n(spl)} {every:6} {rate:6.2f} {crit:7.1%} {reach:8.1f} {_n(hp)}")
-        force = petreunion.force(r, st, items, now, PLACE)
-        print(f"{'covil: a força':22} o dano {force[0]:.3g} vezes o do nivelado (medido no lutador da defesa), a vida {force[1]:.3g}")
 
 
 def cmd_regras(con, now, a) -> None:
-    print("== as regras que mudam de um motor para outro (o valor de hoje)")
-    rows = (
-        ("a roda: forte / fraco", "1,30 / 0,75 (+0,10 do 2º)",
-         f"{petarena.EDGE[1]} / {petarena.EDGE[-1]} (+0,05 do 2º)", f"{petarena.EDGE[1]} / {petarena.EDGE[-1]} (sem o 2º)"),
-        ("o crítico", "faixas (destreza/2500)", f"faixas ({petarena.CRIT0:.0%} + destreza/{petarena.CRIT_D:.0f})",
-         "sem faixas, até 75%"),
-        ("o acerto", "a esquiva do monstrinho", f"destreza ÷ (destreza + {petarena.HIT_K} × velocidade)", "contra a velocidade 60"),
-        ("o item", "multiplica inteiro (exponencial no nível)", f"logaritmo ({petarena.GEAR_K} por potência de dez)",
-         "nivelado (evento, covil) ou o da arena"),
-        ("os talentos que multiplicam", "inteiros, com teto (petpower.CAPS)", f"potência {petarena.SOFT} (o poder, {petarena.SOFT_POWER})",
-         "a da arena; a guarda até 0,6"),
-        ("o efeito do elemento no poder", "inteiro", f"o fogo {petarena.BURN_K}, o atordoado {petarena.STUN_K}", "não existe"),
-        ("a sorte no dano", "nenhuma", "±15%", "nenhuma"),
-        ("a condição na vida", "conta", "não conta", "não conta"),
-    )
-    print(f"{'regra':30} {'defesa':40} {'arena':42} chefões")
-    for name, d, ar, ch in rows:
-        print(f"{name:30} {d:40} {ar:42} {ch}")
+    """O mapa da dívida: os campos do perfil de cada contexto que diferem dos da arena (`petfighter.profiles`), e as regras com
+    nome que moram no campo de luta, fora do lutador."""
+    from dataclasses import fields
+    from cardline import petfighter
+    P = petfighter.profiles()
+    base = P["arena"]
+    print("== os campos do perfil que diferem da arena (o lutador único, `petfighter.Profile`)")
+    for name, prof in P.items():
+        if name == "arena":
+            continue
+        diff = [f.name for f in fields(prof) if f.name != "name" and getattr(prof, f.name) != getattr(base, f.name)]
+        print(f"{name:8} {len(diff):2} campos: " + ", ".join(f"{k} {getattr(prof, k)!r} (arena {getattr(base, k)!r})" for k in diff))
+    print("\n== as regras com nome no campo de luta (fora do perfil)")
+    for line in RULES:
+        print(f"- {line}")
+
+
+RULES = (
+    "a roda contra o monstrinho da defesa: 1,30 / 0,75 (+0,10 do 2º); entre bichinhos e contra o chefão, a da arena (`petarena.edge`)",
+    "contra o chefão, o poder não tem o efeito do elemento (o pacote 1, item 13: decisão do dono)",
+    "contra o chefão, o golpe que erra não enche a garra (o pacote 1, item 24: decisão do dono)",
+    "o chefão de evento luta com o bichinho nivelado (`petfighter.leveled`); o covil, com o chefão na escala do grau (`petreunion.lair_ref`)",
+)
 
 
 TOL = 1e-12  # a diferença relativa que ainda é a mesma conta (a ordem das multiplicações muda o último algarismo)

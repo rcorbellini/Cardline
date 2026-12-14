@@ -391,11 +391,18 @@ def test_the_arena_cycle_is_live_who_arrives_joins_on_the_second_and_the_score_c
 
 
 def at_grade(monkeypatch, dps: float = 1e9) -> None:
-    """Os bichinhos do teste na régua do grau (a força de verdade igual à do nivelado, e a régua em 1): lutam como o nivelado
-    do evento. `dps` é o dano por segundo da régua (`LAIR_DPS`): alto, a vida do chamado não acaba na rodada."""
-    monkeypatch.setattr(R, "force", lambda *a, **k: [1.0, 1.0])
-    monkeypatch.setattr(R, "lair_ref", lambda level: {"level": level, "dmg": 1.0, "hp": 1.0})
-    monkeypatch.setattr(R, "LAIR_DPS", dps)
+    """O chefão do covil na escala 1 (`lair_ref`: a carapaça e o golpe do chefão de evento) contra os bichinhos de verdade do
+    teste. `dps` é o dano por segundo que derruba a vida do grau em `petlair.ROUNDS` rodadas: alto, a vida do chamado não
+    acaba na rodada."""
+    monkeypatch.setattr(R, "lair_ref", lambda level: {"level": level, "scale": 1.0, "dps": dps})
+
+
+def sized(con, people: list[tuple]) -> None:
+    """Os bichinhos do teste com as forças do nivelado do evento (`petdefense.EVENT_STATS`, iguais): no covil eles entram de
+    verdade, e o recém-nascido não acerta o chefão do grau."""
+    for _, pid in people:
+        st = state_of(con, pid)
+        patch_state(con, pid, stats={k: petdefense.EVENT_STATS / len(st["stats"]) for k in st["stats"]})
 
 
 def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settings, monkeypatch):
@@ -407,6 +414,7 @@ def test_the_lair_boss_loses_the_sum_of_each_part_once_even_among_friends(settin
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     at_grade(monkeypatch, 1e4)
     people = crowd(con, "praca", [("Ana", True), ("Bia", True), ("Cid", True)], T0 - HOUR)  # perfis abertos: todas se veem
+    sized(con, people)
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-7, 'praca', 1e6, 1e6, ?, ?, ?, 1, ?, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + HOUR), people[0][0].id, T0, T0 + HOUR))
@@ -539,13 +547,15 @@ def test_every_event_boss_but_the_brood_and_the_dark_has_its_moment_in_the_free_
 
 
 def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade(settings, monkeypatch):
-    """O chamado do covil na luta solta (07/12/2026): a rodada abre com os bichinhos andando (a luta nivelada do chefão de
-    evento), cada um com a força de verdade dele contra a régua do grau, e a vida cai a soma das partes, uma vez, na conta
-    do grau (`ROUNDS` rodadas do nivelado na régua). A Rainha das Doze (o grau 0) não é o covil: tem a régua dela."""
+    """O chamado do covil na luta solta (07/12/2026): a rodada abre com os bichinhos andando (a luta do chefão de evento), cada
+    um de verdade, na escala do muro (o perfil "covil" do lutador, o pacote 3 do motor único, 14/12/2026: até então, nivelado
+    com a força dele contra uma régua), e a vida cai a soma das partes, uma vez, na conta do grau (`ROUNDS` rodadas do dano
+    por segundo do grau). A Rainha das Doze (o grau 0) não é o covil: tem a régua dela."""
     con = db.connect(settings.db_path)
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     at_grade(monkeypatch, 1e3)
     people = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    sized(con, people)
     with con:
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-8, 'vulcao', 1e9, 1e9, ?, ?, ?, 3, ?, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + HOUR), people[0][0].id, T0, T0 + HOUR))
@@ -554,7 +564,11 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
     v = petdefense.view(con, people[0][0], T0 + 50)["defense"]
     assert v["replay"]["free"] and v["replay"]["moments"] is not None
     room = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-8' AND idx = 0").fetchone()["room"])
-    assert all(p["force"] == [1.0, 1.0] for p in room["pets"])
+    assert all("force" not in p for p in room["pets"]) and room["event"]["ref"]["scale"] == 1.0
+    for u, pid in people:  # de verdade, na escala do muro: a ficha do perfil do covil, não a nivelada
+        real = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0, "vulcao", level=False, profile="covil")
+        mine = next(p for p in room["pets"] if p["pet"] == pid)
+        assert mine["hp_max"] == real["hp_max"] and mine["dmg"] == pytest.approx(real["dmg"], rel=1e-6)
     with con:
         petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
     row = con.execute("SELECT * FROM pet_live WHERE fight = 'chefao:-8' AND idx = 0").fetchone()
@@ -569,20 +583,47 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
     assert 1e9 - left == pytest.approx(sum(hits.values()), rel=1e-9)
 
     # a força de verdade conta: com o dobro do dano, o mesmo bichinho tira bem mais (o chefão é o mesmo, o grau também)
-    pets = [dict(p, force=[2.0, 1.0]) for p in a["pets"]]
+    pets = [dict(p, dmg=2 * p["dmg"], splash=2 * p["splash"]) for p in a["pets"]]
     strong = R.fight(pets, a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])
     weak = R.fight(a["pets"], a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])
     assert sum(sum(p["dealt"]) for p in strong["pets"]) > 1.5 * sum(sum(p["dealt"]) for p in weak["pets"])
-    # e abaixo do grau ele aguenta menos: com um décimo da vida, cai mais vezes
-    frail = [dict(p, force=[1.0, .1]) for p in a["pets"]]
-    assert sum(p["falls"] for p in R.fight(frail, a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=a["event"])["pets"]) > \
-        sum(p["falls"] for p in weak["pets"])
+    # e a vida de verdade conta: o golpe do grau tem o tamanho dele (`mid`), e com dez vezes a vida o bichinho cai menos vezes
+    grade = dict(a["event"], ref=dict(a["event"]["ref"], mid=max(p["hp_max"] for p in a["pets"])))
+    sturdy = [dict(p, hp_max=10 * p["hp_max"]) for p in a["pets"]]
+    falls = lambda ps: sum(p["falls"] for p in R.fight(ps, a["aim"], a["auto"], a["bros"], "força", 1.0, L, event=grade)["pets"])  # noqa: E731
+    assert falls(sturdy) < falls(a["pets"])
 
     # a Rainha das Doze (o grau 0) não é o covil: luta solta, com a régua dela
     with con:
         con.execute("UPDATE pet_bosses SET tier = 0, phase_n = 1, phase_at = ? WHERE slot = -8", (T0,))
     Q = petlive.at(con, "vulcao", T0 + 1)
     assert Q["free"] and Q["queen"] and not Q["lair"]
+
+
+def test_the_lair_boss_grows_with_the_grade_and_keeps_its_way(settings):
+    """O covil pelo grau (o pacote 3 do motor único, 14/12/2026): quem cresce com o grau é o chefão, como no Mythic+
+    (`lair_ref`: a carapaça, o golpe e a vida vezes a escala do grau). O mesmo bichinho tira menos e cai mais no grau acima; e
+    o bichinho tantas vezes mais forte no grau tantas vezes maior luta a mesma luta (o jeito do chefão não muda de grau em
+    grau: a carapaça do Golem segura o golpe de quem chega na beira como segura o do evento)."""
+    con = db.connect(settings.db_path)
+    [(_, pid)] = people = crowd(con, "pedreira", [("Ana", True)], T0 - HOUR)
+    sized(con, people)
+    me = R.brawler(row_of(con, pid), state_of(con, pid), petgear.worn(con, pid), T0, "pedreira", level=False, profile="covil")
+    me |= {"awake": True, "auto_k": 0}
+    spec = petdefense.BOSSES["pedreira"]
+    bros = [{"k": 0, "slot": 0, "place": "pedreira", "key": spec["key"], "label": spec["label"], "element": spec.get("element"),
+             "role": R.ROLE_OF["pedreira"], "hp": 1.0, "hp_max": 1.0, "alive": True, "power": 1.0}]
+
+    def fight(p: dict, scale: float) -> dict:
+        ev = R.solo_event("pedreira", {"keys": []}, 1, False, {"level": 600, "scale": scale, "mid": 2 * me["hp_max"] * scale, "dps": 1.0})
+        return R.fight([dict(p)], [0], [True], [dict(b) for b in bros], "grau", 1.0, L, event=ev)["pets"][0]
+
+    here, above = fight(me, 1.0), fight(me, 4.0)
+    assert sum(above["dealt"]) < sum(here["dealt"]) and above["falls"] > here["falls"]
+    k = 1e6  # o mesmo bichinho um milhão de vezes mais forte, no grau um milhão de vezes maior
+    big = fight(dict(me, dmg=k * me["dmg"], splash=k * me["splash"], hp_max=k * me["hp_max"]), k)
+    assert big["falls"] == here["falls"] and sum(big["dealt"]) == pytest.approx(k * sum(here["dealt"]), rel=1e-6)
+
 
 
 def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_and_changes_head_on_each_third(settings, monkeypatch):
@@ -693,7 +734,13 @@ def test_the_boss_that_falls_mid_round_leaves_the_map_and_frees_the_place_at_the
     # como na produção: o dano de quem chamou passa da vida da luta (`EVENT_HP`) e ele cai no primeiro golpe dela; o de quem ajuda
     # é pequeno (com os dois enormes, a queda dependia de quem acertava primeiro no sorteio)
     strong: set = set()
-    monkeypatch.setattr(R, "force", lambda row, *a, **k: [1e22 if row["user_id"] in strong else 1e-6, 1.0])
+    brawler = R.brawler
+
+    def forced(row, *a, **k):  # quem chamou bate 1e22 vezes mais; quem ajuda, quase nada
+        m = brawler(row, *a, **k)
+        x = 1e22 if row["user_id"] in strong else 1e-6
+        return dict(m, dmg=m["dmg"] * x, splash=m["splash"] * x)
+    monkeypatch.setattr(R, "brawler", forced)
     [(ana, apid), _] = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
     strong.add(ana.id)
     with con:

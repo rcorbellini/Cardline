@@ -20,7 +20,7 @@ O chefão é o mesmo bicho em todo lugar. O que muda de um contexto para outro �
 |---|---|---|---|
 | A defesa do lugar | o chefão do caminho, a cada dez níveis | a origem: a regra da lore em números pequenos | `petdefense.BOSSES` (o cerco) |
 | O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)`; a vida de cada um, `petdefense.event_hp` |
-| O covil | o chamado, num grau | **respeita o nível invocado**: a força de verdade contra a régua do grau | `petlair`, `petreunion.lair_ref` e `_forced` |
+| O covil | o chamado, num grau | **respeita o nível invocado**: o bichinho de verdade (a escala do muro), e o chefão cresce com o grau (a carapaça, o golpe e a vida; o jeito fica, 14/12/2026) | `petlair`, `petreunion.lair_ref`, o perfil "covil" do `petfighter` |
 | A Reunião dos Filhos | três chefões juntos, toda terça | **o tipo potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte | `petreunion` (`ROLES`, `KITS`, `FURY_*`) |
 | A Rainha das Doze | uma cabeça de filho por fase; na Reunião (a fase 2, 11/12/2026), as cabeças são os três filhos da noite na ordem em que caíram, cada uma sem fúria; a cabeça nova (12/12/2026) entra presa no momento do filho até o time dar a resposta dele (no máximo 40 min; a vida pelas três cabeças, `petlair.queen_hp`) | **a versão difícil** do chefão da forma: a resposta dele vira a chave da fase | `petdefense.queen_form` (`heads`), `queen_spec` (`presa`), `petlive._room` (`queen`, `reunion`, `fresh`), `petreunion.fight` (`fresh`, `END_COUNT`), `petreunion.descend` |
 
@@ -1462,3 +1462,15 @@ pelo dono antes de virar código.
   (`EVENT_HP_K`, de 1,037 no Grifo a 1,129 na Sombra), a Reunião (`HP_UNIT` 7.810.000), as cabeças da Rainha (`QUEEN_HEAD_MIN`) e
   o covil, com o 2a (`LAIR_DPS` 29,2). 149 de 153, os mesmos de antes. O efeito do elemento e o golpe que erra enchendo a garra
   ficam para o dono.
+
+## O pacote 3 do motor único no covil (14/12/2026)
+
+O covil pelo grau: o bichinho entra de verdade, na escala do muro (o perfil "covil" do lutador), e quem cresce com o grau é o
+chefão (`petreunion.lair_ref`): a carapaça (`DEFENSE` vezes a escala), o golpe (`mid`) e a vida da luta (`EVENT_HP`), vezes
+`LAIR_SCALE` × `hp_at(nível)`. **O jeito de cada chefão fica o mesmo em todo grau:** a carapaça cresce junto com o golpe de quem
+chega na beira, então o Golem e o Escorpião seguem segurando o golpe miúdo e deixando o grande passar, e a guarda (uma fração)
+não muda. Saíram a força medida fora do lutador (`force`) e o dano multiplicado depois da defesa (`_forced`): a defesa e a
+guarda do bichinho contavam duas vezes. A medida, por chefão (9 bichinhos, 4 sementes, `scripts/bichinho_covil_grau.py`): a
+mediana da mudança da beira é 0 em todos os doze, e nenhum par anda mais de um grau. A tabela por bichinho está em
+`docs/bichinho-motor-unico.md`, seção 16.
+

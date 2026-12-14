@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.14.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.14.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -498,11 +498,13 @@ prévia dos dois berrantes não diz se o time vence.
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
 {_h(petlair.STAY)}; quem está no lugar bate junto. A luta é a luta solta do chefão de evento (o momento, a fúria, a
-defesa dele), mas cada bichinho entra com a **força de verdade** dele contra o grau: abaixo do grau, ele tira pouco e cai
-mais; acima, derruba depressa. A vida do grau é fixa (não segue a força de ninguém). O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
+defesa dele), e cada bichinho entra **de verdade**, com a força da defesa (o item pesa inteiro, como no muro). Quem cresce
+com o grau é o chefão: a vida, o golpe e a carapaça dele. Abaixo do grau, o seu bichinho tira pouco e cai mais; acima,
+derruba depressa. O jeito do chefão é o mesmo em todo grau, e a vida do grau não segue a força de ninguém. O chamado custa comida: {petlair.COMMON_FOOD} da comida comum do lugar
 e a rara do elemento do chefão ({petlair.rare_food(1)} no grau I, {petlair.rare_food(petlair.x_tier())} no
 {petlair.roman(petlair.x_tier())}, {petlair.rare_food(246)} no 246; a Gosmatriz come biscoito e qualquer rara). Vencer abre o
-grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anterior: uns duas vezes a vida e o golpe dele.
+grau seguinte. Cada grau tem {petlair.STEP} níveis de defesa a mais que o anterior: uns duas vezes a vida, o golpe e a
+carapaça dele.
 
 - **Bolo de festa:** faltou rara? Ligue **Completar com bolo**, ao lado do custo. Cada rara que falta vale
   {petlair.CAKE_PER_RARE} bolos, sem limite, inclusive no salto. O bolo só sai se faltar rara e não cobre a comida comum.

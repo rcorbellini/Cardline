@@ -148,13 +148,13 @@ def _member(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now
     items = petgear.worn(con, row["id"])
     if F["kind"] == "levas":  # a defesa: o bichinho como defende, com a força de verdade
         return petdefense.fighter(row, state, items, now, False, F["place"])
-    if F["kind"] == "reuniao" or F.get("free"):  # a luta solta (a Reunião, o chefão de evento e o chamado do covil, com a força de verdade)
-        real = F["kind"] == "reuniao" or bool(F.get("queen"))  # a Reunião e a Rainha: os de verdade, na escala da Arena (08/12/2026)
-        m = petreunion.brawler(row, state, items, now, F["place"], level=not real)
+    if F["kind"] == "reuniao" or F.get("free"):  # a luta solta (a Reunião, o chefão de evento, o chamado do covil e a Rainha)
+        # o evento nivelado; a Reunião e a Rainha de verdade, na escala da Arena (08/12/2026); o covil de verdade, na escala do
+        # muro, contra o chefão do grau (o pacote 3 do motor único, 14/12/2026)
+        real = F["kind"] == "reuniao" or bool(F.get("queen")) or bool(F.get("lair"))
+        m = petreunion.brawler(row, state, items, now, F["place"], level=not real, profile="covil" if F.get("lair") else "chefoes")
         if F["kind"] == "reuniao":  # e o dano entra pela conta côncava, dentro da luta
             m["tame"] = petreunion.tame(m)
-        if F.get("lair"):  # o covil: a luta nivelada, com a força de verdade dele contra a régua do grau
-            m["force"] = petreunion.force(row, state, items, now, F["place"])
         m |= {"awake": True, "auto_k": petreunion.ORDER.index(petreunion.auto_role(row["seed"], state, row["id"]))}
     else:
         m = petdefense.fighter(row, state, items, now, False, F["place"], "evento" if F["synced"] else "pvm")
@@ -438,8 +438,9 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
     if ev.get("queen"):  # a Rainha: a conta côncava do evento na escala da Arena, e o time soma (sem a regra da multidão)
         k = length / L
         parts = {u: (d / petlair.QUEEN_REF) ** petdefense.FREE_EXPONENT * k if d > 0 else 0.0 for u, d in own.items()}
-    elif ev.get("ref"):  # a vida do grau (e a da Rainha) é tantas rodadas do nivelado na régua (`petlair.ROUNDS`, `QUEEN_ROUNDS`)
-        k = a["hp_max"] / (ev["ref"].get("rounds", petlair.ROUNDS) * L * petreunion.LAIR_DPS)
+    elif ev.get("ref"):  # o covil: a vida do grau é `petlair.ROUNDS` rodadas do dano por segundo da escala dele (`lair_ref`)
+        dps = ev["ref"].get("dps") or petreunion.lair_ref(ev["ref"]["level"])["dps"]  # a rodada aberta antes de 14/12 não o guardou
+        k = a["hp_max"] / (ev["ref"].get("rounds", petlair.ROUNDS) * L * dps)
         parts = {u: d * k for u, d in own.items()}
     else:
         k = petdefense.crowd_k(a["crowd"]) * length / L
