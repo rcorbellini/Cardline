@@ -8641,8 +8641,13 @@ def test_the_queen_comes_only_with_the_offering_of_the_twelve_relics(settings, p
     page = R.view(con, rich.id, start - HOUR)
     assert page["offering"] is None and page["offer"] == {"have": 12, "need": 12, "can": True}
     assert R.view(con, poor.id, start - HOUR)["offer"]["can"] is False
+    # a agenda marca a terça: a oferenda aberta, e com ela feita, a Rainha (14/12/2026, o dono: em destaque)
+    from cardline import petagenda
+    queen = lambda: next(x["queen"] for x in petagenda.next_items(start - HOUR, con=con) if x["kind"] == "reuniao")
+    assert queen() == "aberta"
     # a primeira oferenda vale, e o sino de todos avisa quem ofereceu
     out = R.offer(con, rich, start - HOUR)
+    assert queen() == "oferecida"
     handle = f"@{auth.get_user(con, rich.id).handle}"
     assert out["offering"]["by"] == handle and out["offering"]["mine"]
     for u in (user, rich, poor):

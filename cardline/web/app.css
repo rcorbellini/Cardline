@@ -3085,6 +3085,16 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinreufig.down { opacity: .4; filter: grayscale(1); }
 .petreunion { margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.petreuoffer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; margin: 8px 0; padding: 10px 12px; border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--rar-lendario) 55%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rar-lendario) 22%, transparent), color-mix(in srgb, var(--rar-lendario) 5%, transparent)); }
+.petreuoffer > .petico { width: 26px; color: color-mix(in srgb, var(--rar-lendario) 80%, var(--text)); }
+.petreuoffer p { margin: 0; font-size: 13px; color: var(--muted); }
+.petreuoffer p b { display: block; color: var(--text); font-size: 14px; }
+.petreuoffer .btn { grid-column: 1 / -1; justify-self: stretch; }
+.petreuoffer.on { border-color: var(--rar-lendario); box-shadow: 0 0 14px color-mix(in srgb, var(--rar-lendario) 35%, transparent); }
+.petpinreu.queen { background: linear-gradient(135deg, #e0b13a, #9a6a12); color: #fff; }
+.petqueentag { color: color-mix(in srgb, var(--rar-lendario) 85%, var(--text)); box-shadow: inset 0 0 0 1.2px var(--rar-lendario); }
 .petreubros { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .petreubros small { color: var(--muted); }
 .petbossline { position: relative; display: block; height: 6px; border-radius: 3px; background: rgb(12 14 24 / .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); overflow: hidden; }

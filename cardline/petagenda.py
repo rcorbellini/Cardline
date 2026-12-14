@@ -54,6 +54,17 @@ def _item(kind: str, start: float, end: float, now: float, place: str, session: 
     return out | extra
 
 
+def _queen(con: sqlite3.Connection | None, start: float, now: float) -> str | None:
+    """A Rainha na terça (pedido do dono, 14/12/2026: a oferenda é o evento maior e fica em destaque): "oferecida" com a
+    oferenda feita, "aberta" enquanto ela pode ser feita, e None sem a Rainha (a sessão do painel decide por si)."""
+    if con is None or petsessions.reunion_from(start) is not None or petreunion.tail(start) <= 0:
+        return None
+    rv = petreunion.spec(start)
+    if petreunion.offering(con, rv["rslot"]) is not None:
+        return "oferecida"
+    return "aberta" if start - petreunion.TEASE <= now and not petreunion.over(con, rv) and now < rv["end"] else None
+
+
 def _by(con: sqlite3.Connection, slot: int, user_id: int, viewer: auth.User | None, seen: set[int] | None) -> dict:
     """Quem chamou: o bichinho com que chamou (o que entrou na luta ao chamar; senão, o ativo de agora), o @ só para quem pode
     ver a conta, e `mine`."""
@@ -93,7 +104,8 @@ def now_items(con: sqlite3.Connection, now: float, viewer: auth.User | None = No
     if rv is not None:
         bros = petreunion.brothers(con, rv, now)
         out.append(_item("reuniao", rv["start"], rv["end"], now, rv["place"], petsessions.reunion_from(rv["start"]),
-                         bosses=[{"key": b["key"], "label": b["label"], "role": b["role"], **_life(con, b["slot"], now)} for b in bros]))
+                         bosses=[{"key": b["key"], "label": b["label"], "role": b["role"], **_life(con, b["slot"], now)} for b in bros],
+                         queen=_queen(con, rv["start"], now)))
     night = petnoite.at(now)
     if night is not None:
         s = _sessions("arena").get(night["session"]) if night["session"] else None
@@ -119,7 +131,7 @@ def now_items(con: sqlite3.Connection, now: float, viewer: auth.User | None = No
     return sorted(out, key=lambda x: x["ends_at"])
 
 
-def next_items(now: float, horizon: float = HORIZON) -> list[dict]:
+def next_items(now: float, horizon: float = HORIZON, con: sqlite3.Connection | None = None) -> list[dict]:
     """O que vem até `horizon` segundos daqui, do mais perto para o mais longe (o que já começou fica em `now_items`)."""
     t1, out = now + horizon, []
     slot = int(now // petdefense.BOSS_EVERY)
@@ -137,7 +149,7 @@ def next_items(now: float, horizon: float = HORIZON) -> list[dict]:
         if start > now:
             out.append(_item("reuniao", start, rv["end"], now, rv["place"], petsessions.reunion_from(start),
                              bosses=[{"key": petdefense.BOSSES[p]["key"], "label": petdefense.BOSSES[p]["label"],
-                                      "role": petreunion.ORDER[k]} for k, p in enumerate(rv["trio"])]))
+                                      "role": petreunion.ORDER[k]} for k, p in enumerate(rv["trio"])], queen=_queen(con, start, now)))
         t = max(rv["end"], start + 1)
     arenas = _sessions("arena")
     for n in petnoite.nights(now, t1):
@@ -151,5 +163,5 @@ def next_items(now: float, horizon: float = HORIZON) -> list[dict]:
 
 def view(con: sqlite3.Connection, now: float, viewer: auth.User | None = None) -> dict:
     """A agenda inteira: `now` (acontecendo), `next` (os próximos sete dias) e o texto das sessões experimentais."""
-    return {"now": now_items(con, now, viewer), "next": next_items(now), "until": petdefense._iso(now + HORIZON),
+    return {"now": now_items(con, now, viewer), "next": next_items(now, con=con), "until": petdefense._iso(now + HORIZON),
             "experimental_text": EXPERIMENTAL, "kinds": KINDS}
