@@ -17,7 +17,7 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
   `ROUNDS` rodadas do dano de um bichinho sozinho que segura o muro nesse nível (`SIEGE_K` vidas de monstrinho por rodada,
   medido em 23/11/2026 com os bichinhos ativos: `scripts/bichinho_covil.py`). Vencer um grau abre o seguinte.
 - **A mecânica da semana** (`AFFIXES`, duas por semana, as mesmas para todo mundo no chamado:
-  `petdefense.affix_k`): blindado, espelho, furioso, curandeiro, imune a um elemento.
+  `petreunion.solo_event`): blindado, espelho, furioso, curandeiro, imune a um elemento.
 - **Os chamados** (30/11/2026, o dono): custam comida, não energia, e não têm limite por dia (`cost`). Cada chefão come
   a comida comum do lugar dele e a rara do elemento dele (a Gosmatriz, sem elemento, come biscoito e qualquer rara); a
   rara cresce devagar com o grau. A comida rara sobrava (cada chefão da defesa dá uma), e a energia e os três chamados

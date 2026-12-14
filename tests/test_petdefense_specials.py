@@ -10,7 +10,7 @@ def test_specials_rotate_and_keep_the_boss():
     assert petdefense.special(99) is None
     assert petdefense.next_special(10)["level"] == 100
     assert petdefense.next_special(140)["level"] == 150
-    assert petdefense.next_special(140, siege=True)["level"] == 140
+    assert petdefense.next_special(140, paused=True)["level"] == 140
     assert [petdefense.special(n)["key"] for n in range(100, 151, 10)] == [
         "horda", "rapidos", "regeneracao", "longa", "escudos", "horda"
     ]

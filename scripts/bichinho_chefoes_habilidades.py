@@ -63,7 +63,17 @@ from cardline import petdefense as D  # noqa: E402
 from cardline import petpower  # noqa: E402
 from cardline import petreunion as R  # noqa: E402
 from scripts.arena_balance import BUILD_KITS, NOW, make  # noqa: E402
-from scripts.bichinho_chefao_golpe import BUILDS, TRAINING, neutral  # noqa: E402
+
+TRAINING = {"tanque": "tanque", "golpe": "forte", "arcano": "sabio"}  # o treino de cada build (`arena_balance.make`)
+BUILDS = ("tanque", "golpe", "arcano")
+
+
+def neutral(el: str | None, k: int = 0) -> str:
+    """Um elemento que nem vence nem perde para o do chefão (o `k`-ésimo deles, para o trio ter elementos diferentes). Até
+    14/12/2026 morava no `bichinho_chefao_golpe.py`, que saiu com o cerco."""
+    ok = [e for e in pet.WHEEL if e != el and pet.edge(e, el) == 0 and pet.edge(el, e) == 0] if el in pet.WHEEL else list(pet.WHEEL)
+    return ok[k % len(ok)]
+
 
 PARTS = ("lore", "momento", "ajuste", "defesa", "golpe", "papel")
 # na terça, também a mordida sozinha (quem tem `bite` no golpe da lore): separa o que ele segura derrubando do que segura sumindo

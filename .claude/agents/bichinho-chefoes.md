@@ -157,11 +157,12 @@ Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados
      Mudar um alvo é mudar o jeito: proponha ao dono, nunca afrouxe o limite para a mudança passar;
    - quem cada poder prejudica: `uv run python scripts/bichinho_chefoes_habilidades.py` (cada peça desligada por vez; a
      diferença golpe − arcano no dano e as quedas com e sem o tanque). É a régua do "contra quem";
-   - o evento, por chefão e por build: `uv run python scripts/bichinho_evento_solto.py --motor --builds --chefoes`
-     (a tabela "a build sozinha"; a razão golpe ÷ arcano diz a classe);
+   - o evento, por chefão e por build: a mesma `bichinho_chefoes_habilidades.py` (o contexto `evento`: cada build sozinha, o
+     trio e o par sem o tanque; a razão golpe ÷ arcano, `razao`, diz a classe);
    - a Reunião: `scripts/bichinho_reuniao_livre.py` e `scripts/bichinho_chefoes_arena.py --so reuniao`;
    - o covil: `scripts/bichinho_covil_grau.py` (a beira de cada bichinho em cada chefão, no código de antes e no de agora; `comparar`);
-   - as builds no cerco e o golpe que tira vida: `scripts/bichinho_chefao_builds.py` e `scripts/bichinho_chefao_golpe.py`.
+   - o cerco (o chefão parado no meio do lugar e o time batendo dos postos) saiu em 14/12/2026, com as réguas dele: toda luta
+     de chefão é a luta solta (`petreunion.fight`), e é nela que se mede.
    Quando o script não mede um contexto (hoje, a identidade por chefão na Reunião e na Rainha), diga isso e proponha a
    medida (o ponto 8 da ficha), sem tirar conclusão no olho.
 7. **A ficha em dia.** Toda mudança em chefão muda a ficha no mesmo commit: a peça, o contexto, a medida nova (em "O alvo

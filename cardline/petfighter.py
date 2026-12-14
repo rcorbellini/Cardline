@@ -94,7 +94,7 @@ def profiles() -> dict[str, Profile]:
 
 
 def leveled(state: dict, items) -> tuple[dict, list]:
-    """O nivelado do evento e do covil: as forças somam `petdefense.EVENT_STATS` na mesma proporção, e os itens ficam no
+    """O nivelado do chefão de evento: as forças somam `petdefense.EVENT_STATS` na mesma proporção, e os itens ficam no
     `EVENT_LEVEL`. O bichinho e as contas continuam os mesmos; só a entrada é nivelada (o Level Sync do FFXIV)."""
     stats = state["stats"]
     total = sum(stats.values()) or 1
@@ -201,10 +201,8 @@ def as_brawler(f: dict) -> dict:
 
 
 def defense(row, state: dict, items, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
-    """A torre da defesa pelo lutador (o `petdefense.fighter` de hoje). O "evento" é o nivelado, com o único dos chefões."""
-    if ctx == "evento":
-        state, items = leveled(state, items)
-        ctx = "pvm"
+    """A torre da defesa pelo lutador (o `petdefense.fighter` de hoje). Até 14/12/2026 o contexto "evento" nivelava a torre
+    para o cerco dos chefões; o nivelado é só o do chefão de evento na luta solta (`brawler`)."""
     return as_defense(fighter(row, state, items, now, place, "defesa", ctx), owner, place, ctx)
 
 

@@ -355,15 +355,6 @@ def cmd_muro(a) -> None:
         g = dict(f, crit=round(curve(raw, BANDS["dono"]), 3))
         new = bichinho_muro.wall(place, g) if g["crit"] != f["crit"] else base
         print(f"  #{r['id']:<5} nível {pet.level_of(st['xp']):>4} · bruto {raw:5.0%} → {f['crit']:.0%} / {g['crit']:.1%} · muro {base} → {new} ({new - base:+d})")
-        import bichinho_covil
-        if place in petdefense.BOSSES:
-            c = petdefense.fighter(r, dict(st, sleep_until=0.0), items, now, True, place, "pvm")
-            k2 = petdefense.kit(r, st, items, now, place, "pvm")
-            raw2 = k2["stats"]["destreza"] / 2500 + k2["m"]["crit"]
-            d0 = bichinho_covil.round_dmg(place, c)
-            d1 = bichinho_covil.round_dmg(place, dict(c, crit=round(curve(raw2, BANDS["dono"]), 3)))
-            print(f"         covil (o chefão chamado de {place}): bruto {raw2:.0%} · dano por rodada {d1 / d0 - 1:+.1%}"
-                  f" · grau {bichinho_covil.edge(place, d0)[0]} → {bichinho_covil.edge(place, d1)[0]}")
 
 
 # --- os bichinhos de verdade, um contra o outro ----------------------------------------------------------------

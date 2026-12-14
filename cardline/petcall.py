@@ -102,6 +102,17 @@ def _fresh(row: sqlite3.Row, state: dict, place: str) -> dict:
     return out
 
 
+def _power(con: sqlite3.Connection, boss: dict, row: sqlite3.Row, state: dict, now: float) -> float:
+    """O dano por segundo do bichinho na luta para a qual ele é chamado (a mesma ficha da sala): no reforço da defesa
+    (`goal`), a torre das levas; no chefão, o lutador da luta solta de agora. 0 se ele não luta."""
+    from . import petlive, petreunion
+    if "goal" in boss:
+        f = petdefense.fighter(row, state, petgear.worn(con, row["id"]), now, False, boss["place"])
+        return f["dmg"] * f["rate"]
+    sheet = petlive.sheet(con, boss["place"], row, state, now)
+    return petreunion.dps(sheet) if sheet and sheet.get("awake", True) else 0.0
+
+
 def _why_not(con: sqlite3.Connection, caller: auth.User, friend: sqlite3.Row, st: dict, boss: dict, now: float) -> str | None:
     """Por que o bichinho do amigo não pode vir agora (None se pode). A ordem é a de quem aparece primeiro na vida dele."""
     other = auth.get_user(con, friend["user_id"])
@@ -194,7 +205,7 @@ def preview(con: sqlite3.Connection, user_id: int, now: float | None = None, pic
                    "hp_pct": round(100 * life["hp"] / max(1.0, life["hp_max"]), 2), "time_left_min": round(left / 60),
                    "rounds_left": int(left // petdefense.LEVEL_TIME), "down": life["done"] is not None}
     out["secret"] = _secret(boss)  # a Reunião e a Rainha: a prévia não diz se o time vence
-    friends = _friends(con, row, state, caller, boss, now, "evento" if life["synced"] else "pvm")
+    friends = _friends(con, row, state, caller, boss, now)
     able, chosen = _select(friends, picks)
     for f in friends:
         f["leaves"] = (f"larga a defesa {pet._from(f['_state']['place'])} e vai para {pet._to(place)} até as {_hhmm(boss['end'])}; volta sozinho"
@@ -236,7 +247,8 @@ def _secret(boss: dict) -> bool:
     return bool(boss.get("reunion") or boss.get("queen"))
 
 
-def _friends(con: sqlite3.Connection, row: sqlite3.Row, state: dict, caller: auth.User, boss: dict, now: float, ctx: str | None) -> list[dict]:
+def _friends(con: sqlite3.Connection, row: sqlite3.Row, state: dict, caller: auth.User, boss: dict, now: float) -> list[dict]:
+    """Os amigos de laço para a prévia, os mais fortes primeiro (o dano por segundo na ficha da luta do chefão, `petlive.sheet`)."""
     friends = []
     for key, tie in (state.get("bonds") or {}).items():
         level = pet.bond_level(tie.get("combos", 0))
@@ -246,16 +258,15 @@ def _friends(con: sqlite3.Connection, row: sqlite3.Row, state: dict, caller: aut
         st = pet._open(fr, now)
         why = "está na reserva" if fr["stash"] is not None else _why_not(con, caller, fr, st, boss, now)
         other = auth.get_user(con, fr["user_id"])
-        item = petgear.worn(con, fr["id"])
-        fighter = petdefense.fighter(fr, _fresh(fr, st, boss["place"]), item, now, False, boss["place"], ctx)
-        if why is None and fighter["dmg"] <= 0:
+        power = _power(con, boss, fr, _fresh(fr, st, boss["place"]), now)
+        if why is None and power <= 0:
             why = "não pode lutar agora"
         friends.append({"pet": fr["id"], "name": fr["name"], "handle": other.handle if other else None, "user": fr["user_id"],
                         "level": pet.level_of(st["xp"]), "element": fr["element"], "element_label": pet.ELEMENTS[fr["element"]]["label"],
                         "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
                         "bond": {"level": level, "label": pet.bond_label(level), "combos": tie.get("combos", 0)},
                         "doing": _doing(con, fr, st, now), "can": why is None, "why_not": why,
-                        "_row": fr, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})
+                        "_row": fr, "_state": st, "_power": power})
     friends.sort(key=lambda f: (not f["can"], -f["bond"]["level"], -f["_power"], f["pet"]))
     return friends
 
@@ -519,7 +530,7 @@ def reinforce_preview(con: sqlite3.Connection, user_id: int, now: float | None =
     goal = d["level"] + REINFORCE_LEVELS - 1
     slot = f"defesa:{row['id']}:{place}:{d['level']}"
     target = {"place": place, "slot": slot, "goal": goal}
-    friends = _friends(con, row, state, auth.get_user(con, user_id), target, now, None)
+    friends = _friends(con, row, state, auth.get_user(con, user_id), target, now)
     able, chosen = _select(friends, picks)
     ver = hashlib.sha1(json.dumps([slot, [(f["pet"], f["_state"]["place"]) for f in chosen]]).encode()).hexdigest()[:16]
     out.update(caller_ok=True, defense={"place": place, "place_label": pet.PLACES[place]["label"], "level": d["level"], "goal": goal},
@@ -720,7 +731,7 @@ def _ranch_why_not(con: sqlite3.Connection, r: sqlite3.Row, st: dict, boss: dict
     return None
 
 
-def _residents(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, now: float, ctx: str | None) -> list[dict]:
+def _residents(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, now: float) -> list[dict]:
     """Os moradores da conta para a prévia, no formato dos amigos (a página desenha os dois do mesmo jeito)."""
     from . import petranch
     out = []
@@ -728,15 +739,15 @@ def _residents(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, now: float
         st = pet._stored(r, now)
         why = _ranch_why_not(con, r, st, boss, now)
         fresh = copy.deepcopy(st) | {"sleep_until": 0.0}
-        fighter = petdefense.fighter(r, fresh, petgear.worn(con, r["id"]), now, False, boss["place"], ctx)
-        if why is None and fighter["dmg"] <= 0:
+        power = _power(con, boss, r, dict(fresh, place=boss["place"]), now)
+        if why is None and power <= 0:
             why = "não pode lutar agora"
         out.append({"pet": r["id"], "name": r["name"], "handle": None, "user": r["user_id"], "level": pet.level_of(st.get("xp", 0)),
                     "element": r["element"], "element_label": pet.ELEMENTS[r["element"]]["label"],
                     "element2": st.get("element2"), "element2_label": pet.ELEMENTS[st["element2"]]["label"] if st.get("element2") else None,
                     "bond": {"level": 0, "label": "Morador do rancho", "combos": 0},
                     "doing": petranch.resident_job(con, row["user_id"], r, st), "can": why is None, "why_not": why,
-                    "_row": r, "_state": st, "_power": fighter["dmg"] * fighter["rate"]})
+                    "_row": r, "_state": st, "_power": power})
     out.sort(key=lambda f: (not f["can"], -f["_power"], f["pet"]))
     return out
 
@@ -805,7 +816,7 @@ def ranch_preview(con: sqlite3.Connection, user_id: int, now: float | None = Non
                    "hp_pct": round(100 * life["hp"] / max(1.0, life["hp_max"]), 2), "time_left_min": round(left / 60),
                    "rounds_left": int(left // petdefense.LEVEL_TIME), "down": life["done"] is not None}
     out["secret"] = _secret(boss)  # a Reunião e a Rainha: a prévia não diz se o time vence
-    friends = _residents(con, row, boss, now, "evento" if life["synced"] else "pvm")
+    friends = _residents(con, row, boss, now)
     able, chosen = _select(friends, picks)
     for f in friends:
         f["leaves"] = f"para o ofício e luta {petdefense.IN[place]} até as {_hhmm(boss['end'])}; volta sozinho para o rancho" if f["can"] else None

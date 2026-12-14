@@ -8,7 +8,7 @@ vale, e os três guardam o sono dela.
 
 Não é um sistema novo de chefão: é o chefão de evento (`petdefense`) com três ao mesmo tempo. Cada irmão é uma linha de
 `pet_bosses` (o `slot` dele sai de `slot_of`), com a vida em pontos como o de evento, as forças igualadas
-(`petdefense.EVENT_STATS`), o golpe que tira vida (`petdefense.boss_strike`), o momento e a fraqueza ao combo dele. A luta é
+(`petdefense.EVENT_STATS`), o golpe de sempre e o da lore (`KITS`, `SKILLS`), o momento e a fraqueza ao combo dele. A luta é
 a de todos (`petlive`, 05/12/2026): uma rodada só por vez, a mesma para quem está no lugar, e todo bichinho acordado
 luta (a regra da multidão, `petdefense.crowd_k`).
 
@@ -80,16 +80,9 @@ EXTRA = ("2026-12-03T15:00:00-03:00", "2026-12-04T21:30:00-03:00")
 HOSTS = {"2026-12-04T21:30:00-03:00": "praca", "2026-12-08T19:00:00-03:00": "praca"}
 HP = 100.0  # a vida de cada irmão, em pontos do evento (o comum tem `petdefense.BOSS_HP`): calibrada em scripts/bichinho_reuniao.py
 GOLPE_K = 1.5  # o poder do Golpe, em vezes o do chefão de evento
-# o poder de todos e o combo dos chefões (03/12/2026, o dono: "eles tão sem animação? Ou tão sem poder? Podemos fazer eles
-# combar também né?"). Todo irmão vivo solta o golpe dele: o de um alvo só em quem bate nele (sem ninguém, no grupo mais perto
-# na cena) e a onda no campo inteiro. Dois irmãos vizinhos na cena (o Escudo e o Curandeiro, o Curandeiro e o Golpe) de pé
-# soltam juntos, de `COMBO_EVERY` em `COMBO_EVERY` segundos (um par por vez; com a fúria, `COMBO_FURY` vezes isso), o combo dos
-# elementos deles em todos, o mesmo combo dos bichinhos (`petpower.combo`), com `COMBO_K` vezes a média do golpe dos dois. O
-# contra-jogo: o Curandeiro está nos dois pares, e derrubá-lo acaba com os combos; derrubar uma ponta deixa o outro par mais
-# depressa (a fúria)
-COMBO_EVERY, COMBO_FIRST, COMBO_FURY, COMBO_K = 24.0, 18.0, .75, .6
+# os irmãos vizinhos na cena (o Escudo e o Curandeiro, o Curandeiro e o Golpe): o combo dos irmãos na luta solta (`PAIR_*`).
+# O combo do cerco de antes (`COMBO_*`, até 14/12/2026) saiu com ele
 PAIRS = ((0, 1), (1, 2))  # os vizinhos na cena: o Escudo, o Curandeiro e o Golpe, da esquerda para a direita
-LAG = (.25, .5, .75)  # a hora do golpe de cada irmão na rodada (em vezes o ritmo dele), a mesma em todas as simulações
 BASE = 10_000_000  # o `slot` de cada irmão em `pet_bosses`: BASE + hora do começo × 4 + o papel (longe dos trechos e dos chamados)
 ORDER = ("escudo", "cura", "golpe")
 ROLES = {
@@ -273,69 +266,6 @@ def live(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
         return None
     bros = brothers(con, rv, ts)
     return rv | {"bros": bros} if any(b["alive"] for b in bros) else None
-
-
-def auras(bros: list[dict], k: int) -> list[str]:
-    """Os modificadores que os irmãos vivos dão ao irmão `k` (o Escudo dá o Blindado, o Curandeiro dá o Curandeiro)."""
-    return [ROLES[b["role"]]["aura"] for b in bros if b["alive"] and b["k"] != k and ROLES[b["role"]]["aura"]]
-
-
-def stage(bro: dict, bros: list[dict]) -> int:
-    """A fase do irmão: a da vida dele, e a 3 (ferido) quando é o último de pé."""
-    if sum(b["alive"] for b in bros) == 1:
-        return 3
-    return petdefense.phase(bro)
-
-
-def event_of(bro: dict, bros: list[dict]) -> dict:
-    """O irmão como o chefão de evento da simulação: o ataque, a fase, a fúria (algum irmão caiu) e o golpe que tira vida."""
-    b = petdefense.BOSSES[bro["place"]]
-    out = {"skill": b["skill"], "key": b["key"], "phase": stage(bro, bros), "element": b.get("element"), "synced": True, "slot": bro["slot"],
-           "fury": any(not x["alive"] for x in bros)} | petdefense.boss_strike(b["key"])
-    if bro["role"] == "golpe":
-        out["arcane"] *= GOLPE_K
-    out["arcane"] *= bro.get("power", 1.0)
-    return out | {"bro": bro["k"], "lag": LAG[bro["k"]], "mo_shift": 10.0 * bro["k"]}
-
-
-def aims_at(bro: dict, busy: set[int]) -> int | None:
-    """O grupo em que o golpe de um alvo só deste irmão cai: o de quem bate nele; sem ninguém, o grupo mais perto na cena."""
-    if bro["k"] in busy:
-        return bro["k"]
-    return min(busy, key=lambda j: (abs(j - bro["k"]), j)) if busy else None
-
-
-def group_event(bro: dict, bros: list[dict], busy: set[int]) -> dict:
-    """O chefão da simulação do grupo que bate em `bro`: ele mesmo, os outros irmãos vivos que atacam esse grupo (`extra`: a
-    onda de quem é de área, e o golpe num só de quem mira esse grupo) e o combo dos pares vizinhos vivos (`boss_combo`).
-    `busy`: os irmãos que têm alguém batendo."""
-    out = event_of(bro, bros)
-    out["extra"] = [event_of(b, bros) for b in bros if b["alive"] and b["k"] != bro["k"]
-                    and (petdefense.BOSS_SHAPE.get(b["key"]) != "one" or aims_at(b, busy) == bro["k"])]
-    out["boss_combo"] = boss_combo(bros)
-    return out
-
-
-def boss_combo(bros: list[dict]) -> dict | None:
-    """Os pares vizinhos de pé, com o combo dos elementos deles (o mesmo dos bichinhos) e a força; None sem nenhum par."""
-    from . import petpower
-    pairs = []
-    for a, b in PAIRS:
-        x, y = bros[a], bros[b]
-        if not (x["alive"] and y["alive"]):
-            continue
-        c = petpower.combo(x["element"], y["element"])
-        arcane = (event_of(x, bros)["arcane"] + event_of(y, bros)["arcane"]) / 2 * COMBO_K
-        pairs.append({"bros": (a, b), "key": c["key"], "label": c["label"], "elements": (x["element"], y["element"]), "arcane": arcane})
-    if not pairs:
-        return None
-    fury = any(not b["alive"] for b in bros)
-    return {"pairs": pairs, "every": COMBO_EVERY * (COMBO_FURY if fury else 1.0), "first": COMBO_FIRST}
-
-
-def felt(bro: dict, bros: list[dict], combo: float, by: dict | None, solo: float) -> float:
-    """O quanto o irmão sente: a fraqueza ao combo, o redutor do golpe e as auras dos irmãos vivos."""
-    return petdefense.boss_felt(petdefense.BOSSES[bro["place"]], stage(bro, bros), {"keys": auras(bros, bro["k"])}, combo, by or None, solo)
 
 
 # --- o foco ---------------------------------------------------------------------------------------

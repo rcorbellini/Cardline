@@ -4617,3 +4617,20 @@ pressa: "Bora covil pra fechar e já poder remover os código legado, pra evitar
   `LAIR_DPS` 40 (eram `LAIR_DMG` 2e-4, `LAIR_HP` 3,6 e `LAIR_DPS` 29,2).
 - **Um erro achado na medida:** a vida "sem fim" do chefão na luta (`EVENT_HP`, 10¹⁸) era menor que o golpe de verdade (10²²);
   no covil ela é vezes a escala do grau.
+
+## O cerco dos chefões sai, e o motor antigo acaba (14/12/2026, pedido do dono)
+
+O dono: "se é só ele que falta pra nós excluir o motor antigo vamos fazer e remover". O cerco era a luta dos chefões de antes
+da luta solta (o chefão parado no meio do lugar, o time batendo dos postos com as regras da defesa e o bichinho nivelado, e uma
+conta à parte para virar vida); nenhuma luta passava por ele desde 07/12.
+
+- **Saiu o código:** os caminhos do chefão fora da luta solta no `petlive`, o chefão de evento e o covil de antes dentro da
+  `petdefense.simulate`, a conta do cerco (`boss_felt`, `SOLO_K`, `event_points`, `boss_strike`), a Reunião de antes no
+  `petreunion`, o lutador nivelado da defesa e 14 réguas (o commit da saída as tem): 680 linhas a menos no jogo e 2.346
+  nas réguas.
+- **Nada muda nas lutas:** a defesa (320 lutas de conferência) e o covil (108 pares) saem idênticos.
+- **Para quem joga:** o Berrante ordena os amigos pela força na luta do chefão de agora (antes, pela da defesa nivelada), e a
+  dica do chefão na Defesa não diz mais que "o golpe sozinho tem 15% da força" (era a regra do cerco).
+- **Fica para o `bichinho-chefoes`:** o texto do golpe do chefão e o dos papéis da Reunião ainda descrevem o cerco (a ficha,
+  "O que o cerco deixou").
+

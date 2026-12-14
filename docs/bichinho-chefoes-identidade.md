@@ -18,7 +18,7 @@ O chefão é o mesmo bicho em todo lugar. O que muda de um contexto para outro �
 
 | Contexto | O que é | A escala (o que o dono definiu) | No código |
 |---|---|---|---|
-| A defesa do lugar | o chefão do caminho, a cada dez níveis | a origem: a regra da lore em números pequenos | `petdefense.BOSSES` (o cerco) |
+| A defesa do lugar | o chefão do caminho, a cada dez níveis | a origem: a regra da lore em números pequenos | `petdefense.BOSSES` (nas levas) |
 | O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)`; a vida de cada um, `petdefense.event_hp` |
 | O covil | o chamado, num grau | **respeita o nível invocado**: o bichinho de verdade (a escala do muro), e o chefão cresce com o grau (a carapaça, o golpe e a vida; o jeito fica, 14/12/2026) | `petlair`, `petreunion.lair_ref`, o perfil "covil" do `petfighter` |
 | A Reunião dos Filhos | três chefões juntos, toda terça | **o tipo potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte | `petreunion` (`ROLES`, `KITS`, `FURY_*`) |
@@ -1473,4 +1473,16 @@ não muda. Saíram a força medida fora do lutador (`force`) e o dano multiplica
 guarda do bichinho contavam duas vezes. A medida, por chefão (9 bichinhos, 4 sementes, `scripts/bichinho_covil_grau.py`): a
 mediana da mudança da beira é 0 em todos os doze, e nenhum par anda mais de um grau. A tabela por bichinho está em
 `docs/bichinho-motor-unico.md`, seção 16.
+
+## O que o cerco deixou (14/12/2026, para o `bichinho-chefoes`)
+
+O cerco (o chefão parado no meio do lugar, o time batendo dos postos da defesa) saiu do código em 14/12/2026: toda luta de
+chefão é a luta solta. Dois textos da página ainda descrevem o cerco e pedem a revisão do jeito de cada um, com a medida:
+- **O golpe do chefão** (`petdefense.strike_text`, na ficha do chefão): "a cada 12/8/6 s (pela fase), solta o poder num
+  bichinho" ou "uma onda de poder" (`EVENT_EVERY`, `BOSS_SHAPE`), o empurrão e o enrosco do Kraken, a volta em `QUEEN_DOWN` e
+  o Golpe firme que quebra a concentração. Na luta solta, o golpe de sempre é o do papel (`KITS`) e o da lore (`SKILLS`); só o
+  `_lore_text` já é dela.
+- **Os papéis da Reunião** (`petreunion.ROLES`): o Escudo "segura 40%" e o Golpe "solta o poder 1,5 vez mais forte"
+  (`GOLPE_K`). Na luta solta, o Escudo blinda os irmãos perto dele (`GUARD_K`), e o Golpe bate pela fúria (`FURY_HIT`,
+  `FURY_POWER`).
 

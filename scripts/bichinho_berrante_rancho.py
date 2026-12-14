@@ -25,14 +25,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from cardline import pet, petdefense, petgear, petranch  # noqa: E402
+from cardline import pet, petdefense, petgear, petranch, petreunion  # noqa: E402
 
 EXP = petdefense.FREE_EXPONENT
 
 
 def strength(con, row, owner: bool, now: float) -> float:
-    f = petdefense.fighter(row, pet._stored(row, now), petgear.worn(con, row["id"]), now, owner, "vulcao", "evento")
-    return f["dmg"] * f["rate"]
+    f = petreunion.brawler(row, pet._stored(row, now), petgear.worn(con, row["id"]), now, "vulcao", level=True)  # o nivelado do evento
+    return petreunion.dps(f)
 
 
 def points(me: float, res: list[float], others: int, rule: str) -> tuple[float, float]:

@@ -433,14 +433,20 @@ campo só, o lugar das faixas do crítico (na ficha; na arena, na luta, depois d
   onde o dono viu.
 
 **I. O legado que sobra: o cerco** (14/12/2026, depois do covil)
-- [ ] 28. **O cerco dos chefões** (a luta de antes da luta solta, `petdefense.simulate` com `siege`): nenhuma luta do jogo passa por
-  ele desde 07/12 (as 581 rodadas de chefão gravadas em `pet_live` são da luta solta), mas o código segue lá: os caminhos do
-  chefão fora da luta solta no `petlive` (`_member`, `_room`, `_args`, `_run`, `forecast`, `_close_boss`), o `siege` no
-  `simulate` (25 menções), o `boss_felt` e o `boss_strike`, a Reunião de antes no `petreunion` (`event_of`, `group_event`,
-  `boss_combo`, `felt`), o lutador nivelado da defesa (`petfighter.defense` com "evento", que o Berrante ainda usa para ordenar
-  os amigos, `petcall._friends`) e 14 réguas que medem no cerco (`bichinho_chefao_builds.py`, `bichinho_chefao_golpe.py`,
-  `bichinho_evento_*`, `bichinho_reuniao*`...). Fica a cena (os postos do cerco, `siege_post`, que desenham o time em volta do
-  chefão). Tirar é um pacote com o `bichinho-chefoes`: as réguas dele passam para a luta solta antes.
+- [x] 28. **O cerco dos chefões saiu** (14/12/2026, o dono: "se é só ele que falta pra nós excluir o motor antigo vamos
+  fazer e remover"). O cerco era a luta dos chefões de antes da luta solta: o chefão parado no meio do lugar, o time batendo
+  dos postos da defesa com as regras da defesa e o bichinho nivelado (`petdefense.fighter` com "evento"), e uma conta à parte
+  para virar vida (`boss_felt`, `SOLO_K`, `event_points`). Nenhuma luta passava por ele desde 07/12 (as 581 rodadas de chefão
+  de `pet_live` são da luta solta). Saíram: os caminhos do chefão fora da luta solta no `petlive` (`_room`, `_args`, `_run`,
+  `forecast`, `_close_boss`, `meter`), o `event`, o `siege` e o `lair` da `petdefense.simulate` (o golpe de longe, o momento, os
+  irmãos de fora e o combo dos chefões dentro da defesa), o `boss_strike`, o `boss_felt`, o `affix_k`, o `_boss_hit`, o
+  `SOLO_K` e as constantes do golpe do cerco (`QUEEN_EVERY`, `QUEEN_ARCANE`, `BOSS_ONE`...), a Reunião de antes no
+  `petreunion` (`event_of`, `group_event`, `boss_combo`, `felt`, `COMBO_*`), o lutador nivelado da defesa (o Berrante agora
+  ordena os amigos pela ficha da luta de agora, `petlive.sheet`) e 14 réguas. **Nada muda nas lutas:** as 320 lutas de defesa
+  da conferência (as levas, o Forte, a sobrevivência e o chefão de marco, com e sem reprise, a sala de todos) saem idênticas,
+  e o covil também (108 de 108 pares, `bichinho_covil_grau.py` no código publicado e no novo, na mesma hora). Ficam a cena
+  (os postos em volta do chefão, `siege_post`) e o texto do golpe do chefão na página (`strike_text`), que ainda lê números do
+  cerco: para o `bichinho-chefoes` (a ficha, "O que o cerco deixou").
 
 **F. As réguas e as conferências**
 - [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).
@@ -993,3 +999,24 @@ A sala com mais de um (a conta é a soma das partes, como antes: o golpe do grau
 sala), as mecânicas da semana e o Furioso, a chegada aos poucos, o sono e a fome no meio da hora. A publicação espera não haver
 rodada do covil aberta: a rodada guardada antes leva o bichinho nivelado com a força, e a conta nova não a refaz.
 
+
+## 17. Para a revisão dos talentos (a próxima sessão, pedido do dono de 14/12/2026)
+
+O motor fechou em 14/12/2026: um lutador só (`petfighter`), três perfis por cima da arena (a defesa difere em 14 campos, os
+chefões em 1, o covil em 2: `scripts/bichinho_motores.py regras`), e nenhum número do bichinho na luta se calcula fora dele.
+O que a revisão dos talentos precisa saber antes de começar:
+
+- **Uma conta só:** mexer num talento muda a arena, a defesa e os chefões juntos (os perfis só trocam a escala do item, o lugar
+  das faixas do crítico e o que é do lugar). Meça os três: a matriz da arena (`bichinho_matriz.py`, `bichinho_checklist.py`), o
+  muro (`bichinho_muro.py`, `troca:DE:PARA` para mover pontos) e os alvos dos chefões (`bichinho_chefoes_habilidades.py
+  --conferir`, hoje 149 de 153; as 4 falhas são de antes).
+- **O peso do talento no muro é pequeno** (de 0% a 4%): é a decisão A do dono (o item inteiro na defesa, onde o farm aparece).
+  O talento decide a arena e os chefões; na defesa, o item manda.
+- **As travas:** a força conta em todo lugar (o único nivelado é o chefão de evento); o refazer é caro; os espinhos não se
+  mexem (o dono recusou em 11/12: a resposta ao tanque veio pela Ponta da Lança, um talento do golpe).
+- **Os itens abertos do checklist que são de talento:** 5c (os que não pesam: a Pedra, o Aparo, a Retomada, o Talho Rápido e
+  o Ritmo de Caça), 5e (o arcano do começo e do meio), 5f (o elemento na arena: a maré vence o tanque em 82%, a rocha em 29%),
+  7 (a defesa no golpe do tanque, só com contrapeso), 8 (os números das peças até a meta de 65% a 80% no 400), 9 (o golpe veloz
+  e o atirador), 10 (a Montanha e a Lua dominam), 26 (o arcano do topo cadenciado) e 27 (todo mundo ataca de perto).
+- **Duas decisões do pacote 1 que esperam o dono e mexem no arcano contra chefão:** o efeito do elemento no poder (o branch
+  local `pacote1-efeito`) e o golpe que erra enchendo a garra (item 24).

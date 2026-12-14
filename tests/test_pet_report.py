@@ -114,22 +114,6 @@ def test_the_hunt_counts_how_many_times_the_pet_fell(world):
     assert total(rows, "leaks") > 0 and "na caça do Bosque" in full["text"] and "Bolota caiu em todas" in full["text"]
 
 
-def test_each_post_counts_its_own_falls_against_the_boss():
-    """O chefão que tira vida derruba e o bichinho volta: cada posto conta as próprias quedas (`falls_by`), e a soma é a
-    do time."""
-    state = pet._fresh(dict.fromkeys(pet.STATS, 400), T0, 1)
-    hit = petdefense.boss_strike("dragao")["arcane"] / 3
-
-    def post(i: int, **kw) -> dict:
-        f = petdefense.fighter({"id": i, "user_id": i, "name": "X", "element": "rocha", "seed": i}, state | {"place": "vulcao"}, None, T0, i == 1, "vulcao")
-        return f | {"taunt": 0.0, "disrupt": 0.0, "guard": 0.0} | kw
-
-    spec = petdefense.BOSSES["vulcao"]
-    ev = {"skill": spec["skill"], "key": spec["key"], "phase": 1, "element": spec.get("element")} | petdefense.boss_strike(spec["key"])
-    res = petdefense.simulate("vulcao", 30, [post(1, hp=hit * 1.5), post(2, hp=1e300)], event=ev, siege=True)
-    assert res["falls_by"][0] >= 2 and res["falls_by"][1] == 0 and sum(res["falls_by"]) == res["falls"]
-
-
 def test_the_boss_hour_tells_the_falls_and_the_share_of_the_damage(world, monkeypatch):
     """Contra o chefão (o de evento, o chamado no covil, a Rainha) a hora diz quantas rodadas, quantas vezes o bichinho
     caiu e quanto do dano do time foi dele."""
@@ -139,10 +123,9 @@ def test_the_boss_hour_tells_the_falls_and_the_share_of_the_damage(world, monkey
     pet.act(con, owner.id, "ir", "vulcao", now=T0)
     spec = petdefense.BOSSES["vulcao"]
     ev = {"skill": spec["skill"], "key": spec["key"], "phase": 1, "element": spec.get("element"), "fury": False, "synced": False,
-          "slot": 7} | petdefense.boss_strike(spec["key"], petlair.level(3))
+          "slot": 7}
     monkeypatch.setattr(petdefense, "event_for", lambda con, place, at: ev)
     monkeypatch.setattr(petdefense, "present", lambda con, place, at: dict(spec, slot=7, owner=owner.id, tier=3, start=T0, end=T0 + 2 * HOUR))
-    monkeypatch.setattr(petdefense, "_boss_hit", lambda *a, **k: None)
     monkeypatch.setattr(petdefense, "_boss_apply", lambda *a, **k: None)  # o chamado na luta solta grava por aqui (07/12/2026)
     # o chefão do grau III na escala 1 (a carapaça e o golpe do evento), contra o bichinho de verdade
     monkeypatch.setattr(petreunion, "lair_ref", lambda level: {"level": level, "scale": 1.0, "dps": 1.0})

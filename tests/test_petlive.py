@@ -298,7 +298,7 @@ def test_the_live_fight_starts_now_when_the_old_model_already_hit_it(settings, m
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
     [(ana, apid)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
     with con:
-        petdefense._boss_hit(con, row_of(con, apid), "vulcao", 1.0, 1, T0 + 50)  # uma rodada do modelo de antes
+        con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (11, ?, ?, 1.0, 1)", (ana.id, apid))  # o modelo de antes
     F = petlive.at(con, "vulcao", T0 + 10 * L + 5)
     with con:
         row = petlive.ensure(con, F, T0 + 10 * L + 5)
@@ -496,34 +496,6 @@ def test_the_event_boss_alone_in_the_free_fight_keeps_its_moment_phase_and_the_w
     assert all(k in pets[0] for k in ("echo", "bleed", "double", "disrupt"))
 
 
-def test_an_event_round_opened_in_the_siege_closes_there_and_the_next_one_is_free(settings, monkeypatch):
-    """A virada para a luta solta (07/12/2026): a rodada do chefão de evento que abriu no cerco (antes da mudança) fecha no
-    cerco, com quem chega nela entrando no formato dela, e a seguinte já abre na luta solta."""
-    con = db.connect(settings.db_path)
-    boss = {"slot": 21, "place": "vulcao", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["vulcao"]}
-    monkeypatch.setattr(petdefense, "boss_at", lambda ts: boss if T0 <= ts < T0 + 3 * HOUR else None)
-    (ana, apid), (bia, bpid) = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
-    F = petlive.at(con, "vulcao", T0 + 1)
-    assert F["free"]
-    with con:  # a rodada 0 como o código de antes a abria: a sala do cerco
-        con.execute("INSERT INTO pet_live(fight, idx, place, t0, length, room) VALUES (?, 0, 'vulcao', ?, ?, ?)",
-                    (F["key"], T0, L, json.dumps(petlive._room(con, dict(F, free=False), T0, T0 + 1))))
-    cid = auth.upsert_user(con, "cid@teste.dev", "Cid Teste")
-    auth.set_profile(con, cid.id, public=True)
-    cpid = pet.hatch(con, cid.id, None, "Bicho do Cid", now=T0 - HOUR)
-    patch_state(con, cpid, **WELL)
-    with con:  # quem chega na rodada do cerco entra como lutador do cerco
-        pet._travel(con, row_of(con, cpid), state := state_of(con, cpid), "vulcao", T0 + 30)
-        pet._save(con, row_of(con, cpid), state, T0 + 30)
-    with con:
-        petdefense.advance(con, row_of(con, apid), state_of(con, apid), T0 + L + 1)
-    first = con.execute("SELECT room, result FROM pet_live WHERE fight = ? AND idx = 0", (F["key"],)).fetchone()
-    assert "fighters" in json.loads(first["room"]) and json.loads(first["result"])["pets"]  # fechou no cerco
-    v = petdefense.view(con, ana, T0 + L + 5)["defense"]
-    assert v["replay"]["free"] and "pets" in json.loads(con.execute("SELECT room FROM pet_live WHERE fight = ? AND idx = 1", (F["key"],)).fetchone()["room"])
-    assert set(dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = 21").fetchall())) >= {ana.id, bia.id}
-
-
 def test_every_event_boss_but_the_brood_and_the_dark_has_its_moment_in_the_free_fight(settings):
     """O momento na luta solta (07/12/2026): todo chefão de evento tem o dele, menos a Gosmatriz e a Sombra, em que o momento
     é o golpe da lore (a ninhada, o escuro). O Devorador, que também some, tem a Fome. E o ataque do momento não sai de novo
@@ -560,7 +532,7 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1) VALUES (-8, 'vulcao', 1e9, 1e9, ?, ?, ?, 3, ?, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + HOUR), people[0][0].id, T0, T0 + HOUR))
     F = petlive.at(con, "vulcao", T0 + 1)
-    assert F["free"] and F["lair"]
+    assert F["kind"] == "chefao" and F["lair"]
     v = petdefense.view(con, people[0][0], T0 + 50)["defense"]
     assert v["replay"]["free"] and v["replay"]["moments"] is not None
     room = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-8' AND idx = 0").fetchone()["room"])
@@ -597,7 +569,7 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
     with con:
         con.execute("UPDATE pet_bosses SET tier = 0, phase_n = 1, phase_at = ? WHERE slot = -8", (T0,))
     Q = petlive.at(con, "vulcao", T0 + 1)
-    assert Q["free"] and Q["queen"] and not Q["lair"]
+    assert Q["queen"] and not Q["lair"]
 
 
 def test_the_lair_boss_grows_with_the_grade_and_keeps_its_way(settings):
@@ -640,7 +612,7 @@ def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_an
                     " VALUES (-9, 'vulcao', 1e3, 1e3, ?, ?, ?, 0, ?, ?, 1, ?)",
                     (petdefense._iso(T0), petdefense._iso(T0 + 3 * HOUR), people[0][0].id, T0, T0 + 3 * HOUR, T0))
     F = petlive.at(con, "vulcao", T0 + 1)
-    assert F["free"] and F["queen"] and not F["lair"]
+    assert F["queen"] and not F["lair"]
     v = petdefense.view(con, people[0][0], T0 + 50)["defense"]
     assert v["replay"]["free"]
     room = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 0").fetchone()["room"])

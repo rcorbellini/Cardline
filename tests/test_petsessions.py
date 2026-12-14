@@ -71,10 +71,9 @@ def fight_event(settings, power: float) -> dict:
         petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), t0 + L + 1)
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall())
     life = petdefense.boss_life(con, boss)
-    ev = petdefense.event_for(con, "vulcao", t0 + 1)
     struck = sum(d for _, src, _, got in v["replay"]["hits"] if src == 0 for _, d in got)  # o golpe do chefão nos bichinhos, na rodada
     return {"session": s, "boss": boss, "hits": hits, "lost": life["hp_max"] - life["hp"], "meter": v["boss_meter"]["steps"][-1][1],
-            "arcane": ev["arcane"], "struck": struck,
+            "struck": struck,
             "forecast": petdefense.forecast(con, row_of(con, people[1][1]), state_of(con, people[1][1]), t0 + L + 1)}
 
 
@@ -87,14 +86,13 @@ def test_a_panel_event_comes_now_with_its_power_on_life_and_strike(settings):
     assert one["boss"]["place"] == "vulcao" and one["boss"]["slot"] == petsessions.EVENT_BASE + one["session"]["id"]
     assert one["boss"]["end"] - one["boss"]["start"] == pytest.approx(HOUR)
     assert one["lost"] == pytest.approx(sum(one["hits"].values()))
-    assert one["arcane"] == pytest.approx(petdefense.boss_strike(petdefense.BOSSES["vulcao"]["key"])["arcane"])
     petsessions.clear()
     two = fight_event(Settings(root=settings.root / "dois", admin_email="dono@teste.dev"), 2.0)
     assert two["lost"] == pytest.approx(sum(two["hits"].values()) / 2)
     for r in (one, two):  # a barra da página faz a mesma conta do fechamento
         assert r["meter"] == pytest.approx(r["lost"], rel=1e-5)
     assert two["struck"] > one["struck"] > 0  # na luta solta, o golpe dele sai mais forte
-    assert two["forecast"] > 0 and two["arcane"] == pytest.approx(2 * one["arcane"])
+    assert two["forecast"] > 0
 
 
 def test_a_panel_event_takes_the_place_of_the_regular_one_in_its_window(settings):
@@ -138,7 +136,8 @@ def test_a_scheduled_reunion_enters_the_agenda_with_its_power(settings):
 
 def test_a_panel_queen_waits_for_her_hour_costs_nothing_and_carries_the_power(settings):
     """A Rainha das Doze do painel é a linha do chamado, com o administrador de dono e sem gastar relíquia: antes da hora
-    marcada ela não está no campo; na hora, vem com a potência (a vida aguenta e o poder bate tantas vezes)."""
+    marcada ela não está no campo; na hora, vem com a potência (a luta solta a lê do chefão: a vida aguenta e o golpe bate
+    tantas vezes, como no evento acima)."""
     con = db.connect(settings.db_path)
     now = quiet_time()
     admin = auth.upsert_user(con, "dono@teste.dev", "Dono")
@@ -148,14 +147,6 @@ def test_a_panel_queen_waits_for_her_hour_costs_nothing_and_carries_the_power(se
     assert petdefense.called_at(con, "pico", now + 10) is None
     queen = petdefense.called_at(con, "pico", now + HOUR + 10)
     assert queen["queen"] and queen["power"] == 3.0
-    ev = petdefense.event_for(con, "pico", now + HOUR + 10)
-    assert ev["arcane"] == pytest.approx(3 * queen["arcane"])
-    people = crowd(con, "pico", ["Ana"], now)
-    with con:
-        petdefense._boss_hit(con, row_of(con, people[0][1]), "pico", row["hp"] * .3, 1, now + HOUR + 10, solo=0.0)  # a vida dela é enorme
-    left = petdefense.boss_life(con, queen)
-    hit = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = ?", (s["slot"],)).fetchone()["dmg"]
-    assert left["hp_max"] - left["hp"] == pytest.approx(hit / 3) and hit > 0
 
 
 def test_sessions_refuse_what_does_not_fit(settings):
