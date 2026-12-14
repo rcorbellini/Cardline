@@ -1330,7 +1330,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         made[c["key"]] += 1
         if shared and total > 0:  # a fatia de cada um, pelo estouro de quem soltou
             for j in group:
-                part_j = boom * posts[j][1]["splash"] / total
+                part_j = boom * (posts[j][1]["splash"] / total)  # a fração antes: o estouro vezes o poder de itens altos passa do float
                 by_post[j]["combo"] += part_j
                 by_post[j]["by"][c["key"]] += part_j
                 by_post[j]["combos"] += 1

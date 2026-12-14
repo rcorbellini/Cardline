@@ -431,6 +431,12 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   tanques dos níveis 75 a 135, 3 s (#178) e 1,2 s (#179), caindo 447 e 260 vezes. A diferença de força aparece, como a trava
   quer; o que falta medir é o que a Noite e cada sistema dão de objetivo a quem está no começo e no meio (a parte, a presença,
   a aliança contra o mais forte, `petarena.pacts`), fase a fase, antes de propor. A régua: `bichinho_arena_dia.py` e o muro.
+- **O teto do `float` na defesa** (14/12/2026). O poder dos itens (`petgear.power`) sobe 10^0,035 por nível de item com os
+  seis vestidos, e a vida dos monstrinhos 1,075 por nível. Os dois passam de 1e308, o maior número do servidor, perto do
+  nível 9.000 (de item e de defesa). Hoje o maior item vestido está no 5.450 e a sala mais alta no 4.330, parada desde 12/12.
+  O primeiro sintoma já apareceu e foi corrigido: a parte de cada um no combo multiplicava o estouro (1e156) pelo poder
+  (1e155) antes de dividir, e virava infinito. Isso dava 500 em `GET /api/pet/defense` em 13 de cada 400 salas. Antes do
+  nível 9.000, a conta da defesa precisa ir para o logaritmo, como a arena já faz com o Poder dos itens (`item="log"`).
 - **O calendário das cartas** (uma espécie ou um chefão por set lançado): o conteúdo que se renova sozinho.
 - **A "sorte"** (o *magic find*): ficou de fora porque pedia uma força nova. Antes de criar, procure se uma força ou um
   recurso que existe faz o papel.

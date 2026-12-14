@@ -3949,6 +3949,22 @@ def test_the_hunt_uses_the_best_defense_still_standing_at_the_end(monkeypatch):
     assert petdefense.hunt_limit(10000, 13) == 6
 
 
+def test_the_combo_share_stays_finite_with_huge_item_power(monkeypatch):
+    """O poder dos itens cresce em exponencial: um bichinho com itens perto do nível 4.800 tem o poder perto de 1e155, e a
+    fatia de cada um no combo (o estouro vezes o poder dele) passava de 1e308 e virava infinito na sala de todos. A
+    página levava um 500 em `GET /api/pet/defense` (14/12/2026)."""
+    place = "praca"
+    state = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL | {"place": place}
+    fighters = [petdefense.fighter({"id": i + 1, "user_id": i + 1, "name": "A", "element": el, "seed": i}, state, None, T0, i == 0, place)
+                | {"dmg": 1e154, "splash": 1e155, "reach": 100, "every": every, "rate": 5.0}
+                for i, (el, every) in enumerate((("folha", 4), ("rocha", 1)))]
+    spec = petdefense.MONSTERS["gosma"]
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [petdefense._monster("gosma", spec, 1e200, 2.0 * i, "brasa", None) for i in range(10)])
+    res = petdefense.simulate(place, 1, fighters, record=True, shared=True, seed="x")
+    assert res["combos"] and all(0 < b["combo"] < float("inf") for b in res["by_post"])
+    json.dumps(res, allow_nan=False)
+
+
 @pytest.mark.parametrize("place", ["bosque", "abismo"])
 def test_survival_hunters_leave_the_center_and_keep_every_fighter(place):
     base = pet._fresh(dict.fromkeys(pet.STATS, 100), T0, 1) | WELL | {"place": place}
