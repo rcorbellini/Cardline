@@ -16,7 +16,11 @@ continuam os seus, porque o lugar, a areia e o chefão são campos diferentes.
 
 **A etapa 1 (10/12/2026):** o lutador nasce ao lado dos três de hoje (`petdefense.fighter`, `petarena.fighter` e
 `petreunion.brawler`) e reproduz cada um com diferença zero, conferida campo a campo nos bichinhos do banco
-(`scripts/bichinho_motores.py paralelo`) e nos testes. Nenhum contexto o chama ainda: isso é a etapa 2, um contexto por vez.
+(`scripts/bichinho_motores.py paralelo`) e nos testes.
+
+**A etapa 2 (14/12/2026):** a arena, a defesa e os chefões respondem pelo lutador (`ON`), depois de quatro dias de paralelo
+sem nenhuma ficha diferente e das lutas refeitas iguais (`scripts/bichinho_motores.py refaz`). O motor de hoje segue ao lado,
+conferindo, e responde se o lutador falhar.
 
 **A troca e o paralelo no jogo de verdade (10/12/2026, antes da etapa 2).** O dono: "antes de começar a pôr no novo motor,
 mesmo que só pra testar, é importante ver se ele tem as métricas e conseguimos distinguir da forma atual". As três entradas
@@ -224,7 +228,7 @@ ENTRIES = ("defesa", "arena", "chefoes")  # as três entradas de hoje: petdefens
 # As que já respondem pelo lutador (a etapa 2, 14/12/2026, uma por commit, depois de quatro dias de paralelo com zero fichas
 # diferentes e zero erros, e das lutas refeitas iguais: `scripts/bichinho_motores.py refaz`). O motor de hoje segue ao lado,
 # conferindo, e responde se o lutador falhar.
-ON: frozenset[str] = frozenset({"arena", "defesa"})
+ON: frozenset[str] = frozenset(ENTRIES)  # as três: o motor único em tudo (`stage()` grava "unico" em cada luta)
 SHADOW_SECS = 300.0  # o paralelo confere cada bichinho, em cada variação da entrada, no máximo uma vez a cada 5 min
 TOL = 1e-12  # a diferença relativa que ainda é a mesma conta (a ordem das multiplicações muda o último algarismo)
 _seen: dict[tuple, float] = {}

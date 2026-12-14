@@ -3001,8 +3001,9 @@ def test_the_switched_entries_answer_by_the_single_fighter_with_the_old_motor_ch
     st = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
     st["talents"] = ["espinhos", "casca"]
     calls = {"arena": (lambda: petarena.fighter(row, st, [], T0), lambda: petarena._fighter(row, st, [], T0)),
-             "defesa": (lambda: petdefense.fighter(row, st, [], T0, True, "praca"), lambda: petdefense._fighter(row, st, [], T0, True, "praca"))}
-    assert {"arena", "defesa"} <= petfighter.ON
+             "defesa": (lambda: petdefense.fighter(row, st, [], T0, True, "praca"), lambda: petdefense._fighter(row, st, [], T0, True, "praca")),
+             "chefoes": (lambda: petreunion.brawler(row, st, [], T0, "praca"), lambda: petreunion._brawler(row, st, [], T0, "praca"))}
+    assert petfighter.ON == set(petfighter.ENTRIES) and petfighter.stage() == "unico"
     for entry in petfighter.ON:
         routed, old = calls[entry]
         petmetrics.drop_pending()
