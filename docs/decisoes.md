@@ -4577,3 +4577,19 @@ pra todo tipo de jogador do early ao late game."
   da mistura de níveis (o topo vive de 33 a 75 s; quem está 300 níveis abaixo, de 1 a 3 s). A escala do item na defesa (a
   etapa 6) só entra se cada item melhor continuar subindo o muro, sem teto.
 - **A lacuna nova** (no mapa, seção 9): o conteúdo de cada fase e de cada jogador, medido fase a fase antes de propor.
+
+## O bichinho contra o chefão segue a regra da arena (o pacote 1 do motor único, 14/12/2026, decisão do dono)
+
+O dono aprovou o pacote ("Ok", 14/12/2026), com a vida compensando o tempo de queda em todo lugar (11/12: "ok na subida da vida
+se for pra compensar a dificuldade e manter como tava, o mesmo vale pra todo lugar"). No ar em 15/12, antes da Reunião.
+
+- **As regras** (uma por commit): o crítico pelas faixas da arena e o que atravessa (a Lança, o lendário), a guarda sem o teto de
+  0,6, o segundo elemento na roda, o acerto da arena numa função só (`petarena.aim`), a sorte no dano do golpe e o poder no lugar
+  do golpe que acertou. O perfil dos chefões difere do da arena num campo só (o lugar das faixas do crítico).
+- **A vida compensa:** o evento por chefão (`petdefense.EVENT_HP_K`, de 1,037 a 1,129; uns sobem, outros descem: o golpe perde mais
+  que o arcano, e os glass cannons caem mais devagar), a Reunião (`HP_UNIT` 7.810.000), as cabeças da Rainha (`QUEEN_HEAD_MIN`) e
+  o covil, com o pacote 2a junto (`LAIR_DPS` 29,2). Cada contexto volta ao tempo de antes, dentro de 1%.
+- **O jeito fica:** nenhuma peça sai; a carapaça do Escorpião vai a 1.400 e 0,72, para ele seguir o tanque.
+- **Fora, para o dono decidir:** o efeito do elemento no poder contra chefão (a Reunião cairia 27% mais depressa, quase toda pelo
+  tropeço da arena, e o escuro da Sombra deixaria de pesar mais que a guarda) e o golpe que erra enchendo a garra (o arcano passaria
+  na frente nos equilibrados). Os números: `docs/bichinho-chefoes-identidade.md`, "O pacote 1 do motor único nos chefões".

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.15.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -396,6 +396,10 @@ bateu, quem mais caiu, quem mais fez combos e a sua parte.
 **A luta é ao vivo e a mesma para todos:** cada rodada (100 segundos) é uma só para quem está no lugar, e
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
 passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
+
+**O bichinho luta como na Arena:** o crítico pelas mesmas faixas (o que atravessa passa pela defesa e pela guarda do chefão),
+a guarda sem teto, o segundo elemento na roda, a mesma chance de acertar (de longe erra mais), a mesma sorte no dano do golpe,
+e o poder, quando sai, toma o lugar do golpe. O que muda é o chefão: o jeito, os golpes e a defesa de cada um.
 
 - **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta. Defesa na luta solta: anti-golpe. Momento, A ninhada: passa o poder (a build de arcano) e acaba antes com quatro poderes do mesmo bichinho. Relíquia: Geleia da Gosmatriz (tanque).
 - **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura. Defesa na luta solta: frágil. Momento, Fôlego de fogo: passa o tanque (quem provoca) e acaba antes com três ataques do momento em quem provoca. Relíquia: Coração do Dragão (golpe).

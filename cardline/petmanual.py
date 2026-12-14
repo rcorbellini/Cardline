@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.14.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.15.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -464,6 +464,10 @@ bateu, quem mais caiu, quem mais fez combos e a sua parte.
 **A luta é ao vivo e a mesma para todos:** cada rodada ({_h(petdefense.LEVEL_TIME)}) é uma só para quem está no lugar, e
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
 passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
+
+**O bichinho luta como na Arena:** o crítico pelas mesmas faixas (o que atravessa passa pela defesa e pela guarda do chefão),
+a guarda sem teto, o segundo elemento na roda, a mesma chance de acertar (de longe erra mais), a mesma sorte no dano do golpe,
+e o poder, quando sai, toma o lugar do golpe. O que muda é o chefão: o jeito, os golpes e a defesa de cada um.
 
 {bosses}
 

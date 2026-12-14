@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-15",
+    "changes": [
+      "Mudou: contra os chefões (o de evento, o covil, a Reunião e a Rainha), o bichinho luta como na Arena. O crítico segue as mesmas faixas da Arena (era o bruto até 75%: quem tem muita destreza crita mais que antes, e quem estava no meio, um pouco menos), e o crítico que atravessa (a Ponta da Lança e o lendário) passa pela defesa e pela guarda do chefão. A guarda não para mais em 60%. O segundo elemento conta na roda, a chance de acertar é a da Arena (de longe erra um pouco mais), e o golpe tem a mesma sorte no dano.",
+      "Mudou: contra os chefões, o poder toma o lugar do golpe, como na Defesa e na Arena: o ataque que solta o poder não bate o golpe junto. A build de golpe sente um pouco mais que a de arcano.",
+      "Mudou: a vida dos chefões acompanha a mudança para cada luta durar o mesmo de antes: a de cada chefão de evento, a dos irmãos da Reunião, a de cada cabeça da Rainha e a do grau do covil. A carapaça do Escorpião-rei ficou mais grossa e com menos guarda: ela segue segurando o golpe miúdo, e o golpe forte segue rachando."
+    ]
+  },
+  {
     "date": "2026-12-14",
     "changes": [
       "Novo: no nível 8 do Boticário, cada cota de remédio (o comum; o forte e o tônico) ganha uma terceira compra por dia, pelo triplo da segunda.",

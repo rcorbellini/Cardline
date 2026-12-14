@@ -297,7 +297,8 @@ tabela "As revisões", abaixo.
   agentes `bichinho-design` e `bichinho-chefoes`): o número do bichinho na luta se calcula só no `petfighter`, e o que muda
   por contexto é campo com nome no perfil. O teste do motor único confere a dívida: os chefões diferem da arena em 3 campos
   (`crit_rule`, `crit_top`, `guard_top`) e a defesa em 20.
-- [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva.
+- [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva. O acerto já é um só
+  (`petarena.aim`, o pacote 1), e a sorte no dano também (`petarena.LUCK`).
 
 **B. O triângulo e os talentos (muda o jogo; o dono decide junto)**
 - [x] 4. **A régua pela árvore de talentos** (achado da revisão 1): a bateria media o triângulo com os kits de antes da árvore
@@ -351,12 +352,29 @@ tabela "As revisões", abaixo.
 - [ ] 10. **As escolhas que dominam:** a Montanha, a Lua.
 
 **C. Os chefões (etapa 4, com o `bichinho-chefoes`)**
-- [ ] 11. O crítico nos chefões (as faixas, como em todo lugar).
-- [ ] 12. O segundo elemento na roda.
-- [ ] 13. O efeito do elemento no poder contra chefão.
-- [ ] 14. O acerto (três regras viram uma).
-- [ ] 15. A roda monstrinho × bichinho (fica no perfil, com nome).
-- [ ] 16. A condição na vida e a sorte no dano.
+
+O pacote 1 (o dono, 14/12/2026: "Ok"; publicado em 15/12): o bichinho contra o chefão segue a regra da arena, uma regra por commit,
+e a vida de cada contexto compensa o tempo de queda (a ficha dos chefões, "O pacote 1 do motor único nos chefões"). Medido com o
+banco e o relógio parados, as mesmas entradas, contra a `main` de 14/12 (9332864). O perfil dos chefões difere do da arena num
+campo só, o lugar das faixas do crítico (na ficha; na arena, na luta, depois do humor).
+- [x] 11. O crítico nos chefões: as faixas de `petpower.crit` na ficha (era o bruto até 75%), o multiplicador da arena
+  (`CRIT_K`) e o crítico que atravessa (a Lança, o lendário) passando pela defesa e pela guarda do chefão. O trio da régua não
+  muda (no nível 60 ninguém passa de 50%); a terça refeita encurta de 90,5% para 85,1%, pelo #163 (o crítico de 75% para 85% e a
+  Lança de 60% atravessando a guarda do Mamute e da Gosmatriz). Com ele, a guarda sem o teto de 0,6 (nenhum bichinho vivo passa
+  de 0,49 hoje).
+- [x] 12. O segundo elemento na roda (`petarena.edge`): 5% a mais com o segundo que vence o do chefão. A terça, 85,1% → 84,4%.
+- [ ] 13. O efeito do elemento no poder contra chefão: **fora do pacote 1, para o dono** (o branch local `pacote1-efeito`). Com o
+  da arena (o fogo e o atordoado mais fracos, o corpo do chefão decidindo o que pega), a terça refeita cai de 85,8% para 62,3% da
+  noite, quase toda pelo tropeço (o preso além do máximo vira lentidão e +50% de dano; o cipó do #163, com os efeitos esticados 4,8
+  vezes, o deixa quase sempre), o trio do Golem sobe 43% e seis alvos caem, um do jeito (o escuro da Sombra deixa de pesar mais que
+  a guarda). A decidir: o tropeço vale no gigante? a guarda da Sombra desce?
+- [x] 14. O acerto: uma regra, a da arena, numa função só (`petarena.aim`, usada pela arena e pelos chefões): a destreza contra a
+  velocidade do chefão (`BOSS_VEL`, 60) e o erro de longe até 15 pontos (era 30% multiplicando). O trio, de 1,00 a 1,03 vez no
+  evento; a terça, 84,4% → 83,9%. A tinta do Kraken e a cegueira seguem por cima.
+- [x] 15. A roda monstrinho × bichinho: os chefões já usam a dos bichinhos (1,08 e 0,93); a dos monstrinhos (1,30 e 0,75) é a
+  exceção da defesa, para o pacote 2.
+- [x] 16. A sorte no dano do golpe (`petarena.LUCK`, de 0,85 a 1,15, a mesma da arena): no esperado nada muda. A condição na vida
+  é da defesa (o pacote 2).
 - [x] 17. A Ave-trovão e o Ent (os 3 alvos que faltam): feitos na sessão dos chefões (10/12); com a garra nova, os 117 alvos
   passam (11/12).
 - [x] 25. **Compensar a garra pela vida em todo lugar** (o dono, 11/12: "ok na subida da vida se for pra compensar a
@@ -381,7 +399,12 @@ tabela "As revisões", abaixo.
   de lugar.
 
 **G. A garra** (`docs/bichinho-garra-relogio.md`)
-- [ ] 24. O poder e o golpe numa regra só: nos chefões o poder soma ao golpe, na arena e na defesa ele toma o lugar. Decide
+- [x] 24. O poder e o golpe numa regra só (o pacote 1, 15/12/2026): contra o chefão, o poder toma o lugar do golpe que acertou.
+  O arcano tira de 0,85 a 0,99 vez o de antes, o golpe de 0,92 a 0,96; o golpe ÷ arcano sobe nos frágeis (o Grifo 2,83 → 3,08) e
+  cai pouco nos outros (o Sapo-rei 0,80 → 0,73; o piso é 0,70); nenhum alvo do arcano cai. A carapaça do Escorpião vai a 1.400 e
+  0,72 para ele seguir o tanque (ficava anti-golpe). **A outra metade fica para o dono:** na arena e no cerco, o golpe que erra
+  enche a garra; contra o chefão ele segue sem encher (menos na tinta do Kraken). Com ela, o arcano tira até 1,25 vez, e o Sapo-rei
+  (0,61) e o Ent (0,67) saem do piso do equilibrado. O texto de antes: decide
   quanto a garra pesa contra chefão (com B, a sala tira 12% a mais na Reunião, porque lá mais poder é ganho puro).
 
 **H. Para rever com o dono (11/12/2026, anotados por ele)**

@@ -390,8 +390,10 @@ O caminho, medido:
 - **O jeito:** o tanque de carapaça. Contra o golpe miúdo e quem cola, a favor do golpe forte (o crítico) e de quem bate de
   longe.
 - **As peças:**
-  - **a carapaça** (`DEFENSE` 1.200 e 0,75, era 400 e 0,85): muita defesa e pouca guarda. A defesa segura o golpe pequeno e
-    o grande racha (`petarena.through`); a guarda alta segurava os dois por igual e o deixava anti-golpe;
+  - **a carapaça** (`DEFENSE` 1.400 e 0,72; era 400 e 0,85 até 09/12 e 1.200 e 0,75 até 15/12/2026): muita defesa e pouca
+    guarda. A defesa segura o golpe pequeno e o grande racha (`petarena.through`); a guarda alta segurava os dois por igual e o
+    deixava anti-golpe. Com o poder no lugar do golpe (o pacote 1 do motor único), o tanque bate menos golpes miúdos, e mais
+    casca com menos guarda devolveu o jeito;
   - **o ferrão** (`SKILLS["ferrao"]`, `LORE_SKILL`; era o `sopro` do Dragão): a cada 8 s, alcança de qualquer distância o
     bichinho mais colado nele. A picada deixa 1 s dormente (a âncora da lore, "deixa o bichinho parado") e uma dose de
     veneno, 20% da vida do meio, que pinga por 16 s (duas picadas: quem segue colado soma as doses). A dose é inteira até 8
@@ -657,7 +659,7 @@ com essas sementes, nunca contra a de 8.
 
 **Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em 11/12/2026 (a garra no ritmo do centro, no branch `motor-unico`, e a terça e a manhã refeitas com o
 `gain` de cada bichinho): **117 de 117** sem a garra; com ela e a base de 08/12, **116 de 117** (o Sapo-rei sai da dificuldade);
-com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em 12/12/2026, com os doze momentos acabando pela resposta, **129 de 129**; com os dois alvos da cabeça nova em cada um (`rainha`), **153 de 153**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em 12/12/2026, com os doze momentos acabando pela resposta, **129 de 129**; com os dois alvos da cabeça nova em cada um (`rainha`), **153 de 153**. Em 15/12/2026 (o pacote 1 do motor único, o banco e o relógio parados), **149 de 153**, os mesmos 149 da `main` de antes dele, alvo por alvo: as quatro falhas já estavam lá (a terça refeita abaixo de 94 nos três irmãos de 08/12, de 91,5 para 90,9, e o roubo de vida do Devorador, 0,57). Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -1254,6 +1256,53 @@ coluna "presa 20 min". Com a resposta, a nova é de 0 a 9 minutos por terço mai
 segundos); presa, de 0 a 11 minutos mais lenta. Se a versão com a resposta pode ficar assim é do dono (o ponto de
 melhoria 4).
 
+## O pacote 1 do motor único nos chefões (15/12/2026)
+
+O dono aprovou em 14/12/2026 ("Ok"): o bichinho contra o chefão passa a seguir a regra da arena, e a vida de cada chefão sobe ou
+desce para manter o tempo de queda de antes (o dono, 11/12: "ok na subida da vida se for pra compensar a dificuldade e manter como
+tava, o mesmo vale pra todo lugar"). São seis regras dos bichinhos, iguais para os doze (`docs/bichinho-motor-unico.md`, os itens
+11, 12, 14, 15, 16 e 24): o crítico pelas faixas da arena e o que atravessa (a Lança, o lendário), a guarda sem o teto de 0,6, o
+segundo elemento na roda, o acerto da arena (`petarena.aim`), a sorte no dano do golpe e o poder no lugar do golpe que acertou.
+
+**A matriz da identidade:** nenhuma peça de nenhum chefão sai de nenhum contexto. Uma peça muda de número, para o jeito ficar: a
+carapaça do Escorpião (1.200 e 0,75 → 1.400 e 0,72), porque com o poder no lugar do golpe o tanque bate menos golpes miúdos, e a
+carapaça passava a segurar o tanque igual ao golpe e a ser anti-golpe (`ga:defesa` 19 com 16 sementes, o alvo é até 18). Mais
+casca e menos guarda: 16,6, e o golpe ÷ arcano 1,28 (era 1,25).
+
+**A guarda do jeito** (o golpe ÷ arcano de cada build sozinha, a régua com 256 sementes no evento e 128 na Reunião, o banco
+parado; antes → depois): o arcano não cai abaixo de nenhum alvo dele (tira de 0,84 a 1,03 vez o de antes), o golpe tira de 0,92
+a 0,98 (o poder no lugar dele). Os frágeis sobem (o Grifo 2,83 → 3,08, o Devorador 3,05 → 3,27, o Dragão 2,34 → 2,53, a Ave 3,01
+→ 3,18), os anti-golpe descem um pouco (o Kraken 0,48 → 0,45, a Sombra 0,44 → 0,41, a Gosmatriz 0,38 → 0,39), os equilibrados
+descem (o Sapo-rei 0,80 → 0,73, o Ent 0,91 → 0,84; o piso é 0,70) e os tanques ficam perto (o Mamute 0,87 → 0,82, o Golem 0,75
+→ 0,70, o Escorpião 1,25 → 1,28). Na Reunião, o mesmo desenho.
+
+**A escala** (o "antes" é a `main` de 14/12, 9332864; o banco e o relógio parados, as mesmas entradas):
+
+| Contexto | O que o pacote faz (com a vida de antes) | A vida nova | Depois |
+|---|---|---|---|
+| Evento | as salas de verdade de 07 a 11/12 (64 sementes): o tempo de queda de 0,967 (o Kraken) a 1,030 vez (o Grifo) | `petdefense.EVENT_HP_K`: a Gosmatriz 1,126 → 1,119, o Dragão 1,061 → 1,056, o Kraken 1,070 → 1,106, o Ent 1,062 → 1,083, a Ave 1,065 → 1,059, a Sombra 1,102 → 1,129, o Sapo-rei 1,067 → 1,084, o Mamute 1,064 → 1,084, o Escorpião 1,065 → 1,083, o Grifo 1,068 → 1,037, o Devorador 1,058 → 1,050, o Golem 1,079 → 1,095 | o "como tava" (`semana`, com o fator do pacote nas salas sem a garra, `MOTOR_SEMANA`): desvio de 0,01 a 2,2 (o limite é 5) |
+| Covil | no mesmo grau de antes (a beira de cada um, 72 pares), a solta em 0,904 vez as rodadas (a mediana), com o 2a junto (a força do covil sai do lutador da defesa) | `petreunion.LAIR_DPS` 26,4 → 29,2 | a mediana 1,000 (os quartis 0,93 e 1,10, pelo 2a) |
+| Reunião | a terça de 08/12 refeita (a conta fracionária) de 90,5% para 85,8% da noite, quase toda pelo #163 (a Lança de 60% atravessa a guarda do Mamute e da Gosmatriz) | `petreunion.HP_UNIT` 7.400.000 → 7.810.000 | 90,4% (era 90,5%) |
+| Rainha | cada cabeça de 0,968 (a Gosmatriz) a 1,037 vez (o Grifo), a sala de 08/12 com 24 sementes; o painel, as três contas mais fortes, 3,32 h → 3,31 h | `petlair.QUEEN_HEAD_MIN` (os minutos de antes vezes o que o pacote muda); `QUEEN_POINTS` fica (0,4%, dentro de 1%) | a Rainha da noite de 08/12 inteira, 2,48 h → 2,48 h |
+
+O cerco do evento (`petdefense.simulate` com `siege`, o lutador da defesa) não entra na luta de hoje: desde 07/12 o chefão de evento
+nasce sincronizado e luta a luta solta (nos 400 últimos rounds de chefão ao vivo, todos são a solta; um evento só ficou sem
+sincronizar desde 07/12). O 2a pesa no covil, pela força e pela beira, e a vida do grau compensa os dois.
+
+**A régua:** a faixa da dificuldade do evento ganha o fator do pacote no trio (`MOTOR_K`, como o `GARRA_K` da garra: de 0,880 no
+Devorador a 1,076 na Gosmatriz, com o corpo de antes de cada chefão); a `semana` compara com as salas de antes da garra e do
+pacote; a terça e a Rainha refeitas completam a ficha guardada em 08/12 pela de hoje no que o pacote mudou (o crítico no teto vira
+o das faixas; o que atravessa vem da de hoje).
+
+**Fora do pacote, para o dono:**
+- **O efeito do elemento no poder contra chefão** (o item 13), guardado no branch local `pacote1-efeito`: a terça refeita cai de
+  85,8% para 62,3% da noite, quase toda pelo tropeço da arena (o preso além do máximo vira lentidão e +50% de dano, e o cipó do #163,
+  com os efeitos esticados 4,8 vezes, o deixa quase o tempo todo; sem o tropeço, 65,5%). O trio do Golem sobe 43% (a casca
+  rachada). Seis alvos caem, um do jeito: o escuro da Sombra deixa de pesar mais que a guarda dela (33,5 contra 37,9). Decidir: o
+  tropeço vale no gigante? a guarda da Sombra desce?
+- **O golpe que erra enche a garra** (a outra metade do item 24; na arena e no cerco ele enche): o arcano passa a tirar de 1,00 a
+  1,25 vez, e os equilibrados saem do jeito (o golpe ÷ arcano do Sapo-rei 0,61 e o do Ent 0,67; o piso é 0,70).
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -1407,3 +1456,9 @@ pelo dono antes de virar código.
   o Sapo-rei com a língua em quem provoca, o Grifo e o Devorador com três golpes firmes, o Mamute com três acertos de quem vence a
   Maré, a Sombra e a Gosmatriz com quatro poderes do mesmo bichinho. O evento, de 1,000 a 1,073 vez o dano de antes; a Reunião,
   de 0,963 a 1,062; a terça refeita, 98,3% → 97,2%. A régua ganha o contexto `rainha` e dois alvos por chefão: 153 de 153.
+- **15/12/2026:** o pacote 1 do motor único ("O pacote 1 do motor único nos chefões"): o bichinho contra o chefão segue a regra
+  da arena (o crítico pelas faixas e o que atravessa, a guarda sem teto, o segundo elemento, o acerto, a sorte e o poder no lugar
+  do golpe). Nenhuma peça sai; a carapaça do Escorpião vai a 1.400 e 0,72. A vida compensa em todo lugar: o evento por chefão
+  (`EVENT_HP_K`, de 1,037 no Grifo a 1,129 na Sombra), a Reunião (`HP_UNIT` 7.810.000), as cabeças da Rainha (`QUEEN_HEAD_MIN`) e
+  o covil, com o 2a (`LAIR_DPS` 29,2). 149 de 153, os mesmos de antes. O efeito do elemento e o golpe que erra enchendo a garra
+  ficam para o dono.

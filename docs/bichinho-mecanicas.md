@@ -572,7 +572,10 @@ De `docs/bichinho-longo-prazo.md` e `docs/decisoes.md`, ainda abertas:
   é uma decisão a convergir), e reproduz os três com diferença zero. **A troca e o paralelo** (10/12, antes da etapa 2, o
   pedido do dono de ter as métricas e distinguir o novo do de hoje): as três entradas (`petdefense.fighter`,
   `petarena.fighter`, `petreunion.brawler`) passaram por `petfighter.route` (de 10 a 14/12/2026: o paralelo de quatro dias com zero fichas diferentes e as lutas refeitas iguais), e desde 14/12 chamam o lutador direto, com os motores de antes fora (a regra: o número do bichinho na luta só no `petfighter`; o que muda por contexto é campo do perfil); antes, o outro motor conferia ao lado no jogo de verdade, e tudo vai para as métricas (`pet_stats`, área `motor`;
-  cada rodada, luta de chefão e ciclo da arena leva o `motor`). **O checklist** (a seção 10 de lá, o pedido do dono): os
+  cada rodada, luta de chefão e ciclo da arena leva o `motor`). **O pacote 1** (15/12/2026, o dono: "Ok"): o bichinho contra o
+  chefão segue a regra da arena (o crítico pelas faixas e o que atravessa, a guarda sem teto, o segundo elemento, o acerto em
+  `petarena.aim`, a sorte e o poder no lugar do golpe), com a vida de cada contexto compensando o tempo de queda; o efeito do
+  elemento no poder e o golpe que erra enchendo a garra ficam para o dono. **O checklist** (a seção 10 de lá, o pedido do dono): os
   itens até o motor único e o triângulo fechados, revistos ao fim de cada etapa com `scripts/bichinho_checklist.py`; a meta
   do triângulo é de 65% a 80% no 400 (o dono) e mais larga antes (50–85% no 60, 55–85% no 120, 60–85% no 200).
 - **As curvas das forças** (a sugestão #53, `docs/bichinho-sugestoes/53-curvas.md`): a lentidão em volta, na defesa, usa as
