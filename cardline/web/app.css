@@ -3085,6 +3085,7 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petpinreufig { display: block; margin: 0 -3px -2px; image-rendering: pixelated;
   filter: drop-shadow(1px 0 0 var(--petring)) drop-shadow(-1px 0 0 var(--petring)) drop-shadow(0 1px 0 var(--petring)) drop-shadow(0 -1px 0 var(--petring)); }
 .petpinreufig.down { opacity: .4; filter: grayscale(1); }
+.petpinqueenshade { --petring: #cc7a78; margin-left: 0; }  /* a Rainha com a oferenda: a silhueta vinho com a luz coral dela */
 .petreunion { margin: 10px 0 0; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .petreuoffer { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; margin: 8px 0; padding: 10px 12px; border-radius: 12px;
   border: 1.5px solid color-mix(in srgb, var(--rar-lendario) 55%, transparent);

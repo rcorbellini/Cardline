@@ -17622,7 +17622,19 @@ function petReunionPinFigs(R) {  // os três no pino da Reunião, em 20 px: no a
     }
     const ring = R.now ? '#ff4a5a' : (PET_EL[el] || ['', '', '#c8c0e0'])[2];
     return `<img class="petpinreufig${b.down ? ' down' : ''}" style="--petring:${ring}" src="${petReuPinUrls.get(id)}" alt="" width="20" height="20">`;
-  }).join('');
+  }).join('') + (R.offering ? petQueenPinShade() : '');
+}
+let petQueenShadeUrl = null;
+function petQueenPinShade() {  // com a oferenda, a Rainha no pino da Reunião, ao lado dos três: a silhueta dela no vinho-escuro, com o contorno coral (o vale sabe que ela vem)
+  if (!petQueenShadeUrl) {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.width = 34; cv.height = 20;
+    const s = petQueenCv('dragao', [['kraken', 0], ['ent', 0]], .62, 0, 1, 1, false);
+    g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(17 - s.width / 2), 20 - s.height + 1);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = PET_QUEEN.Q[2]; g.fillRect(0, 0, 34, 20);
+    petQueenShadeUrl = cv.toDataURL();
+  }
+  return `<img class="petpinreufig petpinqueenshade" src="${petQueenShadeUrl}" alt="" width="34" height="20">`;
 }
 function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um pixel do desenho por pixel da tela (o bichinho tem 24: o chefão é maior)
   const queen = !!b.queen, el = b.element || petPlaceEl(place) || null, key = `${queen ? `q:${b.queen}` : b.key}:${el}`;
@@ -17643,7 +17655,7 @@ function petBossPinImg(b, place) {  // a miniatura do chefão no pino: 32 px, um
 function petMapBossRings(c, W, p, t, set) {  // o anel no chão de cada chefão vivo, pulsando: vermelho o de evento, dourado o chamado; a Rainha, a mancha dela (`petMapQueen`)
   for (const x of p.places) {
     const b = set[x.key] && petLiveBoss(p, x), k = !b?.queen && set[x.key] ? petQueenCalled(x.reunion) : 0;
-    if (k) petMapQueen(c, Math.round(set[x.key][0] * W), set[x.key][1], t, k);  // a Reunião com a oferenda: as joias já se juntam lá, e fecham a roda na descida
+    if (k) { petMapQueen(c, Math.round(set[x.key][0] * W), set[x.key][1], t, k); if (x.reunion?.offering && !x.reunion.queen) petMapBeacon(c, Math.round(set[x.key][0] * W), set[x.key][1], t, 1); }  // a Reunião com a oferenda: a coluna e as joias em volta, que fecham a roda na descida
     if (!b) continue;
     const ex = Math.round(set[x.key][0] * W), ey = set[x.key][1], r = 6 + (t >> 1) % 4;
     if (b.queen) { petMapQueen(c, ex, ey, t, 1); continue; }
@@ -17662,10 +17674,33 @@ function petQueenComing(q) {  // de 0 a 1: quanto da descida da Rainha da Reuni�
   const left = (Date.parse(q.descends_at) - Date.now()) / 1000;
   return Math.max(0, Math.min(1, 1 - left / (q.prep || 900)));
 }
-function petQueenCalled(R) {  // de 0 a 1: a Rainha da Reunião a caminho (a oferenda feita, 0,25; a descida, de 0,4 a 1; no campo, 1)
-  const q = R?.queen;
-  if (q) return q.state === 'luta' ? 1 : q.state === 'preparo' ? .4 + .6 * petQueenComing(q) : 0;
-  return R?.offering && !R.done ? .25 : 0;
+function petQueenCalled(R) {  // de 0 a 1: a Rainha da Reunião a caminho (a oferenda feita, 0,6; a descida, de 0,7 a 1; no campo, 1)
+  const q = R?.queen;  // 14/12/2026, o dono: com 0,25 "não tem nada me indicando que algo muito especial vai acontecer ali"
+  if (q) return q.state === 'luta' ? 1 : q.state === 'preparo' ? .7 + .3 * petQueenComing(q) : 0;
+  return R?.offering && !R.done ? .6 : 0;
+}
+function petMapBeacon(c, x, y, t, k) {  // a coluna da oferenda: a luz coral sobe do lugar até o céu, por cima das árvores e do pino, e as doze joias sobem nela (as relíquias indo para a mãe)
+  const Q = PET_QUEEN, gems = Object.values(Q.GEM), pulse = (t >> 2) % 4, top = 4, h = y - 6 - top;
+  if (h < 8) return;
+  for (let yy = top; yy < y - 6; yy++) {  // mais forte embaixo, apagando para o alto (em degraus de 4 px, sem degradê liso)
+    const q = 1 - Math.floor((y - 6 - yy) / 4) * 4 / h * .7;
+    c.globalAlpha = (.3 + .12 * (pulse === 1 || pulse === 2)) * q * k; petPx(c, Q.Q[4], x - 3, yy, 7, 1);
+    c.globalAlpha = (.75 + .2 * (pulse === 2)) * q * k; petPx(c, Q.Q[6], x - 1, yy, 3, 1);
+    c.globalAlpha = q * k; petPx(c, '#ffe2d8', x, yy, 1, 1);
+  }
+  c.globalAlpha = 1;
+  const cy = top + 5, drift = Math.round(Math.sin(t / 24) * 2);  // a nuvem dela no alto da coluna: o vinho que gira devagar, com a beira de baixo acesa em coral (contra o branco das montanhas, lê de longe)
+  for (const [dx, dy, rx, ry, col, a] of [[-9, 1, 9, 4, Q.Q[1], .8], [8, 1, 10, 4, Q.Q[1], .8], [0, -1, 12, 5, Q.Q[2], .9], [-4, 0, 6, 3, Q.Q[3], .9], [6, -1, 5, 2, Q.Q[3], .85]]) {
+    c.globalAlpha = a * k; petDisc(c, col, x + dx + (dx < 0 ? drift : -drift), cy + dy, rx, ry);
+  }
+  c.globalAlpha = (.6 + .2 * (pulse === 2)) * k;
+  for (let i = -14; i <= 14; i++) if ((i + (t >> 1)) % 5) petPx(c, i % 3 ? Q.Q[5] : Q.Q[6], x + i, cy + 4 + (Math.abs(i) > 9 ? -1 : 0) + (Math.abs(i) > 12 ? -1 : 0), 1, 1);
+  c.globalAlpha = 1;
+  gems.forEach((g, i) => {  // as joias sobem devagar pela coluna, cada uma no seu tempo, balançando de 1 px
+    const s = (t + i * 13) % 96, gy = y - 6 - Math.round(s / 96 * h), gx = x + (((t >> 2) + i) % 4 < 2 ? -1 : 1) * (i % 2 ? 2 : 1);
+    c.globalAlpha = k * (s < 8 ? s / 8 : 1 - s / 96 * .6); petPx(c, Q.Q[0], gx, gy + 1); petPx(c, g, gx, gy);
+  });
+  c.globalAlpha = 1;
 }
 function petMapQueen(c, x, y, t, k) {  // a Rainha no mapa: o chão que afunda e racha, o anel coral e as doze joias em volta (k de 0 a 1: a descida)
   const Q = PET_QUEEN, gems = Object.values(Q.GEM), spin = t * .05, R = 12 + Math.round((1 - k) * 16), glow = (t >> 2) % 4;
@@ -17689,7 +17724,7 @@ function petMapQueen(c, x, y, t, k) {  // a Rainha no mapa: o chão que afunda e
   c.globalAlpha = 1;
   for (const [g, gx, gy] of front) { petPx(c, Q.Q[0], gx, gy + 1); petPx(c, g, gx, gy); petPx(c, '#ffffff', gx, gy - 1); }  // as da frente, com a sombra embaixo e o brilho em cima
 }
-const PET_QUEEN_VEIL = { a: .55, motes: 14 };  // o véu dela na cena: a força do tom vinho e quantas brasas sobem
+const PET_QUEEN_VEIL = { a: .75, motes: 14 };  // o véu dela na cena: a força do tom vinho (multiplicado pelo `Q[4]`; com o coral claro, a mata quase não escurecia) e quantas brasas sobem
 function petQueenHere(p) {  // de 0 a 1: a Rainha no lugar de agora (1 no campo; com a oferenda da Reunião, o véu chega antes dela)
   const b = p?.scene?.boss, R = p?.reunion;
   if (b?.queen && !b.down) return 1;
@@ -17706,7 +17741,7 @@ function petQueenVeil(c, W, t, k, moving) {  // o vinho-escuro na cena inteira, 
     PET.queenVeil = { id, cv };
   }
   c.save();  // o tom: multiplicar pelo vinho escurece sem lavar a cor (a mistura comum deixava a areia cinza, como névoa)
-  c.globalCompositeOperation = 'multiply'; c.globalAlpha = PET_QUEEN_VEIL.a * k; c.fillStyle = Q.Q[5]; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'multiply'; c.globalAlpha = PET_QUEEN_VEIL.a * k; c.fillStyle = Q.Q[4]; c.fillRect(0, 0, W, H);
   c.restore();
   c.globalAlpha = k; c.drawImage(PET.queenVeil.cv, 0, 0); c.globalAlpha = 1;
   if (!moving) return;
@@ -17747,7 +17782,7 @@ function petPinsHtml(p) {  // os lugares por cima do mapa: o nome, quantos bichi
     away: petExAt(p, t.key)?.pet || null, loot: S.pet?.chests?.[t.key]?.bags?.length ? S.pet.chests[t.key] : null })) : [];
   return [...places, ...trips].filter(q => set[q.key]).map(q => {
     const reu = q.reunion && !q.reunion.done ? q.reunion : null, [fx, fy] = set[q.key], side = fx < .1 ? ' l' : fx > (reu || q.night ? .75 : .9) ? ' r' : '';  // o selo da Reunião alarga a pílula: perto da beira, ela cresce para dentro
-    const say = [q.label, ...(q.reunion ? [`Reunião dos Filhos ${q.reunion.now ? 'agora' : petReuIn(q.reunion.starts_at)}${q.reunion.offering ? ', com a oferenda da Rainha das Doze' : ''}`] : []),
+    const say = [q.label, ...(q.reunion ? [`Reunião dos Filhos ${q.reunion.now ? 'agora' : petReuIn(q.reunion.starts_at)}${q.reunion.offering ? ', com a oferenda: a Rainha das Doze desce depois dos três' : ''}`] : []),
       ...(q.night ? [`Noite da Arena ${q.night.now ? `agora, até ${petHour(q.night.ends_at)}` : petReuIn(q.night.starts_at)}`] : []),
       ...(q.ghost ? [`${q.ghost.name} está escalado para a Noite`] : []), ...(q.locked ? [`abre no nível ${q.min}`] : []), ...(q.fresh ? ['ainda não descoberto'] : []), ...(q.here ? [`${p.name} está aqui`] : []),
       ...(q.n ? [plural(q.n, 'bichinho de outra conta', 'bichinhos de outras contas')] : []),

@@ -1160,8 +1160,9 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   | Onde | O quê |
   |---|---|
   | No mapa (`petMapQueen`, no lugar do anel em `petMapBossRings`) | o chão do lugar afunda no vinho-escuro dela (`PET_QUEEN.Q`), racha em sete fendas com a luz coral por dentro, o anel coral pulsa devagar (o de evento pulsa mais depressa) e as doze joias dos filhos (`PET_QUEEN.GEM`) giram em volta, as de trás apagadas, as da frente com a sombra e o brilho. O contorno do pino é coral (`.petpinbossfig.queen`), não o dourado do chamado |
-  | Na Reunião (`petQueenCalled`) | o mesmo desenho no lugar da Reunião, desde a oferenda: feita a oferenda, em 25% (as joias rondam de longe, a mancha fraca, as fendas curtas), por cima do anel dos três; na descida (`queen.state` "preparo"), de 40% a 100% (`petQueenComing`): as joias fecham a roda, as fendas se abrem, a mancha escurece |
-  | Na cena (`petQueenVeil`, por cima do tempo e embaixo do escuro da noite e da luz das tochas) | o lugar multiplicado pelo vinho dela (`multiply`: a mistura comum lavava a areia em névoa cinza), a beira mais funda (a vinheta suave, pintada uma vez por tamanho; os degraus em retângulo liam como moldura) e catorze brasas coral, com uma dourada a cada cinco, subindo do chão. A tocha, a lava e o cristal continuam acesos por cima (`petGlow`). Na Reunião, o véu chega antes dela, na mesma medida do mapa: 25% com a oferenda feita, de 40% a 100% na descida (`petQueenHere`). Com "reduzir movimento", o véu sem as brasas |
+  | Na Reunião (`petQueenCalled`) | o mesmo desenho no lugar da Reunião, desde a oferenda, por cima do anel dos três: com a oferenda feita, em 60%; na descida (`queen.state` "preparo"), de 70% a 100% (`petQueenComing`), com a roda das joias fechando |
+  | A oferenda feita (14/12/2026, a segunda volta; o dono, com a primeira no ar: "quando ele foi feito no mapa não tem destaque algum... não tem nada me indicando que algo muito especial vai acontecer ali") | a primeira, em 25%, sumia embaixo do pino do Bosque, na beira do mapa, e na mata. Agora, três sinais que se veem de longe: a **coluna** coral que sobe do lugar até o céu, por cima das árvores e do pino (`petMapBeacon`: o miolo claro, o coral e o halo vinho, mais forte embaixo, em degraus de 4 px, pulsando), com as doze joias subindo por ela (as relíquias indo para a mãe); a **nuvem vinho** no alto da coluna, girando devagar, com a beira de baixo acesa em coral (contra o branco das montanhas); e a **silhueta dela no pino**, ao lado das dos três filhos (`petQueenPinShade`: o desenho dela em vinho, com o contorno coral). O pino diz no toque que ela desce depois dos três. A coluna e a nuvem saem quando ela desce (aí vale o desenho do chão) |
+  | Na cena (`petQueenVeil`, por cima do tempo e embaixo do escuro da noite e da luz das tochas) | o lugar multiplicado pelo vinho dela (`multiply` pelo `Q[4]`, a 75%: a mistura comum lavava a areia em névoa cinza, e o coral claro quase não escurecia a mata), a beira mais funda (a vinheta suave, pintada uma vez por tamanho; os degraus em retângulo liam como moldura) e catorze brasas coral, com uma dourada a cada cinco, subindo do chão. A tocha, a lava e o cristal continuam acesos por cima (`petGlow`). Na Reunião, o véu chega antes dela, na mesma medida do mapa: 60% com a oferenda feita, de 70% a 100% na descida (`petQueenHere`). Com "reduzir movimento", o véu sem as brasas |
 - **A expedição na página** (20/11/2026): o painel de baixo da sala diz quem foi ("Viagem de Fagulha", com o Voltar
   para o seu), a frase da sala de agora, os gomos e a trouxinha. Os gomos são um por sala, com três formas: a passada
   cheia, a de agora com a borda e o quanto ele já andou nela, e as que faltam apagadas; o rótulo ("Sala 3 de 16") e a
@@ -2319,8 +2320,8 @@ item 8 é o que mais muda a cara do jogo. O que entra na cena com os itens 8 e 9
 
 ### Pendências da Rainha no lugar (14/12/2026)
 
-- Conferida só na vitrine (a cena da Praia, do Vulcão e da Gruta com ela pintada no meio, e o mapa no Vulcão nos quatro estados): o servidor
-  de teste não chama a Rainha. Na próxima vez que ela estiver no campo, olhar a cena de verdade e a fronteira (a mancha
+- A oferenda foi conferida com os dados reais (a cópia, o Bosque, no celular e no computador). Ela no campo, só na
+  vitrine (a Praia, o Vulcão e a Gruta, e o mapa no Vulcão): na terça, olhar a cena de verdade e a fronteira (a mancha
   ainda não foi vista no chão da fronteira).
 - O véu vai por cima dela também. Se ela ler apagada no Abismo ou na Gruta, ela passa para depois do véu.
 
