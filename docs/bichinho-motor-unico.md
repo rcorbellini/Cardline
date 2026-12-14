@@ -372,16 +372,25 @@ tabela "As revisões", abaixo.
   na arena (2,06 por segundo), e um a cada 3 golpes na defesa e nos chefões (0,80 e 0,76 por segundo com a garra nova; eram
   0,73 e 0,69). A diferença: na arena, os itens de PvP adiantam o poder (o preço vai de 3 a 1). A garra nova não mudou a
   contagem dele (já está no piso), só a força (+10%). A rever: o lançador que solta o poder no próprio ritmo, além de um
-  por golpe, ou o preço do arcano fora da arena.
+  por golpe, ou o preço do arcano fora da arena. **Na Noite de 12/12** (as reprises dos 39 ciclos): todo ataque do #72
+  foi poder (7.149 poderes, nenhum golpe comum), uns 32 por minuto de ciclo (com o tempo andando e caído), e ele fez 18,2
+  abates por ciclo, o dobro do segundo; a conta dele venceu a Noite.
 - [ ] 27. **Todo mundo ataca de perto** (o dono: "mesmo com os talentos de alcance ainda ataco bem próximo"). O alcance na
   arena, pelas faixas (até 45): o #163 tem 40 (três graus do Olho de águia), o #72, 29, num campo de 100 × 30. Quem ataca
   chega a 80% do próprio alcance (`petarena`, o andar), e só recua para a ponta quando o outro alcança menos. A rever: medir
-  a distância de verdade dos golpes nas reprises (por build e alcance) e o andar de quem tem o alcance maior.
+  a distância de verdade dos golpes nas reprises (por build e alcance) e o andar de quem tem o alcance maior. **Na Noite de
+  12/12** (as reprises, a distância de cada golpe ÷ o alcance de quem bateu): a mediana fica entre 0,74 e 0,84 para todos (o
+  #163, 0,74 do alcance de 40,2, uns 30 de distância num campo de 100 × 30; o #72, 0,84). Na arena ninguém bate colado:
+  é a regra dos 80%. Nos chefões, a distância é outra (a personalidade: o valente cola, `petreunion` `pref`), e falta saber
+  onde o dono viu.
 
 **F. As réguas e as conferências**
 - [ ] 21. O placar do combo na defesa (a parte de cada um, `by_post`).
 - [ ] 22. A hipótese da Fúria (o −10% de alcance), agora pela árvore.
-- [ ] 23. Conferir em 17/12: o muro na Praça (a lentidão acima de 50%), a Noite de sábado (`bichinho_arena_dia.py --desde`),
+- [ ] 23. A Noite de 12/12 (a primeira com gente; `bichinho_arena_dia.py --desde 2026-12-12T20:00 --ate 2026-12-12T22:00`):
+  40 ciclos, 7 bichinhos de 5 contas. O #72 com 57,5 pontos por ciclo e 18,2 abates; o #163 com 47,4 e de pé no fim em 62%
+  dos ciclos; os tanques (do nível 75 ao 135) com uns 10. Uma vida durou 14,4 s (a meta é de 20 a 30 s; o item 18).
+  Conferir em 17/12: o muro na Praça (a lentidão acima de 50%), a Noite de sábado (`bichinho_arena_dia.py --desde`),
   o painel por versão (`bichinho_painel.py --versao 2026-12-10`).
 
 ### As revisões
