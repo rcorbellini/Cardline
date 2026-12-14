@@ -404,6 +404,7 @@ def targets(con: sqlite3.Connection, rv: dict, fighters: list[dict], bros: list[
 
 FIELD = (70.0, 110.0)  # a largura e a altura do campo: em pé, como a Praça
 DT = .2
+BOSS_VEL = 60.0  # a velocidade do chefão no acerto: a destreza de quem bate contra ela (`petarena.hit_chance`, a regra da arena)
 ECHO_K = 1.5  # o Eco do arcano: o poder se repete pela metade (`petarena`)
 # a defesa de cada chefão na luta solta (07/12/2026, o dono: "tem chefes que são anti golpe, tem chefes que são tank e tem
 # chefes glass canon, a defesa precisa ser coerente"): os dois números de um lutador da arena, a mesma regra dos bichinhos.
@@ -1251,7 +1252,6 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 p["cd"] = 0.0
                 continue
             p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0) * (p.get("frost_k", 1.0) if on(p, "frost") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
-            far = max(0.0, gap / p["reach"] - .5) / .5 * petarena.FAR_MISS
             # o golpe que erra na tinta do Kraken carrega o poder (o `INK_GARRA` do cerco, 08/12/2026): a tinta tira o golpe, e o
             # poder e o combo não erram. Antes, o erro não contava, e a tinta tirava o golpe e o poder juntos (a régua:
             # scripts/bichinho_chefoes_habilidades.py, ela pegava o golpe e o arcano igual). O erro de sempre (a mira, a
@@ -1268,7 +1268,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                         if hp[j] != P[j]["hp"]:
                             P[j]["hp"] = hp[j]
                             key(P[j], True)
-            roll, aim_ = rng.random(), petarena.hit_chance(p["dex"], 60.0) * (1 - far)
+            # o acerto da arena (`petarena.aim`, o pacote 1, 16/12/2026): a destreza contra a velocidade do chefão (`BOSS_VEL`), e de
+            # longe erra mais, da metade do alcance até a ponta (até a borda dele). Antes, o erro de longe ia ao dobro e multiplicava
+            roll, aim_ = rng.random(), petarena.aim(p["dex"], BOSS_VEL, gap, p["reach"])
             inked = on(p, "blind") and p.get("blind_garra")
             if not deflected and roll > aim_ * (p.get("blind_k", .5) if on(p, "blind") and not inked else 1.0):
                 log["errou"] += 1

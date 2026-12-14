@@ -380,3 +380,18 @@ def test_the_second_element_counts_on_the_wheel_against_the_boss_like_in_the_are
     alone = boss_fight("vulcao", "evento", [dict(golpe, element2=None)], "segundo")
     paired = boss_fight("vulcao", "evento", [dict(golpe, element2="mare")], "segundo")
     assert sum(paired["pets"][0]["dealt"]) / sum(alone["pets"][0]["dealt"]) == pytest.approx(1.05, rel=.01)
+
+
+def test_the_hit_against_the_boss_is_the_arena_hit(monkeypatch):
+    """Três regras de acerto viram uma (o pacote 1): contra o chefão, a da arena (`petarena.aim`), a destreza contra a
+    velocidade de quem leva e o erro de longe da metade do alcance até a ponta (até 15 pontos). Antes, contra o chefão, o erro
+    de longe ia a 30% e multiplicava. A tinta do Kraken segue por cima (o jeito dele)."""
+    base = petarena.hit_chance(60.0, R.BOSS_VEL)
+    assert petarena.aim(60.0, R.BOSS_VEL, 10.0, 20.0) == pytest.approx(base)  # até a metade do alcance, nada
+    assert petarena.aim(60.0, R.BOSS_VEL, 20.0, 20.0) == pytest.approx(base - petarena.FAR_MISS / 2)  # na ponta
+    assert petarena.aim(60.0, R.BOSS_VEL, 20.0, 20.0, held=True) == pytest.approx(.95)  # preso ou tonto não se esquiva
+    seen = []
+    real = petarena.aim
+    monkeypatch.setattr(petarena, "aim", lambda *a, **k: seen.append(a) or real(*a, **k))
+    boss_fight("vulcao", "evento", [H.pets_for("vulcao")[1]], "mira")
+    assert seen and all(a[1] == R.BOSS_VEL for a in seen)

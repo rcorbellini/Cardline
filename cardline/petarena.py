@@ -175,6 +175,15 @@ def hit_chance(dex: float, vel: float) -> float:
     return max(1.0, dex) / (max(1.0, dex) + HIT_K * max(1.0, vel))
 
 
+def aim(dex: float, vel: float, dist: float, reach: float, slow: float = 0.0, held: bool = False, miss: float = 0.0) -> float:
+    """A chance de acertar o golpe, a regra da arena e dos chefões (o pacote 1 do motor único, 16/12/2026): a destreza de quem
+    bate contra a velocidade de quem leva (`hit_chance`), um pouco mais em quem está lento, menos de longe (da metade do alcance
+    até a ponta, até `FAR_MISS` ÷ 2) e menos com o humor frustrado (`miss`); quem está preso ou tonto (`held`) não se esquiva."""
+    far = max(0.0, dist / reach - .5) * FAR_MISS
+    chance = min(1.0, max(0.0, hit_chance(dex, vel) + .1 * slow - far)) * (1 - miss)
+    return max(chance, .95) if held else chance
+
+
 def edge(f: dict, g: dict) -> float:
     """O quanto o elemento de `f` multiplica o golpe dele em `g` na arena: forte, fraco, e um pouco mais com o segundo
     elemento."""
@@ -673,10 +682,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         f, g = fighters[i], fighters[j]
         if support.active and (f.get("aid_heal") or f.get("aid_cleanse")) and support_basic(i):
             return
-        far = max(0.0, dist(f, g) / reach(f) - .5) * FAR_MISS  # de longe, erra mais
-        chance = min(1.0, max(0.0, hit_chance(f["dex"], g["vel"]) + .1 * on(g, "slow") - far)) * (1 - md(f, "miss"))
-        if on(g, "root") or on(g, "stun"):  # preso ou tonto, não se esquiva
-            chance = max(chance, .95)
+        # de longe erra mais, e preso ou tonto não se esquiva (`aim`, a mesma regra contra o chefão)
+        chance = aim(f["dex"], g["vel"], dist(f, g), reach(f), on(g, "slow"), bool(on(g, "root") or on(g, "stun")), md(f, "miss"))
         if rng.random() >= chance:
             shots.append([round(t, 1), i, j, 0, 3])
             talent_memory[i].pop("streak", None)
