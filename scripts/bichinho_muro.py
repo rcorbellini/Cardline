@@ -13,7 +13,12 @@ As variantes (separadas por vírgula; a primeira linha é sempre o bichinho como
 - `forca:NOME:F`: uma força vezes F (`forca:inteligencia:1.2`);
 - `qualidade:Q`: todos os atributos dos lendários vestidos na qualidade Q (0, 25, 50, 75 ou 100; o 100 é a peça perfeita);
 - `troca:DE:PARA`: os pontos do talento DE (os graus, os nós e a variante) passam para o talento PARA, do mesmo galho: o muro
-  de quem escolhesse o outro (`troca:talho_rapido:ponta_lanca`).
+  de quem escolhesse o outro (`troca:talho_rapido:ponta_lanca`);
+- `regra:CAMPO+CAMPO`: a defesa com esses campos do perfil da arena (`petfighter.Profile`), o pacote 2 do motor único
+  (14/12/2026): `regra:caps+soft` (os talentos sem teto, como na arena), `regra:rate` (o ritmo), `regra:crit+star` (o
+  crítico), `regra:reach` (o alcance), `regra:item+dmg+splash+spell_scale+freq_k+hp+lives_k` (o item em logaritmo, a etapa 6;
+  sem a conversão dos monstrinhos, o muro desaba). Os grupos com nome: `regra:luta` (tudo menos o item e o contexto) e
+  `regra:item`.
 
 Abre o banco só para ler (`mode=ro`): roda contra o de produção sem risco. Ele defende acordado, com a hora fixa da
 primeira conta (o humor da rede muda de hora em hora), e sozinho (os amigos ficam de fora: o muro é dele). O bichinho
@@ -40,11 +45,31 @@ from cardline import pet, petdefense, petgear, petpower, pettalents  # noqa: E40
 TOP = 20_000  # acima disto, o muro é "mais que"
 
 
-def fighter(row, state: dict, items, now: float, place: str) -> dict:
+# os campos do perfil da defesa que são a dívida (o que a arena faz de outro jeito), em grupos; ficam de fora os do contexto
+# (a tela, o humor na ficha, a torre que dorme, a condição na vida, a lentidão em volta e a regra do crítico na ficha)
+RULES = {"luta": ("caps", "soft", "rate", "crit", "star", "reach"),
+         "item": ("item", "dmg", "splash", "spell_scale", "freq_k", "hp", "lives_k")}
+
+
+def fighter(row, state: dict, items, now: float, place: str, rules: tuple = ()) -> dict:
     state = copy.deepcopy(state)
     state["sleep_until"] = 0.0  # acordado: o muro é o do bichinho em pé
     state.pop("trip", None)
-    return petdefense.fighter(row, state, items, now, True, place)
+    if not rules:
+        return petdefense.fighter(row, state, items, now, True, place)
+    from dataclasses import replace
+    from cardline import petfighter
+    plain = petfighter.profiles
+
+    def mixed():
+        out = plain()
+        out["defesa"] = replace(out["defesa"], **{k: getattr(out["arena"], k) for k in rules})
+        return out
+    petfighter.profiles = mixed
+    try:
+        return petdefense.fighter(row, state, items, now, True, place)
+    finally:
+        petfighter.profiles = plain
 
 
 def wall(place: str, f: dict) -> int:
@@ -61,8 +86,24 @@ def wall(place: str, f: dict) -> int:
     return hi
 
 
+def rules_of(spec: str) -> tuple:
+    """Os campos do perfil da arena que a variante `regra:` leva para a defesa."""
+    if not spec.startswith("regra:"):
+        return ()
+    out = []
+    for key in spec.split(":", 1)[1].split("+"):
+        out.extend(RULES.get(key, (key,)))
+    from cardline import petfighter
+    bad = [k for k in out if k not in petfighter.Profile.__dataclass_fields__]
+    if bad:
+        raise SystemExit(f"campo do perfil desconhecido: {', '.join(bad)}")
+    return tuple(out)
+
+
 def variant(spec: str, state: dict, items: list) -> tuple[dict, list]:
     state = copy.deepcopy(state)
+    if spec.startswith("regra:"):
+        return state, items
     if spec == "sem_itens":
         items = []
     elif spec == "sem_talentos":
@@ -125,7 +166,7 @@ def main() -> None:
     print(f"{'como está':28} {base:>7}")
     for spec in [s for s in a.variantes.split(",") if s]:
         st, it = variant(spec, state, items)
-        w = wall(place, fighter(row, st, it, now, place))
+        w = wall(place, fighter(row, st, it, now, place, rules_of(spec)))
         print(f"{spec:28} {w:>7} {w - base:>+10}")
 
 

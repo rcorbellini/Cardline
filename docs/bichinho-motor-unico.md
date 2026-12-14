@@ -375,7 +375,10 @@ tabela "As revisões", abaixo.
 
 **E. O item e o covil**
 - [ ] 19. A ficha do chefão e o covil pelo grau (etapa 5).
-- [ ] 20. O item em logaritmo na defesa, com a conversão (etapa 6).
+- [ ] 20. O item em logaritmo na defesa, com a conversão (etapa 6). **Medido em 14/12 (a seção 15): a conversão única não
+  segura o muro de cada conta** (o item em logaritmo reordena: o tanque e o #113 despencam, o arcano sobe). Volta ao dono:
+  manter o item inteiro na defesa como campo com nome (a recomendação) ou refazer a curva dos monstrinhos aceitando a troca
+  de lugar.
 
 **G. A garra** (`docs/bichinho-garra-relogio.md`)
 - [ ] 24. O poder e o golpe numa regra só: nos chefões o poder soma ao golpe, na arena e na defesa ele toma o lugar. Decide
@@ -863,3 +866,50 @@ acaso, 42%: as diferenças dessa coluna estão uns 8 pontos para cima).
 - `bichinho_matriz.py jeitos --lutas 28 --niveis 120,400` (cada jeito contra as três builds, nos sete elementos; uns 35
   minutos);
 - `--mexe TALENTO.CAMPO=VALOR`, como no checklist; `--saida` grava o JSON para o antes e o depois.
+
+## 15. O pacote 2, a defesa na regra da arena: a medida (14/12/2026)
+
+O dono (14/12/2026): "precisamos acelerar essas etapas"; o plano em pacotes (1, os chefões, aprovado; 2, a defesa; 3, o
+covil). A régua: `scripts/bichinho_muro.py --variantes regra:...` (a defesa com os campos do perfil da arena), o banco só
+lendo, cada bichinho acordado e sozinho no lugar dele.
+
+### O muro de cada bichinho, como está e com a regra da arena
+
+| Bichinho | Nível | Lugar | Como está | Os talentos sem teto (`caps+soft`) | O ritmo, o crítico e o alcance | A luta inteira (`luta`) | O item em logaritmo (`item`, sem converter os monstrinhos) |
+|---|---|---|---|---|---|---|---|
+| #163 | 459 | Praça | 4.401 | 4.387 | 4.401 | 4.386 | 149 |
+| #12 | 403 | Pico | 3.840 | 2.964 | 3.870 | 3.840 | 116 |
+| #72 | 541 | Dunas | 2.000 (o marco) | 2.000 | 2.000 | 2.000 | 157 |
+| #178 | 171 | Dunas | 1.589 | 1.008 | 1.590 | 1.580 | 27 |
+| #105 | 377 | Praça | 1.014 | 1.023 | 1.024 | 1.015 | 130 |
+| #112 | 133 | Praça | 1.007 | 1.002 | 1.040 | 1.036 | 67 |
+| #114 | 130 | Praça | 796 | 796 | 800 | 796 | 72 |
+| #113 | 107 | Abismo | 669 | 665 | 673 | 666 | 2 |
+| #90 | 132 | Pico | 579 | 579 | 580 | 580 | 89 |
+| #179 | 80 | Praça | 568 | 568 | 568 | 569 | 66 |
+
+O muro de uma semente só balança com os chefões de marco (a busca supõe que passar é monótono). Com 8 sementes por nível
+(as vezes que passa): o #178 passa no 800, 1.000, 1.200 e 1.500 em 0, 4, 3 e 3 de 8 hoje, e em 4, 7, 7 e 7 com a luta
+inteira; o #12 passa em tudo até o 3.800 hoje e com a luta inteira (só os talentos sem teto, isolados, derrubam: 3 de 8 no
+1.000), o #112 vai de 5 para 8 de 8 no 1.000.
+
+### O que a medida diz
+
+- **A luta inteira da arena na defesa (o pacote 2a)** (os talentos sem teto e com a potência da arena, o ritmo, o crítico e o
+  alcance): o muro fica igual ou sobe um pouco (de −0,3% a +3% numa semente; o tanque passa mais vezes com 8). Os campos
+  andam juntos: os talentos sem teto, sozinhos, pesam contra; com o ritmo e o crítico, se compensam. Pode ir sem conversão.
+- **O item em logaritmo (o 2b, a etapa 6) reordena o muro**: sem refazer os monstrinhos, todos caem para 2 a 157; e a ordem
+  muda (o #12 do 2º para o 4º, o tanque #178 do 4º para o 9º, o #113 para 2, o #90 sobe). Uma curva nova dos monstrinhos
+  acerta a média, não cada um: o tanque e quem vive da vida vezes o item perdem; quem vive do poder ganha. O item segue
+  contando (cada item melhor sobe o muro), mas o treino e os talentos passam a pesar mais que hoje (o item é de 89% a 99,9%
+  do muro, a seção 9).
+
+### O que o dono decide
+
+1. **O 2a** (a luta da arena na defesa, o muro igual): a recomendação é ir junto com o pacote 1, na quarta.
+2. **O 2b, o item na defesa:**
+   - **A (a recomendação): o item fica inteiro na defesa, como campo com nome** ("a defesa é onde o farm aparece
+     inteiro"): o muro de ninguém muda, e o motor fecha com o 2a. Fica a dívida conhecida: o treino e os talentos pesam pouco
+     no muro (de 0% a 4%), um assunto de equilíbrio para os talentos, não do motor.
+   - **B: o item em logaritmo, com a curva dos monstrinhos refeita** para a média ficar: os números encolhem e a build pesa
+     mais, mas o muro de cada conta troca de lugar (o tanque e o #113 caem muito).
