@@ -221,7 +221,10 @@ def brawler(row, state: dict, items, now: float, place: str, level: bool = True)
 # --- a troca e o paralelo (a etapa 2) -------------------------------------------------------------------------------------
 
 ENTRIES = ("defesa", "arena", "chefoes")  # as três entradas de hoje: petdefense.fighter, petarena.fighter, petreunion.brawler
-ON: frozenset[str] = frozenset()  # as que já respondem pelo lutador (a etapa 2 põe uma por commit)
+# As que já respondem pelo lutador (a etapa 2, 14/12/2026, uma por commit, depois de quatro dias de paralelo com zero fichas
+# diferentes e zero erros, e das lutas refeitas iguais: `scripts/bichinho_motores.py refaz`). O motor de hoje segue ao lado,
+# conferindo, e responde se o lutador falhar.
+ON: frozenset[str] = frozenset({"arena"})
 SHADOW_SECS = 300.0  # o paralelo confere cada bichinho, em cada variação da entrada, no máximo uma vez a cada 5 min
 TOL = 1e-12  # a diferença relativa que ainda é a mesma conta (a ordem das multiplicações muda o último algarismo)
 _seen: dict[tuple, float] = {}

@@ -12,11 +12,14 @@ execução em paralelo: quando o lutador único existir, ela compara o novo com 
 - `paralelo` (a etapa 1, 10/12/2026): o lutador único (`cardline/petfighter.py`) contra cada um dos três, campo a campo, em
   todos os bichinhos vivos (acordados e como estão), em cada lugar e contexto que os campos de luta usam. Diferença zero quer
   dizer o mesmo valor, ou a mesma conta numa ordem de multiplicação diferente (até 10⁻¹²). Mede também o tempo de cada um.
-  Só pedindo (não entra no padrão).
+  Só pedindo (não entra no padrão);
+- `refaz` (a etapa 2, 14/12/2026): as mesmas lutas (o ciclo da Arena, a rodada da defesa, a luta dos chefões) pelo motor de
+  hoje e pelo lutador único, com as mesmas sortes, comparadas inteiras. Só pedindo.
 
     uv run python scripts/bichinho_motores.py
     uv run python scripts/bichinho_motores.py fichas --pet 163
     uv run python scripts/bichinho_motores.py paralelo
+    uv run python scripts/bichinho_motores.py refaz --quantos 12 --sementes 4
 
 O bichinho aparece pelo número, nunca pelo nome do dono. Fica de fora: o humor da rede (na defesa ele entra na ficha; na
 arena e nos chefões, no meio da luta) e o tempo do lugar (a régua usa a Praça).
@@ -177,16 +180,66 @@ def cmd_paralelo(con, now, a) -> None:
     print("\ndiferença zero em todos os campos" if not bad else f"\n{bad} campos diferem")
 
 
+def _fights(group: list[tuple], now: float, salts: int) -> list[tuple[str, dict]]:
+    """As lutas dos três campos com os bichinhos de `group`, pelo motor que está em `petfighter.ON` agora: o ciclo da Arena
+    (todos juntos, com volta, como `pet._round`), a rodada da defesa (cada conta com os seus, no Forte da Praça, em três
+    níveis) e a luta dos chefões (o grupo contra o chefão do evento, nivelado e de verdade)."""
+    out = []
+    for salt in range(salts):
+        fighters = [petarena.fighter(r, pet._arena_fit(st, now), items, now) | {"state": st} for r, st, items in group]
+        side = petarena.pacts(fighters, salt, None)
+        _, replay = petarena.brawl(fighters, side, now, salt, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+        out.append((f"arena {salt}", replay))
+    team = [petdefense.fighter(r, st, items, now, True, PLACE) for r, st, items in group[:5]]
+    for level in (50, 400, 2000):
+        out.append((f"defesa nv {level}", petdefense.simulate(PLACE, level, team, record=True, seed="refaz")))
+    spec = petdefense.BOSSES[PLACE]
+    bosses = [dict(k=0, place=PLACE, key=spec["key"], element=spec.get("element"), role="golpe", hp=petreunion.HP, alive=True)]
+    event = petreunion.solo_event(PLACE, {}, 1, False)
+    for level in (True, False):
+        pets_ = [petreunion.brawler(r, st, items, now, PLACE, level) | {"awake": True} for r, st, items in group[:5]]
+        n = len(pets_)
+        out.append((f"chefões {'nivelado' if level else 'de verdade'}",
+                    petreunion.fight(pets_, [0] * n, [False] * n, [dict(b) for b in bosses], "refaz", length=60, record=True, event=event)))
+    return out
+
+
+def cmd_refaz(con, now, a) -> None:
+    """A etapa 2 (14/12/2026): as mesmas lutas pelo motor de hoje e pelo lutador único (`petfighter.ON` vazio e cheio), com as
+    mesmas sortes, comparadas inteiras (a reprise, o placar, o dano de cada um). Antes, a mesma conta duas vezes pelo motor de
+    hoje: o controle de que a luta é pura (a mesma sorte dá a mesma luta)."""
+    print("== as lutas refeitas: o motor de hoje contra o lutador único (o ciclo da Arena, a defesa, os chefões)")
+    group = [x for x in pets(con, now, a.pet)][: a.quantos]
+    print(f"{len(group)} bichinhos acordados (nível {MIN_LEVEL} para cima): " + ", ".join(f"#{r['id']}" for r, _, _ in group))
+    keep = petfighter.ON
+    try:
+        petfighter.ON = frozenset()
+        old, twice = _fights(group, now, a.sementes), _fights(group, now, a.sementes)
+        petfighter.ON = frozenset(petfighter.ENTRIES)
+        new = _fights(group, now, a.sementes)
+    finally:
+        petfighter.ON = keep
+    bad = 0
+    print(f"{'luta':24} {'de novo (controle)':>18} {'lutador único':>14}")
+    for (name, o), (_, t), (_, n) in zip(old, twice, new):
+        ok_twice, ok_new = petfighter.same(o, t), petfighter.same(o, n)
+        bad += not ok_new
+        print(f"{name:24} {'igual' if ok_twice else 'DIFERE':>18} {'igual' if ok_new else 'DIFERE':>14}")
+    print("\nas lutas saem iguais pelos dois motores" if not bad else f"\n{bad} lutas diferem")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("parts", nargs="*", default=["regras", "fichas"])
     p.add_argument("--pet", type=int, help="só este bichinho (o número)")
+    p.add_argument("--quantos", type=int, default=12, help="refaz: quantos bichinhos lutam (os primeiros pelo número)")
+    p.add_argument("--sementes", type=int, default=4, help="refaz: quantos ciclos da Arena, cada um com uma sorte")
     a = p.parse_args()
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     now = time.time()
     for part in a.parts:
-        {"fichas": cmd_fichas, "regras": cmd_regras, "paralelo": cmd_paralelo}[part](con, now, a)
+        {"fichas": cmd_fichas, "regras": cmd_regras, "paralelo": cmd_paralelo, "refaz": cmd_refaz}[part](con, now, a)
         print()
 
 

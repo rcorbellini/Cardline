@@ -2991,6 +2991,27 @@ def test_the_single_fighter_reproduces_the_three_motors():
     assert apart == {"crit_rule", "crit_top", "guard_top"}
 
 
+def test_the_switched_entries_answer_by_the_single_fighter_with_the_old_motor_checking(monkeypatch):
+    """A etapa 2 (14/12/2026, o dono: "pode passar tudo pro motor único"): as entradas trocadas respondem pelo lutador, o motor
+    de hoje confere ao lado, e a ficha sai a mesma de antes."""
+    from cardline import petmetrics
+    monkeypatch.setattr(petfighter, "SHADOW_SECS", 0.0)
+    monkeypatch.setattr(petfighter, "_seen", {})
+    row = {"id": 1, "user_id": 9, "name": "A", "element": "brasa", "seed": 7}
+    st = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
+    st["talents"] = ["espinhos", "casca"]
+    calls = {"arena": (lambda: petarena.fighter(row, st, [], T0), lambda: petarena._fighter(row, st, [], T0))}
+    assert "arena" in petfighter.ON
+    for entry in petfighter.ON:
+        routed, old = calls[entry]
+        petmetrics.drop_pending()
+        out = routed()
+        motor = {k: v for (u, a, k), v in petmetrics._pending.items() if a == "motor"}
+        assert out == old()
+        assert motor[f"usa:{entry}:unico"][0] == 1 and motor[f"confere:{entry}"][0] == 1 and f"difere:{entry}" not in motor
+    petmetrics.drop_pending()
+
+
 def test_the_entries_measure_the_single_fighter_beside_the_motor_of_today(monkeypatch, tmp_path):
     """Antes da etapa 2 (10/12/2026, o dono: "antes de pôr no novo motor, mesmo que só pra testar, é importante ver se ele tem
     as métricas e conseguimos distinguir da forma atual"): as três entradas passam por `petfighter.route`. O motor de hoje
@@ -2999,6 +3020,7 @@ def test_the_entries_measure_the_single_fighter_beside_the_motor_of_today(monkey
     from cardline import petmetrics
     monkeypatch.setattr(petfighter, "SHADOW_SECS", 0.0)
     monkeypatch.setattr(petfighter, "_seen", {})
+    monkeypatch.setattr(petfighter, "ON", frozenset())  # a troca é medida a partir do motor de hoje
     row = {"id": 1, "user_id": 9, "name": "A", "element": "brasa", "seed": 7}
     st = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
     st["talents"] = ["espinhos", "casca"]
