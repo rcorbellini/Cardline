@@ -354,7 +354,7 @@ def _today(ids: set, place: str, level: bool) -> dict[int, dict]:
 
 def _with_garra(rows: list, key: str) -> list:
     """As rodadas guardadas com o que a ficha de cada bichinho não tem, tirado da de hoje: o `gain` da garra (e, na Reunião, a
-    conta côncava refeita com ele) e as regras do pacote 1 do motor único (16/12/2026). A ficha guardada antes do pacote 1 (sem
+    conta côncava refeita com ele) e as regras do pacote 1 do motor único (15/12/2026). A ficha guardada antes do pacote 1 (sem
     o `pierce`) tem o crítico bruto até 75% e a guarda até 0,6: o crítico passa às faixas (o bruto guardado, abaixo do teto; no
     teto, o bruto de hoje) e a guarda no teto, à de hoje; o que só a ficha nova tem (o crítico que atravessa, o efeito do
     elemento) sai da de hoje."""
@@ -554,6 +554,14 @@ SEMANA = (((163, 105, 72, 178), 4), ((105, 72, 178), 3), ((72, 178), 3), ((163, 
           ((163, 72, 178), 1), ((72, 113, 178), 1), ((163, 90, 72, 178), 1), ((105, 72, 112, 114, 178, 179), 1),
           ((163, 105, 72, 112, 178, 179), 1), ((163, 105, 72, 114, 178, 179), 1))
 SEMANA_EVERY = 4  # as sementes da semana: as da régua ÷ tanto (a de 8 dá 2; as onze salas, nas três fases, pagam o ruído)
+# o pacote 1 do motor único (15/12/2026): o bichinho contra o chefão segue a regra da arena, e a vida de cada chefão compensa
+# (`petdefense.EVENT_HP_K`). As salas sem a garra também mudaram com ele: o tempo de queda delas, depois ÷ antes do pacote (64
+# sementes, o banco parado). A régua divide a sala sem a garra por este fator, e a queda segue comparada com a de antes da garra e
+# do pacote: o "como tava" das duas regras dos bichinhos
+MOTOR_SEMANA = {
+    "reigosma": .970, "saporei": .982, "mamute": .980, "escorpiao": .983, "grifo": 1.025, "devoradorrei": 1.005,
+    "dragao": 1.003, "kraken": .967, "ent": .980, "avetrovao": 1.003, "sombra": .978, "golem": .984,
+}
 _LIVE: dict = {}
 
 
@@ -610,13 +618,14 @@ def take_semana(place: str, seeds: int) -> dict | None:
             out.append((weight, t[False], t[True]))
     finally:
         petpower.GARRA_CENTRO = keep
-    return {"rooms": out, "hp_k": D.EVENT_HP_K.get(spec["key"], 1.0)} if out else None
+    return {"rooms": out, "hp_k": D.EVENT_HP_K.get(spec["key"], 1.0), "motor_k": MOTOR_SEMANA.get(spec["key"], 1.0)} if out else None
 
 
 def metrics_semana(r: dict) -> dict:
     import math
     w = sum(x for x, _, _ in r["rooms"])
-    q = math.exp(sum(x * math.log(on * r["hp_k"] / off) for x, off, on in r["rooms"]) / w) * 100
+    # a sala sem a garra e sem o pacote 1: a de agora sem a garra ÷ o que o pacote mudou nela (`MOTOR_SEMANA`)
+    q = math.exp(sum(x * math.log(on * r["hp_k"] * r.get("motor_k", 1.0) / off) for x, off, on in r["rooms"]) / w) * 100
     return {"queda": q, "desvio": abs(q - 100)}
 
 

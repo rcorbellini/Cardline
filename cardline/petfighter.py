@@ -83,7 +83,7 @@ def profiles() -> dict[str, Profile]:
         screen="defesa", crit_rule="faixas", hp=(d.SURV_HP0, d.SURV_VIDA), lives_k=0.0, cond_hp=True, mood=True, asleep=True,
         slow="faixas", slow_d=2000.0)
     # os chefões: o lutador da arena, com as faixas do crítico já na ficha (a luta dos chefões não tem o humor no meio). Até
-    # 16/12/2026 o crítico era o bruto até 75% e a guarda ia até 0,6 (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
+    # 15/12/2026 o crítico era o bruto até 75% e a guarda ia até 0,6 (o pacote 1 do motor único, o dono: "Ok", 14/12/2026)
     chefoes = replace(arena, name="chefoes", crit_rule="faixas")
     return {p.name: p for p in (defesa, arena, chefoes)}
 

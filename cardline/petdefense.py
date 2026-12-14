@@ -2182,10 +2182,15 @@ BOSS_HP = 195.8  # pontos por aparição, calibrados em scripts/bichinho_evento_
 # 11/12/2026 (quem bateu em cada um), com os bichinhos de hoje, derrubavam cada chefão de 6% a 13% mais depressa, já na conta
 # côncava (32 sementes, as três fases). A Gosmatriz e a Sombra pedem mais: a área dos poderes a mais limpa a ninhada, e mais
 # poderes a espantam da refeição. Com esta vida, o tempo de queda volta ao de antes da garra (a régua confere: o contexto
-# `semana` de `scripts/bichinho_chefoes_habilidades.py`, com 5% de folga)
+# `semana` de `scripts/bichinho_chefoes_habilidades.py`, com 5% de folga).
+# 15/12/2026: o pacote 1 do motor único (o bichinho contra o chefão segue a regra da arena) muda o tempo de queda das mesmas
+# salas de 0,967 a 1,030 vez (64 sementes, as três fases, o banco parado): o poder no lugar do golpe tira mais do golpe, e os glass
+# cannons, que se vencem pelo golpe, caem mais devagar (o Grifo 1,030, era 1,068 e fica 1,037); a Lança atravessa a guarda, e os de
+# guarda alta caem mais depressa (o Kraken 0,967: 1,070 → 1,106; a Sombra 0,976: 1,102 → 1,129). Com esta vida, a queda volta à de
+# antes do pacote (o dono, 11/12: "o mesmo vale pra todo lugar")
 EVENT_HP_K = {
-    "reigosma": 1.126, "dragao": 1.061, "kraken": 1.070, "ent": 1.062, "avetrovao": 1.065, "sombra": 1.102,
-    "saporei": 1.067, "mamute": 1.064, "escorpiao": 1.065, "grifo": 1.068, "devoradorrei": 1.058, "golem": 1.079,
+    "reigosma": 1.119, "dragao": 1.056, "kraken": 1.106, "ent": 1.083, "avetrovao": 1.059, "sombra": 1.129,
+    "saporei": 1.084, "mamute": 1.084, "escorpiao": 1.083, "grifo": 1.037, "devoradorrei": 1.050, "golem": 1.095,
 }
 
 

@@ -24,7 +24,7 @@ def kraken_fight(ctx: str, pets: list[dict], salt: str = "kraken", **kw) -> dict
 
 def test_a_miss_in_the_ink_still_charges_the_power_and_the_power_takes_the_place_of_the_hit(monkeypatch):
     """A tinta tira o golpe, e o poder e o combo não erram (08/12/2026): o golpe que erra na tinta conta para o poder. O
-    erro de sempre (a mira) segue sem contar. E o poder toma o lugar do golpe (o pacote 1 do motor único, 16/12/2026, a regra
+    erro de sempre (a mira) segue sem contar. E o poder toma o lugar do golpe (o pacote 1 do motor único, 15/12/2026, a regra
     da arena e da defesa): com o poder a cada ataque, nenhum golpe sai junto com ele."""
     golpe, arcano = H.pets_for("praia")[1:3]
     monkeypatch.setitem(petdefense.BOSS_TUNE, "kraken", {"ink": (1.0, 1e3)})  # a tinta que nunca acaba e erra tudo
@@ -278,7 +278,9 @@ def test_the_boss_life_makes_up_for_the_claw_in_every_context_and_only_goes_up(t
     Reunião sobem a escala deles. Nenhuma vida desce: a compensação devolve a dificuldade, nunca a deixa mais fácil."""
     keys = {b["key"] for b in petdefense.BOSSES.values()}
     assert set(petdefense.EVENT_HP_K) == keys and all(1.0 < k < 1.2 for k in petdefense.EVENT_HP_K.values())
-    assert max(petdefense.EVENT_HP_K, key=petdefense.EVENT_HP_K.get) == "reigosma"  # a área limpa a ninhada dela
+    # as que mais pedem: a área limpa a ninhada da Gosmatriz, e os poderes espantam a Sombra da refeição (desde o pacote 1, 15/12,
+    # a Sombra um pouco mais: a Lança atravessa a guarda dela)
+    assert set(sorted(petdefense.EVENT_HP_K, key=petdefense.EVENT_HP_K.get)[-2:]) == {"reigosma", "sombra"}
     for place, b in petdefense.BOSSES.items():
         assert petdefense.event_hp(place) == pytest.approx(petdefense.BOSS_HP * petdefense.EVENT_HP_K[b["key"]])
     assert petdefense.event_hp(None) == petdefense.BOSS_HP  # sem lugar, a vida de sempre
@@ -363,7 +365,7 @@ def test_the_queen_head_immunity_lasts_until_the_answer_and_the_cap_frees_her_an
     assert brasa and min(s[0] for s in brasa) >= res["opened"] - 1e-6
 
 
-# --- o pacote 1 do motor único (16/12/2026): o bichinho contra o chefão segue a regra da arena ------------------------------
+# --- o pacote 1 do motor único (15/12/2026): o bichinho contra o chefão segue a regra da arena ------------------------------
 
 def test_the_crit_against_the_boss_follows_the_arena_bands_and_the_piercing_crit_goes_through_the_shell(monkeypatch):
     """O crítico contra o chefão é o da arena (o pacote 1 do motor único, o dono: "Ok", 14/12/2026): as faixas de

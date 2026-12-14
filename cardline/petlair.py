@@ -665,8 +665,11 @@ QUEEN_POINTS = 1_166.0
 # cabeça na frente, a sala de 08/12 dando a resposta (scripts/bichinho_rainha_cabecas.py --cabecas): a Gosmatriz, sem imunidade
 # mas com a ninhada, leva quatro vezes o Grifo. A vida iguala as noites entre si, nunca a sala: a mesma sala de 08/12 leva
 # `QUEEN_TARGET` em qualquer terça; uma sala mais fraca não a derruba nas três horas, e uma mais forte derruba antes.
-QUEEN_HEAD_MIN = {"cidadela": 32.0, "vulcao": 35.0, "pico": 35.0, "abismo": 38.0, "pedreira": 38.0, "bosque": 42.0, "dunas": 42.0,
-                  "gruta": 47.0, "geleira": 47.0, "pantano": 53.0, "praia": 60.0, "praca": 132.0}
+# 15/12/2026: o pacote 1 do motor único (a regra da arena contra o chefão) muda cada cabeça de 0,968 (a Gosmatriz) a 1,037 vez (o
+# Grifo; 24 sementes, a mesma sala de 08/12): os minutos de antes vezes o que ele muda. A sala de 08/12 segue levando `QUEEN_TARGET`
+# com qualquer trio, e a Rainha do painel (sem cabeças, `QUEEN_POINTS`) mudou 0,4%: fica
+QUEEN_HEAD_MIN = {"cidadela": 33.2, "vulcao": 35.5, "pico": 35.5, "abismo": 39.1, "pedreira": 37.8, "bosque": 41.8, "dunas": 41.5,
+                  "gruta": 46.2, "geleira": 46.5, "pantano": 52.4, "praia": 59.5, "praca": 127.8}
 QUEEN_TARGET = 150.0  # minutos: a sala de 08/12, com a resposta de cada cabeça, derruba em 2h30 das três horas
 
 

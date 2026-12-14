@@ -177,7 +177,7 @@ def hit_chance(dex: float, vel: float) -> float:
 
 
 def aim(dex: float, vel: float, dist: float, reach: float, slow: float = 0.0, held: bool = False, miss: float = 0.0) -> float:
-    """A chance de acertar o golpe, a regra da arena e dos chefões (o pacote 1 do motor único, 16/12/2026): a destreza de quem
+    """A chance de acertar o golpe, a regra da arena e dos chefões (o pacote 1 do motor único, 15/12/2026): a destreza de quem
     bate contra a velocidade de quem leva (`hit_chance`), um pouco mais em quem está lento, menos de longe (da metade do alcance
     até a ponta, até `FAR_MISS` ÷ 2) e menos com o humor frustrado (`miss`); quem está preso ou tonto (`held`) não se esquiva."""
     far = max(0.0, dist / reach - .5) * FAR_MISS

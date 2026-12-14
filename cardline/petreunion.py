@@ -427,7 +427,7 @@ DEFENSE = {
     # (`BOSS_TUNE["golem"]["seam"]`)
     "golem": (1300.0, .89),
     # o Escorpião: a carapaça (09/12/2026, era 400 e 0,85): muita defesa e pouca guarda. A defesa segura o golpe miúdo e o
-    # grande racha (`petarena.through`); a guarda segurava os dois por igual e o deixava anti-golpe. 16/12/2026 (era 1.200 e
+    # grande racha (`petarena.through`); a guarda segurava os dois por igual e o deixava anti-golpe. 15/12/2026 (era 1.200 e
     # 0,75): com o poder no lugar do golpe (o pacote 1 do motor único), o tanque bate menos golpes miúdos e a carapaça passava a
     # segurar o tanque igual ao golpe e a ser anti-golpe (`ga:defesa` 19, o alvo é até 18); mais casca e menos guarda a devolvem
     "escorpiao": (1400.0, .72),
@@ -479,7 +479,10 @@ def defense_kind(key: str) -> str:
 #   o #114 quase nada). Esta régua devolve a beira ao tempo de antes da garra (o dono: "ok na subida da vida se for pra compensar a
 #   dificuldade e manter como tava, o mesmo vale pra todo lugar"). Só a garra: a régua de hoje, sem ela, já mede 14,0, e não 22,8
 #   (a calibragem andou com os motores), e refazê-la é a etapa 5 do motor único
-LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 26.4
+# 15/12/2026: × 1,106 (era 26,4). O pacote 1 do motor único (a regra da arena contra o chefão) e o 2a (a defesa luta como a
+# arena, e a força do covil sai do lutador da defesa, `force`) juntos: no mesmo grau de antes (a beira de cada bichinho e chefão, 72
+# pares), a solta caía em 0,904 vez as rodadas de antes (a mediana; de 0,69 a 2,42, pelo 2a). Esta régua devolve o tempo do covil
+LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 29.2
 # o momento destes é o golpe da lore deles na luta solta (a ninhada, o escuro, a língua): vem uma vez só. O Sapo-rei entrou em
 # 08/12/2026: com a língua como golpe da lore, o momento A língua engolia o que mais bate enquanto o tanque já estava na boca
 LORE_MOMENT = ("reigosma", "sombra", "saporei")
@@ -531,7 +534,10 @@ EAT_R, EAT_K = 20.0, .005  # quem some come quem cai perto: até onde e quanto d
 # poder soma ao golpe: a terça refeita, com o `gain` de cada um, durava 77,8% da noite. Com a conta côncava vendo a garra (`tame`),
 # 89,8%; com esta vida, 98,9% (sem a garra, 98,3%), e a sala de todos de hoje leva as mesmas 3,8 h. A parte do #72 (o arcano do
 # topo, que a garra quase não acelera) fica onde estava: 28,0% → 28,6% na terça refeita
-HP_UNIT = 7_400_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta pela conta côncava (`tame`): a que faz a
+# 15/12/2026: × 1,055 (era 7.400.000). O pacote 1 do motor único (o bichinho contra o chefão segue a regra da arena: o crítico
+# pelas faixas e o que atravessa, o segundo elemento, o acerto, a sorte e o poder no lugar do golpe) encurtava a terça refeita de
+# 90,5% para 85,8% da noite, quase toda pelo #163 (a Lança atravessa a guarda do Mamute e da Gosmatriz); com esta vida, volta
+HP_UNIT = 7_810_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta solta pela conta côncava (`tame`): a que faz a
 # sala de todos os ativos de 08/12/2026, de verdade e no Automático, derrubar o Mamute, o Sapo-rei e o Dragão no mesmo tempo da
 # Reunião nivelada de antes (4,1 h; `scripts/bichinho_chefoes_arena.py --so reuniao --calibrar`). Antes era 3.330.000 no dano
 # nivelado (a sala de 03/12 derrubava o trio da Praça em 2 h), e sem a conta mais forte a Reunião não caía
@@ -609,7 +615,7 @@ TAME_REF = 500.0  # o dano por segundo que entra inteiro (o do bichinho do meio 
 
 def dps(p: dict) -> float:
     """O dano por segundo da ficha de um bichinho na luta dos chefões: a cada ataque, o golpe ou, na vez da garra, o poder no
-    lugar dele (o pacote 1 do motor único, 16/12/2026; antes o poder somava ao golpe), com o poder no ritmo da garra (`gain`,
+    lugar dele (o pacote 1 do motor único, 15/12/2026; antes o poder somava ao golpe), com o poder no ritmo da garra (`gain`,
     `petpower.GARRA_CENTRO`: no máximo um por golpe)."""
     f = min(1.0, p.get("gain", 1.0) / max(1, p["every"]))
     return p["rate"] * (p["dmg"] * (1 - f) + p["splash"] * f)
@@ -1260,7 +1266,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 p["cd"] = 0.0
                 continue
             p["cd"] += 1 / p["rate"] * (p.get("chill_k", 1.0) if on(p, "chill") else 1.0) * (p.get("frost_k", 1.0) if on(p, "frost") else 1.0)  # o enrosco: o golpe tantas vezes mais devagar
-            # o poder toma o lugar do golpe, como na arena e na defesa (o pacote 1 do motor único, 16/12/2026): o ataque que acerta
+            # o poder toma o lugar do golpe, como na arena e na defesa (o pacote 1 do motor único, 15/12/2026): o ataque que acerta
             # enche a garra, e o que a completa solta o poder no lugar do golpe (antes, o poder somava ao golpe que acertou). O golpe
             # que erra na tinta do Kraken carrega o poder (o `INK_GARRA` do cerco, 08/12/2026): a tinta tira o golpe, e o poder e o
             # combo não erram. O erro de sempre (a mira, a distância) e a cegueira dos outros seguem sem carregar (na arena e no
@@ -1342,14 +1348,14 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if record:
                     rec["shots"].append([round(t, 1), p["i"], 10 + g["j"], 2 if power else 1 if crit else 0, round(amount)])
                 continue
-            # a roda da arena, com o segundo elemento (o pacote 1, 16/12/2026; antes, só o primeiro). A roda é a dos bichinhos (1,08 e
+            # a roda da arena, com o segundo elemento (o pacote 1, 15/12/2026; antes, só o primeiro). A roda é a dos bichinhos (1,08 e
             # 0,93), e não a dos monstrinhos da defesa: o chefão sente o elemento como um bichinho (a exceção com nome é o monstrinho)
             edge = petarena.edge(p, g)
             basic = 0.0 if (g["hide"] > t and g["meal"] is None) or not blow else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * luck  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
             gd = guard(g, p)
-            # o crítico que atravessa (o lendário, a Ponta da Lança; a conta da arena, 16/12/2026): a defesa e a guarda seguram menos
+            # o crítico que atravessa (o lendário, a Ponta da Lança; a conta da arena, 15/12/2026): a defesa e a guarda seguram menos
             pierce = min(1.0, p.get("pierce", 0.0)) if crit else 0.0
             basic *= petarena.through(g["defense"] * (1 - pierce), False, basic) * (1 - gd * (1 - pierce))  # a defesa e a guarda do chefão, a conta da arena
             basic *= gate("hit", p, g, crit)

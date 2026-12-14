@@ -53,7 +53,7 @@ GARRA_K = {
 }
 
 
-# o pacote 1 do motor único (16/12/2026, o dono: "Ok", 14/12/2026): o bichinho contra o chefão segue a regra da arena (o
+# o pacote 1 do motor único (15/12/2026, o dono: "Ok", 14/12/2026): o bichinho contra o chefão segue a regra da arena (o
 # crítico pelas faixas, a guarda sem teto, o segundo elemento na roda, o acerto, a sorte no dano e o poder no lugar do golpe). É
 # uma regra dos bichinhos, igual para os doze, como a garra: o trio do evento muda de 0,88 a 1,08 vez (a mediana, 0,97; o poder
 # no lugar do golpe tira mais do golpe, e os glass cannons, que se vencem pelo golpe, são os que mais sentem). O trio depois ÷
@@ -73,7 +73,7 @@ def _faixa(key: str) -> list[tuple]:
     hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0) * MOTOR_K[key]
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
             ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15)),
-            ("como tava: a vida devolve o tempo de queda das salas de verdade de antes da garra", "semana", "desvio", "<=", 5)]
+            ("como tava: a vida devolve o tempo de queda das salas de verdade de antes da garra e do pacote 1", "semana", "desvio", "<=", 5)]
 
 
 # a noite de 08/12 inteira refeita (`noite`, em % das 176 rodadas de verdade): no motor de antes dos ajustes da Reunião (09/12/2026),
