@@ -22,10 +22,10 @@ feirante evoluído; da rede neural, onde ela mais está sendo usada na prática"
 - **`pet_snapshots`**: a foto de cada bichinho vivo uma vez por dia (`snapshot`): a força, os níveis da conta em cada
   lugar, o estoque.
 - **O uso** (`pet_stats`, área `uso`): as rotas do bichinho que cada conta chamou no dia (`visit`).
-- **O motor único** (`pet_stats`, área `motor`, desde 10/12/2026): quem calculou cada lutador (o motor de hoje ou o lutador
-  único, `petfighter.route`), o paralelo que confere os dois no jogo de verdade (os campos que diferem, os erros) e o tempo
-  de cada um. Cada rodada da defesa, luta de chefão e ciclo da arena leva o `motor` (`petfighter.stage`), para separar o
-  antes e o depois de cada troca.
+- **O motor único** (`pet_stats`, área `motor`, de 10 a 14/12/2026): a troca dos três motores de antes pelo lutador único,
+  com o paralelo que conferia os dois no jogo de verdade (os campos que diferiam, os erros) e o tempo de cada um. Cada
+  rodada da defesa, luta de chefão e ciclo da arena leva o `motor` (`petfighter.stage`: "unico" desde 14/12), para separar
+  o antes e o depois.
 
 Toda linha nova leva a versão do equilíbrio (`BALANCE`): suba a cada mudança de número ou de regra, para comparar o antes
 e o depois (o jeito dos jogos que publicam o equilíbrio por versão). A leitura de tudo é o `scripts/bichinho_painel.py`.
@@ -77,24 +77,8 @@ def count(con: sqlite3.Connection, user_id: int, area: str, key: str, n: int = 1
                 (_day(at), user_id, area, key, n, float(v)))
 
 
-_QUIET: contextvars.ContextVar[bool] = contextvars.ContextVar("pet_metrics_quiet", default=False)
-
-
-@contextlib.contextmanager
-def quiet():
-    """Nada do que roda dentro do bloco entra nas métricas da memória (`note`): o paralelo do motor único
-    (`petfighter.route`) calcula o mesmo bichinho de novo, e a rede dele não pode contar duas vezes."""
-    token = _QUIET.set(True)
-    try:
-        yield
-    finally:
-        _QUIET.reset(token)
-
-
 def note(user_id: int, area: str, key: str, n: int = 1, v: float = 0.0) -> None:
     """O mesmo que `count`, guardado na memória até o próximo `flush` (para quem não tem a conexão à mão: a rede)."""
-    if _QUIET.get():
-        return
     with _lock:
         cell = _pending[(user_id, area, key)]
         cell[0] += n

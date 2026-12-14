@@ -155,51 +155,12 @@ def power_scale(rating: float) -> float:
 
 
 def fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
-    """O bichinho na arena. Responde o motor da entrada (`petfighter.route`: o de hoje, `_fighter`, ou o lutador único), com o
-    outro conferindo ao lado."""
+    """O bichinho na arena, pelo lutador único (`petfighter.arena`, o motor único desde 14/12/2026): o que cada força vira aqui,
+    com o kit da defesa (o equipamento, os talentos, as escolhas únicas, os efeitos dos itens, a condição e o tempo do lugar).
+    O humor entra depois, a cada escolha da rede. O treino com o treinador (`spar`) usa a mesma conta no campo. A conta mora
+    no lutador: aqui só o campo de luta (a areia)."""
     from . import petfighter  # o petfighter importa este módulo
-    return petfighter.route("arena", _fighter, petfighter.arena, (place, ctx), row, state, items, now, place, ctx)
-
-
-def _fighter(row, state: dict, items, now: float, place: str = ARENA, ctx: str | None = None) -> dict:
-    """O motor de hoje da arena: o que cada força vira aqui, com o mesmo kit da defesa (o equipamento, os talentos, as escolhas
-    únicas, os efeitos dos itens, a condição e o tempo do lugar). O humor entra depois, a cada escolha da rede. O treino
-    com o treinador (`spar`) usa a mesma conta no campo, com as regras da arena (`ctx`)."""
-    k = petdefense.kit(row, state, items, now, place, ctx, caps=False)  # na arena, os talentos que somam também não têm teto
-    s, m, traits, will = k["stats"], k["m"], k["traits"], k["will"]
-    rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
-    gear = 1 + GEAR_K * rating / 10
-    scale = power_scale(rating)  # a escala da luta: a vida e uma fração do poder crescem com o Poder dos itens, nas faixas
-    heart = k["cond"] * k["home"]
-    first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
-    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"])
-    # o ritmo pelo foco e pelas faixas (`petpower.focus_k` e `cadence`, 10/12/2026): a parte da velocidade nas forças, não o
-    # tamanho dela, e um teto que ninguém alcança; o que as faixas tiram vira força no golpe e no poder (`push`)
-    pace, push = petpower.cadence(RATE0 * (1 + s["velocidade"] / RATE_V) * petpower.focus_k(s) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT)
-    # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): o ritmo com a velocidade na média das forças; cada golpe enche o
-    # centro ÷ o próprio, e a sobra de quem já solta um poder por golpe vira força do poder
-    c = petpower.centered(s)
-    center, _ = petpower.cadence(RATE0 * (1 + c["velocidade"] / RATE_V) * petpower.focus_k(c) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] ** SOFT)
-    gain, floor = petpower.garra_gain(pace, center, every)
-    return {"row": row, "state": state, "item": items, "element": first, "element2": second,
-            "talents": k["talents"], "bonds": k["bonds"], "gear": round(gear, 3), "rating": round(rating, 1),
-            "spice": SPICE_EL.get(second, SPICE) if k["spice"] else 0.0,  # o arcano tempera o poder com o segundo elemento, como na defesa
-            "hp_max": round((HP0 + HP_VIDA * s["vida"]) * (1 + LIFE_K * m["lives"]) * m["hp"] ** SOFT * scale),
-            "dmg": (DMG0 + DMG_F * (s["forca"] + m["def_dmg"] * s["defesa"])) * gear * heart * (1 + .15 * traits["valente"] * will) * m["dmg"] ** SOFT * push,
-            # o poder: o que passa de um por golpe vira força (`petpower.garra`); cada golpe adiantado pelos talentos o deixa mais fraco
-            "splash": (SPL0 + SPL_I * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * gear * scale ** POWER_SCALE * heart * m["splash"] ** SOFT_POWER * over * FREQ_K ** max(0.0, -m["every"]) * push * floor,
-            # o alcance e os passos pelo foco (`petpower.focus`): a parte da destreza e da velocidade, e as faixas da areia
-            "rate": pace, "gain": gain,
-            "reach": petpower.reach((REACH0 + petpower.focus(s, "destreza") / REACH_D) * m["reach"] ** REACH_SOFT, "arena"),
-            "crit": CRIT0 + s["destreza"] / CRIT_D + m["crit"] + (STAR_CRIT if not petpower.basic(first)["fx"] else 0.0),
-            "every": every, "slow": AURA0 * m["slow"],
-            "speed": SPEED0 + petpower.focus(s, "velocidade") / SPEED_V, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"], "dex": s["destreza"], "stats": s,
-            "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
-            # os arquétipos (petpower.mods): o tanque segura, devolve, gela quem bate, fecha as feridas e chama a atenção; o golpe
-            # sangra e acerta o crítico mais forte; o arcano estoura mais longe e repete o poder
-            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "regen": m["regen"], "taunt": m["taunt"], "bleed": m["bleed"],
-            "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "lifesteal": m["lifesteal"], "disrupt": m["disrupt"],
-            **{key: m[key] for key in petpower.COMBAT_MODS}}
+    return petfighter.arena(row, state, items, now, place, ctx)
 
 
 def through(armor: float, power: bool, size: float) -> float:

@@ -288,7 +288,15 @@ tabela "As revisões", abaixo.
   lutador mais rápido nas três) e as lutas refeitas iguais pelos dois motores, com as mesmas sortes (`bichinho_motores.py
   refaz`: quatro ciclos da Arena com nove bichinhos, a defesa nos níveis 50, 400 e 2.000, os chefões nivelados e de verdade;
   um golpe 1% mais forte faz as sete diferirem). O motor de hoje segue ao lado, conferindo, e responde se o lutador falhar;
-  cada luta grava `motor: unico`. Os motores velhos saem depois de uns dias assim (a etapa 3 começa sem eles).
+  cada luta grava `motor: unico`.
+- [x] 2b. **Os motores de antes saíram** (14/12/2026, o dono: "precisamos acelerar essas etapas, estamos muito lentos, e
+  quanto mais tempo ficar motor divergente mais tempo e chance de colocarem código espalhado"). Nas primeiras horas com o
+  lutador respondendo, o paralelo seguiu em zero (1.034 fichas da arena, 284 da defesa e 5 dos chefões pelo lutador; 1.925
+  conferidas, nenhuma diferente). `petdefense._fighter`, `petarena._fighter`, `petreunion._brawler` e a troca
+  (`petfighter.route`, `ON`, o paralelo) saíram; as entradas chamam o lutador direto. **A regra** (no `CLAUDE.md` e nos
+  agentes `bichinho-design` e `bichinho-chefoes`): o número do bichinho na luta se calcula só no `petfighter`, e o que muda
+  por contexto é campo com nome no perfil. O teste do motor único confere a dívida: os chefões diferem da arena em 3 campos
+  (`crit_rule`, `crit_top`, `guard_top`) e a defesa em 20.
 - [ ] 3. **Etapa 3:** o golpe único (`strike`): acerta, crita, a roda, a defesa e a guarda de quem leva.
 
 **B. O triângulo e os talentos (muda o jogo; o dono decide junto)**

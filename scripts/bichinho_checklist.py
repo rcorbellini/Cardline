@@ -273,16 +273,16 @@ def tweak(changes: list[str], thorn_bands: str | None = None, orders: list[str] 
     for order in orders:
         build, _, keys = order.partition("=")
         AB.TREE_ORDER[build] = tuple(keys.split(","))
-    from cardline import petarena
-    if thorn_bands and not getattr(petarena._fighter, "banded", False):  # uma vez só (o processo herda o do pai)
+    from cardline import petfighter
+    if thorn_bands and not getattr(petfighter.as_arena, "banded", False):  # uma vez só (o processo herda o do pai)
         bands = tuple(tuple(float(x) for x in b.split(",")) for b in thorn_bands.split(";"))
-        plain = petarena._fighter
+        plain = petfighter.as_arena  # a ficha da arena do lutador único
 
         def banded(*args, **kw):
             out = plain(*args, **kw)
             return out | {"thorns": petpower.band(out["thorns"], bands)}
         banded.banded = True
-        petarena._fighter = banded
+        petfighter.as_arena = banded
 
 
 def main() -> None:

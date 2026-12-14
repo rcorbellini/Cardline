@@ -76,6 +76,11 @@ publicação, a segurança e o banco de produção (nunca rode código novo cont
   fontes (sono, rancho, guaraná, açaí, pipelines).
 - **Antes de mexer na experiência, nos talentos ou no peso do item:** a validação forte, com a bateria da arena, o muro e
   as tabelas de antes e depois.
+- **O motor é um só** (o dono, 14/12/2026: "quanto mais tempo ficar motor divergente, mais chance de colocarem código
+  espalhado"): o número do bichinho na luta (o golpe, o poder, a garra, o ritmo, o alcance, o crítico, a vida, a guarda) se
+  calcula no `cardline/petfighter.py`, uma vez; os campos de luta (`petdefense.simulate`, `petarena.brawl`,
+  `petreunion.fight`) só leem a ficha. O que muda por contexto é campo com nome no perfil (`Profile`), e proposta que
+  acrescenta campo ao perfil diz por quê (o perfil é a dívida: as etapas 4 a 6 de `docs/bichinho-motor-unico.md` o apagam).
 - **Nada do bichinho vai para a pipeline** (o vídeo, o overlay).
 - **Pesquise quando o assunto for novo:** como os jogos do gênero resolveram (o Diablo, o Path of Exile, o Monster
   Rancher, os idle, os de coleção), com o link. A referência vira argumento, não cópia: nada de nomes, personagens ou

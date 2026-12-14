@@ -2951,18 +2951,12 @@ def test_the_reach_never_covers_the_screen_but_the_talent_still_counts():
         assert f(plain | {"talents": ["aguia"]})["reach"] > f(plain)["reach"] * 1.1
 
 
-def test_the_single_fighter_reproduces_the_three_motors():
-    """O motor único, etapa 1 (10/12/2026, docs/bichinho-motor-unico.md): o lutador (`petfighter`) nasce ao lado dos três de
-    hoje e dá a mesma ficha de cada um, campo a campo, em cada jeito de treinar, com e sem itens, doente e dormindo, em cada
-    lugar e contexto que os campos de luta pedem. Só a ordem das multiplicações pode mudar o último algarismo."""
-    def same(old, new):
-        assert old.keys() == new.keys()
-        for key, value in old.items():
-            if isinstance(value, float) and not isinstance(value, bool):
-                assert new[key] == pytest.approx(value, rel=1e-12, abs=1e-300), key
-            else:
-                assert new[key] == value, key
-
+def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_named_profile_fields(tmp_path):
+    """O motor único (etapas 1 e 2, 10 a 14/12/2026, docs/bichinho-motor-unico.md): a defesa, a arena e os chefões montam o
+    bichinho pelo lutador (`petfighter`), e os motores de antes saíram (o dono: "quanto mais tempo ficar motor divergente,
+    mais chance de colocarem código espalhado"). O que ainda muda de um contexto para outro é campo com nome no perfil: a
+    dívida que a etapa 4 (os chefões) e a 6 (o item na defesa) apagam. Cada luta gravada leva o motor que a calculou."""
+    from cardline import petmetrics
     row = {"id": 1, "user_id": 1, "name": "A", "element": "brasa", "seed": 7}
     base = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
     builds = {"tanque": {"talents": ["espinhos", "espinhos", "casca", "provocar", "vigor", "gelo"],
@@ -2973,103 +2967,36 @@ def test_the_single_fighter_reproduces_the_three_motors():
                          "paths": {"10": "arcano", "20": "estouro", "30": "vidente", "40": "oraculo"}}}
     gear = [{"id": 1, "kind": "luvas", "shape": 0, "rarity": "lendario", "level": 40, "element": "brasa", "seed": 3, "pet_id": 1},
             {"id": 2, "kind": "elmo", "shape": 0, "rarity": "epico", "level": 25, "element": "mare", "seed": 5, "pet_id": 1}]
-    states = [base | b for b in builds.values()] + [base | builds["golpe"] | {"health": 20.0}, base | {"element2": "raio"},
-                                                     base | builds["arcano"] | {"sleep_until": T0 + 3600}]
+    asleep = base | builds["arcano"] | {"sleep_until": T0 + 3600}
+    states = [base | b for b in builds.values()] + [base | builds["golpe"] | {"health": 20.0}, base | {"element2": "raio"}, asleep]
     for st in states:
         for items in ([], gear):
             for place in ("praca", "campo"):
                 for owner in (True, False):
                     for ctx in (None, "evento", "pvm"):
-                        same(petdefense._fighter(row, st, items, T0, owner, place, ctx), petfighter.defense(row, st, items, T0, owner, place, ctx))
+                        assert petdefense.fighter(row, st, items, T0, owner, place, ctx) == petfighter.defense(row, st, items, T0, owner, place, ctx)
             for place, ctx in ((petarena.ARENA, None), ("campo", "pvp")):
-                same(petarena._fighter(row, st, items, T0, place, ctx), petfighter.arena(row, st, items, T0, place, ctx))
+                assert petarena.fighter(row, st, items, T0, place, ctx) == petfighter.arena(row, st, items, T0, place, ctx)
             for level in (True, False):
-                same(petreunion._brawler(row, st, items, T0, "praca", level), petfighter.brawler(row, st, items, T0, "praca", level))
-    # cada diferença entre os motores é um campo com nome no perfil: o que a arena e os chefões já dividem não aparece
+                boss = petreunion.brawler(row, st, items, T0, "praca", level)
+                assert boss == petfighter.brawler(row, st, items, T0, "praca", level)
+                assert boss["crit"] <= .75 and boss["guard"] <= .6  # o teto dos chefões, um campo do perfil (a etapa 4)
+    assert petdefense.fighter(row, asleep, [], T0, True, "praca")["dmg"] == 0.0  # a torre que dorme não defende (o perfil)
+    assert petarena.fighter(row, asleep, [], T0)["dmg"] > 0  # na arena, quem dorme luta igual
+    for module, name in ((petdefense, "_fighter"), (petarena, "_fighter"), (petreunion, "_brawler")):
+        assert not hasattr(module, name)  # um motor só: a conta do lutador não volta para o campo de luta
+    # a dívida: cada diferença entre os contextos é um campo com nome no perfil
     profiles = petfighter.profiles()
-    apart = {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles["chefoes"], f)}
-    assert apart == {"crit_rule", "crit_top", "guard_top"}
-
-
-def test_the_switched_entries_answer_by_the_single_fighter_with_the_old_motor_checking(monkeypatch):
-    """A etapa 2 (14/12/2026, o dono: "pode passar tudo pro motor único"): as entradas trocadas respondem pelo lutador, o motor
-    de hoje confere ao lado, e a ficha sai a mesma de antes."""
-    from cardline import petmetrics
-    monkeypatch.setattr(petfighter, "SHADOW_SECS", 0.0)
-    monkeypatch.setattr(petfighter, "_seen", {})
-    row = {"id": 1, "user_id": 9, "name": "A", "element": "brasa", "seed": 7}
-    st = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
-    st["talents"] = ["espinhos", "casca"]
-    calls = {"arena": (lambda: petarena.fighter(row, st, [], T0), lambda: petarena._fighter(row, st, [], T0)),
-             "defesa": (lambda: petdefense.fighter(row, st, [], T0, True, "praca"), lambda: petdefense._fighter(row, st, [], T0, True, "praca")),
-             "chefoes": (lambda: petreunion.brawler(row, st, [], T0, "praca"), lambda: petreunion._brawler(row, st, [], T0, "praca"))}
-    assert petfighter.ON == set(petfighter.ENTRIES) and petfighter.stage() == "unico"
-    for entry in petfighter.ON:
-        routed, old = calls[entry]
-        petmetrics.drop_pending()
-        out = routed()
-        motor = {k: v for (u, a, k), v in petmetrics._pending.items() if a == "motor"}
-        assert out == old()
-        assert motor[f"usa:{entry}:unico"][0] == 1 and motor[f"confere:{entry}"][0] == 1 and f"difere:{entry}" not in motor
-    petmetrics.drop_pending()
-
-
-def test_the_entries_measure_the_single_fighter_beside_the_motor_of_today(monkeypatch, tmp_path):
-    """Antes da etapa 2 (10/12/2026, o dono: "antes de pôr no novo motor, mesmo que só pra testar, é importante ver se ele tem
-    as métricas e conseguimos distinguir da forma atual"): as três entradas passam por `petfighter.route`. O motor de hoje
-    responde, o lutador confere ao lado sem mexer no bichinho nem contar a rede duas vezes, e o que diferiu, falhou e
-    demorou vai para as métricas; cada luta gravada leva o motor que a calculou."""
-    from cardline import petmetrics
-    monkeypatch.setattr(petfighter, "SHADOW_SECS", 0.0)
-    monkeypatch.setattr(petfighter, "_seen", {})
-    monkeypatch.setattr(petfighter, "ON", frozenset())  # a troca é medida a partir do motor de hoje
-    row = {"id": 1, "user_id": 9, "name": "A", "element": "brasa", "seed": 7}
-    st = pet._fresh(dict(forca=400, destreza=150, inteligencia=300, velocidade=350, defesa=250, vida=300), T0, 60) | WELL
-    st["talents"] = ["espinhos", "casca"]
-    notes = lambda area: {k: v for (u, a, k), v in petmetrics._pending.items() if a == area}  # noqa: E731
-
-    def calls(fn):
-        petmetrics.drop_pending()
-        out = fn()
-        return out, notes("rede"), notes("motor")
-
-    # o de hoje responde, igual ao de antes, e a rede conta uma vez só
-    bare, net_bare, _ = calls(lambda: petdefense._fighter(row, st, [], T0, True, "praca"))
-    seen = copy.deepcopy(st)
-    routed, net_routed, motor = calls(lambda: petdefense.fighter(row, st, [], T0, True, "praca"))
-    assert routed == bare and st == seen
-    assert {k: v[0] for k, v in net_routed.items()} == {k: v[0] for k, v in net_bare.items()}  # as vezes (o tempo varia)
-    assert motor["usa:defesa:antigo"][0] == 1 and motor["confere:defesa"][0] == 1 and "difere:defesa" not in motor
-    assert {"ms:defesa:antigo", "ms:defesa:unico"} <= motor.keys()
-    for entry, call in (("arena", lambda: petarena.fighter(row, st, [], T0)), ("chefoes", lambda: petreunion.brawler(row, st, [], T0, "praca"))):
-        _, _, motor = calls(call)
-        assert motor[f"confere:{entry}"][0] == 1 and f"difere:{entry}" not in motor and f"usa:{entry}:antigo" in motor
-    # o paralelo acha o campo que diferiu, e o jogo segue com o de hoje
-    real = petfighter.defense
-    monkeypatch.setattr(petfighter, "defense", lambda *a: real(*a) | {"dmg": 1.0})
-    out, _, motor = calls(lambda: petdefense.fighter(row, st, [], T0, True, "praca"))
-    assert out == bare and motor["difere:defesa"][0] == 1 and "campo:defesa:dmg" in motor
-    # um erro no paralelo só conta; com a entrada trocada, o lutador que falha devolve a resposta ao de hoje
-    monkeypatch.setattr(petfighter, "defense", lambda *a: 1 / 0)
-    out, _, motor = calls(lambda: petdefense.fighter(row, st, [], T0, True, "praca"))
-    assert out == bare and motor["erro:defesa"][0] == 1
-    monkeypatch.setattr(petfighter, "ON", frozenset({"defesa"}))
-    out, _, motor = calls(lambda: petdefense.fighter(row, st, [], T0, True, "praca"))
-    assert out == bare and motor["falha:defesa"][0] == 1 and "usa:defesa:antigo" in motor
-    monkeypatch.setattr(petfighter, "defense", real)
-    out, _, motor = calls(lambda: petdefense.fighter(row, st, [], T0, True, "praca"))
-    assert motor["usa:defesa:unico"][0] == 1 and motor["confere:defesa"][0] == 1 and "difere:defesa" not in motor
-    petmetrics.drop_pending()
+    apart = lambda other: {f for f in petfighter.Profile.__dataclass_fields__ if f != "name" and getattr(profiles["arena"], f) != getattr(profiles[other], f)}  # noqa: E731
+    assert apart("chefoes") == {"crit_rule", "crit_top", "guard_top"}
+    assert apart("defesa") == {"caps", "item", "dmg", "splash", "spell_scale", "freq_k", "rate", "reach", "screen", "crit", "star",
+                               "crit_rule", "soft", "hp", "lives_k", "cond_hp", "mood", "asleep", "slow", "slow_d"}
     # cada luta gravada leva o motor
-    assert petfighter.stage() == "defesa"
-    monkeypatch.setattr(petfighter, "ON", frozenset(petfighter.ENTRIES))
-    assert petfighter.stage() == "unico"
-    monkeypatch.setattr(petfighter, "ON", frozenset())
     con = db.connect(tmp_path / "m.db")
     petmetrics.round_row(con, T0, "praca", "passagem", 10, True, False, 60.0, 1, 1, 5, 0, 0, False, None, 0, {"pets": []})
     petmetrics.fight(con, "defesa", "praca", "kraken", 10, None, None, True, 30.0, 100.0, {"taken": {}}, T0)
-    assert json.loads(con.execute("SELECT data FROM pet_rounds").fetchone()["data"])["motor"] == "antigo"
-    assert json.loads(con.execute("SELECT data FROM pet_fights").fetchone()["data"])["motor"] == "antigo"
+    assert json.loads(con.execute("SELECT data FROM pet_rounds").fetchone()["data"])["motor"] == "unico"
+    assert json.loads(con.execute("SELECT data FROM pet_fights").fetchone()["data"])["motor"] == "unico"
 
 
 def test_the_defense_rate_is_not_rounded_down_to_the_step():

@@ -11,7 +11,7 @@ de cada faixa). Cada par de células tem as suas sementes.
 As partes:
 - `personalidade`: o que cada traço e a rede pesam na luta, cada um sozinho contra um gêmeo neutro (a mesma build, o mesmo
   elemento, o temperamento no meio e a rede sem nada aprendido). Na arena, a personalidade entra por três caminhos: o
-  Valente bate mais forte e o Dorminhoco bate mais devagar (`petarena._fighter`, vezes a fase, `pet.will`); o temperamento
+  Valente bate mais forte e o Dorminhoco bate mais devagar (`petfighter.fighter`, vezes a fase, `pet.will`); o temperamento
   (os seis traços, de 0,6 a 1,5) multiplica o que a rede sente; e o que a rede aprendeu (as ligações que levam a atacar, a
   guardar, a cercar e a recuar) muda o jeito que ela escolhe a cada jogada. As marcas da criação (o disciplinado, o mimado,
   o arisco, o sereno) e o teimoso não entram na luta da arena. Um traço "pesa" quando muda a vitória em mais de `RELEVANT`;

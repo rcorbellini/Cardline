@@ -614,32 +614,12 @@ def tame(p: dict) -> float:
 
 
 def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
-    """O bichinho na luta dos chefões. Responde o motor da entrada (`petfighter.route`: o de hoje, `_brawler`, ou o lutador
-    único), com o outro conferindo ao lado."""
+    """O bichinho na luta dos chefões, pelo lutador único (`petfighter.brawler`, o motor único desde 14/12/2026): nivelado como
+    no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`) ou, com `level`
+    falso, as forças e os itens de verdade, na escala da arena. A personalidade decide a distância: o valente cola, o sensível
+    fica na ponta do alcance. A conta mora no lutador: aqui só o campo de luta (a sala)."""
     from . import petfighter  # o petfighter importa este módulo
-    return petfighter.route("chefoes", _brawler, petfighter.brawler, (place, level), row, state, items, now, place, level)
-
-
-def _brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level: bool = True) -> dict:
-    """O motor de hoje dos chefões, na luta solta: as forças da arena (`petarena._fighter`, o kit da defesa com as regras da arena), niveladas
-    como no evento (as forças somam `petdefense.EVENT_STATS` na mesma proporção e os itens ficam no `EVENT_LEVEL`). Com
-    `level` falso, as forças e os itens de verdade, na escala da arena (o Poder dos itens). A personalidade decide a
-    distância: o valente cola, o sensível fica na ponta do alcance."""
-    stats = state["stats"]
-    total = sum(stats.values()) or 1
-    lv = state | {"stats": {k: round(petdefense.EVENT_STATS * v / total) for k, v in stats.items()}} if level else state
-    gear = [dict(i, level=petdefense.EVENT_LEVEL) for i in (items or ())] if level else list(items or ())
-    f = petarena._fighter(row, lv, gear, now, place, "pvm")  # o motor de hoje inteiro (a entrada da arena não conta aqui)
-    traits = pet.personality(row["seed"], lv)
-    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
-            "hp_max": float(f["hp_max"]), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],
-            "armor": f["armor"], "dex": f["dex"], "crit": min(.75, f["crit"]), "critdmg": f.get("critdmg", 0.0), "every": max(1, round(f["every"])),
-            "guard": min(.6, f.get("guard", 0.0)), "thorns": f.get("thorns", 0.0), "regen": f.get("regen", 0.0),
-            "lifesteal": f.get("lifesteal", 0.0), "spell_heal": f.get("spell_heal", 0.0), "taunt": f.get("taunt", 0.0),
-            # o kit inteiro da arena (07/12/2026): o Eco do arcano, a Sangria e o Duplo do golpe e o Golpe firme
-            "echo": f.get("echo", 0.0), "bleed": f.get("bleed", 0.0), "double": f.get("double", 0.0), "disrupt": f.get("disrupt", 0.0),
-            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
-            "gain": f["gain"], **{k: f[k] for k in petsupport.MODS}}  # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): o quanto cada golpe enche
+    return petfighter.brawler(row, state, items, now, place, level)
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:

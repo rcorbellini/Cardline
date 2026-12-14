@@ -738,53 +738,10 @@ def kit(row: sqlite3.Row, state: dict, item, now: float, place: str, ctx: str | 
 
 
 def fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
-    """O bichinho como torre: o que cada força vira na defesa. Responde o motor da entrada (`petfighter.route`: o de hoje,
-    `_fighter`, ou o lutador único), com o outro conferindo ao lado."""
+    """O bichinho como torre, pelo lutador único (`petfighter.defense`, o motor único desde 14/12/2026): o que cada força vira
+    na defesa. O "evento" é o nivelado, com o único dos chefões. A conta mora no lutador: aqui só o campo de luta (o lugar)."""
     from . import petfighter  # o petfighter importa este módulo
-    return petfighter.route("defesa", _fighter, petfighter.defense, (owner, place, ctx), row, state, item, now, owner, place, ctx)
-
-
-def _fighter(row: sqlite3.Row, state: dict, item, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:
-    """O motor de hoje da defesa: o que cada força vira na torre. O equipamento soma nas forças e multiplica o golpe."""
-    if ctx == "evento":
-        stats = state["stats"]
-        total = sum(stats.values()) or 1
-        state = state | {"stats": {k: round(EVENT_STATS * v / total) for k, v in stats.items()}}
-        item = [dict(i, level=EVENT_LEVEL) for i in (item or ())]
-        ctx = "pvm"
-    k = kit(row, state, item, now, place, ctx)
-    stats, power, traits, will, cond, home, awake, m = (k[x] for x in ("stats", "power", "traits", "will", "cond", "home", "awake", "m"))
-    mind = pet.mind(row, state, now) if awake else {"mods": {}, "label": None}  # o humor da rede vira jeito de defender
-    mood = mind["mods"]
-    md = lambda k: mood.get(k, 0.0)  # noqa: E731
-    first, second = pet.lead(row, state)
-    # a garra do poder sai dos talentos e da trilha (`petpower.garra`, desde 30/11/2026): a inteligência deixa o poder mais forte
-    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
-    # o ritmo pelo foco e pelas faixas, como na arena (`petpower.focus_k` e `cadence`, 10/12/2026)
-    pace, push = petpower.cadence(.8 * (1 + stats["velocidade"] / 300) * petpower.focus_k(stats) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
-    # a garra no ritmo do centro, como na arena (`petpower.GARRA_CENTRO`)
-    c = petpower.centered(stats)
-    center, _ = petpower.cadence(.8 * (1 + c["velocidade"] / 300) * petpower.focus_k(c) * (1 - .1 * traits["dorminhoco"] * will) * m["rate"] * (1 + md("rate")))
-    gain, floor = petpower.garra_gain(pace, center, every)
-    return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": first, "element2": second,
-            "awake": awake, "owner": owner, "power": round(power, 3), "cond": cond,
-            "hunt_pace": pet.rhythm(row, state, traits)["pace"] if place in SURVIVAL and ctx is None else 1.0,
-            "dmg": round((6 + .25 * (stats["forca"] + m["def_dmg"] * stats["defesa"])) * power * cond * home * (1 + .15 * traits["valente"] * will) * (1 + md("dmg")) * m["dmg"] * push, 3) if awake else 0.0,
-            # o alcance pelo foco e pelas faixas da tela, como na arena (`petpower.focus`)
-            "rate": round(pace, 3), "gain": gain,
-            "reach": round(petpower.reach((9 + petpower.focus(stats, "destreza") / 45) * m["reach"] * (1 + md("reach")), "defesa"), 2),
-            "crit": round(petpower.crit(stats["destreza"] / 2500 + m["crit"] + md("crit")), 3),  # as faixas do crítico, como na arena
-            "every": every, "miss": round(md("miss"), 3),
-            "splash": round((4 + .3 * (stats["inteligencia"] + m["vel_spell"] * stats["velocidade"])) * power * cond * home * m["splash"] * over * push * floor, 3) if awake else 0.0,
-            "slow": round(petpower.slow(stats["defesa"] / 2000 * m["slow"] + md("slow")), 3), "lives": min(LIVES_MAX - LIVES, int(stats["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": mind["label"], "retarget_tries": RETARGET_TRIES.get(mind.get("top"), 2),
-            "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"], "talents": k["talents"],
-            "bonds": k["bonds"], "hp": round((SURV_HP0 + SURV_VIDA * stats["vida"]) * power * cond * m["hp"], 3) if awake else 0.0,
-            "defense_stat": stats["defesa"], "defense": stats["defesa"] + m["vel_armor"] * stats["velocidade"],
-            "bleed": m["bleed"], "radius": m["radius"], "echo": m["echo"], "critdmg": m["critdmg"], "disrupt": m["disrupt"],
-            # o tanque (vale onde os monstrinhos batem nele: a sobrevivência)
-            "guard": m["guard"], "thorns": m["thorns"], "chill": m["chill"], "hp_k": m["hp"], "regen": m["regen"], "taunt": m["taunt"], "lifesteal": m["lifesteal"],
-            "tree_sig": k["tree_sig"], **{key: m[key] for key in petpower.COMBAT_MODS}}
+    return petfighter.defense(row, state, item, now, owner, place, ctx)
 
 
 def team(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, ctx: str | None = None, extra: tuple = (), *, reinforcement: bool = True) -> list[dict]:

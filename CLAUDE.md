@@ -108,8 +108,10 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
   para os programas; revise a cada mudança de regra) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petfighter.py` (o lutador, o motor único
-  do jogador: do kit para os números da luta, com um perfil por motor; nasceu em 10/12/2026 ao lado dos três de hoje, com
-  diferença zero; desde 14/12/2026 a arena, a defesa e os chefões o chamam, com o motor de antes conferindo ao lado, `docs/bichinho-motor-unico.md`), `petarena.py` (a luta da arena, em tempo real, com o kit da
+  do jogador: do kit para os números da luta, com um perfil por contexto; desde 14/12/2026 é o único, e a defesa, a arena e os
+  chefões montam o bichinho por ele, `docs/bichinho-motor-unico.md`. **Número do bichinho na luta** (o golpe, o poder, a
+  garra, o ritmo, o alcance, o crítico, a vida, a guarda) **entra só no `petfighter`**; o campo de luta só lê a ficha, e o
+  que muda por contexto é campo do perfil, `Profile`), `petarena.py` (a luta da arena, em tempo real, com o kit da
   defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
   (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
   o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a

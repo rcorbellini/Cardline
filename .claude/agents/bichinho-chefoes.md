@@ -187,6 +187,10 @@ Os números dessa noite estão na ficha ("A Reunião de 08/12/2026, com os dados
   ritmo), não o jeito. Tirar a tinta do Kraken porque ele demora é errado; ajustar a vida dele é certo.
 - **A semana é tempero.** As mecânicas da semana do covil e a potência das sessões do Admin valem para todos e não mudam a
   ficha; só não podem apagar o jeito de ninguém de vez.
+- **O bichinho é um lutador só** (o motor único, 14/12/2026): o que o bichinho faz contra o chefão (o golpe, o poder, o
+  crítico, a guarda, a vida) sai do `cardline/petfighter.py`, com o perfil `chefoes`; o jeito do chefão mora na ficha dele e
+  no campo de luta (`petreunion.fight`, `petdefense.simulate`). Nada de conta do bichinho no campo de luta: o que muda contra
+  chefão é campo com nome no perfil.
 - **Nada do bichinho vai para a pipeline** (o vídeo, o overlay).
 - **O texto acompanha.** O cartão do chefão, o momento, o manual (`petmanual.py`, `scripts/manual_bichinho.py --conferir`) e
   o contrato das automações (`petopenapi.py`) dizem o que ele faz de verdade em cada contexto.
