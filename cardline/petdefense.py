@@ -444,7 +444,11 @@ def boss_strike(key: str, level: int | None = None) -> dict:
 # a regra do dono: num chefão um jeito vale mais que outro). As peças são as da defesa:
 # - `block`: o quanto do golpe (`hit`), do poder (`power`) e do combo (`combo`) entra durante o momento;
 # - `pass`: "weak" deixa passar inteiro quem tem o elemento que vence o dele (a fraqueza de sempre);
-# - `end`: acaba antes com tantos combos (`combo`), acertos de quem passa (`pass`) ou quando os filhotes caem (`brood`);
+# - `end`: acaba antes com tantos combos (`combo`), acertos de quem vence o elemento dele (`pass`), ataques do momento em quem
+#   provoca (`taunt`), golpes firmes de perto (`firm`: a chance do Golpe firme de cada golpe, somada), poderes de um bichinho
+#   só nele (`power`)
+#   ou quando os filhotes caem (`brood`, só no cerco). Desde 12/12/2026 todos os doze acabam pela resposta (o dono: a cabeça
+#   nova da Rainha só cansa com ela), em todo contexto da luta solta (`petreunion.END_COUNT`);
 # - `strike`: o ataque durante o momento (de `each` em `each` segundos; `stun` sem bater, `blind` erra metade, `slow` bate
 #   na metade do ritmo; o alvo: `taunt` vai em quem provoca, `strong` no que mais bate, `rand` num sorteado, `all` em todos);
 # - `sting`: o ataque no fim, se ninguém achou a resposta;
@@ -453,43 +457,63 @@ def boss_strike(key: str, level: int | None = None) -> dict:
 MOMENT_FIRST, MOMENT_EVERY = 12.0, 30.0
 MOMENTS = {
     "avetrovao": {"label": "Tempestade", "answer": "tanque", "len": 10.0, "block": {"hit": 0.0},
-                  "strike": {"each": 1.0, "kind": "stun", "secs": 2.5, "target": "rand", "taunt": True}, "window": (4.0, .5),
-                  "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Volta cansada."},
+                  "strike": {"each": 1.0, "kind": "stun", "secs": 2.5, "target": "rand", "taunt": True}, "end": {"taunt": 8},
+                  "window": (4.0, .5),
+                  "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta."},
     "grifo": {"label": "Escudo de vento", "answer": "golpe", "len": 10.0, "block": {"power": .2, "combo": .2},
-              "strike": {"each": 2.5, "kind": "blind", "secs": 2.0, "target": "rand"}, "window": (4.0, .5),
-              "text": "O vento desvia o poder e o combo (só um quinto entra); o golpe de perto passa inteiro."},
+              "strike": {"each": 2.5, "kind": "blind", "secs": 2.0, "target": "rand"}, "end": {"firm": 3}, "window": (4.0, .5),
+              "text": "O vento desvia o poder e o combo (só um quinto entra); o golpe de perto passa inteiro, e três golpes firmes rasgam o vento."},
     "escorpiao": {"label": "Enterrado", "answer": "elemento", "len": 10.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "pass": "weak",
                   "end": {"pass": 3}, "sting": {"kind": "stun", "secs": 3.0, "target": "strong", "splash": True}, "window": (4.0, .5),
                   "text": "Se enterra: só quem vence a Brasa o acha na areia, e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão."},
     "dragao": {"label": "Fôlego de fogo", "answer": "tanque", "len": 8.0,
-               "strike": {"each": 2.0, "kind": "stun", "secs": 2.5, "target": "strong", "taunt": True}, "window": (3.0, .5),
-               "text": "Cospe fogo de dois em dois segundos no bichinho que mais bate (quem provoca toma o fogo no lugar). Depois, fica sem fôlego."},
+               "strike": {"each": 2.0, "kind": "stun", "secs": 2.5, "target": "strong", "taunt": True}, "end": {"taunt": 3}, "window": (3.0, .5),
+               "text": "Cospe fogo de dois em dois segundos no bichinho que mais bate (quem provoca toma o fogo no lugar). Três sopros em quem provoca o deixam sem fôlego."},
     "golem": {"label": "Casca de pedra", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": 0.0}, "end": {"combo": 2},
               "window": (5.0, .5), "text": "Fecha a casca: o golpe e o poder não entram. O combo atravessa, e dois combos a quebram."},
     "mamute": {"label": "Nevasca", "answer": "elemento", "len": 12.0,
-               "strike": {"each": 12.0, "kind": "slow", "secs": 12.0, "target": "all", "spare_weak": True, "k": 3.0}, "window": (4.0, .5),
-               "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré."},
+               "strike": {"each": 12.0, "kind": "slow", "secs": 12.0, "target": "all", "spare_weak": True, "k": 3.0}, "end": {"pass": 3},
+               "window": (4.0, .5),
+               "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré; três acertos dele encerram a nevasca."},
     # o Kraken é o anti-golpe (o dono, 02/12/2026): na tinta, o golpe de perto se perde e o poder passa pela metade
     "kraken": {"label": "Nuvem de tinta", "answer": "grupo", "len": 10.0, "block": {"hit": 0.0, "power": .5}, "end": {"combo": 2},
                "strike": {"each": 10.0, "kind": "blind", "secs": 10.0, "target": "all", "garra": True}, "window": (4.0, .5),
                "text": "Some na tinta: o golpe se perde e só metade do poder chega. Dois combos limpam a água."},
     "saporei": {"label": "A língua", "answer": "tanque", "len": 8.0,
-                "strike": {"each": 8.0, "kind": "stun", "secs": 8.0, "target": "strong", "taunt": True}, "window": (3.0, .5),
-                "text": "Engole o bichinho que mais bate por oito segundos (quem provoca se oferece no lugar). Depois, fica de boca cheia."},
-    "sombra": {"label": "Apagão", "answer": "arcano", "len": 8.0, "block": {"hit": 0.0}, "window": (4.0, .5),
+                "strike": {"each": 8.0, "kind": "stun", "secs": 8.0, "target": "strong", "taunt": True}, "end": {"taunt": 1}, "window": (3.0, .5),
+                "text": "Engole o bichinho que mais bate por oito segundos (quem provoca se oferece no lugar). Com quem provoca na boca, fica de boca cheia."},
+    "sombra": {"label": "Apagão", "answer": "arcano", "len": 8.0, "block": {"hit": 0.0}, "end": {"power": 4}, "window": (4.0, .5),
                "strike": {"each": 8.0, "kind": "blind", "secs": 8.0, "target": "all"},
-               "text": "Apaga a luz: o golpe não acha ela, só o poder e o combo."},
-    "devoradorrei": {"label": "A fome", "answer": "golpe", "len": 12.0, "block": {"power": .25, "combo": 0.0}, "window": (4.0, .5),
-                     "text": "Abre a boca e come o combo inteiro e três quartos do poder; o golpe de perto passa."},
+               "text": "Apaga a luz: o golpe não acha ela, só o poder e o combo. Quatro poderes do mesmo bichinho nela acendem a luz."},
+    "devoradorrei": {"label": "A fome", "answer": "golpe", "len": 12.0, "block": {"power": .25, "combo": 0.0}, "end": {"firm": 3}, "window": (4.0, .5),
+                     "text": "Abre a boca e come o combo inteiro e três quartos do poder; o golpe de perto passa, e três golpes firmes fecham a boca."},
     "ent": {"label": "Raiz funda", "answer": "elemento", "len": 10.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "pass": "weak",
             "end": {"pass": 3}, "window": (4.0, .5),
             "text": "Crava as raízes e fecha cada ferida; só quem vence a Folha corta, e três acertos arrancam a raiz."},
-    "reigosma": {"label": "A ninhada", "answer": "arcano", "len": 12.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "end": {"brood": 4},
-                 "window": (4.0, .5), "text": "Solta quatro gosmas grandes que a protegem: enquanto houver uma, nada chega nela. O poder em área limpa a ninhada."},
+    "reigosma": {"label": "A ninhada", "answer": "arcano", "len": 12.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "end": {"brood": 4, "power": 4},
+                 "window": (4.0, .5), "text": "Solta quatro gosmas grandes que a protegem: enquanto houver uma, nada chega nela. O poder em área limpa a ninhada: quatro poderes do mesmo bichinho nela a abrem."},
 }
 MOMENT_BROOD_HP = 3.0  # a vida de cada gosma da ninhada: tantos segundos dos golpes do time inteiro num alvo só (o poder em área limpa as quatro juntas)
 ANSWERS = {"tanque": "o tanque (quem provoca)", "elemento": "o elemento que vence o dele", "grupo": "o grupo (o combo)",
            "golpe": "o golpe (a build de golpe)", "arcano": "o poder (a build de arcano)"}
+# o fim de cada momento pela resposta, para o texto (o `end` da luta solta; a ninhada do cerco fica de fora)
+END_TEXT = {"combo": ("um combo", "{n} combos"), "pass": ("um acerto de quem vence o elemento dele", "{n} acertos de quem vence o elemento dele"),
+            "taunt": ("o ataque do momento em quem provoca", "{n} ataques do momento em quem provoca"),
+            "firm": ("um golpe firme de perto", "{n} golpes firmes de perto"), "power": ("um poder", "{n} poderes do mesmo bichinho")}
+
+
+def moment_end(key: str) -> str | None:
+    """O que encerra o momento do chefão `key` antes do tempo, na luta solta ("dois combos"), ou None."""
+    end = {k: v for k, v in (MOMENTS.get(key, {}).get("end") or {}).items() if k in END_TEXT}
+    if not end:
+        return None
+    k, n = next(iter(end.items()))
+    one, many = END_TEXT[k]
+    return one if n == 1 else many.format(n=_num_pt(n))
+
+
+def _num_pt(n: int) -> str:
+    return ("um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez")[n - 1] if 1 <= n <= 10 else str(n)
 SPROUT = {"label": "Cogumelinho", "hp": .3, "speed": 9.0}
 MODS = {  # os jeitos das levas de nível alto: a partir de que nível e o que mudam
     "veloz": {"label": "veloz", "from": 50, "speed": 1.3},
@@ -2372,7 +2396,7 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
 # Desde 07/12/2026, a luta dela é a luta solta (`petlive`, `petreunion.fight`): ela luta como o chefão da forma (o papel,
 # o golpe, o momento e a defesa dele), na régua do nível dela, e o poder arcano abaixo só vale nas rodadas guardadas no cerco
 QUEEN_LABEL = "Rainha das Doze"
-QUEEN_IMMUNE = 1200.0
+QUEEN_IMMUNE = 2400.0  # o teto da cabeça presa sem a resposta (era 20 min; 14/12/2026: 40, para a sala sem a resposta não derrubar)
 QUEEN_DOWN = 10.0
 QUEEN_EVERY, QUEEN_ARCANE, QUEEN_SPLASH = 6.0, 70.0, .15
 QUEEN_FORMS = tuple(p for p, b in BOSSES.items() if b.get("element"))  # as formas dela: os chefões que têm elemento
@@ -2396,29 +2420,36 @@ def queen_form(slot: int, n: int, heads: list[str] | None = None) -> str:
     return queen_heads(slot, heads)[min(2, max(1, n) - 1)]
 
 
-def queen_spec(slot: int, n: int, since: float, at: float, heads: list[str] | None = None) -> dict:
-    """A Rainha das Doze na fase `n`, que começou em `since`: o ataque, o elemento e o desenho do chefão que ela veste, e a
-    imunidade ao elemento dele nos primeiros 20 minutos da fase. Com `heads`, é a Rainha da Reunião (`reunion`): as cabeças
-    são os filhos da noite na ordem da queda, e cada uma entra sem fúria (11/12/2026, o dono)."""
+def queen_spec(slot: int, n: int, since: float, at: float, heads: list[str] | None = None, opened: float | None = None,
+               reunion: bool | None = None) -> dict:
+    """A Rainha das Doze na fase `n`, que começou em `since`: o ataque, o elemento e o desenho do chefão que ela veste. A cabeça
+    nova (12/12/2026, o dono) fica presa no momento do filho dela e imune ao elemento dele até o time dar a resposta (`opened`,
+    a hora em que ela cansou: `pet_bosses.open_at`, que vale só depois de `since`), no máximo os primeiros 40 minutos da fase
+    (`QUEEN_IMMUNE`); depois, exposta. Com `heads`, as cabeças são essas (na Reunião, os filhos da noite na ordem da queda);
+    `reunion` (sem ele, se há `heads`) é a Rainha da Reunião, em que cada cabeça entra sem fúria (11/12/2026, o dono)."""
     form = BOSSES[queen_form(slot, n, heads)]
-    shield = at < since + QUEEN_IMMUNE
+    tired = opened is not None and opened >= since
+    shield = not tired and at < since + QUEEN_IMMUNE
     return {**form, "label": QUEEN_LABEL, "art": "a", "queen": True, "as": form["label"], "queen_phase": n,
             "immune": form["element"] if shield else None, "form_element": form["element"], "immune_until": since + QUEEN_IMMUNE if shield else None,
-            "arcane": QUEEN_ARCANE * hp_at(_queen_level()) * ATK_K, "heads": queen_heads(slot, heads), "reunion": bool(heads)}
+            "presa": shield, "phase_at": since, "opened_at": opened if tired else None,
+            "arcane": QUEEN_ARCANE * hp_at(_queen_level()) * ATK_K, "heads": queen_heads(slot, heads),
+            "reunion": bool(heads) if reunion is None else reunion}
 
 
 def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão chamado no covil (`petlair.summon`) que está neste lugar nessa hora, ou None. É o mesmo chefão do evento,
     com a vida fixa pelo grau e uma hora no campo; quem estiver no lugar bate nele como no de evento."""
     # a Rainha da Reunião (a fase 2, `petreunion.descend`) é a linha do grau 0 sem dono: a Reunião a chama, ninguém gasta nada
-    r = con.execute("SELECT slot, owner, tier, t0, t1, phase_n, phase_at, heads FROM pet_bosses WHERE place = ? AND (owner IS NOT NULL OR tier = 0)"
+    r = con.execute("SELECT slot, owner, tier, t0, t1, phase_n, phase_at, heads, open_at FROM pet_bosses WHERE place = ? AND (owner IS NOT NULL OR tier = 0)"
                     " AND t0 <= ? AND t1 > ? ORDER BY t0 DESC LIMIT 1", (place, at, at)).fetchone()
     if r is None:
         return None
     from . import petreunion, petsessions
     heads = json.loads(r["heads"]) if r["heads"] else None
-    spec = queen_spec(r["slot"], r["phase_n"] or 1, r["phase_at"] or r["t0"], at, heads) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Rainha das Doze
-    power = petreunion.queen_power(r["slot"]) if heads else petsessions.power_of(r["slot"])  # a da Reunião: a potência da sessão dela
+    reunion = r["slot"] >= petreunion.QUEEN_BASE  # a Rainha da Reunião (a chamada avulsa pode guardar as cabeças escolhidas)
+    spec = queen_spec(r["slot"], r["phase_n"] or 1, r["phase_at"] or r["t0"], at, heads, r["open_at"], reunion) if r["tier"] == 0 else BOSSES[place]  # o grau 0 é a Rainha das Doze
+    power = petreunion.queen_power(r["slot"]) if reunion else petsessions.power_of(r["slot"])  # a da Reunião: a potência da sessão dela
     return {"slot": r["slot"], "place": place, "start": r["t0"], "end": r["t1"], "owner": r["owner"], "tier": r["tier"],
             "power": power, **spec}
 
@@ -2792,6 +2823,11 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
             "queen": {"as": boss["as"], "phase": boss["queen_phase"], "element": pet.ELEMENTS[boss["form_element"]]["label"] if boss["form_element"] else None,  # a Gosmatriz, cabeça da Reunião, não tem elemento
                      "immune": pet.ELEMENTS[boss["immune"]]["label"] if boss["immune"] else None,
                      "until": _iso(boss["immune_until"]) if boss["immune_until"] else None,
+                     # a cabeça nova (12/12/2026): presa no momento do filho até a resposta (no máximo até `until`), ou exposta
+                     "head": {"state": "presa" if boss.get("presa") else "exposta", "answer": mo["answer"] if mo else None,
+                              "answer_label": ANSWERS[mo["answer"]] if mo else None, "moment": mo["label"] if mo else None,
+                              "end": moment_end(boss["key"]), "since": _iso(boss["phase_at"]) if boss.get("phase_at") else None,
+                              "opened_at": _iso(boss["opened_at"]) if boss.get("opened_at") else None},
                      "heads": [BOSSES[p]["key"] for p in boss["heads"]], "reunion": boss.get("reunion", False)} if boss.get("queen") else None}  # as três cabeças do chamado, para o desenho (a da fase na frente, as outras atrás)
 
 

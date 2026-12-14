@@ -270,13 +270,17 @@ def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
         boss = F["boss"]
         life = petdefense.boss_life(con, boss)
         home, immune, ref = place, None, None
-        if F.get("queen"):  # a Rainha das Doze: a forma da fase de agora (o papel, o golpe, o momento e a defesa do chefão dela),
-            # imune ao elemento dele nos primeiros `QUEEN_IMMUNE` segundos da fase, na régua do nível dela
-            r = con.execute("SELECT phase_n, phase_at, t0 FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
+        fresh = 0.0
+        if F.get("queen"):  # a Rainha das Doze: a forma da fase de agora (o papel, o golpe, o momento e a defesa do chefão dela).
+            # A cabeça nova (12/12/2026) fica presa no momento do filho e imune ao elemento dele até a resposta do time
+            # (`open_at`, depois do começo da fase), no máximo os `QUEEN_IMMUNE` segundos da fase
+            r = con.execute("SELECT phase_n, phase_at, t0, open_at FROM pet_bosses WHERE slot = ?", (boss["slot"],)).fetchone()
             home = petdefense.queen_form(boss["slot"], (r["phase_n"] if r else None) or 1, boss.get("heads"))
             since = ((r["phase_at"] or r["t0"]) if r else None) or boss["start"]
+            tired = r is not None and r["open_at"] is not None and r["open_at"] >= since
+            fresh = 0.0 if tired else max(0.0, since + petdefense.QUEEN_IMMUNE - t0)
             el = petdefense.BOSSES[home]["element"]  # a Gosmatriz (cabeça possível na Reunião) não tem elemento: sem imunidade
-            immune = [el, max(0.0, since + petdefense.QUEEN_IMMUNE - t0)] if el else None
+            immune = [el, fresh] if el and fresh > 0 else None
         elif F.get("lair"):  # o covil: a régua do grau
             ref = petreunion.lair_ref(petlair.level(boss["tier"])) | {"rounds": petlair.ROUNDS}
         spec = petdefense.BOSSES[home]
@@ -287,7 +291,7 @@ def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
         event = petreunion.solo_event(home, petdefense._boss_affixes(boss, life, t0), 1 if calm else ev["phase"], False if calm else bool(ev["fury"]),
                                       ref, immune)
         if F.get("queen"):  # ela bate do jeito que ela é: o golpe tem o tamanho dela, seja qual for a sala (08/12/2026, o dono)
-            event |= {"mid": petlair.QUEEN_MID, "queen": True}
+            event |= {"mid": petlair.QUEEN_MID, "queen": True} | ({"fresh": fresh} if fresh > 0 else {})
         return {"pets": members, "bros": bros, "event": event, "crowd": len(members), "life": life["hp"], "hp_max": life["hp_max"]}
     if ev["synced"]:
         level = petdefense.EVENT_LEVEL
@@ -893,6 +897,9 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
     soma, uma vez; se ela acaba na rodada, ele cai no golpe que a zera (`_cross`: a barra da página chega a zero junto)."""
     place, boss = F["place"], F["boss"]
     at_ = row["t0"] + row["length"] - 1e-3  # o último instante da rodada (todos gravam na mesma hora: a rodada é de todos)
+    if F.get("queen") and res.get("opened") is not None:  # a cabeça nova da Rainha cansou nesta rodada: exposta dali em diante
+        con.execute("UPDATE pet_bosses SET open_at = ? WHERE slot = ? AND (open_at IS NULL OR open_at < COALESCE(phase_at, t0))",
+                    (row["t0"] + res["opened"], boss["slot"]))
     pts = free_points(a, res, row["length"])
     for u in pts:
         idx = sorted((i for i, p in enumerate(a["pets"]) if p["user"] == u), key=lambda i: bool(a["pets"][i].get("part")))  # o ativo antes dos moradores

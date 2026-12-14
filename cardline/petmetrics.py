@@ -57,7 +57,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-11f: a Reunião às 16h e a Rainha das Doze como fase 2 (as cabeças na ordem da queda, sem fúria; o prêmio repartido)
 # 2026-12-12a: a caça exige alguém de pé e limita quantos monstros podem sobrar pela maior Defesa equipada de pé.
 # 2026-12-14a: a Rainha só com a oferenda das doze relíquias na Reunião (petreunion.offer); a chamada avulsa saiu
-BALANCE = "2026-12-14a"
+# 2026-12-14b: a cabeça nova da Rainha (presa no momento do filho até a resposta, no máximo 40 min), os doze momentos acabam
+# pela resposta em todo contexto, e a vida da Rainha da Reunião pelas três cabeças da noite (não pela sala)
+BALANCE = "2026-12-14b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

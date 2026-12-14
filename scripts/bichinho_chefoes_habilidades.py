@@ -68,8 +68,8 @@ from scripts.bichinho_chefao_golpe import BUILDS, TRAINING, neutral  # noqa: E40
 PARTS = ("lore", "momento", "ajuste", "defesa", "golpe", "papel")
 # na terça, também a mordida sozinha (quem tem `bite` no golpe da lore): separa o que ele segura derrubando do que segura sumindo
 TERCA_PARTS = PARTS + ("mordida", "roubo")
-CTXS = ("evento", "reuniao", "furia")  # e `terca` (a Reunião de verdade), `manha` (o evento de verdade da Sombra) e `semana`
-# (as salas de verdade dos eventos e a vida de cada chefão): só com --ctx ou nos alvos
+CTXS = ("evento", "reuniao", "furia")  # e `terca` (a Reunião de verdade), `manha` (o evento de verdade da Sombra), `semana`
+# (as salas de verdade dos eventos e a vida de cada chefão) e `rainha` (a cabeça nova): só com --ctx ou nos alvos
 HOUR = 3600.0 / D.LEVEL_TIME  # rodadas por hora
 GOLPE, ARCANO, BEATER = 1, 2, 3  # os índices na sala da régua (o 3 é o golpe com o elemento que vence o chefão)
 # a conferência mede a sala de seis (a Reunião e a fúria) com tantas vezes as sementes (10/12/2026). Na sala, as quedas fazem
@@ -599,12 +599,47 @@ def metrics_semana(r: dict) -> dict:
     return {"queda": q, "desvio": abs(q - 100)}
 
 
+# --- a cabeça nova da Rainha (12/12/2026, a etapa 2) ------------------------------------------------------------------------
+# a cabeça da frente entra presa no momento do filho dela, um atrás do outro e imune ao elemento dela, e só cansa quando o time
+# dá a resposta daquele momento (o dono: "bater muito não abre a cabeça"). O contexto `rainha` mede, com a sala da régua no
+# evento (o trio e o golpe que vence o elemento, presa com o teto de 20 minutos): `abre`, o segundo da rodada em que a cabeça
+# cansa, na média das sementes (sem abrir, 1e9); `presa_sem`, em quantas sementes, em %, a sala sem quem dá a resposta (sem o
+# tanque, sem quem vence o elemento, sem o golpe firme, sem o arcano; no grupo, sem os combos) fica com ela presa a rodada toda
+def responds(p: dict, place: str) -> bool:
+    """Se o bichinho da régua dá a resposta do momento do chefão de `place` (a sala sem a resposta tira esse)."""
+    el = D.BOSSES[place].get("element")
+    return {"tanque": bool(p.get("taunt")), "elemento": bool(el) and pet.edge(p["element"], el) > 0, "golpe": bool(p.get("disrupt")),
+            "arcano": p["every"] <= 2, "grupo": False}[D.MOMENTS[D.BOSSES[place]["key"]]["answer"]]
+
+
+def take_rainha(place: str, seeds: int) -> dict:
+    spec = D.BOSSES[place]
+    el = spec.get("element")
+    pets = pets_for(place)
+    bros, me = brothers(place, "evento")
+    ev = R.solo_event(place, {"keys": []}, 1, False, None, [el, D.QUEEN_IMMUNE] if el else None) | {"fresh": D.QUEEN_IMMUNE}
+
+    def opened(sala: list[dict], tag: str) -> list[float | None]:
+        return [R.fight(sala, [me] * len(sala), [False] * len(sala), bros, f"rainha:{tag}:{place}:{s}", 1.0, event=ev)["opened"]
+                for s in range(seeds)]
+
+    full = opened(pets, "com")
+    grupo = D.MOMENTS[spec["key"]]["answer"] == "grupo"
+    with without("combos", place) if grupo else contextlib.nullcontext():
+        bare = opened([p for p in pets if not responds(p, place)], "sem")
+    return {"abre": statistics.mean(x if x is not None else 1e9 for x in full),
+            "presa_sem": 100.0 * sum(x is None for x in bare) / len(bare)}
+
+
 def measure(place: str, ctx: str, seeds: int, need: tuple | None = None) -> tuple[dict, dict]:
     """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos. `need`
     (as peças e as lutas, `wants`) limita o que se mede no evento, na Reunião e na fúria; sem ele, tudo."""
     if ctx == "manha":
         base = take_real(place)
         return ({}, {}) if base is None else ({"base": base}, metrics_real(base))
+    if ctx == "rainha":
+        base = take_rainha(place, seeds)
+        return {"base": base}, dict(base)
     if ctx == "semana":
         base = take_semana(place, max(1, seeds // SEMANA_EVERY))
         return ({}, {}) if base is None else ({"base": base}, metrics_semana(base))

@@ -777,3 +777,47 @@ def test_the_live_stream_closes_the_round_at_the_fall(settings, monkeypatch):
         with client.stream("GET", "/api/pet/ao-vivo") as r:
             "".join(r.iter_text())
     assert settled == ["vulcao"] and petlive._FALLS == {}
+
+
+def test_the_queen_head_stays_caught_until_the_answer_and_the_next_head_comes_caught_again(settings, monkeypatch):
+    """A cabeça nova (12/12/2026): a rodada da Rainha abre com ela presa (`fresh`, o teto dos 20 minutos da fase) e imune ao
+    elemento dela. Na rodada em que o time dá a resposta, a hora fica em `pet_bosses.open_at`, e a rodada seguinte abre com a
+    cabeça exposta (sem `fresh` e sem a imunidade). A cabeça seguinte, no terço seguinte, entra presa de novo. A página diz o
+    que a cabeça pede e se está presa ou exposta."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    at_grade(monkeypatch, 1e3)
+    people = crowd(con, "vulcao", [("Ana", True), ("Bia", True)], T0 - HOUR)
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, owner, tier, t0, t1, phase_n, phase_at)"
+                    " VALUES (-9, 'vulcao', 1e3, 1e3, ?, ?, ?, 0, ?, ?, 1, ?)",
+                    (petdefense._iso(T0), petdefense._iso(T0 + 3 * HOUR), people[0][0].id, T0, T0 + 3 * HOUR, T0))
+    form = petdefense.BOSSES[petdefense.queen_form(-9, 1)]
+    shown = petdefense.view(con, people[0][0], T0 + 50)["defense"]["boss"]
+    head = shown["queen"]["head"]
+    mo = petdefense.MOMENTS[form["key"]]
+    assert head["state"] == "presa" and head["moment"] == mo["label"] and head["answer_label"] == petdefense.ANSWERS[mo["answer"]]
+    assert head["end"] == petdefense.moment_end(form["key"]) and shown["queen"]["immune"]
+    room = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 0").fetchone()["room"])
+    assert room["event"]["fresh"] == pytest.approx(petdefense.QUEEN_IMMUNE) and room["event"]["immune"][0] == form["element"]
+    real = R.fight
+    monkeypatch.setattr(R, "fight", lambda *a, **k: real(*a, **k) | {"opened": 30.0})  # o time dá a resposta no segundo 30
+    with con:
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + L + 1)
+    assert con.execute("SELECT open_at FROM pet_bosses WHERE slot = -9").fetchone()["open_at"] == pytest.approx(T0 + 30)
+    monkeypatch.setattr(R, "fight", real)
+    petdefense.view(con, people[0][0], T0 + L + 5)
+    nxt = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 1").fetchone()["room"])
+    assert "fresh" not in nxt["event"] and "immune" not in nxt["event"]  # exposta: o momento de sempre, sem a imunidade
+    tired = petdefense.called_at(con, "vulcao", T0 + L + 5)
+    assert not tired["presa"] and tired["immune"] is None and tired["opened_at"] == pytest.approx(T0 + 30)
+    assert petdefense.view(con, people[0][0], T0 + L + 6)["defense"]["boss"]["queen"]["head"]["state"] == "exposta"
+    # a vida cruza o terço: a cabeça seguinte entra presa (a resposta da anterior não vale para ela)
+    with con:
+        con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = -9", (1e3 * 2 / 3 + .01,))
+        petdefense.advance(con, row_of(con, people[0][1]), state_of(con, people[0][1]), T0 + 2 * L + 1)
+    assert con.execute("SELECT phase_n FROM pet_bosses WHERE slot = -9").fetchone()["phase_n"] == 2
+    petdefense.view(con, people[0][0], T0 + 3 * L + 5)
+    third = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 3").fetchone()["room"])
+    assert third["event"]["fresh"] > 0 and third["bros"][0]["key"] == petdefense.BOSSES[petdefense.queen_form(-9, 2)]["key"]
+    assert petdefense.called_at(con, "vulcao", T0 + 3 * L + 5)["presa"]

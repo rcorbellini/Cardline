@@ -8742,6 +8742,33 @@ def test_the_reunion_queen_columns_migrate(settings):
     assert con.execute("SELECT heads FROM pet_bosses WHERE slot = 1").fetchone()[0] is None
 
 
+def test_the_queen_head_answer_column_migrates(settings):
+    """A cabeça nova da Rainha guarda a hora em que cansou em `pet_bosses.open_at` (o esquema 93); a linha de antes fica
+    sem ela, e a cabeça de agora entra presa."""
+    con = db.connect(settings.db_path)
+    con.execute("ALTER TABLE pet_bosses DROP COLUMN open_at")
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (1, 'praia', 1, 1, '', '')")
+    con.execute("PRAGMA user_version = 92")
+    con.commit()
+    con.close()
+    con = db.connect(settings.db_path)
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+    assert con.execute("SELECT open_at FROM pet_bosses WHERE slot = 1").fetchone()[0] is None
+
+
+def test_the_queen_life_follows_the_three_heads_of_the_night_not_the_room():
+    """A vida da Rainha da Reunião sai das três cabeças da noite (14/12/2026, o dono: "a ideia não é ser vitória garantida"): a
+    noite com a Gosmatriz, que leva muito mais para perder o terço, vem com menos vida; a das cabeças rápidas, com mais. A sala
+    não entra: a mesma conta para quem tiver qualquer número de bichinhos. A sessão do painel, sem cabeças, fica na de antes."""
+    slow, fast = ["praca", "abismo", "geleira"], ["cidadela", "vulcao", "pico"]
+    assert petlair.queen_hp() == petlair.QUEEN_POINTS
+    assert petlair.queen_hp(slow) < petlair.QUEEN_POINTS < petlair.queen_hp(fast)
+    # o tempo da sala de referência é o mesmo nas duas noites: vida ÷ (minutos de um terço ÷ a vida de um terço)
+    minutes = lambda heads: petlair.queen_hp(heads) / (petlair.QUEEN_POINTS / 3) * sum(petlair.QUEEN_HEAD_MIN[p] for p in heads) / 3
+    assert minutes(slow) == pytest.approx(petlair.QUEEN_TARGET, rel=.01) and minutes(fast) == pytest.approx(petlair.QUEEN_TARGET, rel=.01)
+    assert set(petlair.QUEEN_HEAD_MIN) == set(petdefense.QUEEN_FORMS) | {"praca"}
+
+
 def test_the_slime_mother_can_be_a_queen_head_without_immunity():
     """Na Reunião, as cabeças são os filhos da noite, e a Gosmatriz (da Praça, sem elemento) pode ser uma: essa cabeça não
     tem imunidade (não há elemento a segurar); as outras seguem imunes nos 20 minutos delas."""

@@ -8,7 +8,7 @@ import pytest
 
 from cardline import db
 from cardline import pet  # noqa: F401  (o pet primeiro: a ordem dos imports do jogo)
-from cardline import petarena, petdefense, petlair, petreunion as R
+from cardline import petarena, petdefense, petlair, petpower, petreunion as R
 from scripts import bichinho_chefoes_habilidades as H
 
 
@@ -280,3 +280,78 @@ def test_the_boss_life_makes_up_for_the_claw_in_every_context_and_only_goes_up(t
     fresh = petdefense.boss_life(con, {"slot": 77, "place": "gruta", **petdefense.BOSSES["gruta"]})
     assert fresh["hp"] == fresh["hp_max"] == pytest.approx(petdefense.event_hp("gruta"))
     assert petlair.QUEEN_POINTS > 1_070 and R.LAIR_DPS > 22.8 and R.HP_UNIT > 6_700_000  # as escalas de antes da garra
+
+
+def head_fight(place: str, pets: list[dict], cap: float = 600.0, salt: str = "cabeca", **kw) -> dict:
+    """A cabeça nova da Rainha na forma de `place`: presa (`fresh`) até a resposta, no máximo `cap` segundos da rodada."""
+    spec = petdefense.BOSSES[place]
+    el = spec.get("element")
+    ev = R.solo_event(place, {"keys": []}, 1, False, None, [el, cap] if el else None) | {"fresh": cap}  # o golpe do evento: a régua é do nível 60
+    bros, me = H.brothers(place, "evento")
+    return R.fight(pets, [me] * len(pets), [False] * len(pets), bros, salt, 1.0, record=True, event=ev, **kw)
+
+
+def answerers(place: str, pets: list[dict]) -> list[dict]:
+    """A sala sem quem dá a resposta do momento de `place` (o tanque, quem vence o elemento, o golpe firme, o arcano)."""
+    mo = petdefense.MOMENTS[petdefense.BOSSES[place]["key"]]
+    el = petdefense.BOSSES[place].get("element")
+    drop = {"tanque": lambda p: p.get("taunt"), "elemento": lambda p: el and pet.edge(p["element"], el) > 0,
+            "golpe": lambda p: p.get("disrupt"), "arcano": lambda p: p["every"] <= 2, "grupo": lambda p: False}[mo["answer"]]
+    return [p for p in pets if not drop(p)]
+
+
+def test_every_moment_ends_on_its_answer_in_the_free_fight():
+    """Os doze momentos acabam pela resposta (12/12/2026, o dono: a cabeça nova da Rainha só cansa com ela, e "não gosto de
+    algo exclusivo em algum lugar"): cada um tem o fim dele (`end`), que a luta solta conta (`END_COUNT`), e o texto diz qual."""
+    for key, mo in petdefense.MOMENTS.items():
+        assert set(mo["end"]) & set(R.END_COUNT), key
+        assert petdefense.moment_end(key), key
+    assert petdefense.moment_end("kraken") == "dois combos" and petdefense.moment_end("saporei") == "o ataque do momento em quem provoca"
+
+
+def test_the_new_queen_head_stays_caught_in_the_moment_until_the_answer_and_then_is_exposed(monkeypatch):
+    """A cabeça nova (12/12/2026): presa no momento do filho dela, um atrás do outro e imune ao elemento dela, e só cansa
+    quando o time dá a resposta daquele momento; bater muito não a abre. Com a resposta na sala, cada uma das doze abre na
+    rodada; sem ela, fica presa a rodada inteira. Aberta, o momento volta ao ritmo de sempre (o da lore, nos três em que ele é
+    o golpe da lore) e a imunidade sai."""
+    monkeypatch.setattr(petpower, "COMBO_CHANCE", 1.0)  # o combo do grupo sai sempre: o teste não depende da sorte dele
+    for place, spec in petdefense.BOSSES.items():
+        pets = H.pets_for(place)
+        res = head_fight(place, pets, salt=f"cabeca:{place}")
+        moments = res["replay"]["moments"]
+        assert res["opened"] is not None and res["opened"] < 60, place
+        assert res["replay"]["opened"] == round(res["opened"], 1)
+        first = [m for m in moments if m[0] <= res["opened"]]
+        assert first[0][0] <= R.DT * 2 and first[-1][2] == "resposta", place  # começa presa, e a resposta a abre
+        assert all(b[0] - a[1] <= R.DT * 1.5 for a, b in zip(first, first[1:])), place  # sem descanso entre um e outro
+        after = [m for m in moments if m[0] > res["opened"]]
+        if spec["key"] in R.LORE_MOMENT:
+            assert not after, place  # aberta, o momento dela é o golpe da lore
+        else:
+            assert all(b[0] - a[0] >= petdefense.MOMENT_EVERY - 1e-6 for a, b in zip(moments[len(first) - 1:], after)), place
+    for place in ("bosque", "dunas", "geleira", "pico", "vulcao", "cidadela", "abismo"):  # sem quem responde, presa a rodada toda
+        res = head_fight(place, answerers(place, H.pets_for(place)), salt=f"sem:{place}")
+        assert res["opened"] is None and all(m[2] == "tempo" for m in res["replay"]["moments"]), place
+        assert res["replay"]["moments"][-1][1] >= petdefense.LEVEL_TIME - 15, place
+    monkeypatch.setattr(petpower, "COMBO_CHANCE", 0.0)
+    for place in ("praia", "pedreira"):  # o grupo: sem combo, a casca e a tinta seguram
+        assert head_fight(place, H.pets_for(place), salt=f"sem:{place}")["opened"] is None, place
+
+
+def test_the_queen_head_immunity_lasts_until_the_answer_and_the_cap_frees_her_anyway():
+    """A imunidade da cabeça nova vale enquanto ela está presa: depois da resposta, o elemento dela fere; e o teto (os 20
+    minutos da fase, aqui o segundo `cap` da rodada) a solta mesmo sem resposta."""
+    place = "dunas"  # o Escorpião (Brasa): a resposta é quem vence a Brasa
+    el = petdefense.BOSSES[place]["element"]
+    same = [dict(p, element=el, element2=None) for p in H.pets_for(place)[:3]]  # todos da Brasa: imunes a ela
+    caught = head_fight(place, same, salt="teto")
+    capped = head_fight(place, same, cap=40.0, salt="teto")  # o teto no segundo 40: dali em diante, exposta
+    dealt = lambda r: sum(sum(p["dealt"]) for p in r["pets"])  # noqa: E731
+    assert caught["opened"] is None and capped["opened"] is None
+    assert dealt(caught) < .02 * dealt(capped)  # presa e imune, só os espinhos do tanque entram
+    assert all(m[0] >= 40 - 10 for m in capped["replay"]["moments"][1:] if m[0] > 40) and capped["replay"]["moments"][-1][2] == "tempo"
+    mixed = same + [H.pets_for(place)[3]]  # com quem vence a Brasa, ela abre, e a Brasa passa a ferir
+    res = head_fight(place, mixed, salt="aberta")
+    assert res["opened"] is not None
+    brasa = [s for s in res["replay"]["shots"] if s[1] < 3 and s[4] > 0]
+    assert brasa and min(s[0] for s in brasa) >= res["opened"] - 1e-6

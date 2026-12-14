@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.14.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.14.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -442,6 +442,8 @@ confira no treinador: o item sem efeito costuma valer menos que o épico que voc
 def _chefoes() -> str:
     bosses = "\n".join(f"- **{b['label']}** ({pet.PLACES[p]['label']}{', ' + EL[b['element']] if b.get('element') else ''}): "
                        f"{b['text']} Defesa na luta solta: {petreunion.defense_kind(b['key'])}. "
+                       f"Momento, {petdefense.MOMENTS[b['key']]['label']}: passa {petdefense.ANSWERS[petdefense.MOMENTS[b['key']]['answer']]} "
+                       f"e acaba antes com {petdefense.moment_end(b['key'])}. "
                        f"Relíquia: {petgear.RELICS[b['key']]['label']} ({petgear.RELICS[b['key']]['build']})."
                        for p, b in petdefense.BOSSES.items())
     answers = _and(list(petdefense.ANSWERS.values()))
@@ -472,8 +474,9 @@ Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta
 acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada um anda pelo campo, na distância que a
 personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
 à vista, o Golpe caça quem mais bate). Aos {_n(petdefense.MOMENT_FIRST)} segundos e depois de
-{_n(petdefense.MOMENT_EVERY)} em {_n(petdefense.MOMENT_EVERY)} ele faz o **momento** dele, e a resposta certa passa. As
-respostas: {answers}. Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
+{_n(petdefense.MOMENT_EVERY)} em {_n(petdefense.MOMENT_EVERY)} ele faz o **momento** dele, e a resposta certa passa e o
+encerra antes do tempo (a lista acima diz como). As respostas: {answers}. Na Gosmatriz, na Sombra e no Sapo-rei, o momento
+da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
 {_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
@@ -524,8 +527,14 @@ para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as fo
 itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
 sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em {_n(petreunion.DOWN)} segundos).
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
-decidir sozinho; o time inteiro conta. Nos primeiros {_h(petdefense.QUEEN_IMMUNE)} de cada fase, ela é
-imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem ofereceu as relíquias leva, se ela cair, um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
+decidir sozinho; o time inteiro conta. **A cabeça nova** entra presa no momento do filho dela: um momento atrás do outro, sem
+descanso, e imune ao elemento da forma (o combo com ele não pega, nem o golpe e o poder de quem é dele). Bater muito não a
+abre: ela só cansa quando o time dá a resposta daquele momento (a da lista dos chefões; a Gosmatriz, a Sombra e o Sapo-rei,
+que no chefão de evento usam o golpe da lore no lugar do momento, aqui fazem o momento deles: a ninhada, o apagão e a língua),
+ou depois de {_h(petdefense.QUEEN_IMMUNE)} na frente.
+Cansada, fica exposta, sem a imunidade e com o momento no ritmo de sempre, até perder o terço dela. Leve a resposta de cada
+cabeça: na Reunião, a ordem se sabe antes. A vida dela sai das três cabeças da noite (a que leva mais para cansar, como a
+Gosmatriz, deixa menos vida), nunca do tamanho da sala: um time mais forte derruba antes, e um fraco não derruba. Quem ofereceu as relíquias leva, se ela cair, um lendário, {petlair.QUEEN_FRAGS} fragmentos dela,
 {petlair.QUEEN_CRYSTALS} cristais, o pó de {petlair.QUEEN_PO_CALLS} chamados do covil no seu melhor grau, um ovo lendário
 garantido e {_pct(petlair.QUEEN_RELIC)} de chance de uma das três relíquias lendárias (só dela); na
 {petlair.QUEEN_PITY}ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem lutou leva o

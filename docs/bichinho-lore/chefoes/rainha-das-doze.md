@@ -29,8 +29,11 @@ eles, ela dormiu, enrolada no fundo do vale, e ninguém mais a viu.
 As relíquias que os bichinhos tiram dos chefões são esses pedaços. Quem junta os doze, cada um com todas as estrelas, e os
 devolve, acorda a Rainha. Ela vem até onde o bichinho está, e as relíquias voltam para o corpo dela: foram o preço.
 
-Na luta, uma cabeça de cada vez toma a frente. Enquanto a cabeça é nova, o elemento dela não fere a Rainha. Quando a
-cabeça se cansa, ela fica exposta, até perder um terço da vida e outra cabeça assumir. Ela não se cansa de atacar: a cabeça
+Na luta, uma cabeça de cada vez toma a frente. A cabeça nova chega inteira, presa no jeito do filho dela: faz o momento dele
+uma vez atrás da outra, sem respirar, e o elemento dela não fere a Rainha. Força bruta não a cansa. Ela só cansa quando
+alguém responde como se responde àquele filho (o tanque que segura o fogo do Dragão, quem vence a Maré na nevasca do Mamute, o
+combo que racha a casca do Golem): a mãe testa se o time sabe lidar com cada filho. Cansada, fica exposta, até perder um terço
+da vida e outra cabeça assumir. Se ninguém responde, a cabeça acaba cansando sozinha, mas tarde. Ela não se cansa de atacar: a cabeça
 da frente luta como o filho dela lutaria, com o golpe, o momento e a casca dele.
 
 Antes dos doze, ela pôs um ovo que não virou chefão: o Primeiro Ovo, que o herói de bronze trouxe para o vale e de onde
@@ -53,7 +56,7 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 | Pede as doze relíquias de chefão, cada uma com 5 estrelas, e consome todas | os pedaços dela que os filhos levaram; voltam para o corpo |
 | Fica três horas no lugar de quem chamou, como o chefão de evento, e quem estiver lá bate junto | ela vem até quem a acordou; acordar a mãe é coisa de time |
 | Três fases pela vida, cada uma na forma de um chefão (o ataque, o elemento e a fraqueza dele) | a cabeça de um filho toma a frente |
-| Imune ao elemento da forma nos primeiros 20 minutos da fase (o combo com ele, e o golpe e o poder de quem é dele) | a cabeça nova ainda está inteira; depois, cansa e fica exposta |
+| A cabeça nova (12/12/2026): presa no momento do filho, um atrás do outro, e imune ao elemento da forma (o combo com ele, e o golpe e o poder de quem é dele) até o time dar a resposta daquele momento; no máximo os 40 minutos da fase (eram 20 até 14/12/2026) | a cabeça nova chega inteira, no jeito do filho; a mãe testa se o time sabe lidar com ele, e a cabeça só cansa com a resposta certa |
 | Na luta solta (07/12/2026), luta como o chefão da forma: o papel, o golpe, o momento e a defesa dele; quem cai fica 10 s fora. No cerco, até então, soltava o poder do elemento da cabeça a cada 6 s (cheio em quem provoca) | a cabeça da frente luta como o filho dela |
 | A vida pede dois bichinhos com tudo lendário, o conjunto fechado e o item no teto, de elementos diferentes | a mãe de todos: um elemento só não passa |
 | 10% (quem chamou) e 5% (quem ajudou) de uma das três relíquias lendárias, com os fragmentos dela | a escama (tanque), a garra (golpe) e o olho (arcano): partes dela |
@@ -72,7 +75,7 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 | uma cabeça de cada filho | em cada fase, a cabeça do chefão da forma na frente, 1,45 vez maior, com as cores e os traços dele (o chifre do Dragão, o olho do Kraken, a copa do Ent...); as outras duas do chamado atrás, menores e mais escuras |
 | a cabeça que se cansa | a que já lutou fica caída atrás, de olho fechado; a que espera fica em pé |
 | ela testa como testaria um filho | o olho dela fechado na calma, aberto em ouro quando furiosa, meio fechado quando ferida |
-| a cabeça nova, imune | a bolha na cor do elemento em volta da cabeça da frente nos 20 minutos dela; o golpe desse elemento bate na bolha |
+| a cabeça nova, imune | a bolha na cor do elemento em volta da cabeça da frente enquanto ela está presa (até a resposta, no máximo os 40 minutos); o golpe desse elemento bate na bolha. Falta o desenho do "presa" e do "cansou" (o `bichinho-arte`, 12/12/2026) |
 | o poder arcano | a bola do elemento que cresce na boca da cabeça da frente, o raio até o tanque e o poder do elemento estourando nele; uma onda fraca no chão dos outros |
 | a escama, a garra e o olho | no corpo dela: o peito de nácar, as garras dos braços e o terceiro olho no meio da coroa; e os ícones das três relíquias lendárias |
 
@@ -81,7 +84,18 @@ choca o ovo que mandou aos que acordaram o vale e deixa um filho novo, lendário
 - O nome, Rainha das Doze, e o papel: a mãe dos doze chefões.
 - O preço: as doze relíquias com todas as estrelas, consumidas inteiras, agora como a oferenda da Reunião (só se ela cair).
 - Ela é rara: vem só na Reunião e só com a oferenda (o dono, 12/12 e 14/12/2026).
-- As três fases pela vida, a imunidade de 20 minutos ao elemento de cada uma e a cabeça da frente que luta como o filho dela.
+- As três fases pela vida, a cabeça da frente que luta como o filho dela e a cabeça nova, presa no momento do filho e imune
+  ao elemento dela até a resposta, no máximo 40 minutos (a imunidade de 20 minutos de antes virou o teto, 12/12/2026, e o teto subiu para 40, 14/12/2026, o dono).
 - É um teste de time no fim do jogo: inviável sozinho e sem itens lendários.
 - O prêmio único: as relíquias lendárias que só caem dela e o ovo lendário garantido.
 - Na Reunião, as cabeças são sempre os filhos daquela noite, na ordem em que caíram.
+
+## O que mudou
+
+- **23/11/2026:** a Rainha nasce (as doze relíquias, as três fases e a imunidade de 20 minutos).
+- **07/12/2026:** a luta dela vira a luta solta: ela luta como o chefão da forma.
+- **11/12/2026:** a segunda porta: a Rainha da Reunião, com os filhos da noite como cabeças, sem fúria.
+- **12/12/2026:** a cabeça nova (aprovada pelo dono em 11/12): presa no momento do filho, um atrás do outro e imune ao
+  elemento dela, até o time dar a resposta daquele momento; os 20 minutos viram o teto. Para isso os doze momentos acabam
+  pela resposta em todo lugar (eram quatro), e a Gosmatriz, a Sombra e o Sapo-rei, presos, fazem o momento deles por cima do
+  golpe da lore.

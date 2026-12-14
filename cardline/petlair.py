@@ -620,8 +620,8 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
 # a Rainha das Doze (23/11/2026, ideia do dono): o chefão das doze relíquias, a mãe dos doze chefões, uma quimera com uma
 # cabeça de cada filho (docs/bichinho-lore/chefoes/rainha-das-doze.md). As relíquias são os pedaços dela; devolvidas, ela
 # acorda e vem até o lugar onde o bichinho está. É a luta do chefão chamado, por três horas, em três fases pela vida (de terço em terço): em cada uma ela veste a
-# forma de um dos chefões (o ataque, o elemento e a fraqueza dele), é imune ao elemento dessa forma nos primeiros 20 minutos
-# da fase e, sozinha, solta o poder do elemento da cabeça em quem provoca (`petdefense.queen_spec`). A vida: a de QUEEN_ROUNDS rodadas
+# forma de um dos chefões (o ataque, o elemento e a fraqueza dele), é imune ao elemento dessa forma enquanto a cabeça está
+# presa (até a resposta do time, no máximo 40 minutos da fase, 12 e 14/12/2026) e, sozinha, solta o poder do elemento da cabeça em quem provoca (`petdefense.queen_spec`). A vida: a de QUEEN_ROUNDS rodadas
 # de um bichinho com o item no teto, lendário e o conjunto fechado (o #12 assim tem muro 3.273 e tira 5 × 10¹⁰⁴ por rodada,
 # 23/11/2026). Medido nas fases, nas imunidades e no poder arcano dela, em três horas: dois desses de golpe tiram 27%; dois
 # e um tanque treinado em vida e defesa, 116%; três de golpe, 86%; três e o tanque, 188%; o mais forte de hoje, nada
@@ -660,10 +660,23 @@ QUEEN_MID = 2_800_000.0
 QUEEN_POINTS = 1_166.0
 
 
-def queen_hp() -> float:
-    """A vida da Rainha, em pontos da conta côncava dela (`QUEEN_POINTS`). O `QUEEN_LEVEL` e o `QUEEN_ROUNDS` ficam só para o
-    poder arcano do cerco e as réguas antigas."""
-    return QUEEN_POINTS
+# a vida da Rainha da Reunião pelas três cabeças da noite (14/12/2026, o dono: "a ideia não é ser vitória garantida"; um
+# inicial e um final não podem ter a mesma relevância). Os minutos de um terço da vida de antes (`QUEEN_POINTS` ÷ 3) com cada
+# cabeça na frente, a sala de 08/12 dando a resposta (scripts/bichinho_rainha_cabecas.py --cabecas): a Gosmatriz, sem imunidade
+# mas com a ninhada, leva quatro vezes o Grifo. A vida iguala as noites entre si, nunca a sala: a mesma sala de 08/12 leva
+# `QUEEN_TARGET` em qualquer terça; uma sala mais fraca não a derruba nas três horas, e uma mais forte derruba antes.
+QUEEN_HEAD_MIN = {"cidadela": 32.0, "vulcao": 35.0, "pico": 35.0, "abismo": 38.0, "pedreira": 38.0, "bosque": 42.0, "dunas": 42.0,
+                  "gruta": 47.0, "geleira": 47.0, "pantano": 53.0, "praia": 60.0, "praca": 132.0}
+QUEEN_TARGET = 150.0  # minutos: a sala de 08/12, com a resposta de cada cabeça, derruba em 2h30 das três horas
+
+
+def queen_hp(heads: list[str] | tuple[str, ...] | None = None) -> float:
+    """A vida da Rainha, em pontos da conta côncava dela. Com as três cabeças da Reunião, a vida que a sala de referência
+    derruba em `QUEEN_TARGET` minutos com aquelas cabeças; sem cabeças (a sessão do painel), `QUEEN_POINTS`. O `QUEEN_LEVEL` e o
+    `QUEEN_ROUNDS` ficam só para o poder arcano do cerco e as réguas antigas."""
+    if not heads:
+        return QUEEN_POINTS
+    return float(round(QUEEN_POINTS * QUEEN_TARGET / sum(QUEEN_HEAD_MIN[p] for p in heads)))
 
 
 def queen_relics(con: sqlite3.Connection, user_id: int) -> list[sqlite3.Row]:

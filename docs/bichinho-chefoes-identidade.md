@@ -22,7 +22,7 @@ O chefão é o mesmo bicho em todo lugar. O que muda de um contexto para outro �
 | O evento | o chefão gigante, a cada seis horas, de todos | **nivelado**: os bichinhos com as forças iguais | `petlive` com `free`, `petreunion.solo_event`, `brawler(level=True)`; a vida de cada um, `petdefense.event_hp` |
 | O covil | o chamado, num grau | **respeita o nível invocado**: a força de verdade contra a régua do grau | `petlair`, `petreunion.lair_ref` e `_forced` |
 | A Reunião dos Filhos | três chefões juntos, toda terça | **o tipo potencializado pela fúria**: a cada irmão que cai, o que ele é fica mais forte | `petreunion` (`ROLES`, `KITS`, `FURY_*`) |
-| A Rainha das Doze | uma cabeça de filho por fase; na Reunião (a fase 2, 11/12/2026), as cabeças são os três filhos da noite na ordem em que caíram, cada uma sem fúria | **a versão difícil** do chefão da forma | `petdefense.queen_form` (`heads`), `petlive._room` (`queen`, `reunion`), `petreunion.descend` |
+| A Rainha das Doze | uma cabeça de filho por fase; na Reunião (a fase 2, 11/12/2026), as cabeças são os três filhos da noite na ordem em que caíram, cada uma sem fúria; a cabeça nova (12/12/2026) entra presa no momento do filho até o time dar a resposta dele (no máximo 40 min; a vida pelas três cabeças, `petlair.queen_hp`) | **a versão difícil** do chefão da forma: a resposta dele vira a chave da fase | `petdefense.queen_form` (`heads`), `queen_spec` (`presa`), `petlive._room` (`queen`, `reunion`, `fresh`), `petreunion.fight` (`fresh`, `END_COUNT`), `petreunion.descend` |
 
 ## As peças da identidade e onde cada uma vale
 
@@ -33,7 +33,7 @@ Cada chefão é feito destas peças. A coluna de cada contexto diz se a peça ch
 | O golpe da lore | o ataque dele (a tinta, o sopro, o pisão…) | `BOSSES[...]["skill"]` → `petreunion.SKILLS` | sim | sim | sim | sim | sim |
 | A classe (a defesa) | tanque, anti-golpe, frágil ou equilibrado | `petreunion.DEFENSE` | — | sim | sim | sim | sim |
 | O papel | Escudo, Curandeiro ou Golpe: a vida, o alcance, o jeito de andar, o golpe de sempre | `petreunion.ROLE_OF` → `KITS` | — | sim | sim | sim | sim |
-| O momento | a janela em que um jeito de time passa melhor (a resposta) | `petdefense.MOMENTS` | — | sim | sim | sim (um por irmão, desde 09/12/2026) | sim |
+| O momento | a janela em que um jeito de time passa melhor (a resposta), que a resposta encerra antes (os doze desde 12/12/2026, `end`) | `petdefense.MOMENTS` | — | sim | sim | sim (um por irmão, desde 09/12/2026) | **sim, e mais:** a cabeça nova fica presa nele, um atrás do outro, até a resposta (12/12/2026; nos três de `LORE_MOMENT` também) |
 | O ajuste próprio | o que só ele tem (a tinta grossa, o fogo triplo) | `petdefense.BOSS_TUNE`, `petreunion.QUICK` | parte | sim | sim | sim (desde 09/12/2026) | sim |
 | A fúria | o que cresce quando ele aperta | a fase (`solo_event`); na Reunião, cada irmão caído (`FURY_*`) | — | pelo papel | pelo papel | **pelo papel** | pelo papel |
 | O corpo da defesa | voa, nada, não queima, fecha as feridas | `BOSSES` (`fly`, `swim`, `fireproof`, `regen`) | sim | **não** | **não** | **não** | **não** |
@@ -125,7 +125,7 @@ chega de um jeito que não conta quem ele é.
 | Covil | o mesmo do evento, na régua do grau | sim |
 | Reunião | a tinta grossa e os braços (antes, a tinta comum e o empurrão): a tinta +27; a razão 0,66; o dano 1,07 vez o de hoje | sim (o momento ainda não vai para a Reunião) |
 | Fúria | a tinta mais vezes: +43, 15 pontos acima da Reunião (antes, −4: a fúria só o fazia curar mais) | sim |
-| Rainha | a forma igual à do evento, com o golpe do tamanho dela | em parte: falta a versão difícil (o trabalho seguinte) |
+| Rainha | a forma igual à do evento, com o golpe do tamanho dela, e a cabeça nova presa na Nuvem de tinta até os dois combos (12/12/2026) | em parte: falta medir a versão difícil com uma sala que a derrube |
 
 O que mudou para chegar lá, medido (`scripts/bichinho_chefoes_habilidades.py`, 16 sementes):
 
@@ -165,7 +165,7 @@ Três escolhas da implementação, e o porquê:
 | Evento / covil | a ninhada que segura o golpe e a guarda de janela: a ninhada +38 de golpe sobre o arcano, a guarda +32; o tanque, que bate num só, perde 70% para ela, o arcano 29%; a razão 0,47; o dano 1,11 vez o de hoje | sim |
 | Reunião | a ninhada e a guarda: a razão 0,92 (a área ainda na frente); o dano 1,03 vez o de hoje. Na sala grande todos batem nas crias, e a ninhada pesa em todos igual (−1): o jeito ali vem da cria que segura o golpe e da guarda | em parte |
 | Fúria | a ninhada mais vezes: a razão 0,63; o dano 0,91 vez o de hoje | sim |
-| Rainha | não aparece (as formas são só os chefões com elemento) | não (ponto 5) |
+| Rainha | cabeça na Reunião (11/12/2026), sem imunidade; presa na ninhada até quatro poderes do mesmo bichinho (12/12/2026); na chamada avulsa não aparece (as formas sorteadas são só os chefões com elemento) | em parte (ponto 5) |
 
 O que mudou, medido (8 sementes; com 16, o mesmo 8 de 8 e o dano do evento 1,13 vez o de hoje):
 
@@ -212,7 +212,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Defesa | some, come quem cai | sim |
 | Evento / covil | some, sai para comer à vista; o golpe faz 0,44 do arcano | sim |
 | Reunião | o mesmo; a fúria a faz bater mais forte e sumir mais depressa | sim: a fúria derruba mais e dá mais comida, e o poder a espanta |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 ### Dragão de Brasa (Vulcão, Brasa): feito em 11/12/2026, 8 de 8
 
@@ -227,7 +227,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Defesa | o sopro, não queima | sim |
 | Evento / covil | tudo; o golpe faz 1,42 do arcano | sim |
 | Reunião | tudo: o sopro no mais perto, o fogo triplo em quem não provoca e o Fôlego de fogo (desde 09/12/2026); fúria de Golpe | sim |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 ### Ave-trovão Gigante (Pico, Raio)
 
@@ -241,7 +241,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Defesa | voa, arranca | sim |
 | Evento / covil | o raio em todos (o choque no frágil), a arrancada sem dano até o alvo e a Tempestade; o golpe faz 3,0 do arcano | sim |
 | Reunião | o raio e a Tempestade; a fúria acelera o raio | sim (10/12/2026: antes, a arrancada fazia dela um Grifo mais lento) |
-| Rainha | a forma do evento | em parte |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
 
 ### Grifo da tempestade (Cidadela, Raio): feito em 11/12/2026, 8 de 8
 
@@ -255,7 +255,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Defesa | voa, arranca mais vezes | sim |
 | Evento / covil | tudo; o golpe faz 1,45 do arcano (o mais pró-golpe) | sim |
 | Reunião | a arrancada mais vezes e o Escudo de vento (desde 09/12/2026); fúria de Golpe | sim: a fúria casa com ele |
-| Rainha | a forma do evento | em parte |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
 
 ### Devorador do abismo (Abismo, Sombra): feito em 09/12/2026, 15 de 15
 
@@ -288,7 +288,7 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | o mesmo do evento (o escuro, a boca, a fome, A fome); frágil | sim |
 | Terça de verdade | derruba 116 bichinhos por hora (eram 9; a Gosmatriz, 30; o Mamute, 99); a mordida tira 7,4% da conta forte (era 0,00%); a fome segura 70% da cura da sala; a noite inteira refeita dura 174 rodadas, como no motor de antes (a de verdade, 176) | sim |
 | Fúria | a boca derruba mais (+135 quedas por hora contra a Reunião) | sim |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 **A terça de verdade, refeita no motor novo:**
 - Com os três de pé, a sala tira 1,24 ponto de vida por rodada (antes, 1,28).
@@ -324,7 +324,7 @@ tensão fica (a trava do dono).
 | Evento / covil | a língua (que é o momento dele), a lama nos pés, parado: com o tanque, a língua tira 2% do trio; sem ele, o golpe sozinho perde 33%; a razão 0,88; o dano 1,09 vez o de hoje | sim |
 | Reunião | a língua e a lama (antes, a tinta do Kraken): quem se oferece é o tanque (perde 30%; o golpe, 8%); o dano 0,89 vez o de hoje | sim |
 | Fúria | engole mais: o tanque perde 46%; o dano 1,06 vez o de hoje | sim |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 O que mudou para chegar lá, medido (8 sementes; com 16, o mesmo 8 de 8 e o dano do evento 1,11 vez o de hoje):
 
@@ -361,7 +361,7 @@ O caminho, medido:
 | Defesa | se cura, menos queimando | sim |
 | Evento / covil | tudo; golpe e arcano iguais (0,98) | sim |
 | Reunião | as raízes e a cura; sem a Raiz funda | quase: a fúria de Curandeiro casa com ele |
-| Rainha | a forma do evento | em parte |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
 
 ### Mamute de gelo (Geleira, Maré): feito em 11/12/2026, 11 de 11
 
@@ -382,7 +382,7 @@ O caminho, medido:
 | Defesa | a casca 0,45, o pisão | sim |
 | Evento / covil | tudo; golpe e arcano perto (0,97) | sim |
 | Reunião | as pontas de gelo, a casca e a Nevasca; fúria de Escudo | sim |
-| Rainha | a forma do evento | em parte |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
 
 ### Escorpião-rei (Dunas, Brasa): feito em 09/12/2026, 9 de 9
 
@@ -408,7 +408,7 @@ O caminho, medido:
 | Defesa | a casca 0,4, o ferrão de 2 s, não queima | sim |
 | Evento / covil | a carapaça, o ferrão com veneno, o Enterrado; o golpe faz 1,34 do arcano | sim |
 | Reunião | o mesmo, com a fúria; o Escudo anda para a frente com alcance 10 | sim no ferrão e na carapaça; o andar segue contra a lore (ponto de melhoria 7) |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 ### Golem Colossal (Pedreira, Rocha): feito em 10/12/2026, 9 de 9
 
@@ -430,14 +430,45 @@ O caminho, medido:
 | Defesa | a casca 0,6, o pisão | sim |
 | Evento / covil | a casca, a rachadura do combo, a Casca de pedra; o combo faz 16% do dano do trio (era 9%) | sim |
 | Reunião | o mesmo, com a fúria de Escudo; o combo faz 29% do dano da sala (era 22%), 44% na fúria | sim |
-| Rainha | a forma do evento | em parte: falta a versão difícil |
+| Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
 ### A Rainha das Doze
 
 Ela não tem identidade de luta própria: luta como a cabeça da frente (a lore: "a cabeça da frente luta como o filho dela
-lutaria"). Por isso a ficha dela é a dos filhos, na versão difícil. O que é dela: a imunidade ao elemento da forma nos
-primeiros 20 minutos da fase (`QUEEN_IMMUNE`), o golpe do tamanho dela (`QUEEN_MID`) e as três fases em três cabeças
-sorteadas (`queen_form`).
+lutaria"). Por isso a ficha dela é a dos filhos, na versão difícil. O que é dela: o golpe do tamanho dela (`QUEEN_MID`), as
+três fases em três cabeças (`queen_form`: sorteadas na chamada avulsa, os filhos da noite na Reunião) e **a cabeça nova**
+(12/12/2026, aprovada pelo dono em 11/12).
+
+**A cabeça nova.** Cada cabeça entra presa no momento do filho dela: um momento atrás do outro, sem a janela de descanso, e
+imune ao elemento dela (o combo com ele, e o golpe e o poder de quem é dele). Ela só cansa quando o time dá a resposta daquele
+momento (o fim pela resposta, `MOMENTS[...]["end"]`, o mesmo de todo contexto); aí fica exposta, sem a imunidade e com o
+momento no ritmo de sempre, até perder o terço dela, e a próxima entra presa. Os 20 minutos de antes viraram o teto
+(`QUEEN_IMMUNE`): sem a resposta, ela se solta sozinha. Bater muito não a abre. A decisão do jogador é trazer e manter na sala a
+resposta de cada cabeça (na Reunião, a ordem se sabe desde a fase 1). Na Gosmatriz, na Sombra e no Sapo-rei, que na luta solta
+usam o golpe da lore no lugar do momento (`LORE_MOMENT`), a cabeça presa faz o momento deles (a ninhada, o apagão, a língua)
+por cima do golpe da lore; aberta, volta o golpe da lore só. Onde mora: `fight` (`event["fresh"]`, o teto em segundos da
+rodada; `opened`, o segundo da resposta), `pet_bosses.open_at` (a hora em que cansou, esquema 92), `petlive._room` e
+`_close_free`, e `queen_spec` (`presa`, `opened_at`). A chamada avulsa usa a mesma luta, e as cabeças vêm de `heads` (a etapa 3,
+a escolha de quem chama, só grava a lista; `reunion` sai do `slot`, não de haver cabeças).
+
+| A cabeça (o filho) | A resposta | O que a abre (`end`) |
+|---|---|---|
+| Ave-trovão Gigante | o tanque | oito raios em quem provoca (12/12/2026) |
+| Dragão de Brasa | o tanque | três sopros em quem provoca (12/12/2026) |
+| Sapo-rei | o tanque | a língua engole quem provoca (12/12/2026) |
+| Grifo da tempestade | o golpe | três golpes firmes de perto: a chance do Golpe firme de cada golpe, somada (12/12/2026) |
+| Devorador do abismo | o golpe | três golpes firmes de perto (12/12/2026) |
+| Mamute de gelo | o elemento | três acertos de quem vence a Maré (12/12/2026) |
+| Escorpião-rei | o elemento | três acertos de quem vence a Brasa |
+| Ent Ancião | o elemento | três acertos de quem vence a Folha |
+| Kraken | o grupo | dois combos |
+| Golem Colossal | o grupo | dois combos |
+| Sombra Faminta | o arcano | quatro poderes do mesmo bichinho (12/12/2026) |
+| Gosmatriz | o arcano | quatro poderes do mesmo bichinho, nela ou na ninhada dela (12/12/2026; no cerco, a ninhada que cai) |
+
+O arcano conta os poderes de um bichinho só: somados, qualquer sala grande abria a cabeça (na sala de 08/12, o #105, de golpe a
+cada 6 com a garra, solta 0,74 poder por segundo). O golpe conta a chance do Golpe firme (só a build de golpe a tem), sem
+sorteio novo.
 
 ## A unicidade: os tipos e as repetições (08/12/2026, a proposta)
 
@@ -626,7 +657,7 @@ com essas sementes, nunca contra a de 8.
 
 **Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em 11/12/2026 (a garra no ritmo do centro, no branch `motor-unico`, e a terça e a manhã refeitas com o
 `gain` de cada bichinho): **117 de 117** sem a garra; com ela e a base de 08/12, **116 de 117** (o Sapo-rei sai da dificuldade);
-com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em 12/12/2026, com os doze momentos acabando pela resposta, **129 de 129**; com os dois alvos da cabeça nova em cada um (`rainha`), **153 de 153**. Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -1005,6 +1036,17 @@ Casca de pedra. Os números de 10/12/2026, com 8 sementes (antes → agora; com 
    fúria do Escorpião (+6 no protótipo, no limite), o escuro contra a guarda da Sombra (31,7 contra 32,3 numa variante) e
    "furiosa, some mais" da Sombra (uns +7 de verdade contra o limite +5, ponto de melhoria 14). Confira com `--sementes 16`.
 
+### A cabeça nova da Rainha, em cada um (12/12/2026)
+
+Dois alvos por chefão, no contexto `rainha` (`take_rainha`): a sala da régua (o trio e o golpe que vence o elemento) contra a
+cabeça presa, com o teto de 20 minutos, 8 sementes.
+
+- **"a cabeça nova da Rainha abre com a resposta do momento"** (`abre` até 30 s): o segundo da rodada em que ela cansa. A
+  medida de 12/12: o Sapo-rei 0,2 s (a língua engole o tanque no primeiro ataque), o Mamute e o Escorpião 2,9, o Devorador 3,5,
+  o Ent 3,6, o Dragão 4,2, o Grifo 4,3, a Gosmatriz 5,3, a Ave 7,2, a Sombra 10,1, o Golem 17,0 e o Kraken 21,7.
+- **"sem a resposta, a cabeça fica presa a rodada inteira"** (`presa_sem` 100%): a mesma sala sem quem responde (sem o tanque,
+  sem quem vence o elemento, sem o golpe firme, sem o arcano; no grupo, sem os combos). Os doze, 100%.
+
 ## A Reunião de 08/12/2026, com os dados de verdade (os insumos)
 
 A terça na Praça (19h às 24h): o Mamute (Escudo), a Gosmatriz (Curandeiro) e o Devorador (Golpe), sete bichinhos de sete contas,
@@ -1154,6 +1196,64 @@ desvio, 4,9 níveis). O chefão anda com a defesa inteira (a diferença, +0,7 n�
 **A Reunião** já tinha voltado (a vida dos irmãos, acima). Com os bichinhos de hoje, a terça refeita dá 97,7% da noite (o limite é
 de 94 a 103,8%).
 
+## A cabeça nova da Rainha e o fim pela resposta (12/12/2026, as medidas)
+
+**O fim pela resposta em todo contexto.** Quatro momentos acabavam pela resposta (o Kraken, o Golem, o Escorpião e o Ent); os
+oito outros, só no tempo. A cabeça nova pede que todos acabem, e o dono não quer nada exclusivo de um contexto: o fim vale no
+evento, no covil, na Reunião e na Rainha. O número de cada um foi escolhido para mexer pouco no evento e na Reunião (a Ave com
+três raios deixava a Reunião 14% mais fácil; com oito, 6%; o Dragão com dois sopros, a Reunião +4%, com três, +0,5%). O dano
+do trio da régua, depois ÷ antes (8 sementes; a Reunião e a fúria, a sala de seis com as mesmas 8):
+
+| Chefão | Evento | Reunião | Fúria | Salas da semana (`semana`) |
+|---|---|---|---|---|
+| Ave-trovão | 1,073 | 1,062 | 1,079 | 100,4 → 100,7 |
+| Dragão | 1,026 | 1,005 | 0,951 | 99,7 → 100,1 |
+| Grifo | 1,011 | 1,053 | 1,042 | 99,2 → 99,2 |
+| Devorador | 1,016 | 1,050 | 1,000 | 99,9 → 99,4 |
+| Mamute | 1,000 | 1,008 | 0,970 | 100,1 → 100,1 |
+| Ent | 1,000 | 1,050 | 1,000 | 100,1 → 100,1 |
+| Golem | 1,000 | 1,044 | 1,000 | 99,9 → 99,9 |
+| Kraken | 1,000 | 0,963 | 1,000 | 100,1 → 100,1 |
+| Sapo-rei | 1,000 | 0,963 | 1,000 | 99,8 → 99,8 |
+| Escorpião | 1,000 | 0,994 | 1,000 | 100,0 → 100,0 |
+| Gosmatriz, Sombra | 1,000 | 1,009 e 1,000 | 1,000 | sem mudança |
+
+Os do grupo e do elemento mudam na Reunião só pelo irmão de outro papel da sala da régua. A terça de 08/12 refeita: 98,3% →
+97,2% da noite de verdade (a faixa da trava, 94 a 103,8). 129 de 129 alvos, antes e depois.
+
+**A Rainha da terça** (`scripts/bichinho_rainha_cabecas.py`): a sala de 08/12 (os sete bichinhos, com o `gain` de cada um)
+contra as cabeças daquela noite, a Gosmatriz, o Devorador e o Mamute, na conta do jogo, 3 sementes. Nem a de antes nem a nova
+cai em três horas com essa sala:
+
+| Jeito | A vida no fim das 3 h |
+|---|---|
+| a de antes (imune 20 min por fase) | 26% |
+| a nova, com a resposta na sala | 25% (cada cabeça abre em segundos) |
+| a nova, presa os 20 min (a mesma sala, sem resposta possível) | 43% |
+| a nova, sem quem responde (sem o #72, o #105 e o #163, os do arcano, na Gosmatriz) | 95% |
+
+Cada cabeça sozinha, os minutos até ela perder o terço dela (a mesma sala, 3 sementes):
+
+| A cabeça | A resposta | Antes | Nova, com a resposta | Nova, presa 20 min | Nova, sem quem responde |
+|---|---|---|---|---|---|
+| Dragão | tanque | 43 | 35 | 43 | 67 |
+| Ave-trovão | tanque | 36 | 35 | 45 | 73 |
+| Sapo-rei | tanque | 62 | 53 | 63 | 120 |
+| Grifo | golpe | 33 | 32 | 41 | 60 |
+| Devorador | golpe | 38 | 38 | 48 | 68 |
+| Mamute | elemento | 48 | 47 | 49 | 50 |
+| Escorpião | elemento | 51 | 42 | 62 | 82 |
+| Ent | elemento | 50 | 42 | 54 | 115 |
+| Kraken | grupo | 62 | 60 | 67 | 72 |
+| Golem | grupo | 38 | 38 | 42 | 67 |
+| Sombra | arcano | 47 | 47 | 51 | mais de 180 |
+| Gosmatriz | arcano | 132 | 132 | 145 | mais de 180 |
+
+"Sem quem responde" tira também o dano de quem sai (no arcano, as três contas mais fortes): o preço da resposta sozinho é a
+coluna "presa 20 min". Com a resposta, a nova é de 0 a 9 minutos por terço mais rápida que a de antes (a imunidade some em
+segundos); presa, de 0 a 11 minutos mais lenta. Se a versão com a resposta pode ficar assim é do dono (o ponto de
+melhoria 4).
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -1168,7 +1268,10 @@ pelo dono antes de virar código.
    é o tipo dele potencializado.
 3. **Papel e classe brigam em três chefões:** o Kraken (Curandeiro × anti-golpe), a Sombra (Golpe × anti-golpe) e, em parte,
    a Gosmatriz. Decidir, chefão a chefão, qual eixo é o "tipo" dele (ou se a fúria segue os dois).
-4. **A Rainha não tem a versão difícil.** A forma luta igual à do evento (o mesmo momento, o mesmo ajuste); muda só o
+4. **A Rainha não tem a versão difícil.** Em parte resolvido em 12/12/2026: a cabeça nova, presa no momento do filho até a
+   resposta (a seção "A Rainha das Doze"). Falta medir, com uma sala de verdade que a derrube, se a versão com a resposta
+   ficou fácil demais (ela abre em segundos e a imunidade some cedo: a sala de 08/12 tira de 0 a 9 minutos de cada terço).
+   Antes: a forma luta igual à do evento (o mesmo momento, o mesmo ajuste); muda só o
    tamanho do golpe e a imunidade. Falta dizer, para cada filho, o que é "ele, difícil" (o momento mais longo ou mais
    frequente, o ajuste mais forte, o golpe da lore com mais alcance), sem inventar golpe novo.
    A ideia do dono (08/12/2026), para o segundo trabalho: a Reunião dos Filhos junto com o evento da Rainha. Primeiro se
@@ -1298,3 +1401,9 @@ pelo dono antes de virar código.
   contas mais fortes, 3,33 h → 3,63 h, o de antes). O covil, `LAIR_DPS` 22,8 → 26,4 (fecha o ponto de melhoria 16; a defasagem
   antiga fica para a etapa 5). A defesa fica: o chefão do caminho anda com o muro inteiro (+1,6 contra +0,9 nível, menos que o
   ruído). Cada chefão ganha o alvo do "como tava" (`semana`): 129 de 129 alvos.
+- **12/12/2026:** a cabeça nova da Rainha (a etapa 2, aprovada pelo dono em 11/12): cada cabeça entra presa no momento do filho,
+  um atrás do outro e imune ao elemento dela, e só cansa com a resposta daquele momento; os 20 minutos viram o teto. Os doze
+  momentos acabam pela resposta em todo contexto (eram quatro): a Ave com oito raios em quem provoca, o Dragão com três sopros,
+  o Sapo-rei com a língua em quem provoca, o Grifo e o Devorador com três golpes firmes, o Mamute com três acertos de quem vence a
+  Maré, a Sombra e a Gosmatriz com quatro poderes do mesmo bichinho. O evento, de 1,000 a 1,073 vez o dano de antes; a Reunião,
+  de 0,963 a 1,062; a terça refeita, 98,3% → 97,2%. A régua ganha o contexto `rainha` e dois alvos por chefão: 153 de 153.

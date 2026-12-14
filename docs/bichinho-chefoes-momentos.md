@@ -160,3 +160,27 @@ Antes: de 0% a 18%. O que ficou de fora: o golpe e o arcano não dá para medir 
 ativos do topo são do mesmo jeito (o Grifo e o Devorador perdem pouco para eles, e a Sombra e a Gosmatriz mais). O combo
 de dois para quebrar a casca sai de 3 em 3 s num time forte e de 8 em 8 s num fraco (`tests`: forças 400 contra 60). O
 covil: a beira não mudou para nenhum ativo (`scripts/bichinho_covil.py` e `--sem-momento`).
+
+## O fim pela resposta, nos doze (12/12/2026)
+
+A cabeça nova da Rainha (aprovada pelo dono em 11/12) só cansa quando o time dá a resposta do momento do filho dela, e até
+então só quatro momentos acabavam pela resposta (o Kraken e o Golem com dois combos, o Escorpião e o Ent com três acertos de
+quem vence o elemento). Os oito outros ganharam o fim deles, a partir da resposta que já tinham, sem golpe novo, e o fim vale
+em todo contexto da luta solta (o dono: "não gosto de algo exclusivo em algum lugar"):
+
+| Momento | A resposta | Acaba antes com |
+|---|---|---|
+| Tempestade (Ave-trovão) | o tanque | oito raios em quem provoca |
+| Fôlego de fogo (Dragão) | o tanque | três sopros em quem provoca |
+| A língua (Sapo-rei) | o tanque | a língua em quem provoca |
+| Escudo de vento (Grifo) | o golpe | três golpes firmes de perto (a chance do Golpe firme de cada golpe, somada) |
+| A fome (Devorador) | o golpe | três golpes firmes de perto |
+| Nevasca (Mamute) | o elemento | três acertos de quem vence a Maré |
+| Apagão (Sombra) | o arcano | quatro poderes do mesmo bichinho |
+| A ninhada (Gosmatriz) | o arcano | quatro poderes do mesmo bichinho, nela ou na ninhada (no cerco, segue a ninhada que cai) |
+
+O número de cada um saiu da medida: mexer pouco no evento e na Reunião (o dano do trio de 0,96 a 1,07 vez o de antes; a Ave
+com três raios deixava a Reunião 14% mais fácil). As medidas estão na ficha dos chefões ("A cabeça nova da Rainha e o fim pela
+resposta"). A Gosmatriz, a Sombra e o Sapo-rei seguem sem o momento na luta solta (o golpe da lore é o momento deles), menos
+na cabeça presa da Rainha.
+

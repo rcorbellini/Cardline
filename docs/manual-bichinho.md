@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.14.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -395,18 +395,18 @@ bateu, quem mais caiu, quem mais fez combos e a sua parte.
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
 passou não muda. Os bichinhos de quem você não segue (e que não têm o perfil aberto) lutam junto, sem nome.
 
-- **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta. Defesa na luta solta: anti-golpe. Relíquia: Geleia da Gosmatriz (tanque).
-- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura. Defesa na luta solta: frágil. Relíquia: Coração do Dragão (golpe).
-- **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega. Defesa na luta solta: anti-golpe. Relíquia: Tentáculo do Kraken (tanque).
-- **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Defesa na luta solta: equilibrado. Relíquia: Raiz do Ent Ancião (tanque).
-- **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Gigante, solta o raio em todo o time, e quem tem vida segura o choque. Defesa na luta solta: frágil. Relíquia: Pena da Ave-trovão (golpe).
-- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição. Defesa na luta solta: anti-golpe. Relíquia: Véu da Sombra Faminta (golpe).
-- **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar. Defesa na luta solta: equilibrado. Relíquia: Língua do Sapo-rei (golpe).
-- **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Gigante, as pontas de gelo atordoam o da frente e prendem o pé de todos em volta: o golpe sai mais devagar. Defesa na luta solta: tanque. Relíquia: Presa do Mamute (tanque).
-- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele. Defesa na luta solta: tanque. Relíquia: Ferrão do Escorpião-rei (golpe).
-- **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder. Defesa na luta solta: frágil. Relíquia: Pluma do Grifo (arcano).
-- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Relíquia: Boca do Devorador (arcano).
-- **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro. Defesa na luta solta: tanque. Relíquia: Núcleo do Golem (tanque).
+- **Gosmatriz** (Praça): Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta. Defesa na luta solta: anti-golpe. Momento, A ninhada: passa o poder (a build de arcano) e acaba antes com quatro poderes do mesmo bichinho. Relíquia: Geleia da Gosmatriz (tanque).
+- **Dragão de Brasa** (Vulcão, Brasa): Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura. Defesa na luta solta: frágil. Momento, Fôlego de fogo: passa o tanque (quem provoca) e acaba antes com três ataques do momento em quem provoca. Relíquia: Coração do Dragão (golpe).
+- **Kraken** (Praia, Maré): Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega. Defesa na luta solta: anti-golpe. Momento, Nuvem de tinta: passa o grupo (o combo) e acaba antes com dois combos. Relíquia: Tentáculo do Kraken (tanque).
+- **Ent Ancião** (Bosque, Folha): Fecha as feridas depressa, menos queimando. Defesa na luta solta: equilibrado. Momento, Raiz funda: passa o elemento que vence o dele e acaba antes com três acertos de quem vence o elemento dele. Relíquia: Raiz do Ent Ancião (tanque).
+- **Ave-trovão Gigante** (Pico, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Gigante, solta o raio em todo o time, e quem tem vida segura o choque. Defesa na luta solta: frágil. Momento, Tempestade: passa o tanque (quem provoca) e acaba antes com oito ataques do momento em quem provoca. Relíquia: Pena da Ave-trovão (golpe).
+- **Sombra Faminta** (Gruta, Sombra): Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição. Defesa na luta solta: anti-golpe. Momento, Apagão: passa o poder (a build de arcano) e acaba antes com quatro poderes do mesmo bichinho. Relíquia: Véu da Sombra Faminta (golpe).
+- **Sapo-rei** (Pântano, Folha): Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar. Defesa na luta solta: equilibrado. Momento, A língua: passa o tanque (quem provoca) e acaba antes com o ataque do momento em quem provoca. Relíquia: Língua do Sapo-rei (golpe).
+- **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Gigante, as pontas de gelo atordoam o da frente e prendem o pé de todos em volta: o golpe sai mais devagar. Defesa na luta solta: tanque. Momento, Nevasca: passa o elemento que vence o dele e acaba antes com três acertos de quem vence o elemento dele. Relíquia: Presa do Mamute (tanque).
+- **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele. Defesa na luta solta: tanque. Momento, Enterrado: passa o elemento que vence o dele e acaba antes com três acertos de quem vence o elemento dele. Relíquia: Ferrão do Escorpião-rei (golpe).
+- **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder. Defesa na luta solta: frágil. Momento, Escudo de vento: passa o golpe (a build de golpe) e acaba antes com três golpes firmes de perto. Relíquia: Pluma do Grifo (arcano).
+- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Momento, A fome: passa o golpe (a build de golpe) e acaba antes com três golpes firmes de perto. Relíquia: Boca do Devorador (arcano).
+- **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro. Defesa na luta solta: tanque. Momento, Casca de pedra: passa o grupo (o combo) e acaba antes com dois combos. Relíquia: Núcleo do Golem (tanque).
 
 ### O chefão de evento
 A cada 6 horas um chefão aparece num lugar do mapa e fica até 3 horas ou até cair.
@@ -417,8 +417,9 @@ Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta
 acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada um anda pelo campo, na distância que a
 personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
 à vista, o Golpe caça quem mais bate). Aos 12 segundos e depois de
-30 em 30 ele faz o **momento** dele, e a resposta certa passa. As
-respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
+30 em 30 ele faz o **momento** dele, e a resposta certa passa e o
+encerra antes do tempo (a lista acima diz como). As respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Na Gosmatriz, na Sombra e no Sapo-rei, o momento
+da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
 10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
@@ -469,8 +470,14 @@ para a frente. A luta é a luta solta, e cada bichinho luta como na Arena: as fo
 itens. Ela luta como o chefão da forma (o papel, o golpe, o momento e a defesa dele), mas o golpe tem o tamanho dela, não o da
 sala: dói até no tanque de nível alto, e quem não é tanque nem tem muita vida cai (e volta em 10 segundos).
 Cada conta tira da vida dela pela conta côncava do chefão de evento, e as partes se somam: quem bate mais tira mais, sem
-decidir sozinho; o time inteiro conta. Nos primeiros 20 minutos de cada fase, ela é
-imune ao elemento da forma: o combo com ele não pega, nem o golpe e o poder de quem é dele. Quem ofereceu as relíquias leva, se ela cair, um lendário, 750 fragmentos dela,
+decidir sozinho; o time inteiro conta. **A cabeça nova** entra presa no momento do filho dela: um momento atrás do outro, sem
+descanso, e imune ao elemento da forma (o combo com ele não pega, nem o golpe e o poder de quem é dele). Bater muito não a
+abre: ela só cansa quando o time dá a resposta daquele momento (a da lista dos chefões; a Gosmatriz, a Sombra e o Sapo-rei,
+que no chefão de evento usam o golpe da lore no lugar do momento, aqui fazem o momento deles: a ninhada, o apagão e a língua),
+ou depois de 40 minutos na frente.
+Cansada, fica exposta, sem a imunidade e com o momento no ritmo de sempre, até perder o terço dela. Leve a resposta de cada
+cabeça: na Reunião, a ordem se sabe antes. A vida dela sai das três cabeças da noite (a que leva mais para cansar, como a
+Gosmatriz, deixa menos vida), nunca do tamanho da sala: um time mais forte derruba antes, e um fraco não derruba. Quem ofereceu as relíquias leva, se ela cair, um lendário, 750 fragmentos dela,
 10 cristais, o pó de 10 chamados do covil no seu melhor grau, um ovo lendário
 garantido e 10% de chance de uma das três relíquias lendárias (só dela); na
 3ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem lutou leva o

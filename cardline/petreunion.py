@@ -481,6 +481,11 @@ LAIR_DMG, LAIR_HP, LAIR_DPS = 2.0e-4, 3.6, 26.4
 # 08/12/2026: com a língua como golpe da lore, o momento A língua engolia o que mais bate enquanto o tanque já estava na boca
 LORE_MOMENT = ("reigosma", "sombra", "saporei")
 MOMENT_LAG = 8.0  # na Reunião, o momento de cada irmão começa tantos segundos depois do anterior (não caem os três juntos)
+# o fim do momento pela resposta (`petdefense.MOMENTS[...]["end"]`, 12/12/2026): a chave do fim e o que se conta dentro do
+# momento. Os combos (o grupo), os acertos de quem vence o elemento dele (o elemento), os ataques do momento que quem provoca
+# puxou (o tanque), a chance do Golpe firme de cada golpe de perto (o golpe) e os poderes de um bichinho só nele (o arcano: os
+# poderes de todos juntos abriam com qualquer sala grande, e quem solta um poder a cada golpe é a build de arcano)
+END_COUNT = {"combo": "combos", "pass": "passes", "taunt": "taunts", "firm": "firm", "power": "powers"}
 EVENT_HP = 1e18  # o chefão de evento na luta solta não cai na rodada: a vida dele é a do banco, contada no fechamento (`petlive`)
 EAT_SECS = 2.5  # no chefão de evento, quem some come quem cai perto e se cura tantos segundos do dano que a sala tira dele (a régua das crias)
 FIRM_K = .5  # o Golpe firme: o golpe da lore do irmão sai pela metade (o mesmo do cerco)
@@ -734,6 +739,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     events = sorted([(p["join"], "entra", i) for i, p in enumerate(pets) if p.get("join")] + [tuple(e) for e in inputs],
                     key=lambda e: e[0])
     t, step = 0.0, 0
+    ev = event or {}
+    # a cabeça nova da Rainha das Doze (12/12/2026, o dono): presa no momento do filho dela, um atrás do outro e imune ao elemento
+    # dela, até o time dar a resposta daquele momento (`END_COUNT`); `fresh` é o teto, em segundos da rodada (os 40 minutos da
+    # fase, `petdefense.QUEEN_IMMUNE`). Aberta, ela fica exposta: o momento volta ao ritmo de sempre e a imunidade sai
+    cap = float(ev.get("fresh") or 0.0) if event else 0.0
+    head = {"opened": None}
     boss_k = next((b.get("power", 1.0) for b in bros), 1.0)  # a potência da sessão do painel (petsessions): aguentam e batem tantas vezes
     B: list[dict] = []
     for b in bros:
@@ -756,11 +767,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                   "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
         # o momento dele, em todo contexto (09/12/2026, o dono: "o chefe que dá poder no covil não pode simplesmente não ter esses
         # poderes em outro contexto"): no chefão sozinho e em cada irmão da Reunião, que começam desencontrados
-        mo_ = None if b["key"] in LORE_MOMENT else petdefense.MOMENTS.get(b["key"])
+        # presa, a cabeça nova luta no momento do filho, mesmo de quem tem o golpe da lore como momento (`LORE_MOMENT`), e
+        # começa nele
+        mo_ = petdefense.MOMENTS.get(b["key"]) if cap > 0 or b["key"] not in LORE_MOMENT else None
         B[-1]["MO"] = mo_
-        B[-1]["mo"] = {"next": petdefense.MOMENT_FIRST + MOMENT_LAG * b["k"], "until": None, "start": 0.0, "combos": 0, "passes": 0,
-                       "strike": 0.0, "window": -1.0, "wk": 0.0} if mo_ else None
-    ev = event or {}
+        B[-1]["mo"] = {"next": 0.0 if cap > 0 else petdefense.MOMENT_FIRST + MOMENT_LAG * b["k"], "until": None, "start": 0.0,
+                       "strike": 0.0, "window": -1.0, "wk": 0.0, "pw": {}} | dict.fromkeys(END_COUNT.values(), 0) if mo_ else None
     aff = ev.get("affixes") or {"keys": []}
     mo_rng = random.Random(zlib.crc32(f"reuniao-momento:{salt}".encode()))  # o alvo sorteado do momento, à parte
     cum: list[list] = []  # no chefão de evento: o dano que ele levou, menos a cura, de segundo em segundo (a vida na página e a queda)
@@ -825,6 +837,16 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def moment_on(b: dict) -> bool:
         return b["mo"] is not None and b["mo"]["until"] is not None and t < b["mo"]["until"]
 
+    def power_in(b: dict, p: dict) -> None:
+        """O poder de `p` que chega no irmão `b` (ou na ninhada dele) no momento: o arcano responde com os poderes de um bichinho só."""
+        pw = b["mo"]["pw"]
+        pw[p["i"]] = pw.get(p["i"], 0) + 1
+        b["mo"]["powers"] = max(b["mo"]["powers"], pw[p["i"]])
+
+    def fresh() -> bool:
+        """Se a cabeça da Rainha ainda está presa: nova, sem a resposta e dentro do teto."""
+        return head["opened"] is None and t < cap
+
     def gate(kind: str, p: dict, b: dict, crit: bool = False, combo: str | None = None) -> float:
         """O quanto do golpe (`hit`), do poder (`power`) ou do combo entra no chefão de evento: o momento (quem vence o
         elemento dele passa, onde vale), a janela de castigo depois dele, a semana (o Blindado e o Espelho seguram o golpe e o
@@ -840,7 +862,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             k *= (.6 if "blindado" in keys else 1.0) * (.8 if "espelho" in keys else 1.0)
         if kind == "combo" and combo and "imune" in keys and aff.get("element") in combo.split("+"):
             k *= .25
-        if ev.get("immune") and t < ev["immune"][1] and (combo and ev["immune"][0] in combo.split("+") if kind == "combo"
+        if ev.get("immune") and (fresh() if "fresh" in ev else t < ev["immune"][1]) and (combo and ev["immune"][0] in combo.split("+") if kind == "combo"
                                                          else p["element"] == ev["immune"][0]):
             k = 0.0  # a Rainha das Doze, no começo da fase: imune ao elemento da forma (o combo com ele e, como no cerco, o golpe e o poder de quem é dele)
         return k
@@ -856,6 +878,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             taunters = [p for p in live_ if p["taunt"]] if spec_.get("taunt") else []
             if taunters:
                 one = max(taunters, key=lambda p: (p["taunt"], -p["i"]))
+                if moment_on(b):
+                    b["mo"]["taunts"] += 1  # quem provoca puxou o ataque do momento (a resposta do tanque)
             elif spec_.get("target") == "strong":
                 one = max(live_, key=lambda p: (p["threat"], p["dmg"] * p["rate"], -p["i"]))
             else:
@@ -1125,13 +1149,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if mo is None:
                 continue
             if mo["until"] is None and t >= mo["next"] - 1e-6:
-                mo.update(until=t + MO["len"], start=t, combos=0, passes=0, strike=t)
+                mo.update(dict.fromkeys(END_COUNT.values(), 0), until=t + MO["len"], start=t, strike=t, pw={})
             if mo["until"] is not None:
                 if MO.get("strike") and t >= mo["strike"] - 1e-6 and t < mo["until"] - 1e-6:  # no segundo em que acaba, não ataca de novo
                     mo["strike"] = t + MO["strike"]["each"]
                     mo_hit(MO["strike"], bm)
                 end_ = MO.get("end") or {}
-                answered = bool((end_.get("combo") and mo["combos"] >= end_["combo"]) or (end_.get("pass") and mo["passes"] >= end_["pass"]))
+                answered = any(end_.get(k) and mo[c] >= end_[k] - 1e-9 for k, c in END_COUNT.items())
                 if answered or t >= mo["until"] - 1e-6:
                     if not answered and MO.get("sting"):  # ninguém achou a resposta: o ferrão no fim
                         mo_hit(MO["sting"], bm)
@@ -1145,7 +1169,17 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                             rec["moments"].append(m_)
                         else:  # na Reunião, com o irmão (a página desenha o momento no corpo dele: `moments_bro`)
                             rec["moments_bro"].append(m_ + [bm["k"]])
-                    mo.update(until=None, next=mo["start"] + petdefense.MOMENT_EVERY)
+                    if answered and fresh():  # a cabeça cansou: exposta até perder um terço
+                        head["opened"] = t
+                        log["cabeça aberta"] += 1
+                        if record:
+                            rec["opened"] = round(t, 1)
+                    if fresh():  # presa: o momento volta na hora, sem descanso
+                        mo.update(until=None, next=t)
+                    elif cap > 0 and bm["key"] in LORE_MOMENT:  # aberta: o momento dela é o golpe da lore de novo
+                        mo.update(until=None, next=math.inf)
+                    else:
+                        mo.update(until=None, next=mo["start"] + petdefense.MOMENT_EVERY)
         if event and step % 5 == 0:
             cum.append([round(t, 1), round(B[0]["taken"] - B[0]["healed"], 3)])
         fz = fury()
@@ -1297,6 +1331,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             crit = not missed and rng.random() < p["crit"]
             if "kit" not in g:  # a cria: o golpe e o poder nela, e o poder pega as outras em volta
                 soak = next((b_["tune"].get("soak", 1.0) for b_ in B if b_["k"] == g["of"]), 1.0)  # o golpe afunda na gosma (`soak`)
+                mother = next((b_ for b_ in B if b_["k"] == g["of"]), None)
+                if power and mother is not None and moment_on(mother):
+                    power_in(mother, p)  # o poder em área que limpa a ninhada conta para abrir a mãe (a resposta do arcano)
                 basic = 0.0 if missed else p["dmg"] * (2 + p["critdmg"] if crit else 1.0) * soak
                 if basic and (support.openings or p.get("aid_open")):
                     basic = support.hit(i, ("cria", g["j"]), t, basic, partners(i))
@@ -1319,8 +1356,11 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             gd = guard(g, p)
             basic *= petarena.through(g["defense"], False, basic) * (1 - gd)  # a defesa e a guarda do chefão, a conta da arena
             basic *= gate("hit", p, g, crit)
-            if basic > 0 and moment_on(g) and g["MO"].get("pass") == "weak" and beats(p, g):
-                g["mo"]["passes"] += 1  # quem vence o elemento dele acha o irmão
+            if basic > 0 and moment_on(g):
+                if (g["MO"].get("end") or {}).get("pass") and beats(p, g):
+                    g["mo"]["passes"] += 1  # quem vence o elemento dele acha o irmão
+                if p.get("disrupt"):
+                    g["mo"]["firm"] += p["disrupt"]  # o Golpe firme de perto (a resposta do golpe), pela chance dele
             amount, kind = basic * edge, 1 if crit else 0
             if amount and (support.openings or p.get("aid_open")):
                 amount = support.hit(i, ("irmao", g["k"]), t, amount, partners(i))
@@ -1331,6 +1371,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if mate and combo_rng.random() >= petpower.COMBO_CHANCE:  # o combo dos bichinhos sai às vezes, como na defesa
                     mate = None
                 kind = 2
+                if moment_on(g):
+                    power_in(g, p)
                 if mate:
                     ck = petpower.key(p["element"], mate[3])
                     if g["tune"].get("seam"):  # o Golem: só a rachadura entra, e o combo a abre (a guarda não o segura)
@@ -1681,7 +1723,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def _net(b: dict) -> float:
         return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
 
-    out = {"t": t, "mid": mid, "log": log, "command": command, "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
+    out = {"t": t, "mid": mid, "log": log, "command": command, "opened": head["opened"], "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
            "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "healed": p["healed"], "starved": p["starved"],
                      "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
     if support.active:
@@ -2074,7 +2116,7 @@ def descend(con: sqlite3.Connection, rv: dict) -> bool:
         return False
     t0 = last + PREP
     t1 = t0 + petlair.QUEEN_STAY
-    hp = petlair.queen_hp()
+    hp = petlair.queen_hp(heads)  # a vida pelas três cabeças da noite, não pela sala
     if not con.execute("INSERT OR IGNORE INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, tier, t0, t1, phase_n, phase_at, heads)"
                        " VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1, ?, ?)",
                        (queen_slot(rv["rslot"]), rv["place"], hp, hp, petdefense._iso(t0), petdefense._iso(t1), t0, t1, t0, json.dumps(heads))).rowcount:
@@ -2083,10 +2125,11 @@ def descend(con: sqlite3.Connection, rv: dict) -> bool:
         mine = pet.active(con, off["user_id"])
         con.execute("INSERT OR IGNORE INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 0, 0)",
                     (queen_slot(rv["rslot"]), off["user_id"], mine["id"] if mine else None))
-    names = ", ".join(petdefense.BOSSES[p]["label"] for p in heads)
+    names = ", ".join(f"{petdefense.BOSSES[p]['label']} ({a})" if (a := _head_answer(p)["answer_label"]) else petdefense.BOSSES[p]["label"]
+                      for p in heads)
     by = f", pela oferenda de {off['who']}" if off is not None else ""
-    text = (f"A Rainha das Doze desce às {_hhmm(t0)} {petdefense.IN[rv['place']]}{by}. As cabeças, nesta ordem: {names}. "
-            "Se ela cair com você lá, ela choca o seu ovo da Reunião.")
+    text = (f"A Rainha das Doze desce às {_hhmm(t0)} {petdefense.IN[rv['place']]}{by}. As cabeças, nesta ordem, e a resposta que "
+            f"cansa cada uma: {names}. Se ela cair com você lá, ela choca o seu ovo da Reunião.")
     for r in con.execute(f"SELECT DISTINCT user_id FROM pets WHERE {pet.LIVE}").fetchall():
         notify.add(con, r["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
     return True
@@ -2425,6 +2468,15 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
     return out
 
 
+def _head_answer(place: str) -> dict:
+    """O momento do filho de `place` e a resposta que cansa a cabeça dele na Rainha (`petdefense.MOMENTS`)."""
+    mo = petdefense.MOMENTS.get(petdefense.BOSSES[place]["key"])
+    if not mo:
+        return {"moment": None, "answer": None, "answer_label": None, "end": None}
+    return {"moment": mo["label"], "answer": mo["answer"], "answer_label": petdefense.ANSWERS[mo["answer"]],
+            "end": petdefense.moment_end(petdefense.BOSSES[place]["key"])}
+
+
 def queen_view(con: sqlite3.Connection, rv: dict, user_id: int | None, now: float) -> dict | None:
     """A Rainha da Reunião para a página (a fase 2), ou None se ela não desceu: `state` (preparo, luta, caiu ou foi embora),
     o começo da descida, até quando fica, as cabeças na ordem (a de agora em `head`), a vida e a parte da conta."""
@@ -2434,13 +2486,16 @@ def queen_view(con: sqlite3.Connection, rv: dict, user_id: int | None, now: floa
     heads = json.loads(q["heads"]) if q["heads"] else []
     state = "caiu" if q["done"] is not None and q["done"] <= now else "preparo" if now < q["t0"] else "luta" if now < q["t1"] else "foi_embora"
     mine = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (q["slot"], user_id)).fetchone() if user_id else None
-    names = ", ".join(petdefense.BOSSES[p]["label"] for p in heads)
-    text = {"preparo": f"A Rainha das Doze desce às {_hhmm(q['t0'])}. As cabeças, nesta ordem: {names}.",
-            "luta": f"A Rainha das Doze está no campo até as {_hhmm(q['t1'])}. As cabeças, nesta ordem: {names}.",
+    names = ", ".join(f"{petdefense.BOSSES[p]['label']} ({a})" if (a := _head_answer(p)["answer_label"]) else petdefense.BOSSES[p]["label"]
+                      for p in heads)  # com a resposta que cansa cada cabeça nova
+    text = {"preparo": f"A Rainha das Doze desce às {_hhmm(q['t0'])}. As cabeças, nesta ordem, e a resposta de cada uma: {names}.",
+            "luta": f"A Rainha das Doze está no campo até as {_hhmm(q['t1'])}. As cabeças, nesta ordem, e a resposta de cada uma: {names}.",
             "caiu": "A Rainha das Doze caiu: o prêmio dela vai para a arca de quem bateu.",
             "foi_embora": "A Rainha das Doze foi embora de pé."}[state]
     return {"state": state, "slot": q["slot"], "descends_at": petdefense._iso(q["t0"]), "ends_at": petdefense._iso(q["t1"]), "prep": PREP,
+            # cada cabeça entra presa no momento do filho dela e só cansa com a resposta dele (12/12/2026): a ordem se sabe desde a
+            # fase 1, e a página diz o que trazer para cada uma
             "heads": [{"key": petdefense.BOSSES[p]["key"], "place": p, "label": petdefense.BOSSES[p]["label"], "el": petdefense.BOSSES[p].get("element"),
-                       "role": ROLE_OF.get(p)} for p in heads],
+                       "role": ROLE_OF.get(p), **_head_answer(p)} for p in heads],
             "head": min(3, max(1, q["phase_n"] or 1)), "hp": round(q["hp"], 2), "hp_max": q["hp_max"], "down": q["done"] is not None,
             "mine": round(mine["dmg"], 4) if mine else 0.0, "text": text}

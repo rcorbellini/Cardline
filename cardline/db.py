@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 92
+SCHEMA_VERSION = 93
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -679,9 +679,10 @@ CREATE TABLE IF NOT EXISTS pet_bosses (  -- o chefão de evento de cada trecho d
     tier      INTEGER,  -- o grau do chamado
     t0        REAL,  -- quando o chamado chegou e quando vai embora (segundos desde 1970)
     t1        REAL,
-    phase_n   INTEGER,  -- a Carta Primeira: a fase de agora (1 a 3, pela vida) e quando ela começou (a imunidade vale nos 20 minutos dela)
+    phase_n   INTEGER,  -- a Carta Primeira: a fase de agora (1 a 3, pela vida) e quando ela começou (a cabeça nova fica presa até a resposta, no máximo 40 minutos)
     phase_at  REAL,
-    heads     TEXT   -- JSON: a Rainha da Reunião (petreunion.descend): os três filhos da noite na ordem em que caíram (as cabeças dela)
+    heads     TEXT,  -- JSON: a Rainha da Reunião (petreunion.descend): os três filhos da noite na ordem em que caíram (as cabeças dela)
+    open_at   REAL   -- a Rainha: quando a cabeça da frente cansou (o time deu a resposta do momento dela); vazio ou antes de phase_at, presa
 );
 
 CREATE TABLE IF NOT EXISTS pet_chests (  -- os baús do lugar (petchest.py): o que a defesa e cada chefão renderam, até a pessoa abrir
@@ -1041,9 +1042,10 @@ MIGRATIONS = {
     88: _pet_restage,  # as fases mais longas: os vivos voltam à fase do nível deles
     89: _lair_step,  # o degrau do covil de 50 para 10 níveis: o grau guardado vira o do mesmo nível
     90: lambda con: None,  # as métricas do equilíbrio (pet_rounds e pet_snapshots nascem pelo SCHEMA)
-    92: lambda con: _add_column(con, "pet_sessions", "queen", "INTEGER NOT NULL DEFAULT 1"),
     91: lambda con: (_add_column(con, "pet_bosses", "heads", "TEXT"), _add_column(con, "pet_eggs", "warm", "INTEGER"),
                      _add_column(con, "pet_reunion", "queen_egg", "INTEGER NOT NULL DEFAULT 0")),  # a Rainha na Reunião (a fase 2)
+    92: lambda con: _add_column(con, "pet_sessions", "queen", "INTEGER NOT NULL DEFAULT 1"),
+    93: lambda con: _add_column(con, "pet_bosses", "open_at", "REAL"),  # a cabeça nova da Rainha: quando ela cansou
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

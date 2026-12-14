@@ -75,6 +75,14 @@ def _noite() -> list[tuple]:
             ("a terça de 08/12 refeita não fica mais longa", "terca", "noite", "<=", round(NOITE_HOJE * 1.05, 1))]
 
 
+# a cabeça nova da Rainha (12/12/2026, a etapa 2 aprovada pelo dono em 11/12): ela só cansa com a resposta do momento do filho
+# dela. Com a resposta na sala da régua, abre em meio minuto (a medida de 12/12: de 0,2 s no Sapo-rei, que engole quem provoca
+# no primeiro ataque, a 18 s); sem ela, fica presa a rodada inteira em todas as sementes (o dono: "bater muito não abre a cabeça")
+def _rainha() -> list[tuple]:
+    return [("a cabeça nova da Rainha abre com a resposta do momento", "rainha", "abre", "<=", 30),
+            ("sem a resposta, a cabeça fica presa a rodada inteira", "rainha", "presa_sem", ">=", 100)]
+
+
 ALVOS: dict[str, list[tuple]] = {
     # Curandeiro. Contra o golpe, a favor do poder: a tinta (o golpe erra, o poder não) e os braços que prendem dentro dela.
     # A guarda vale na janela da tinta, e a dureza volta pelo polvo que se refaz
@@ -87,6 +95,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .90),
         ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10)),
         *_faixa("kraken"),
+        *_rainha(),
     ],
     # Curandeiro. Contra o alvo único, a favor da área: a ninhada (o golpe num só fica nas crias, o poder em área as limpa).
     # A guarda vale enquanto há cria
@@ -103,6 +112,7 @@ ALVOS: dict[str, list[tuple]] = {
         # pontos perto do teto: a conferência dá +3,3 (71,0% → 74,4%; com 512 sementes, +3,2, o ruído de ±1,4)
         ("furiosa, as crias seguram mais o golpe", "furia", "crias", ">=", ("reuniao", "crias")),
         *_faixa("reigosma"),
+        *_rainha(),
         *_noite(),
     ],
     # Golpe. Contra o golpe, a favor do poder e do combo: o escuro (some, e só o poder e o combo a acham) e come quem cai. A
@@ -125,6 +135,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("o poder a espanta: pelo menos um quarto da refeição se perde no susto", "manha", "susto", ">=", 25),
         ("a fase 3 da manhã de 09/12 segue dura: fica no máximo 5% do dano nela", "manha", "sobra", "<=", 5),
         *_faixa("sombra"),
+        *_rainha(),
     ],
     # Golpe, o glass cannon (09/12/2026, o dono: continua o atacante, não vira Escudo). Contra quem se sustenta (a vida grande e
     # a cura), a favor de quem derruba depressa (o golpe): a boca morde o que mais ameaça, arranca um pedaço da vida de quem pega
@@ -141,6 +152,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("a fome corta a cura: segura pelo menos 40% da cura que a sala faria", "terca", "fome", ">=", 40),
         ("furioso, a boca derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 30)),
         *_faixa("devoradorrei"),
+        *_rainha(),
         # (09/12/2026, o dono: "a forma do Devorador segurar mais não é defendendo, é derrubando") a noite que ele alonga vem da
         # mordida (quem cai não bate), e não do sumir: sem a mordida, a noite encurta; o escuro inteiro segura pouco mais que ela.
         # Trocou "a sala não tira dele muito menos que hoje" (o dano nele cai também quando ele derruba)
@@ -162,6 +174,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("as arrancadas mais vezes também derrubam na Reunião", "reuniao", "quedas:ajuste", ">=", 10),
         ("furioso, arranca mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 100)),
         *_faixa("grifo"),
+        *_rainha(),
     ],
     # Golpe. Contra quem não é tanque (o frágil), a favor da vida: o raio em todos como golpe da lore (no lugar da arrancada
     # do Grifo) e a Tempestade
@@ -177,6 +190,7 @@ ALVOS: dict[str, list[tuple]] = {
          ("reuniao", "perde:lore:arcano", -5)),
         ("furiosa, o raio derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 30)),
         *_faixa("avetrovao"),
+        *_rainha(),
     ],
     # Golpe. Contra quem luta sem tanque, com dano; a favor do tanque: o fogo no que mais bate, triplo em quem não provoca
     "dragao": [
@@ -188,6 +202,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o sopro também pede o tanque", "reuniao", "sem_tanque:lore", ">=", ("reuniao", "quedas:lore", 20)),
         ("furioso, o fogo derruba mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 20)),
         *_faixa("dragao"),
+        *_rainha(),
     ],
     # Curandeiro. Contra quem luta sem tanque, a favor do tanque: a língua como golpe da lore (engole o que mais bate; quem
     # provoca se oferece), no lugar da tinta do Kraken. O Dragão castiga com dano; ele, com tempo
@@ -201,6 +216,7 @@ ALVOS: dict[str, list[tuple]] = {
          ("reuniao", "perde:lore:golpe", 10)),
         ("furioso, engole mais", "furia", "perde:lore:tanque", ">=", ("reuniao", "perde:lore:tanque", 8)),
         *_faixa("saporei"),
+        *_rainha(),
     ],
     # Curandeiro. Contra o dano lento, a favor da Brasa (queimando não se cura) e da explosão: a cura, as raízes, a Raiz funda
     "ent": [
@@ -212,6 +228,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("a seiva também se refaz na Reunião", "reuniao", "perde:papel:golpe", ">=", 8),
         ("furioso, cura mais", "furia", "perde:papel:golpe", ">=", ("reuniao", "perde:papel:golpe", 8)),
         *_faixa("ent"),
+        *_rainha(),
     ],
     # Escudo. Contra o ritmo de todos, a favor do elemento que vence a Maré: a Nevasca (lenta em todos, menos em quem vence) e
     # as pontas de gelo (o da frente atordoado, o pé de todos em volta no gelo; separadas do pisão do Golem em 11/12/2026). A casca
@@ -225,6 +242,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, as pontas de gelo tiram o ritmo de todos", "reuniao", "dano:lore", ">=", 8),
         ("furioso, o gelo pesa mais", "furia", "dano:lore", ">=", ("reuniao", "dano:lore", 8)),
         *_faixa("mamute"),
+        *_rainha(),
         *_noite(),
     ],
     # Escudo. Contra o golpe miúdo e quem cola, a favor do golpe forte: a carapaça (segura o golpe pequeno, o grande racha) e o
@@ -242,6 +260,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("furioso, a carapaça fecha mais para o miúdo", "furia", "perde:defesa:tanque", ">=",
          ("furia", "perde:defesa:golpe", 6)),
         *_faixa("escorpiao"),
+        *_rainha(),
     ],
     # Escudo. Contra quem bate sozinho, a favor do grupo: a casca (o golpe e o poder não passam, o combo atravessa) e a Casca
     # de pedra (dois combos a quebram)
@@ -254,5 +273,6 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o grupo pesa", "reuniao", "combo", ">=", 12),
         ("furioso, só o grupo passa", "furia", "combo", ">=", ("reuniao", "combo", 3)),
         *_faixa("golem"),
+        *_rainha(),
     ],
 }

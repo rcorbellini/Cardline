@@ -78,7 +78,9 @@ def test_support_credit_redistributes_existing_boss_points(event):
     assert sum(supported.values()) == pytest.approx(sum(previous.values()))
 
 
-def test_mantle_stops_the_dragons_fire_only_during_its_window():
+def test_mantle_stops_the_dragons_fire_only_during_its_window(monkeypatch):
+    # o fôlego acaba pela resposta (três sopros em quem provoca, 12/12/2026); aqui se mede só o manto, com o fôlego inteiro
+    monkeypatch.setitem(petdefense.MOMENTS["dragao"], "end", {})
     f = combatant(boss=True)
     spec = petdefense.BOSSES["vulcao"]
     bosses = [dict(k=0, place="vulcao", key=spec["key"], element=spec["element"], role="golpe", hp=petreunion.HP, alive=True)]
