@@ -369,3 +369,14 @@ def test_the_crit_against_the_boss_follows_the_arena_bands_and_the_piercing_crit
     plain = boss_fight("dunas", "evento", [dict(golpe, pierce=0.0)], "fresta")
     pierced = boss_fight("dunas", "evento", [dict(golpe, pierce=.5)], "fresta")
     assert sum(pierced["pets"][0]["dealt"]) > 1.3 * sum(plain["pets"][0]["dealt"])
+
+
+def test_the_second_element_counts_on_the_wheel_against_the_boss_like_in_the_arena(monkeypatch):
+    """A roda contra o chefão é a da arena (o pacote 1): o segundo elemento que vence o do chefão soma o dele (`petarena.edge`,
+    5%). Antes, só o primeiro contava. A roda é a dos bichinhos (1,08 e 0,93), não a dos monstrinhos da defesa."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    golpe = H.pets_for("vulcao")[1]
+    assert pet.edge(golpe["element"], "brasa") == 0 and pet.edge("mare", "brasa") > 0
+    alone = boss_fight("vulcao", "evento", [dict(golpe, element2=None)], "segundo")
+    paired = boss_fight("vulcao", "evento", [dict(golpe, element2="mare")], "segundo")
+    assert sum(paired["pets"][0]["dealt"]) / sum(alone["pets"][0]["dealt"]) == pytest.approx(1.05, rel=.01)

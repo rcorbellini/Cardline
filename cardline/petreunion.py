@@ -1329,7 +1329,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if record:
                     rec["shots"].append([round(t, 1), p["i"], 10 + g["j"], 2 if power else 1 if crit else 0, round(amount)])
                 continue
-            edge = petarena.EDGE[pet.edge(p["element"], g["element"])]
+            # a roda da arena, com o segundo elemento (o pacote 1, 16/12/2026; antes, só o primeiro). A roda é a dos bichinhos (1,08 e
+            # 0,93), e não a dos monstrinhos da defesa: o chefão sente o elemento como um bichinho (a exceção com nome é o monstrinho)
+            edge = petarena.edge(p, g)
             basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
@@ -1405,7 +1407,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 for b in alive():
                     if b is g or dist(b, g) > SPLASH_R + BOSS_R:
                         continue
-                    edge_b = petarena.EDGE[pet.edge(p["element"], b["element"])]
+                    edge_b = petarena.edge(p, b)
                     nearby = power_damage(b, size, edge_b, guard(b, p)) * gate("power", p, b)
                     if nearby > 0:
                         area_damage += bro_hurt(b, nearby, p)
