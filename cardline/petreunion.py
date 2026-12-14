@@ -1311,12 +1311,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if not power:
                     continue
             crit = not missed and rng.random() < p["crit"]
+            luck = rng.uniform(*petarena.LUCK) if not missed else 1.0  # a sorte no dano do golpe, a da arena (o pacote 1, 16/12/2026)
             if "kit" not in g:  # a cria: o golpe e o poder nela, e o poder pega as outras em volta
                 soak = next((b_["tune"].get("soak", 1.0) for b_ in B if b_["k"] == g["of"]), 1.0)  # o golpe afunda na gosma (`soak`)
                 mother = next((b_ for b_ in B if b_["k"] == g["of"]), None)
                 if power and mother is not None and moment_on(mother):
                     power_in(mother, p)  # o poder em área que limpa a ninhada conta para abrir a mãe (a resposta do arcano)
-                basic = 0.0 if missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * soak
+                basic = 0.0 if missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * luck * soak
                 if basic and (support.openings or p.get("aid_open")):
                     basic = support.hit(i, ("cria", g["j"]), t, basic, partners(i))
                 amount = basic + (p["splash"] if power else 0.0)
@@ -1334,7 +1335,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             # a roda da arena, com o segundo elemento (o pacote 1, 16/12/2026; antes, só o primeiro). A roda é a dos bichinhos (1,08 e
             # 0,93), e não a dos monstrinhos da defesa: o chefão sente o elemento como um bichinho (a exceção com nome é o monstrinho)
             edge = petarena.edge(p, g)
-            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0)  # no escuro, só o poder e o combo acertam
+            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or missed else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * luck  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
             gd = guard(g, p)

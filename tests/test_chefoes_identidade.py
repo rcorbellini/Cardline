@@ -395,3 +395,14 @@ def test_the_hit_against_the_boss_is_the_arena_hit(monkeypatch):
     monkeypatch.setattr(petarena, "aim", lambda *a, **k: seen.append(a) or real(*a, **k))
     boss_fight("vulcao", "evento", [H.pets_for("vulcao")[1]], "mira")
     assert seen and all(a[1] == R.BOSS_VEL for a in seen)
+
+
+def test_the_hit_against_the_boss_has_the_arena_luck(monkeypatch):
+    """A sorte no dano do golpe contra o chefão é a da arena (o pacote 1): de 0,85 a 1,15 vez, sorteada a cada golpe que acerta
+    (o poder não tem sorte, como na arena). Sem ela, todo golpe sem crítico tirava o mesmo."""
+    monkeypatch.setattr(petdefense, "MOMENTS", {})
+    golpe = dict(H.pets_for("vulcao")[1], crit=0.0, every=99, gain=0.0, double=0.0, bleed=0.0)
+    res = boss_fight("vulcao", "evento", [golpe], "sorte")
+    hits = [s[4] for s in res["replay"]["shots"] if s[1] == 0 and s[3] == 0 and s[4] > 0]
+    assert len(hits) > 20 and min(hits) >= golpe["dmg"] * .85 - 1 and max(hits) <= golpe["dmg"] * 1.15 + 1
+    assert max(hits) - min(hits) > golpe["dmg"] * .15

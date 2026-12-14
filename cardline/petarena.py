@@ -114,6 +114,7 @@ ROOT_RATE = .3  # preso, bate mais devagar
 SOLO_CHAIN = .5  # o raio sem vizinho para saltar estala de novo no mesmo alvo, com esta fração
 STAR_CRIT, STAR_K = .1, 1.5  # o sem elemento, sem efeito nenhum: o golpe brilha mais vezes (crítico) e a Estrela estoura mais forte
 CRIT0, CRIT_K = .05, 2.0  # o crítico: a chance de base (mais a destreza) e quanto ele multiplica
+LUCK = (.85, 1.15)  # a sorte no dano do golpe: tanto para menos e para mais (a mesma contra o chefão, `petreunion.fight`)
 CHILL_TIME, BLEED_TIME = 2.0, 3.0  # quanto dura o gelo em quem bate e a ferida da Sangria
 TAUNT_REACH = 1.5  # a Provocação chama quem está até tanto do alcance dele
 # o empilhamento: na arena, o que multiplica (o golpe, o poder, a vida, o ritmo) vale pela potência SOFT (somar cinco
@@ -691,7 +692,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         crit = rng.random() < petpower.crit(f["crit"] + md(f, "crit"))
         pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário, a Ponta da Lança): a defesa segura menos
         base = edge(f, g) * (through(g["armor"] * (on(g, "crack") or 1.0) * (1 - pierce), False, f["dmg"]) if pierce else mitigate(g, False, f["dmg"]))
-        dmg = f["dmg"] * (1 + md(f, "dmg")) * base * rng.uniform(.85, 1.15) * (CRIT_K + f["critdmg"] if crit else 1)
+        dmg = f["dmg"] * (1 + md(f, "dmg")) * base * rng.uniform(*LUCK) * (CRIT_K + f["critdmg"] if crit else 1)
         if support.active:
             dmg = support.hit(i, j, t, dmg, mates(i))
         hurt(i, j, dmg + talent_memory[i].pop("riposte", 0.0) * base, 1 if crit else 0)
