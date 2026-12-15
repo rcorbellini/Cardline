@@ -93,14 +93,53 @@ def menu(build: str) -> tuple:
 
 def chosen(state: dict, lean: str | None) -> str | None:
     """A habilidade que ele leva: a escolhida, se é do cardápio da build dele e o galho tem `NEED` pontos; sem escolha, a
-    primeira do cardápio."""
+    primeira do cardápio. Os pontos do galho são os da árvore na página (`pettalents.branch_spent`: os graus, os nós de
+    atributo e as pedras), a mesma conta das pedras (o contrato da garra, G7)."""
+    from . import pettalents
     if not ON or lean not in MENU:
         return None
-    talents = state.get("talents") or []
-    if sum(petpower.TALENTS.get(k, {}).get("build") == lean for k in talents) < NEED:
+    if pettalents.branch_spent(state, lean) < NEED:
         return None
     key = state.get("skill")
     return key if key in MENU[lean] else MENU[lean][0]
+
+
+# --- o contrato da garra (o checklist dos talentos v2, G1 a G8: docs/bichinho-talentos-v2-checklist.md) ----------------------
+# A regra de cada habilidade com a garra mora aqui; o campo de luta (`petarena.brawl`) só pergunta. Nada daqui vale para quem não
+# tem habilidade: o jogo de hoje não muda.
+HOLD = ("furia", "avatar")  # os modos em que o poder não sai (a Fúria troca a garra por golpes; o Avatar, por estouros)
+
+
+def saving(f: dict, t: float) -> bool:
+    """Ele junta a garra para o Meteoro: escolheu o "especial" e a recarga está pronta. Enquanto junta, o poder espera e ele não
+    solta junto com o amigo (a garra guardada não some num combo, G6)."""
+    sk = f.get("skill")
+    return bool(sk) and sk["key"] == "meteoro" and f.get("stance") == "especial" and t >= f.get("sk_ready", 0.0)
+
+
+def holds_power(f: dict, t: float) -> bool:
+    """O poder espera: no modo que segura o poder (a Fúria, o Avatar) ou juntando para o Meteoro."""
+    if not f.get("skill"):
+        return False
+    return (f.get("sk_mode") in HOLD and t < f.get("sk_until", 0.0)) or saving(f, t)
+
+
+def ceiling(f: dict, every: int) -> float:
+    """O máximo de garra: o preço do poder, ou o da habilidade que guarda mais (o Meteoro guarda dois poderes)."""
+    sk = f.get("skill")
+    return max(every, sk["garra"]) if sk else every
+
+
+def capped(f: dict, t: float, every: int) -> float:
+    """A garra depois de um golpe: enquanto o poder espera, ela não passa do máximo (sem isso, os seis segundos do Avatar
+    guardavam poderes que saíam um atrás do outro no fim, G3). Quem não tem habilidade fica como hoje."""
+    return min(ceiling(f, every), f["charge"]) if holds_power(f, t) else f["charge"]
+
+
+def joins_combo(f: dict, t: float) -> bool:
+    """Pode soltar junto com o amigo (o combo zera a garra de quem entra): não no modo que segura o poder nem juntando para o
+    Meteoro (G6)."""
+    return not holds_power(f, t)
 
 
 def sheet(state: dict, lean: str | None, every: int) -> dict | None:
@@ -170,7 +209,7 @@ def enable(pieces=PIECES) -> None:
             T[key]["mod"] = dict(mod)
     if "pedras" in pieces:
         for key, spec in STONES.items():
-            T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "label": spec["label"], "text": "",
+            T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "cost": STONE_COST, "label": spec["label"], "text": "",
                       "trait": "valente", "mod": dict(spec["mod"]), "mark": "estrela", "tree_only": True}
     if "habilidades" in pieces:
         ON = True

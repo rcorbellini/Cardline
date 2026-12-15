@@ -8579,3 +8579,124 @@ def test_skills_change_how_the_pet_fights(skills_on):
     if first is not None:  # a fúria só depois de acertos seguidos no mesmo alvo
         hits = [s for s in rp["shots"] if s[1] == 0 and s[4] in (0, 1) and s[0] <= first]
         assert len(hits) >= skills_on.SKILLS["furia"]["hits"] - 1
+
+
+# --- o contrato da garra (o checklist dos talentos v2, G1 a G9: docs/bichinho-talentos-v2-checklist.md) ------------------------
+
+ROW = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+
+
+def _sturdy(fighter: dict, k: float = 20.0) -> dict:
+    """Um alvo que aguenta: a luta dura o bastante para a habilidade sair (a Fúria pede acertos seguidos, o Meteoro junta dois
+    poderes)."""
+    fighter["hp_max"] *= k
+    return fighter
+
+
+def _garra_seen(monkeypatch) -> list:
+    """Cada vez que a luta guarda a garra de alguém, a garra de verdade e o preço do poder (a reprise só guarda a fração, até 1)."""
+    seen: list = []
+    real = petpower.record_charge
+
+    def spy(track, at, charge, cost, before=None):
+        seen.append((charge, cost))
+        return real(track, at, charge, cost, before)
+
+    monkeypatch.setattr(petpower, "record_charge", spy)
+    return seen
+
+
+def test_the_garra_stays_between_zero_and_the_top_with_every_skill(skills_on, monkeypatch):
+    """Com cada uma das nove habilidades (a rede sempre no especial), a habilidade sai e a garra nunca fica negativa nem passa do
+    máximo: o preço do poder, ou dois poderes para o Meteoro. Antes, os seis segundos do Avatar guardavam a garra sem teto, e os
+    poderes saíam um atrás do outro no fim do modo (G3)."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    seen = _garra_seen(monkeypatch)
+    for key, spec in skills_on.SKILLS.items():
+        seen.clear()
+        me = petarena.fighter(ROW, _skilled(spec["build"], 30, key), [], T0)
+        assert me["skill"]["key"] == key
+        foes = 1 if key == "furia" else 2  # a Fúria pede acertos seguidos no mesmo alvo
+        others = [_sturdy(petarena.fighter(ROW | {"id": 2 + k, "seed": 8 + k}, _skilled("golpe", 0), [], T0)) for k in range(foes)]
+        _, rp = petarena.brawl([me] + others, [0] + [1] * foes, T0, 5)
+        assert [s for s in rp.get("skills", []) if s[1] == 0], key
+        top = 2 if key == "meteoro" else 1
+        assert seen and all(-1e-9 <= charge <= top * cost + 1e-9 for charge, cost in seen), key
+
+
+def test_the_branch_points_count_grades_attribute_nodes_and_stones(skills_on):
+    """Os pontos do galho que destravam a habilidade e as pedras (G7) são os da árvore na página: os graus, os nós de atributo e o
+    custo das pedras. Antes, a habilidade contava só os graus, e as pedras contavam tudo."""
+    st = _skilled("golpe", 6)
+    assert pettalents.branch_spent(st, "golpe") == 6 and skills_on.chosen(st, "golpe") is None
+    first = st["talents"][0]
+    st["talent_tree"] = pettalents.new_tree() | {"gates": {first: {"1": "forca", "2": "destreza", "3": "forca", "4": "destreza"}}}
+    assert pettalents.branch_spent(st, "golpe") == 10 and skills_on.chosen(st, "golpe") == "furia"
+    st["talents"] = st["talents"] + ["atirador"]
+    assert pettalents.branch_spent(st, "golpe") == 10 + skills_on.STONE_COST
+    assert pettalents.branch_spent(st, "tanque") == 0
+
+
+def test_the_meteor_saving_never_locks_the_power(skills_on):
+    """Juntar para o Meteoro nunca trava o poder (G1): sem o especial, ele solta o poder como hoje e o Meteoro não sai; com o
+    especial sempre, o Meteoro cai, e na recarga dele o poder volta a sair."""
+    def fight(decide: str) -> dict:
+        skills_on.petpower.V2["decide"] = decide
+        me = _sturdy(petarena.fighter(ROW, _skilled("arcano", 30, "meteoro"), [], T0))
+        others = [_sturdy(petarena.fighter(ROW | {"id": 2 + k, "seed": 8 + k}, _skilled("tanque", 9), [], T0)) for k in range(2)]
+        return petarena.brawl([me] + others, [0, 1, 1], T0, 11)[1]
+
+    rp = fight("nunca")
+    assert not [s for s in rp.get("skills", []) if s[1] == 0] and [p for p in rp["powers"] if p[1] == 0]
+    rp = fight("sempre")
+    falls = [s for s in rp["skills"] if s[1] == 0 and s[2] == "meteoro"]
+    powers = [p for p in rp["powers"] if p[1] == 0]  # o Meteoro que cai também entra em `powers`
+    assert falls and len(powers) > len(falls)
+
+
+def test_the_meteor_saving_does_not_vanish_in_a_friends_combo(skills_on, monkeypatch):
+    """Quem junta para o Meteoro não solta junto com o amigo (G6): o combo zera a garra de quem entra, e os poderes guardados
+    sumiam. Com o combo sempre e um amigo arcano ao lado, o Meteoro ainda cai."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    monkeypatch.setattr(petpower, "COMBO_CHANCE", 1.0)
+    me = _sturdy(petarena.fighter(ROW, _skilled("arcano", 30, "meteoro"), [], T0))
+    mate = _sturdy(petarena.fighter(ROW | {"id": 2, "seed": 8}, _skilled("arcano", 9), [], T0))  # sem habilidade: 9 pontos no galho
+    foes = [_sturdy(petarena.fighter(ROW | {"id": 3 + k, "seed": 9 + k}, _skilled("tanque", 9), [], T0)) for k in range(2)]
+    _, rp = petarena.brawl([me, mate] + foes, [0, 0, 1, 1], T0, 17)
+    sk = me["skill"]
+    casts = [s[0] - sk["delay"] for s in rp["skills"] if s[1] == 0 and s[2] == "meteoro"]  # a reprise guarda a queda
+    assert casts and [c for c in rp["combos"] if c[1][0] == 1]  # o Meteoro saiu, e o amigo chamou combos
+    joined = [c[0] for c in rp["combos"] if 0 in c[1][1:]]
+    assert all(any(cast - 1e-6 <= at < cast + sk["cd"] for cast in casts) for at in joined)  # só entra na recarga do Meteoro
+
+
+def test_the_fury_holds_the_power_from_the_hit_that_opens_it(skills_on):
+    """Na Fúria o poder não sai, desde o golpe que a abre (G8), e a reprise mostra o fim de verdade (a garra que acaba, o alvo
+    que muda), não o previsto (G2)."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    me = petarena.fighter(ROW, _skilled("golpe", 30, "furia"), [], T0)
+    foe = _sturdy(petarena.fighter(ROW | {"id": 2, "seed": 8}, _skilled("tanque", 9), [], T0))
+    _, rp = petarena.brawl([me, foe], [0, 1], T0, 13)
+    furies = [m for m in rp["fx"] if m[2] == "furia" and m[3] == 0]
+    assert furies
+    for start, end, _, _ in furies:
+        assert not [p for p in rp["powers"] if p[1] == 0 and start <= p[0] < end]
+
+
+def test_the_shell_burst_and_the_reflections_do_not_loop(skills_on, monkeypatch):
+    """O estouro da Carapaça é do tipo espinho: não volta como espinho nem como reflexo (G4). Dois tanques com Carapaça, Espinhos e
+    Muralha terminam a luta, e cada espinho ou estouro vem de um golpe direto ou de um estouro. O raio do estouro vai até o outro
+    lado da areia só aqui: com o de verdade (12), quem bate de longe fica fora dele."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    monkeypatch.setitem(skills_on.SKILLS["carapaca"], "radius", 200.0)
+
+    def tank(pid: int, seed: int) -> dict:
+        st = _skilled("tanque", 30, "carapaca")
+        st["talents"] = st["talents"] + ["muralha"]
+        return petarena.fighter(ROW | {"id": pid, "seed": seed}, st, [], T0)
+
+    _, rp = petarena.brawl([tank(1, 7), tank(2, 8)], [0, 1], T0, 9, last=True)
+    bursts = [s for s in rp["skills"] if s[2] == "carapaca" and s[3] > 0]
+    back = [s for s in rp["shots"] if s[4] == 9]
+    direct = [s for s in rp["shots"] if s[4] in (0, 1, 2, 6, 8)]
+    assert bursts and len(back) <= len(direct) + sum(s[3] for s in bursts)

@@ -370,7 +370,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
 
     def full(f: dict) -> float:
         """O máximo de garra que apanhar, guardar e recuar enchem: o preço do poder, ou o da habilidade que guarda mais."""
-        return max(every(f), f["skill"]["garra"]) if f.get("skill") else every(f)
+        return petskills.ceiling(f, every(f))
 
     def keep_charge(i: int, before: float | None = None) -> None:
         f = fighters[i]
@@ -684,6 +684,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                  and not (support.active and (support.aid_due(j) or support.holding(j, t) or
                                              (fighters[j].get("aid_call") and pending_returns(j))))
                  and petdefense.half(fighters[j]["charge"], every(fighters[j]), every(fighters[i]))
+                 and petskills.joins_combo(fighters[j], t)  # quem segura o poder (a Fúria, o Avatar, o Meteoro) não solta junto (G6)
                  and dist(fighters[j], fighters[target]) <= reach(fighters[j]) + petpower.JOIN_REACH]
         if support.active and cast_aid(i):
             before = fighters[i]["charge"]
@@ -907,6 +908,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 skills.append([round(t, 1), i, "carapaca", len(hit)])
             if f["sk_mode"] == "furia" and (f["charge"] < f["skill"]["spend"] or f["sk_tgt"] != f["target"]):
                 f["sk_until"] = min(f["sk_until"], t)  # acabou a garra ou trocou de alvo: a fúria acaba
+                for m in reversed(marks):  # e a reprise mostra o fim de verdade, não o previsto (G2)
+                    if m[3] == i and m[2] == "furia":
+                        m[1] = min(m[1], round(t, 1))
+                        break
             if f["sk_mode"] and t >= f["sk_until"]:
                 f["sk_mode"] = None
 
@@ -1238,9 +1243,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 gain = f.get("gain", 1.0)
                 f["charge"] += gain_for(i, gain) if support.active else gain  # no ritmo do centro (`petpower.GARRA_CENTRO`); o treinador, um por golpe
                 sk = f.get("skill")
-                mode = f["sk_mode"] if sk and t < f["sk_until"] else None
                 if sk and skill_ready(i, j) and use_skill(i, j):  # a habilidade (`petskills`) toma o lugar do golpe
                     continue
+                f["charge"] = petskills.capped(f, t, every(f))  # enquanto o poder espera, a garra não passa do máximo (o contrato, G3)
+                mode = f["sk_mode"] if sk and t < f["sk_until"] else None  # o modo vale desde o golpe que o abriu (G8)
                 if mode == "furia":  # a Fúria: cada golpe gasta a garra e o poder não sai
                     before = f["charge"]
                     f["charge"] = max(0.0, f["charge"] - sk["spend"])
@@ -1252,7 +1258,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     f["splash"], f["radius"] = keep_s * sk["k"], keep_r * sk["radius"]
                     fire(i, j)
                     f["splash"], f["radius"] = keep_s, keep_r
-                elif sk and sk["key"] == "meteoro" and f["stance"] == "especial" and f["charge"] >= every(f) and t >= f["sk_ready"]:
+                elif petskills.saving(f, t) and f["charge"] >= every(f):
                     keep_charge(i)  # guardando a garra para o Meteoro: o golpe sai, o poder espera
                     strike(i, j)
                 elif f["charge"] >= every(f) or (not sk and f["stance"] == "especial" and f["charge"] >= every(f) - 1):

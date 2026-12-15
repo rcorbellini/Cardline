@@ -125,6 +125,18 @@ def available(state: dict, level: int) -> int:
     return max(0, earned(level) - spent(state))
 
 
+def branch_spent(state: dict, build: str) -> int:
+    """Os pontos gastos num galho: cada grau dos talentos dele, cada nó de atributo deles e o custo de cada pedra-chave (a
+    árvore v2, `petskills`). É a conta que destrava a habilidade e as pedras (o checklist dos talentos v2, G7)."""
+    gates = (state.get("talent_tree") or {}).get("gates") or {}
+    total = 0
+    for key, n in Counter(state.get("talents") or ()).items():
+        spec = petpower.TALENTS.get(key) or {}
+        if spec.get("build") == build:
+            total += n * spec.get("cost", 1) + len(gates.get(key) or {})
+    return total
+
+
 def next_level(level: int, used: int = 0) -> int | None:
     return next((n for i, n in enumerate(MILESTONES, 1) if n > level and i > used), None)
 
