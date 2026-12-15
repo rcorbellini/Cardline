@@ -301,12 +301,16 @@ NO_MOD = {"double": 0.0, "reach": 1.0, "crit": 0.0, "rate": 1.0, "every": 0, "sl
           # fraco colado; a mesma conta valia no golpe pela Mira de longe da árvore, que saiu em 11/12/2026)
           "pierce": 0.0, "spell_crit": 0.0, "reflect": 0.0, "def_dmg": 0.0, "vel_armor": 0.0, "vel_spell": 0.0, "far_spell": 0.0}
 NO_MOD.update(dict.fromkeys(petsupport.MODS, 0))
+# o protótipo da revisão dos talentos (docs/bichinho-talentos-v2.md; `petskills.enable` liga): a pressa e o longe que não
+# passam pela potência da arena, as faixas pessoais (o crítico e o alcance) e as pedras-chave. Sem o protótipo, ficam neutros
+NO_MOD.update(haste=1.0, far=1.0, crit_band=0.0, reach_band=0.0, atirador=0.0, caster=0.0)
+V2: dict = {}  # as regras do protótipo ligadas nesta rodada (vazio: o jogo de hoje)
 TREE_COMBAT_MODS = petsupport.MODS + ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
                     "spell_mark", "overflow_spell", "spell_heal", "focused_spell", "spell_pierce")
 ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras dos lendários (a fresta também na Ponta da Lança)
 TAKE_MAX = ("basic_chance", "pierce")  # os que não somam: vale a maior fonte (a Raiz funda; a fresta do crítico, 11/12/2026)
-COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES  # o que vai do kit para o lutador, na defesa e na arena
-MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius")  # os que multiplicam; o resto soma
+COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES + ("crit_band", "atirador", "caster")  # o que vai do kit para o lutador, na defesa e na arena
+MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius", "haste", "far")  # os que multiplicam; o resto soma
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 
 
@@ -401,11 +405,13 @@ SLOW_BANDS = CRIT_BANDS  # a lentidão em volta, na defesa (10/12/2026, a sugest
 # é praticamente impossível. A medida: docs/bichinho-sugestoes/53-curvas.md
 
 
-def band(raw: float, bands: tuple = CRIT_BANDS, unit: float = 100) -> float:
+def band(raw: float, bands: tuple = CRIT_BANDS, unit: float = 100, shift: float = 0.0) -> float:
     """O efetivo de um bruto pelas faixas: cada faixa vai até `top` pontos e custa `cost` pontos do bruto por ponto. É a
     curva de tudo o que cresce com as forças e não pode crescer sem fim (o crítico, a lentidão, o ritmo, o alcance): nada de
     teto duro, cada ponto a mais custa mais. `unit` diz quantos pontos vale um do bruto: 100 na fração (o crítico em pontos
     de porcentagem), 1 no que já tem unidade (os golpes por segundo, o alcance)."""
+    if shift:  # a faixa pessoal (o protótipo da revisão dos talentos): o talento empurra os topos da faixa só para quem investe
+        bands = tuple((top + shift, cost) for top, cost in bands)
     pts, left, low = 0.0, max(0.0, raw) * unit, 0
     for top, cost in bands:
         span = (top - low) * cost
@@ -457,15 +463,15 @@ def cadence(raw: float) -> tuple[float, float]:
     return eff, (raw / eff if eff > 0 else 1.0)
 
 
-def reach(raw: float, screen: str) -> float:
+def reach(raw: float, screen: str, shift: float = 0.0) -> float:
     """O alcance que vale na luta, pelas faixas da tela (`REACH_BANDS`: `arena` ou `defesa`)."""
-    return band(raw, REACH_BANDS[screen], 1)
+    return band(raw, REACH_BANDS[screen], 1, shift)
 
 
-def crit(raw: float) -> float:
+def crit(raw: float, shift: float = 0.0) -> float:
     """O crítico que vale na luta (fração) a partir do bruto (a destreza, os talentos, os itens e o humor somados), pelas
     faixas de `CRIT_BANDS`: no lugar do teto duro de 50%, cada ponto a mais custa mais."""
-    return band(raw, CRIT_BANDS)
+    return band(raw, CRIT_BANDS, 100, shift)
 
 
 def slow(raw: float) -> float:

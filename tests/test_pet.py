@@ -8500,3 +8500,82 @@ def test_the_slime_mother_can_be_a_queen_head_without_immunity():
     second = petdefense.queen_spec(1, 2, T0, T0 + 60, heads)
     assert first["key"] == petdefense.BOSSES["praca"]["key"] and first["immune"] is None and first["reunion"]
     assert second["immune"] == petdefense.BOSSES["vulcao"]["element"] and second["heads"] == heads
+
+
+@pytest.fixture
+def skills_on():
+    """Liga a árvore v2 e as habilidades (`petskills`, desligadas no jogo) só neste teste, e devolve tudo como estava."""
+    from cardline import petskills
+    talents = copy.deepcopy(petpower.TALENTS)
+    brain = {k: copy.copy(getattr(petbrain, k)) for k in ("SENSES", "POPS", "SIZE", "START", "N", "WIRING", "PLASTIC", "LABELS")}
+    v2 = dict(petpower.V2)
+    petskills.enable()
+    yield petskills
+    petpower.TALENTS.clear()
+    petpower.TALENTS.update(talents)
+    for k, v in brain.items():
+        setattr(petbrain, k, v)
+    petbrain._weights.cache_clear()
+    petpower.V2.clear()
+    petpower.V2.update(v2)
+    petskills.ON = False
+    petskills.LIVE.clear()
+
+
+def _skilled(build: str, picks: int, skill: str | None = None) -> dict:
+    keys = [k for k, s in petpower.TALENTS.items() if s.get("build") == build and not s.get("element") and s.get("tier") != "pedra"]
+    talents = [k for k in keys for _ in range(5)][:picks]
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL | {"talents": talents}
+    return state | ({"skill": skill} if skill else {})
+
+
+def test_the_skills_stay_off_in_the_published_game():
+    """A árvore v2 e as habilidades (a revisão dos talentos, 15/12/2026) ficam atrás de uma chave desligada: a luta é a de hoje."""
+    from cardline import petskills
+    assert not petskills.ON
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+    f = petarena.fighter(row, _skilled("golpe", 20), [], T0)
+    assert f["skill"] is None
+    _, rp = petarena.brawl([f, petarena.fighter(row | {"id": 2, "seed": 8}, _skilled("tanque", 20), [], T0)], [0, 1], T0, 1)
+    assert "skills" not in rp
+
+
+def test_each_build_picks_a_skill_from_its_menu_and_talents_feed_it(skills_on):
+    """O cardápio é da build; a escolha fora dele volta para a primeira; os talentos de hoje viram o grau da habilidade; e o galho
+    precisa de pontos para destravar."""
+    assert set(skills_on.menu("golpe")) >= {"furia"} and set(skills_on.menu("arcano")) >= {"leque"} and "investida" in skills_on.menu("tanque")
+    assert skills_on.sheet(_skilled("golpe", 4), "golpe", 8) is None  # poucos pontos no galho
+    assert skills_on.sheet(_skilled("golpe", 20), "golpe", 8)["key"] == "furia"
+    assert skills_on.sheet(_skilled("golpe", 20, "tiro"), "golpe", 8)["key"] == "tiro"
+    assert skills_on.sheet(_skilled("golpe", 20, "leque"), "golpe", 8)["key"] == "furia"  # a do arcano não serve ao golpe
+    plain = skills_on.sheet(_skilled("golpe", 20), "golpe", 8)
+    lethal = _skilled("golpe", 20)
+    lethal["talents"] = lethal["talents"] + ["letal"] * 5
+    assert skills_on.sheet(lethal, "golpe", 8)["k"] > plain["k"]
+    assert skills_on.sheet(_skilled("tanque", 20, "investida"), "tanque", 8)["garra"] == 8
+
+
+def test_skills_change_how_the_pet_fights(skills_on):
+    """Cada habilidade, sempre que a rede escolhe o especial (`decide` sempre): o Brado puxa e chama, a Investida atordoa no
+    ponto, o Meteoro cai depois e a Fúria só sai depois da sequência no mesmo alvo."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
+
+    def fight(build: str, skill: str, foes: int = 2):
+        me = petarena.fighter(row, _skilled(build, 30, skill), [], T0)
+        others = [petarena.fighter(row | {"id": 2 + k, "seed": 8 + k}, _skilled("golpe", 0), [], T0) for k in range(foes)]
+        _, rp = petarena.brawl([me] + others, [0] + [1] * foes, T0, 3)
+        return [s for s in rp.get("skills", []) if s[1] == 0], rp
+
+    used, rp = fight("tanque", "brado")
+    assert used and all(s[2] == "brado" for s in used) and max(s[3] for s in used) >= 1
+    used, rp = fight("tanque", "investida")
+    assert used and all(s[2] == "investida" for s in used)
+    used, rp = fight("arcano", "meteoro", 3)
+    calls = [m for m in rp["fx"] if m[2] == "meteoro"]
+    assert calls and any(s[2] == "meteoro" and s[0] >= calls[0][1] - 1e-6 for s in used)  # cai depois do aviso
+    used, rp = fight("golpe", "furia", 1)
+    first = next((s[0] for s in used if s[2] == "furia"), None)
+    if first is not None:  # a fúria só depois de acertos seguidos no mesmo alvo
+        hits = [s for s in rp["shots"] if s[1] == 0 and s[4] in (0, 1) and s[0] <= first]
+        assert len(hits) >= skills_on.SKILLS["furia"]["hits"] - 1

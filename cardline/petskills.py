@@ -1,0 +1,228 @@
+"""A árvore v2 e as habilidades do bichinho (a revisão dos talentos, o pedido do dono de 14 e 15/12/2026; a proposta e as
+medidas em `docs/bichinho-talentos-v2.md`). **Desligado** (`ON`): o jogo publicado não muda. As réguas ligam com `enable`
+(`scripts/bichinho_equilibrio.py --v2 --habilidades`, `scripts/bichinho_talentos_v2.py --v2`).
+
+O dono (15/12/2026): "arcano soltando poder em mais que um alvo ao mesmo tempo com redução de dano ou não, pro golpe talvez
+depois de x ataque em um mesmo alvo ele entra em modo fúria e passa a gastar garra pra dar um golpe mais forte e não solta
+poder, o tank fica com pele de pedra, dá um dash e estuna quem tá no lugar alvo por x segundos [...] gasta garra com cooldown
+mas que dá um efeito diferenciado, podendo ter lvl pra melhorar elas ou único que só desbloqueia".
+
+**A árvore v2** (`TREE`): a faixa pessoal (o talento do galho empurra a faixa do crítico e do alcance de quem investe, e a
+pressa e o longe valem inteiros), as fusões (sete talentos a menos), as pedras-chave travadas por pontos no galho e a ordem da
+régua. `enable` troca os efeitos em `petpower.TALENTS` (ligar no jogo de verdade seria a `TREE_VERSION` 5, com o refazer).
+
+**As habilidades** (`SKILLS`): o cardápio de cada build (`MENU`); o bichinho leva uma (`state["skill"]`, a escolha de quem
+joga; sem escolha, a primeira do cardápio da build dele). Cada uma gasta a garra (`cost`, em vezes o preço do poder) e tem a
+recarga dela (`cd`, em segundos). O nó é único (destrava com `NEED` pontos no galho), e os graus vêm dos talentos que já
+existem e que hoje só somavam um número (`FEED`): o Letal deixa a Fúria mais forte, a Vastidão abre o Meteoro... A rede
+decide quando usar pela população "especial" (o "Golpe especial" de sempre) e por um sentido novo, a ocasião (`occasion`
+no campo de luta), que lê a hora certa de cada habilidade.
+
+Os números da habilidade moram aqui e entram na ficha pelo lutador (`petfighter`, a regra do motor único); o campo de luta
+(`petarena.brawl`) só executa.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from . import petpower  # o petbrain e o pettalents entram nas funções (o petarena importa este módulo cedo)
+
+ON = False  # a chave: desligada, nada daqui entra na luta
+NEED = 10  # os pontos no galho que destravam a habilidade da build
+
+# --- as habilidades ---------------------------------------------------------------------------------------------------------
+# `cost`: a garra, em vezes o preço do poder (`every`); `cd`: a recarga, em segundos; o resto é de cada uma. `sense`: o que a
+# ocasião lê (o campo de luta mede). `ref`: de onde veio a ideia (o documento cita a fonte)
+SKILLS = {
+    # o golpe: um alvo, rápido, crítico
+    "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.5, "rate": 1.2, "spend": 1.0,
+              "sense": "sequencia", "ref": "Frenzy (Diablo II), Enrage e Recklessness (WoW)",
+              "text": "Depois de cinco acertos seguidos no mesmo alvo, entra em fúria por seis segundos: cada golpe gasta a garra e bate "
+                      "50% mais forte, 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
+    "tiro": {"build": "golpe", "label": "Tiro certeiro", "cost": 1.0, "cd": 8.0, "aim": .8, "k": 1.8,
+             "sense": "alvo_esquivo", "ref": "Guided Arrow (Diablo II), Aimed Shot (WoW)",
+             "text": "Para e mira por um instante; o tiro não erra, sempre crita e bate 80% mais forte. Levar um atordoamento "
+                     "enquanto mira perde o tiro."},
+    "cambalhota": {"build": "golpe", "label": "Cambalhota", "cost": .5, "cd": 6.0, "jump": 14.0,
+                   "sense": "colado", "ref": "Tumble (Vayne, LoL), Leap (Diablo II)",
+                   "text": "Salta para trás, para longe de quem chegou perto, e o golpe seguinte crita."},
+    # o arcano: muitos estouros, em área
+    "leque": {"build": "arcano", "label": "Leque", "cost": 1.0, "cd": 12.0, "dur": 6.0, "targets": 3, "k": .6,
+              "sense": "espalhados", "ref": "Multiple Projectiles (Path of Exile), Chain Lightning e Multishot (Diablo II)",
+              "text": "Por seis segundos, cada poder sai em até três inimigos ao mesmo tempo, cada um com 60% da força."},
+    "meteoro": {"build": "arcano", "label": "Meteoro", "cost": 2.0, "cd": 10.0, "delay": 1.0, "radius": 1.6, "k": 2.4,
+                "sense": "juntos", "ref": "Meteor (Diablo II, Path of Exile)",
+                "text": "Guarda dois poderes e chama um meteoro no ponto do alvo: cai um segundo depois, num estouro 60% mais largo "
+                        "e 2,4 vezes mais forte. Quem anda rápido sai de baixo."},
+    "avatar": {"build": "arcano", "label": "Avatar do elemento", "cost": 1.0, "cd": 15.0, "dur": 6.0, "k": .45, "radius": .6,
+               "sense": "no_alcance", "ref": "Avatar of Fire (Path of Exile), Combustion e Metamorphosis (WoW)",
+               "text": "Por seis segundos, todo golpe vira um pequeno estouro do elemento (45% do poder, em área), e o poder não sai."},
+    # o tanque: aguenta, puxa, controla
+    "investida": {"build": "tanque", "label": "Investida de pedra", "cost": 1.0, "cd": 10.0, "stun": 1.0, "radius": 9.0, "guard": .4,
+                  "guard_dur": 1.5, "k": 1.0,
+                  "sense": "longe", "ref": "Charge e Shockwave (WoW), Leap Slam (Path of Exile), Unstoppable Force (Malphite, LoL)",
+                  "text": "Vira pedra (segura 40% a mais por um instante), salta até o alvo e atordoa quem está em volta do ponto."},
+    "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
+              "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
+              "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": 1.0, "radius": 12.0,
+                 "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
+                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
+                         "com tudo o que segurou."},
+}
+MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
+# os graus das habilidades: os talentos de hoje que viram o grau delas (o talento, o número, o quanto cada grau soma)
+FEED = {
+    "furia": (("letal", "k", .05), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
+    "tiro": (("certeiro", "k", .1), ("aguia", "aim", -.04)),
+    "cambalhota": (("aguia", "jump", 1.0),),
+    "leque": (("eco_arcano", "targets", .2), ("vastidao", "k", .02)),
+    "meteoro": (("vastidao", "radius", .08), ("transbordo", "k", .1)),
+    "avatar": (("canalizar", "k", .02), ("foco", "dur", .3)),
+    "investida": (("gelo", "stun", .06), ("provocar", "radius", .6), ("casca", "guard", .03)),
+    "brado": (("provocar", "reach", 1.5), ("casca", "guard", .02)),
+    "carapaca": (("guarda_arcana", "cap", .02), ("espinhos", "k", .1)),
+}
+
+
+def menu(build: str) -> tuple:
+    return MENU.get(build, ())
+
+
+def chosen(state: dict, lean: str | None) -> str | None:
+    """A habilidade que ele leva: a escolhida, se é do cardápio da build dele e o galho tem `NEED` pontos; sem escolha, a
+    primeira do cardápio."""
+    if not ON or lean not in MENU:
+        return None
+    talents = state.get("talents") or []
+    if sum(petpower.TALENTS.get(k, {}).get("build") == lean for k in talents) < NEED:
+        return None
+    key = state.get("skill")
+    return key if key in MENU[lean] else MENU[lean][0]
+
+
+def sheet(state: dict, lean: str | None, every: int) -> dict | None:
+    """Os números da habilidade na ficha (o lutador): os do catálogo com os graus dos talentos que a alimentam, e a garra
+    dela em pontos."""
+    key = chosen(state, lean)
+    if not key:
+        return None
+    spec = dict(SKILLS[key])
+    ranks = Counter(state.get("talents") or [])
+    for talent, field, per in FEED.get(key, ()):
+        spec[field] = spec[field] + per * min(5, ranks[talent])
+    if "hits" in spec:
+        spec["hits"] = max(2, round(spec["hits"]))
+    if "targets" in spec:
+        spec["targets"] = int(spec["targets"])
+    spec.update(key=key, garra=max(0, round(spec["cost"] * every)) if spec["cost"] else 0)
+    for drop in ("text", "ref", "label", "build"):
+        spec.pop(drop, None)
+    return spec
+
+
+# --- a árvore v2 -------------------------------------------------------------------------------------------------------------
+STONE_COST = 4  # cada pedra-chave custa tantos pontos (o galho puro fecha nos 80 com as duas)
+FAIXAS = {  # a faixa pessoal: o grau I (os graus seguem `pettalents.WEIGHTS`)
+    "impeto": {"haste": 1.2, "dmg": .92, "every": 1},  # a pressa fora da potência; o golpe menor (o veloz sente a casca)
+    "aguia": {"far": 1.15, "reach_band": 2.0},  # o longe fora da potência e a faixa do alcance mais larga para quem investe
+    "certeiro": {"crit": .05, "crit_band": .05},  # a faixa do crítico: o grau V leva o 1 por 1 de 50% a 61%
+    "ponta_lanca": {"pierce": .22},  # a fresta do crítico, menor: com a faixa pessoal, o golpe crita mais (era 0,2636)
+}
+FUSED = {
+    "duplo": {"double": .1, "hunt_streak": .025},  # o Ritmo de Caça entra no Duplo
+    "sangria": {"bleed": .25, "bleed_cashout": .1},  # o Talho Rápido entra na Sangria
+    "canalizar": {"splash": 1.75, "dmg": .8},  # o Brilho entra no Canalizar (o efeito dos dois num talento só)
+    "gelo": {"chill": .2, "slow": 1.4},  # a Pele de pedra entra na Pele gelada
+    "vigor": {"hp": 1.1, "regen": .002, "recover_control": .07},  # a Retomada entra no Vigor
+}
+RETIRED = ("ritmo_caca", "talho_rapido", "brilho", "pedra", "retomada", "alento_arcano", "aparo")
+W1 = .7  # `pettalents.WEIGHTS[1]`: o grau I rende tanto (a pedra tem um grau só e vale inteira)
+STONES = {  # a primeira pede 20 pontos no galho; a segunda, 40. O efeito inteiro (o grau I rende `WEIGHTS[1]`)
+    "atirador": {"build": "golpe", "need": 20, "label": "Atirador", "mod": {"atirador": 1.0}},
+    "execucao": {"build": "golpe", "need": 40, "label": "Execução", "mod": {"critdmg": .6 / W1, "hp": .9 ** (1 / W1)}},
+    "lancador": {"build": "arcano", "need": 20, "label": "Lançador", "mod": {"caster": .5 / W1}},
+    "sobrecarga": {"build": "arcano", "need": 40, "label": "Sobrecarga", "mod": {"spell_crit": .5 / W1, "hp": .9 ** (1 / W1)}},
+    "bastiao": {"build": "tanque", "need": 20, "label": "Bastião", "mod": {"def_dmg": .4 / W1, "haste": .85 ** (1 / W1)}},
+    "muralha": {"build": "tanque", "need": 40, "label": "Muralha", "mod": {"reflect": .03 / W1, "haste": .9 ** (1 / W1)}},
+}
+ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`), e, no tanque, o que sobra nas magias
+    "golpe": ("firme", "letal", "impeto", "certeiro", "ponta_lanca", "aguia", "duplo", "sangria", "atirador", "execucao"),
+    "arcano": ("canalizar", "eco_arcano", "foco", "fresta_arcana", "vastidao", "elemento", "selo_arcano", "transbordo", "lancador", "sobrecarga"),
+    "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco"),
+}
+PIECES = ("faixas", "fusoes", "pedras", "habilidades")
+LIVE: set[str] = set()
+
+
+def enable(pieces=PIECES) -> None:
+    """Liga a árvore v2 e as habilidades neste processo (as réguas; o jogo publicado fica desligado)."""
+    global ON
+    LIVE.update(pieces)
+    T = petpower.TALENTS
+    if "faixas" in pieces:
+        for key, mod in FAIXAS.items():
+            T[key]["mod"] = dict(mod)
+    if "fusoes" in pieces:
+        for key, mod in FUSED.items():
+            T[key]["mod"] = dict(mod)
+    if "pedras" in pieces:
+        for key, spec in STONES.items():
+            T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "label": spec["label"], "text": "",
+                      "trait": "valente", "mod": dict(spec["mod"]), "mark": "estrela", "tree_only": True}
+    if "habilidades" in pieces:
+        ON = True
+        _sense()
+
+
+def _sense() -> None:
+    """A ocasião: uma população a mais nos sentidos, no fim (as ligações de cada bichinho sorteiam na mesma ordem), ligada ao
+    "especial" e contra o "ataca". Aprende com o elogio e a bronca, como as outras da luta."""
+    from . import petbrain as b
+    if "ocasiao" in b.SENSES:
+        return
+    b.SENSES = b.SENSES + ("ocasiao",)
+    b.POPS = b.SENSES + b.MOODS + b.EXPRESS + b.DECIDE + b.FIGHT
+    b.SIZE["ocasiao"] = 8
+    b.START = {p: sum(b.SIZE[q] for q in b.POPS[:i]) for i, p in enumerate(b.POPS)}
+    b.N = sum(b.SIZE.values())
+    b.WIRING[("ocasiao", "especial")] = 1.2
+    b.WIRING[("ocasiao", "ataca")] = -.3
+    b.PLASTIC = tuple(k for k in b.WIRING if k[1] in b.DECIDE + b.FIGHT)
+    b.LABELS["ocasiao"] = "Ocasião"
+    b._weights.cache_clear()
+
+
+def tree_kit(build: str, level: int, element: str, skip: tuple = ()) -> dict:
+    """O kit da régua pela árvore v2: o galho na ordem de `ORDER` (nove pontos por talento; a pedra assim que o galho tem o
+    `need` dela, a `STONE_COST` pontos) e as escolhas únicas de hoje."""
+    import arena_balance as AB  # a régua (scripts/) está no caminho de quem chama
+    from . import pettalents
+    points, talents, gates, in_branch = pettalents.earned(level), [], {}, 0
+    skip = tuple(skip) + tuple(petpower.V2.get("tira", ()))
+    stones = [k for k in ORDER[build] if k in petpower.TALENTS and petpower.TALENTS[k].get("tier") == "pedra" and k not in skip]
+    for key in ORDER[build]:
+        if key == "elemento":
+            key = AB.ELEMENT_TALENT.get(element)
+        if not key or key in skip or key not in petpower.TALENTS:
+            continue
+        spec = petpower.TALENTS[key]
+        if spec.get("element", element) != element or spec.get("tier") == "pedra":
+            continue
+        for step in AB.TREE_STEPS:
+            if not points:
+                break
+            if step == "grau":
+                talents.append(key)
+            else:
+                gates.setdefault(key, {})[step] = AB.TREE_ATTR[spec["build"]]
+            points -= 1
+            in_branch += spec["build"] == build
+            while stones and in_branch >= petpower.TALENTS[stones[0]]["need"] and points >= STONE_COST:
+                talents.append(stones.pop(0))
+                points -= STONE_COST
+                in_branch += STONE_COST
+    variants = {key: next(iter(options)) for key, options in pettalents.VARIANTS.items() if talents.count(key) == 5}
+    return {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates, "variants": variants},
+            "paths": AB.BUILD_KITS[build]["paths"], "element": element}
