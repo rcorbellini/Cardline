@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.14.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.14.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -106,6 +106,7 @@ TAGS = [
     {"name": "Outras contas", "description": "Torcer, brincar, presentear e desafiar."},
     {"name": "Monstrinhos da conta", "description": "Nascer, a reserva, a fusão e a despedida."},
     {"name": "Sino", "description": "Os avisos da conta."},
+    {"name": "Bots de teste", "description": "O sinal que pausa o jogo das contas sintéticas de teste."},
     {"name": "Chat", "description": "A conversa geral do Bichinho e as menções."},
     {"name": "Sugestões", "description": "A caixa de sugestões do rancho: ideias de melhoria para o cardline."},
 ]
@@ -320,6 +321,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                            "Quem é desafiado nunca perde nada." + CHARGE_REPLAY),
     ("GET", "/api/notifications"): ("Sino", "Os avisos", "Fome, a volta da expedição, o chefão, o placar da Arena."),
     ("POST", "/api/notifications/read"): ("Sino", "Marcar os avisos como lidos", "Depois de ler."),
+    ("GET", "/api/bots/estado"): ("Bots de teste", "Ler se os bots estão pausados",
+                                  "Responde `{\"pausado\": true|false}`. O administrador pausa e retoma pela página; o script das contas de teste "
+                                  "lê aqui antes de jogar e, com `pausado: true`, não faz a rodada."),
 }
 
 # A ação do `/api/pet/act`: grupo, o `arg` e o que ela faz. Toda ação que `pet.act` entende precisa estar aqui.
