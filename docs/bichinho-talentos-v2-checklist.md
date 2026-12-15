@@ -1,0 +1,236 @@
+# Talentos v2: o checklist (a partir da revisão 2, 15/12/2026)
+
+O ponto de partida é o documento de revisão (`docs/bichinho-talentos-v2-revisao2.md`, a "revisão 2"). Cada ponto dele virou um
+item com um ID que não muda. Um item só fecha com a prova escrita ao lado: o número, o teste, o commit ou a decisão do dono.
+Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o jogo.
+
+**Legenda:** ✅ feito, com a prova · 🔶 em andamento · ⬜ aberto · 🟦 decisão do dono · ⏸️ espera outro item
+
+**Onde:** branch `talentos-refazer`, worktree `~/cardline-talentos`. A proposta está em `docs/bichinho-talentos-v2.md`
+(detalhada) e em `docs/bichinho-talentos-v2-condensado.md` (resumida).
+
+## O placar
+
+| Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
+|---|---|---|---|---|---|
+| R · Reconciliação e fatos | 3 | 3 | | | |
+| G · Contrato da garra (P0) | 10 | 9 | | 1 | |
+| H · Cada habilidade | 11 | | | 11 | |
+| N · Rede neural (P0) | 7 | | | 7 | |
+| A · Arena e progressão (P0) | 8 | | | 8 | |
+| D · Detector (P0) | 3 | | | 3 | |
+| P · Defesa e chefões (P0) | 5 | | | 5 | |
+| C · Continuidade entre gerações (P0) | 9 | | | 9 | |
+| B · Jogo de verdade (régua B) | 3 | | | 3 | |
+| V · Diversidade e escolhas | 5 | 1 | | 4 | |
+| L · Legibilidade e contrato | 5 | | | 5 | |
+| M · Migração e legado (P0) | 5 | 1 | | 3 | 1 |
+| X · Ativação | 3 | | | 3 | |
+| E · Raridade e patrimônio | 2 | 1 | | 1 | |
+| EB · Economia (iniciativa B, em paralelo) | 6 | | | 6 | |
+
+## A ordem de ataque
+
+1. **Rodada 1 (15/12):** R, o contrato da garra (G), M1. ✅ Feita
+2. **Rodada 2 (← agora):** as réguas que não dependem da v2: a régua C (as gerações no motor de hoje, o *baseline*) e a régua B (a vida de
+   verdade: quanto tempo em cada faixa, quantos chegam ao 400). Pode correr junto com o fim do G.
+3. **Rodada 3:** a v2 medida de novo, já com o contrato da garra: A1, A2, A4, D1–D3 e H.
+4. **Rodada 4:** a rede (N): o crédito local e o registro de cada uso.
+5. **Rodada 5:** as habilidades na defesa e nos chefões (P).
+6. **Rodada 6:** a migração (M), a legibilidade (L) e a ativação (X).
+7. **Fora da fila:** a entrega 1 da revisão (só legibilidade do jogo de hoje, sem mexer na luta: o valor efetivo de cada
+   talento, a explicação da imunidade) pode ir ao ar antes de tudo, se o dono quiser (L1, L2).
+
+## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
+
+| ID | O quê | Estado e prova |
+|---|---|---|
+| R1 | Trazer o branch para cima da versão publicada | ✅ Rebase limpo sobre `39330a5` (os elixires do molde e do esquecimento), a mesma versão do servidor. Os 4 commits do branch viraram `7780f52`, `e426b2e`, `25f62e1`, `29672bc` |
+| R2 | Chave desligada = o jogo de hoje (conferência independente) | ✅ `tests/test_pet.py`: 265 passam (com os 6 do contrato da garra). Nos 9 bichinhos vivos, nos cinco contextos (defesa, arena, evento, Reunião, covil), todo campo das duas versões sai igual; os campos novos do branch saem neutros (0, vazio). As 13 lutas reprisadas (12 duplas e uma arena de seis, sementes fixas) dão a mesma reprise, byte a byte. A régua: `scripts/bichinho_v2_igual.py` (roda de novo a cada rodada) |
+| R3 | Conferir no código o que a revisão afirma | ✅ A tabela abaixo |
+
+**O que a revisão afirma, conferido no código publicado (`39330a5`):**
+
+| Afirmação | No código | Observação |
+|---|---|---|
+| Os itens voltam ao baú na morte ou na aposentadoria | ✅ `petgear.release` | |
+| Vestir item herdado não pede nível | ✅ `petgear.equip` não confere nível; as três chamadas em `pet.py` também não | |
+| A linhagem vale até 30% | ✅ `LINEAGE_MAX = 30`, `LINEAGE_K = .01` | |
+| A herança das forças vai de 10% a 25% | ✅ `HEIR .10 + .01 × linhagem`, até `.25` | **Achado:** só vale para quem nasce sem ativo vivo (`pet.hatch`). Quem nasce com ativo vivo vai para a reserva sem herança, e a troca (`pet.swap`) não recalcula nada |
+| A volta rápida vai até 70% (ou 85%) do nível do último que se foi | ✅ `CATCHUP .7`, `CATCHUP_FULL .85` | **Achado:** a volta rápida, a linhagem e a lembrança são calculadas no nascimento (`petlegacy.birth`). Quem sai da reserva leva as do dia em que nasceu, mesmo que outro tenha morrido depois |
+| A lembrança mostra até 3 talentos do último | ✅ `MEMORY = 3` | **Achado:** ela filtra por `petpower.TALENTS`. Na v2 os sete que saem continuam em `TALENTS` (o protótipo não os apaga), então a lembrança ofereceria talento aposentado. Vira o item M4 |
+| O teto do item novo é 12 vezes o nível | ✅ `CAP_K = 12` desde 19/11; `LEVEL_MAX = 9999`; o combustível do elevar é comum, incomum ou raro | |
+| O imune olha o elemento principal de quem bate | ✅ `petdefense.shielded`: todo o dano daquele posto (golpe e poder) | O combo passa |
+| O covil paga quem chamou pelo grau, não pela parte do dano | ✅ `petlair._grade` (o grau novo, o recorde, a repetição); a parte (`share`) só vai para o texto | Quem ajuda ganha pó pela parte (`help_po`) |
+| A raridade (tabela da §11) | ✅ `pet.MON_RARITIES`, igual à tabela | |
+| A rede decide a cada 1,6 s e aprende pelo resultado da rodada | ✅ `petarena.DECIDE = 1.6`; o campeão aprende `+ROUND_LEARN` e os outros `−ROUND_LEARN`, no rastro inteiro (`pet._close_cycle`) | É a base do item N2 (o crédito local) |
+| A `TREE_VERSION 5` já existe | ✅ É a do Elixir do esquecimento (`39330a5`) | A v2 será a 6 (item M1) |
+
+## G · Contrato da garra (P0 técnico, §6.1)
+
+Como o protótipo se comportava, lido no código (`petarena.brawl`), e a regra que ficou. A regra mora em `petskills` (`saving`,
+`holds_power`, `ceiling`, `capped`, `joins_combo`; `pettalents.branch_spent`); o campo de luta só pergunta. Quem não tem
+habilidade não passa por nenhuma delas: o jogo de hoje fica igual (R2). Os testes que provam uma correção falham no código de
+antes; os que guardam um comportamento que já estava certo passam nos dois.
+
+| ID | Interação | O que o protótipo faz | O problema | A regra proposta | Estado |
+|---|---|---|---|---|---|
+| G1 | Meteoro: guardar dois poderes | Com o "especial" e a recarga pronta, o golpe sai e o poder espera; a garra sobe até 2 poderes, e o meteoro sai. Se a rede sai do "especial", o poder volta a sair (não trava). Quem soltou morre antes da queda: o meteoro não cai | Nenhum travamento | Fica assim | ✅ Guarda: `test_the_meteor_saving_never_locks_the_power` |
+| G2 | Fúria: gasta e enche | Cada golpe enche a garra (`gain`) e a fúria tira 1; o líquido é `gain − 1` por golpe. Acaba sem garra ou trocando de alvo. O poder não sai | A reprise mostrava o fim previsto, não o de verdade | Fica assim; a reprise marca o fim de verdade | ✅ `test_the_fury_holds_the_power_from_the_hit_that_opens_it` |
+| G3 | Avatar: os estouros | O golpe vira um estouro (`fire`): pega o Eco, o crítico do poder, o efeito do elemento, a Corrente, o Transbordo e o reflexo da Muralha; não pega combo e não enche garra pelo estouro. **A garra do golpe continua enchendo sem teto** enquanto o poder não sai | **Banco de garra:** ao fim dos 6 s, os poderes guardados saem um atrás do outro | Enquanto o poder espera (a Fúria, o Avatar, o Meteoro), a garra não passa do máximo (`petskills.capped`) | ✅ Corrigido: `test_the_garra_stays_between_zero_and_the_top_with_every_skill` (as nove habilidades; falha no código de antes) |
+| G4 | Carapaça: o dano segurado | O que a casca segura não chega à vida: não enche a garra da dor, não dispara os Espinhos nem o reflexo. O estouro é do tipo espinho (`kind 9`): passa pela guarda de quem leva e não volta como espinho nem reflexo | Nenhum ciclo | Fica assim: o estouro é o retorno, sem contar duas vezes | ✅ Guarda: `test_the_shell_burst_and_the_reflections_do_not_loop`. Achado para o H9 |
+| G5 | Foco e Lançador | O preço da habilidade é `custo × every`: o Foco barateia o poder e a habilidade juntos. O Lançador acelera o ritmo, enchendo os dois mais depressa, e diminui o estouro | Nenhum | Fica assim (a regra está aqui; a ficha mostra no L1) | ✅ |
+| G6 | Combo do amigo e a garra guardada | Quem entra no combo de um amigo **zera** a garra | **O Meteoro guardando dois poderes perde tudo** num combo | Quem segura o poder (a Fúria, o Avatar, juntando para o Meteoro) não entra no combo do amigo (`petskills.joins_combo`); para o resto, nada muda | ✅ Corrigido: `test_the_meteor_saving_does_not_vanish_in_a_friends_combo` (falha no código de antes) |
+| G7 | Híbridos | A habilidade é a da build que manda (`lean`, o galho com mais graus). Os 10 pontos da habilidade contam só os graus; as pedras do protótipo contam graus e nós de atributo | **Duas contas diferentes** para "pontos no galho" | Uma conta só: os graus, os nós de atributo e o custo das pedras (`pettalents.branch_spent`, a mesma da página). A habilidade destrava mesmo com 10 pontos (o nível 50, com o galho concentrado), como a revisão assume (§4.2) | ✅ Corrigido: `test_the_branch_points_count_grades_attribute_nodes_and_stones` |
+| G8 | Ordem e estado | A ordem de quem bate é sorteada a cada passo. A habilidade toma o lugar do golpe daquele passo. O estado é por vida (volta zerado na volta à areia), e a reprise leva `skills` e as marcas | **O modo era lido antes da habilidade sair:** no golpe que abria a Fúria, o poder ainda saía | O modo vale desde o golpe que o abre | ✅ Corrigido (o mesmo teste do G2, que falha no código de antes) |
+| G9 | Os testes | Conservação (a garra nunca negativa nem acima do máximo), nenhum ciclo sem fim, a reserva nunca trava, o combo não come a reserva, a fúria segura o poder desde o primeiro golpe | | | ✅ 6 testes novos (`tests/test_pet.py`, o fim do arquivo); 265 passam |
+| G10 | A medida | Custo por uso, frequência, garra desperdiçada, poderes sacrificados, impacto líquido | | Entra na régua da rodada 3 | ⏸️ G9 |
+
+## H · Cada habilidade (§6, a tabela)
+
+| ID | Habilidade | O que validar | Estado |
+|---|---|---|---|
+| H1 | Fúria | Mais forte nos chefões e fraca na arena? A garra líquida e as interrupções. **Achado do G:** ela pede luta longa; num um contra um de 5,4 s ela não saiu (5 erros em 11 golpes quebram a sequência) | ⬜ Rodada 3 |
+| H2 | Tiro certeiro | Morte de um golpe com Execução, Letal e a fresta; itens herdados muito acima | ⬜ Rodada 3 |
+| H3 | Cambalhota | Sobrevive sem perder dano demais? A distância, a velocidade, a areia que fecha, a perseguição | ⬜ Rodada 3 |
+| H4 | Leque | Três alvos a 60% são 180% de um poder; dizer o que soma por cima (área, Corrente, Eco, efeito) | ⬜ Rodada 3 |
+| H5 | Meteoro | Acertos de verdade, desperdício, interrupção | ⬜ Rodada 3 |
+| H6 | Avatar | Frequência, efeitos do elemento, crítico do poder, Eco, garra, combos; nenhum disparo em cadeia (o G3 é o primeiro passo) | ⬜ Rodada 3 |
+| H7 | Investida | Atordoamento em cadeia com vários tanques; a distância; o alvo imune | ⬜ Rodada 3 |
+| H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ⬜ Rodada 3 |
+| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | ⬜ Rodada 3 |
+| H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ⬜ Rodada 3 |
+| H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ A3 |
+
+## N · Rede neural (P0, §7)
+
+| ID | O quê | Estado |
+|---|---|---|
+| N1 | O motor valida a ação (alvo, ocasião, garra, recarga), e a rede escolhe entre as que estão disponíveis | ⬜ |
+| N2 | O crédito local por habilidade: o resultado da rodada inteira pesa menos sobre uma decisão certa. Testar derrotas contra quem é muito mais forte | ⬜ |
+| N3 | A escolha a cada 1,6 s deixa a habilidade sair nas ocasiões de verdade? A habilidade disponível que nunca sai é defeito, não equilíbrio | ⬜ |
+| N4 | O registro: uso, ocasião, custo, alvos, resultado e o motivo de não ter saído, na reprise e na API | ⬜ |
+| N5 | Medir redes novas e treinadas, personalidades, idades e a troca de habilidade ou de build | ⬜ |
+| N6 | Manter o elogio, a bronca e o jeito de cada um | ⬜ |
+| N7 | A ocasião do Ímã e do Brado: na rodada 1 a rede puxou menos que o acaso (ela lia "amigo apanhando"; o certo é "inimigos perto de mim") | ⬜ |
+
+## A · Arena e progressão (P0, §5)
+
+| ID | O quê | Estado |
+|---|---|---|
+| A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | ⬜ Rodada 3 |
+| A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ⬜ Rodada 3 |
+| A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | ⬜ Rodada 3 |
+| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ⬜ Rodada 3 |
+| A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ⬜ Rodada 3 |
+| A6 | Ler como a arena de seis e a liga escolhem quem entra, quem luta com quem e a classificação | ⬜ |
+| A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ⏸️ C1 |
+| A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | ⏸️ A1 |
+
+## D · Detector (P0, §5.4)
+
+| ID | O quê | Estado |
+|---|---|---|
+| D1 | As categorias novas: domínio local, inviabilidade (o 0,33), escolha obrigatória e regressão entre gerações, além da soberania | ⬜ |
+| D2 | A estatística: várias sementes, a amostra declarada, o intervalo de incerteza e a confirmação das combinações na beira (o 600: 2,06 a 2,32) | ⬜ |
+| D3 | A ablação: tirar cada nó com o mesmo orçamento (o Eco e o Vigor primeiro), em cada modo e nível | ⬜ |
+
+## P · Defesa e chefões (P0, §8, §9)
+
+| ID | O quê | Estado |
+|---|---|---|
+| P1 | As habilidades na defesa e nos chefões: a mesma habilidade nos três campos (a regra do motor único) | ⬜ Rodada 5 |
+| P2 | A imunidade: nenhuma regressão, um comportamento previsível e a explicação na página e na API. Se inviabilizar uma build ou o farm herdado, vira bloqueador | ⬜ |
+| P3 | A classificação das fontes de dano (golpe, poder, dano da defesa, reflexo, sangria, Avatar, combo). É a direção para a etapa 3 do motor único, não para a v2 | ⬜ |
+| P4 | Os chefões em grupo: o mesmo tamanho e o mesmo orçamento, trocando uma vaga de build. A chance de vencer, a duração, quem sobrevive e o prêmio; o papel de cada build além do dano | ⬜ |
+| P5 | O chefão que cai em segundos não tem janela para o tanque | ⬜ |
+
+## C · Continuidade entre gerações (P0, §3, régua C)
+
+| ID | O quê | Estado |
+|---|---|---|
+| C1 | Os casos G0 a G8 (o adulto, o recém-chegado, o 50, o 120 e o 200, o fim da volta rápida, a maturidade, a troca de identidade, a troca pela reserva, três vidas seguidas), no motor de hoje e na v2 | ⬜ Rodada 2 |
+| C2 | As métricas: o farm retido, o conteúdo retido, o tempo de recuperação, a expansão do patrimônio, o valor da especialização, a dependência de ajuda, a observabilidade | ⬜ Rodada 2 |
+| C3 | Três transições ou mais, vidas curtas, frequências de 2, 6, 24 e 96 interações por dia | ⬜ |
+| C4 | A troca de identidade: o mesmo galho com outro elemento, outro galho com o mesmo elemento, os dois, outra raridade, a promoção de quem mora no rancho | ⬜ |
+| C5 | O primeiro bichinho de uma conta sem legado | ⬜ |
+| C6 | O teto do item novo: as cinco perguntas da §3.3 (quanto tempo até o combustível útil, quanto dos drops serve, se o resto compensa, se atrapalha mudar de build, se a volta rápida basta) | ⬜ |
+| C7 | O sucessor comum com o patrimônio de um lendário | ⬜ |
+| C8 | O baseline vira uma proposta de metas para o dono (as faixas 70–85%, 80–90%… são só hipóteses de partida) | ⏸️ C1 |
+| C9 | O talento do começo não pode ser inútil por causa dos itens herdados, nem dar um salto de poder ao nascer | ⏸️ C1 |
+
+## B · Jogo de verdade (régua B, §12)
+
+| ID | O quê | Estado |
+|---|---|---|
+| B1 | Amostra sem nomes: a participação, os recursos por hora, o equipamento, o tempo de luta, a espera pelos chefões, as escolhas e o aprendizado, separando a ajuda | ⬜ Rodada 2 |
+| B2 | A vida de verdade: o tempo em cada faixa de nível, até a primeira habilidade e as pedras, e quantos morrem antes do 400 | ⬜ Rodada 2 |
+| B3 | Os humanos e os agentes comparados (a Bibi jogava de hora em hora) | ⬜ |
+
+## V · Diversidade e escolhas (§4)
+
+| ID | O quê | Estado |
+|---|---|---|
+| V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | ⬜ Rodada 3 |
+| V2 | As pedras são escolha, não pedágio | ⬜ Rodada 3 |
+| V3 | A contagem dos pontos para as pedras e a habilidade, com os talentos herdados (a lembrança) | ✅ Com o G7: uma conta só; o talento herdado é um grau e conta como tal |
+| V4 | Do 1 ao 49: farm e escolhas úteis para o sucessor e para quem começa do zero | ⏸️ C1 |
+| V5 | A faixa pessoal e tirar a potência reduzida só dos talentos de identidade (avaliar) | ⬜ Rodada 3 |
+
+## L · Legibilidade e contrato (§4.3, entrega 1)
+
+| ID | O quê | Estado |
+|---|---|---|
+| L1 | Na página e na API: o valor do texto, o valor de verdade, o contexto e o quanto o próximo ponto rende | ⬜ Pode sair antes (jogo de hoje) |
+| L2 | Dizer quando a faixa, a imunidade, o teto ou a potência reduzida limitam um talento | ⬜ Pode sair antes (jogo de hoje) |
+| L3 | A reprise mostra o que a habilidade fez e, quando der, por que não saiu | ⏸️ N4 |
+| L4 | O contrato das automações: escolher a habilidade, o refazer, as opções, os pré-requisitos (pelo token do escopo `bichinho`, no OpenAPI) | ⏸️ X |
+| L5 | Mínimo para ligar: a descrição bate com a mecânica, e os valores essenciais aparecem | ⏸️ X |
+
+## M · Migração e legado (P0, §15 passo 5)
+
+| ID | O quê | Estado |
+|---|---|---|
+| M1 | A versão da árvore: a 5 já é a do Elixir do esquecimento; a v2 será a **6**, sem mexer na migração da 5 | ✅ Decidido no código (a 6 ainda não existe) |
+| M2 | O refazer da v2: desde 14/12 o refazer é o Elixir do esquecimento (400 mil, um por semana). A árvore muda debaixo de quem joga, então precisa de um refazer gratuito, uma vez | 🟦 Automático na 6 (recomendado, como em 03/12) ou um Elixir de presente por bichinho |
+| M3 | Guardar os pontos, a lembrança, a fusão, as variantes, os elixires, as escolhas únicas e os itens; migração que roda duas vezes sem estrago; os talentos fundidos e os que saem resgatados; o refazer sem prêmio duplicado | ⬜ |
+| M4 | A lembrança e a fusão com os talentos que saem (a lembrança filtra por `TALENTS`) | ⬜ |
+| M5 | Os testes da morte, da aposentadoria, da promoção, da herança dos itens, do farm e do legado | ⬜ |
+
+## X · Ativação (§15, passos 6 e 7)
+
+| ID | O quê | Estado |
+|---|---|---|
+| X1 | A página, a API, a reprise, o manual, a arte, o contrato das automações e o `BALANCE` | ⬜ |
+| X2 | Ligar por partes só se a parte for segura. A árvore sozinha deu 57 · 85 · 79 no 400: **não ligar a árvore antes das habilidades** sem medir de novo | ⬜ |
+| X3 | O critério de ligar, a observação e a volta atrás. Desligar não apaga o patrimônio nem invalida a árvore de ninguém | ⬜ |
+
+## E · Raridade e patrimônio (§11)
+
+| ID | O quê | Estado |
+|---|---|---|
+| E1 | Não cortar a força por nível, o equipamento nem a herança nesta entrega | ✅ As duas análises concordam (a decisão 3) |
+| E2 | Medir o poder relativo, o ganho de cada nível de item e a saturação das forças (o Poder de 1,07e148 não é o dano de verdade) | ⬜ |
+
+## EB · Economia (iniciativa B: corre em paralelo e não bloqueia a v2, a não ser que a v2 piore o farm)
+
+| ID | Prioridade | O quê | Estado |
+|---|---|---|---|
+| EB1 | P0 | O farm do sucessor e o teto dos drops e do elevar | ⬜ (junto com o C6) |
+| EB2 | P0 | O chefão de evento que cai em 0 min e não deixa ninguém participar | ⬜ |
+| EB3 | P1 | O prêmio de quem esteve presente e dos saltos de grau (a Bibi com 0% do dano levou o mesmo prêmio) | ⬜ |
+| EB4 | P1 | O valor do tanque e do suporte (a contribuição além do dano) | ⬜ |
+| EB5 | P1 | O retorno econômico de cada build ao longo de várias vidas | ⬜ |
+| EB6 | P2 | A raridade, a herança e a recuperação | ⬜ |
+
+## As sete decisões, revistas (§13)
+
+| # | Decisão | A revisão diz | No checklist |
+|---|---|---|---|
+| 1 | O cardápio das 9 habilidades | Aprova o conceito; ligar depende do G, do N e das medidas | G, N, H |
+| 2 | O Atirador escolhe o alvo; a Carapaça a 70% | Separar os efeitos do Atirador; os 70% ficam como variante de teste | A4 |
+| 3 | Não cortar a força por nível | De acordo | E1 ✅ |
+| 4 | O golpe a 0,33 na arena de seis | **Recusa**: identidade não é inviabilidade | A3 (bloqueador) |
+| 5 | Sem resistência ao elemento na arena | Cedo para fechar; não criar agora | Medir na rodada 3 |
+| 6 | O imune na etapa 3 do motor único | De acordo, com explicação e nenhuma regressão antes de ligar | P2, P3 |
+| 7 | A Muralha com 3% | Hipótese de teste; medir o reflexo, a casca e a regeneração juntos | H9 |
