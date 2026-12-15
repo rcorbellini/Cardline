@@ -182,6 +182,26 @@ guarda (`spell_pierce`, a Fresta Arcana, o décimo talento do arcano, 11/12/2026
 poder, então a fresta do poder é a peça do arcano contra ele, só na arena. Quando um jeito precisa de uma resposta,
 a regra de um lendário pode virar talento (e o contrário) antes de nascer uma regra nova.
 
+> **Proposta, não está no jogo (15/12/2026, a revisão dos talentos pedida pelo dono em 14/12; `docs/bichinho-talentos-v2.md`).**
+> A árvore v2 estende o que existe em vez de criar: (1) **a faixa pessoal**, o talento do galho desloca a faixa do crítico, do
+> ritmo e do alcance só de quem investe (`petpower.band` com `shift`); (2) **as pedras-chave**, duas por galho, travadas por 20 e
+> 40 pontos no galho, a maioria feita das regras dos lendários (`def_dmg` no Bastião, `reflect` na Muralha, `spell_crit` na
+> Sobrecarga); (3) **as fusões**, sete talentos a menos (o Brilho no Canalizar, o Ritmo de Caça no Duplo, o Talho na Sangria, a
+> Pele de pedra no Gelo, a Retomada no Vigor; o Aparo e o Alento saem); e (4) **a técnica**, a segunda habilidade de cada build
+> (a Rajada, a Chuva, o Ímã), paga com a garra e escolhida pela população "especial" da rede, com um sentido novo, a ocasião. É o
+> degrau 4 (estender), e a técnica é o único "criar": entra na família do golpe e do poder, e saem sete talentos. Medido no 400:
+> 73% · 70% · 66% sem a técnica (hoje 75% · 67% · 77%); a técnica pede a calibragem dela. Espera a decisão do dono.
+>
+> **A segunda rodada (15/12/2026, o dono: sim ao pacote da árvore, "mais do mesmo" na técnica, medir equilibrado e sem
+> combinação soberana).** As técnicas viraram **as habilidades por build** (`cardline/petskills.py`, desligado, `ON = False`):
+> a Fúria, o Tiro certeiro e a Cambalhota (golpe); o Leque, o Meteoro e o Avatar do elemento (arcano); a Investida de pedra, o
+> Brado e a Carapaça (tanque). Cada uma com garra e recarga, nó único que destrava com 10 pontos no galho, os graus vindos dos
+> talentos de hoje (o degrau 3: o Letal alimenta a Fúria, a Vastidão o Meteoro). A régua nova é a **régua equilibrada**
+> (`scripts/bichinho_equilibrio.py`: 21 combinações de build e elemento no 400 e no 600, lendário com o conjunto do tipo, o um
+> contra um cruzado, a arena de seis, o muro por jeito de leva, os chefões e o detector da combinação soberana). Com as
+> habilidades e duas correções (o Atirador do golpe escolhe o alvo; a Carapaça estoura com 70%), o triângulo do 400 fica em 67%
+> · 78% · 73% e nenhuma combinação lidera dois campos.
+
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
 de melhorar o item poderiam caber em menos telas; o álbum das formas raras poderia ser uma coluna do Monstrodex.
@@ -366,6 +386,8 @@ Para comparar a troca de alvo com as mesmas fichas e sementes, rode `uv run pyth
 | Para medir | Ferramenta |
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
+| A régua equilibrada (15/12/2026, o dono: "medir de forma equilibrada, cruzando build x elemento, lvl 400+, set lendário fechado do seu tipo"): 21 combinações (ou 63, com as habilidades) no mesmo nível, lendário, o conjunto do tipo; o um contra um cruzado (o triângulo pela relação dos elementos), a arena de seis sorteada, o muro sem os degraus por jeito de leva, os chefões de evento, a raridade e as alavancas da força do nível e do item; o detector da combinação soberana (`soberana --ler`) | `PYTHONPATH=. python scripts/bichinho_equilibrio.py matriz seis muro chefoes --niveis 400,600 [--habilidades] --saida ARQ` |
+| A identidade de cada build (a ficha, de onde vem o dano na arena de seis, os alvos por poder, a distância, o peso de cada talento no 400, a rede contra a moeda) | `PYTHONPATH=. python scripts/bichinho_talentos_v2.py ficha identidade peso [--v2]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças); `troca:DE:PARA` dá o muro de quem pusesse os pontos de um talento em outro do mesmo galho | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1,troca:certeiro:ponta_lanca` |
 | A arrumação do time na defesa (02/12): o mesmo time em cada jeito de ocupar os postos, num nível (passa, vidas, tempo, golpes e poderes de cada um) e o muro do time em cada arrumação | `uv run python scripts/bichinho_postos.py [--dono 12 --ajudantes 90 --lugar praca --nivel N] [--sem-muro]` |
 | Quem ganha na Arena de verdade, dia a dia: o placar de cada bichinho (os pontos por ciclo, o último em pé contra o esperado, os abates), a ficha (o nível, o par, o arquétipo, as forças com os itens, os itens), as médias por elemento, arquétipo, nível e raridade, as alianças e o ritmo (quanto dura uma vida). Cada ciclo grava a ficha (`sheets`) e o ritmo (`pace`) desde 25/11 | `uv run python scripts/bichinho_arena_dia.py [--dias 7] [--dia AAAA-MM-DD] [--desde AAAA-MM-DDTHH:MM]` |
