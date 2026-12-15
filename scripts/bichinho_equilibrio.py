@@ -94,7 +94,8 @@ def _make_patched(seed: int, **kw):
     gearset, rarity, skill = kw.pop("gearset", None), kw.pop("rarity", RARITY), kw.pop("skill", None)
     row, st, items = _AB_MAKE(seed, **kw)
     level = kw.get("level", 30)
-    extra = round((max(1, level) - 1) * pet.LEVEL_GAIN * pet.MON_RARITIES[rarity]["level"] * LEVER["nivel"]) - level
+    lever = LEVER["nivel"] if rarity == "lendario" or not OPTS.get("so_lendario") else 1.0  # `--so-lendario`: só a lendária muda
+    extra = round((max(1, level) - 1) * pet.LEVEL_GAIN * pet.MON_RARITIES[rarity]["level"] * lever) - level
     st["stats"] = {s: max(1, v + extra) for s, v in st["stats"].items()}
     st["rarity"] = rarity
     if skill:
@@ -427,6 +428,7 @@ def main() -> None:
     p.add_argument("--habilidades", action="store_true", help="as habilidades (cada célula com cada uma do cardápio da build)")
     p.add_argument("--nivel-forca", type=float, default=1.0)
     p.add_argument("--item-forca", type=float, default=1.0)
+    p.add_argument("--so-lendario", action="store_true", help="a `--nivel-forca` só no bichinho lendário (a comum fica)")
     p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (atirador_livre=1, resist=0.8...)")
     p.add_argument("--mexe", action="append", default=[], help="HABILIDADE.CAMPO=VALOR ou TALENTO.CAMPO=VALOR, só nesta rodada")
     p.add_argument("--saida")
@@ -443,7 +445,7 @@ def main() -> None:
         field, _, value = rest.partition("=")
         mexe.append((key, field, float(value)))
     opts = {"lever": {"nivel": a.nivel_forca, "item": a.item_forca}, "v2": a.v2 or a.habilidades, "skills": a.habilidades,
-            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "mexe": mexe}
+            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "mexe": mexe, "so_lendario": a.so_lendario}
     _install(opts)
     out = json.loads(Path(a.saida).read_text()) if a.saida and Path(a.saida).exists() else {}  # junta as partes de várias rodadas
     out.update(opts=opts, niveis=a.niveis)

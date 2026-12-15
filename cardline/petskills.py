@@ -66,10 +66,11 @@ SKILLS = {
     "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
               "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
               "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
-    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": 1.0, "radius": 12.0,
+    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12)
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "radius": 12.0,
                  "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
                  "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
-                         "com tudo o que segurou."},
+                         "com 70% do que segurou."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
 # os graus das habilidades: os talentos de hoje que viram o grau delas (o talento, o número, o quanto cada grau soma)

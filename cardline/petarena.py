@@ -919,14 +919,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         forced = me.get("aid_taunt")
         if forced and forced[0] > t and forced[1] in foes:
             return forced[1]
-        if me.get("atirador") and V2.get("atirador_livre"):  # o protótipo: o Atirador vai no mais frágil ao alcance (vida e defesa)
+        if me.get("atirador"):  # o Atirador vai no mais frágil ao alcance (a vida, a guarda e os espinhos): o detector, 15/12/2026
             close = [j for j in foes if dist(me, fighters[j]) <= reach(me) * 1.5] or foes
             return min(close, key=lambda j: (fighters[j]["hp"] * (1 + fighters[j]["guard"] + fighters[j]["thorns"]), j))
         recent = {p[1]: p[5] for p in powers if p[0] >= t - 2.0}  # quem soltou o poder agora há pouco e em quem
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
         taunt = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH  # a Provocação chama quem está perto
-                 and not (me.get("atirador") and V2.get("atirador_livre"))]  # o protótipo: o Atirador escolhe o alvo (não cai na Provocação)
+                 and not me.get("atirador")]  # o Atirador (a pedra do golpe) escolhe o alvo: não cai na Provocação
         chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))]
         if not chosen:  # o rancor: quanto mais ele deve ao rival, mais vezes vai nele (a dívida é a de `owed`)
             chosen = [j for j in foes if str(fighters[j]["row"]["id"]) in rivals
