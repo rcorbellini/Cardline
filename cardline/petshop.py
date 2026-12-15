@@ -127,6 +127,15 @@ def _week_sold(con: sqlite3.Connection, user_id: int, key: str, now: float) -> N
 ELIXIR = "elixir"  # o Elixir do avesso (a sugestão #20, 24/11/2026): inverte o par de elementos do bichinho (`pet.lead`)
 ELIXIR_LEVEL = 6  # o nível do boticário que vende
 ELIXIR_PRICE = 20_000  # um por semana por conta: o limite é o custo de verdade, porque as moedas sobram
+# os elixires do refazer (14/12/2026, o dono): o do molde redistribui as forças investidas (`pet.remold`), e o do
+# esquecimento toma o lugar do refazer da árvore (o grátis e o pago, de moedas e pó). Cada um sai um por semana por conta,
+# em qualquer nível do boticário: o refazer era de todos, e o preço e a semana são a trava ("o refazer é caro de verdade")
+MOLDE, ESQUECER = "molde", "esquecimento"
+POTIONS = {  # a chave -> o nome, o nível do boticário que vende e o preço
+    ELIXIR: ("Elixir do avesso", ELIXIR_LEVEL, ELIXIR_PRICE),
+    MOLDE: ("Elixir do molde", 1, 400_000),
+    ESQUECER: ("Elixir do esquecimento", 1, 400_000),
+}
 # o baú maior do ateliê: os lugares -> (o nível que vende, o preço). O de 120 e o de 140 (03/12/2026) seguem a subida do
 # de 80 para o de 100 (o preço dobra a cada 20 lugares, mais ou menos): a semana da economia toda soma uns 3,5 milhões de
 # moedas, e as contas mais ricas guardam perto de 900 mil
@@ -513,27 +522,36 @@ def day_k(key: str, bought: int) -> int:
     return RARE_STEP ** bought * (RARE_STEP if bought >= RARE_BEYOND else 1)
 
 
-# --- o Elixir do avesso (o boticário) --------------------------------------------------------------
+# --- os elixires do boticário (o do avesso e os do refazer) ------------------------------------------
 
-def elixir_open(con: sqlite3.Connection, user_id: int, now: float) -> bool:
-    """Se o boticário ainda vende o elixir desta semana para a conta (o limite é da conta, não do bichinho)."""
-    return week_open(con, user_id, "elixir", now)
+def elixir_open(con: sqlite3.Connection, user_id: int, now: float, key: str = ELIXIR) -> bool:
+    """Se o boticário ainda vende esse elixir desta semana para a conta (o limite é da conta, não do bichinho)."""
+    return week_open(con, user_id, key, now)
 
 
-def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> int:
-    """Compra o Elixir do avesso no boticário (nível 6): um por semana por conta, guardado na conta sem teto. Devolve o
-    preço."""
-    if level(con, row["user_id"], "boticario") < ELIXIR_LEVEL:
-        raise ValueError(f"O Elixir do avesso abre no nível {ELIXIR_LEVEL} do boticário.")
-    if not elixir_open(con, row["user_id"], now):
-        raise pet.Limit("O boticário vende um Elixir do avesso por semana. Na segunda tem outro.")
-    if state["coins"] < ELIXIR_PRICE:
-        raise ValueError(f"Faltam moedas: o Elixir do avesso custa {ELIXIR_PRICE}.")
-    state["coins"] -= ELIXIR_PRICE
-    petgear.flow(con, row["user_id"], "moedas", -ELIXIR_PRICE, "elixir")
-    _week_sold(con, row["user_id"], "elixir", now)
-    petgear.give(con, row["user_id"], ELIXIR, 1, "comprado")
-    return ELIXIR_PRICE
+def elixir(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, key: str = ELIXIR) -> int:
+    """Compra um elixir no boticário: um de cada por semana por conta, guardado na conta sem teto. Devolve o preço."""
+    if key not in POTIONS:
+        raise ValueError("O boticário não vende esse elixir.")
+    label, need, price = POTIONS[key]
+    if level(con, row["user_id"], "boticario") < need:
+        raise ValueError(f"O {label} abre no nível {need} do boticário.")
+    if not elixir_open(con, row["user_id"], now, key):
+        raise pet.Limit(f"O boticário vende um {label} por semana. Na segunda tem outro.")
+    if state["coins"] < price:
+        raise ValueError(f"Faltam moedas: o {label} custa {price}.")
+    state["coins"] -= price
+    petgear.flow(con, row["user_id"], "moedas", -price, key)
+    _week_sold(con, row["user_id"], key, now)
+    petgear.give(con, row["user_id"], key, 1, "comprado")
+    return price
+
+
+def elixirs(con: sqlite3.Connection, user_id: int, now: float) -> list[dict]:
+    """Os três elixires para a página do boticário: o nome, o nível, o preço, se a semana ainda tem e quantos a conta guarda."""
+    mats = petgear.mats(con, user_id)
+    return [{"key": k, "label": label, "level": need, "price": price, "week": elixir_open(con, user_id, now, k), "have": mats.get(k, 0)}
+            for k, (label, need, price) in POTIONS.items()]
 
 
 # --- o ateliê -------------------------------------------------------------------------------------

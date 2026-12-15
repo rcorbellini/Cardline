@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 93
+SCHEMA_VERSION = 94
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -902,6 +902,24 @@ def _pet_talent_tree(con: sqlite3.Connection) -> None:
 
 
 
+def _respec_potions(con: sqlite3.Connection) -> None:
+    """O refazer da árvore virou o Elixir do esquecimento (14/12/2026, o dono: "mantém 1x pra quem ainda tem eles
+    disponível"). A conta com algum bichinho fora do salão que ainda guardava um refazer grátis (o simples de cada um ou o
+    completo do reset dos talentos, que a árvore de antes da 4 ainda ia dar) ganha um elixir. Depois, as árvores perdem os
+    grátis (`pettalents.migrate`)."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'pet_mats'").fetchone():
+        return
+    owed = set()
+    for user_id, raw in con.execute("SELECT user_id, state FROM pets WHERE retired_at IS NULL").fetchall():
+        tree = json.loads(raw or "{}").get("talent_tree")
+        if not tree or tree.get("version", 0) < 4 or tree.get("free_reset") or tree.get("full_reset"):
+            owed.add(user_id)
+    for user_id in sorted(owed):
+        con.execute("INSERT INTO pet_mats(user_id, key, n) VALUES (?, 'esquecimento', 1)"
+                    " ON CONFLICT(user_id, key) DO UPDATE SET n = n + 1", (user_id,))
+    _pet_talent_tree(con)
+
+
 def _unique_gems(con: sqlite3.Connection) -> None:
     """A pedra do lendário (05/12/2026): a de cada único vira o elemento da lore dele (`petgear.unique_gems`)."""
     from . import petgear
@@ -1046,6 +1064,7 @@ MIGRATIONS = {
                      _add_column(con, "pet_reunion", "queen_egg", "INTEGER NOT NULL DEFAULT 0")),  # a Rainha na Reunião (a fase 2)
     92: lambda con: _add_column(con, "pet_sessions", "queen", "INTEGER NOT NULL DEFAULT 1"),
     93: lambda con: _add_column(con, "pet_bosses", "open_at", "REAL"),  # a cabeça nova da Rainha: quando ela cansou
+    94: _respec_potions,  # o refazer da árvore vira o Elixir do esquecimento: um na conta de quem guardava um grátis
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

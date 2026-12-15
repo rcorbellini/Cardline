@@ -145,7 +145,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 | Comida | 12×12 (2 vezes na lista) | | `PET_FOODS` |
 | Ícone do equipamento | 12×12 (4 vezes na lista) | | `PET_GEAR_ART` |
 | Ícone dos únicos (os vinte, desde 02/12/2026) | 24×24 (2 vezes na lista: o mesmo quadradinho de 48 px, com o dobro de pixels) | a marca do elemento e a aura dentro do desenho | `PET_UNIQ_ART`, `petUniqCanvas` |
-| Item da feira que não é comida (o Elixir do avesso) | 12×12 (4 vezes na lista, como o equipamento) | | `PET_FOODS.elixir`, `petFoodImg(key, 48, …)` |
+| Item da feira que não é comida (os três elixires do boticário) | 12×12 (4 vezes na lista, como o equipamento) | a rolha e o anel em ouro e as três faíscas nos três; cada um com a sua silhueta de frasco | `PET_FOODS.elixir`, `.molde`, `.esquecimento`, `petFoodImg(key, 48, …)` |
 | Item da conta (os quatro berrantes e a Trombeta do Desafiante) | 12×12 (4 vezes na lista, 2 vezes no botão) | o mesmo chifre curvo nos berrantes, com a paleta e um enfeite de cada um; a trombeta, da mesma família, reta na diagonal, com a boca larga de ouro e a fita | `PET_ITEM_ART`, `petItemCanvas`, `petItemImg` |
 | O bilhete da encomenda do ferreiro | 16×16 (4 vezes: 64 px) | o papel, o risco do tipo em 12×12 em (2, 1) e o lacre no canto de baixo | `petOrderCanvas`, `petOrderImg` |
 | Ícone da relíquia | 12×12 (4 vezes na lista) | cada uma é o objeto que o chefão deixa na queda, com a paleta dele (a sugestão #9 da caixa, 23/11/2026) | `PET_RELIC_ART`, `petRelicPaint` |
@@ -1354,6 +1354,15 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   cima: com o degradê dourado no par, o lendário parecia ser o elemento. No gole, as dez faíscas da comida lendária,
   pelo `tier: 'lendaria'` do desenho (`PET_FX.comer` usa `fx.rare || spec.tier`), sem mexer no servidor. A raridade aqui
   é só visual: o preço e a regra não mudam.
+- **Os elixires do molde e do esquecimento** (o dono, 14/12/2026: dois irmãos do avesso no boticário, lendários, um por
+  semana; a lore em `docs/bichinho-lore/itens/elixires.md`). Os três dividem a rolha e o anel de ouro, as três faíscas, o
+  `tier: 'lendaria'` e o `sip`; o que separa um do outro é a **silhueta do frasco**, para ler sem a cor (no cinza e em
+  preto, os três são formas diferentes): o avesso é redondo de gargalo comprido, o **molde** é a cabaça de duas bolhas com
+  a cintura de quatro pixels (a argila que a mão aperta), cheia de barro terracota, e o **esquecimento** é o vidro estreito e
+  alto, de lados retos, com o lilás desbotado do cristal de memória no fundo e a névoa em pontilhado que fica mais rala até
+  a rolha (o que se aprendeu evaporando; o pontilhado aqui é textura, não sombra). Testados e descartados: o molde com
+  pintas de creme no barro (em 12×12 viram sujeira) e o vidro do esquecimento claro demais (`#c9d4e4`: a névoa sumia no
+  vidro; foi para `#a9b4cc`). Nenhum dos dois usa o laranja e o azul do avesso.
 
 - **Os três berrantes, um de cada cor, e todos lendários** (o dono, 07/12/2026: "Agora temos 3 berrantes mas os 3 iguais,
   coloca cada um de uma cor pra não confundir facilmente do jeito que tá hoje e coloca eles como lendários"). O chifre é

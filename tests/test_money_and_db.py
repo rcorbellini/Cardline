@@ -99,13 +99,12 @@ def test_talent_tree_returns_the_level_points_once_for_active_and_stashed_pets(t
     con = db.connect(path)
     rows = [json.loads(row[0]) for row in con.execute("SELECT state FROM pets ORDER BY id")]
     for migrated in rows[:2]:
-        assert migrated["talent_tree"]["migrated"] and migrated["talent_tree"]["free_reset"]
+        assert migrated["talent_tree"]["migrated"] and "free_reset" not in migrated["talent_tree"]
         assert migrated["talents"] == [] and "offers" not in migrated
         assert migrated["talents_before_tree"] == state["talents"]
         assert migrated["paths"] == state["paths"] and migrated["respec"] == state["respec"] and migrated["stats"] == state["stats"]
         assert pettalents.available(migrated, migrated["level"]) == 36
     assert rows[2] == state
-    rows[0]["talent_tree"]["free_reset"] = False
     rows[0]["talents"] = ["firme"]
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = 1", (json.dumps(rows[0]),))
@@ -138,7 +137,7 @@ def test_personal_talent_paths_migrate_the_shared_attributes_once(tmp_path):
         migrated, archived = [json.loads(raw) for raw, in con.execute("SELECT state FROM pets ORDER BY id")]
         tree = migrated["talent_tree"]
         assert archived == legacy and con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
-        assert tree["version"] == pettalents.TREE_VERSION and not tree["free_reset"]
+        assert tree["version"] == pettalents.TREE_VERSION and "free_reset" not in tree
         assert tree["gates"] == {"firme": {"1": "forca", "2": "destreza"}, "letal": {"1": "forca"}}
         assert tree["variants"] == {"firme": "corte"}
         assert migrated["talents"] == legacy["talents"] and migrated["paths"] == legacy["paths"] and migrated["respec"] == legacy["respec"]
@@ -167,7 +166,7 @@ def test_choices_migrate_by_completions_and_paid_masteries_return_the_point(tmp_
         migrated, archived = [json.loads(raw) for raw, in con.execute("SELECT state FROM pets ORDER BY id")]
         assert archived == state and con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert migrated["paths"] == state["paths"] and migrated["talents"] == state["talents"]
-        assert migrated["talent_tree"]["free_reset"] and migrated["talent_tree"]["gates"] == old_tree["gates"]
+        assert "free_reset" not in migrated["talent_tree"] and migrated["talent_tree"]["gates"] == old_tree["gates"]
         assert "path_due" not in migrated and "masteries" not in migrated["talent_tree"]
         assert pettalents.spent(migrated) == 9 and pettalents.available(migrated, 50) == 1
         assert pettalents.active_paths(migrated) == ["guarda"]

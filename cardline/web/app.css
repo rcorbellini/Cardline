@@ -3511,6 +3511,11 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 .petshoplist { list-style: none; margin: 0; padding: 0; display: grid; }
 .petshoplist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .petshoplist li:last-child { border-bottom: 0; }
+/* o Elixir do molde: a força depois do elixir e a parte de cada uma, na mesma linha (o campo encolhe no celular) */
+.petmold li { gap: 10px; }
+.petmold .petoptname { flex: 1; min-width: 0; }
+.petmold .petmoldval { min-width: 3.5em; text-align: right; font-weight: 600; }
+.petmold .petmoldin { width: 4.2em; min-width: 0; flex: none; text-align: right; }
 .petshoplist .btn { flex: none; }
 .pethps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .pethp { display: grid; gap: 4px; min-width: 0; font-size: 13px; }

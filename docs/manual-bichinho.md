@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.14.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -120,7 +120,7 @@ cor, a espécie, as formas e o ofício ficam com a natureza.
 Cada lugar tem o seu tempo, que muda a cada 3 horas e é o mesmo para todo mundo. Cada elemento gosta de
 uns tempos e não de outros: gostando, a alegria cai mais devagar, ele descansa melhor e bate mais forte na defesa.
 
-**Pelo token:** `/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira).
+**Pelo token:** `/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).
 
 ## Treinar
 
@@ -158,7 +158,15 @@ golpe e de cada poder e de quantos em quantos segundos o poder sai) ou de **defe
 sem gastar nada. O treinador nunca cai: a rodada vai sempre até o fim, e o dano por segundo é o que se sustenta.
 Use antes e depois de trocar um item ou um talento: o número de "poder do equipamento" sozinho não diz se a luta melhorou.
 
-**Pelo token:** `POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.
+### O Elixir do molde
+Errou a build? O boticário vende o Elixir do molde (400.000 moedas, um por semana por conta).
+Na ficha, em Treino, você diz a parte de cada força, e ele redistribui **o que foi investido** (o treino, o Campo, as
+pipelines, os itens e a forma rara). O que veio ao nascer e o que os níveis deram ficam onde estão. A conta anda em
+treinos: cada ponto sai pelo talento e pelo elemento da força de onde vem e entra pelos da força de destino, então mover
+para a força de talento baixo dá menos pontos, como o treino daria. O elemento é o da natureza: o Elixir do avesso não muda
+a conta.
+
+**Pelo token:** `POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. O Elixir do molde: `/api/pet/act` `molde` com as partes (`forca:3,vida:1`; a prévia em `pet.molde`), e `elixir` com `molde` compra. O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.
 
 ## Níveis, fases e talentos
 
@@ -193,8 +201,8 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
   os graus IV e V, o segundo nó.
 - **O grau V** de alguns talentos tem duas versões: escolha uma.
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: **O jeito de lutar** (Fúria, Guarda, Arcano e Dupla de Confiança); **O despertar do poder** (Estouro, Eco do elemento, Cadência e Cúpula de Emergência); **O instinto** (Caçador, Vidente, Colosso e Tomar a Frente); **A lenda** (Fênix, Ampulheta e Titã); **A ascensão** (Sol, Lua, Estrela-guia e Maré de Socorro); **O mito** (Dragão, Oráculo, Montanha, Último de Pé e Chamado de Volta).
-- **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam 650 moedas e
-  2,5 de pó por nível, e o preço dobra a cada vez.
+- **Refazer:** ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de
+  novo. O boticário vende um por semana por conta (400.000 moedas).
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
   entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
   remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
@@ -211,7 +219,7 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   3 opções).
 
-**Pelo token:** `/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, `chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: `brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (`livre`, `completo` ou `pago`), `lembranca`. A árvore em `pet.talents`.
+**Pelo token:** `/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, `chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: `brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. A árvore em `pet.talents`.
 
 ## Os lugares e a defesa
 

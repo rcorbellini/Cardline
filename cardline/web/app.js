@@ -1371,6 +1371,13 @@ const PET_FOODS = {
   // outro (o par que troca de lugar). As duas cores não são as do elemento: ele é palavra fora da cena (a bíblia de arte, 7).
   // É lendário (o dono, 25/11/2026): a rolha e o anel do gargalo em ouro, as três faíscas do néctar e o brilho dourado ao beber (`tier`)
   elixir: { crumb: '#3fb6ee', sip: 1, rare: 3, tier: 'lendaria', c: { o: '#2a1838', h: '#ffffff', G: '#8fb4c4', k: '#f6c64a', K: '#c0801a', w: '#fff2b0', y: '#f6c64a', Y: '#c0801a', l: '#ffb08a', r: '#ff6a3d', R: '#b8341c', c: '#a8e4ff', b: '#3fb6ee', B: '#1f6fb0' }, rows: ['....oooo....', '....owKo....', '....ohGo....', '...owyyYo...', '..ollrrbbo..', '.ohlrrbbbBo.', '.obbrrbbBBo.', '.ocbbrrbbRo.', '.obbBrrrRRo.', '..oBBrrRRo..', '...oooooo...', '............'] },
+  // os elixires do refazer (14/12/2026, o dono), irmãos do avesso no boticário: lendários como ele (a rolha e o anel em ouro, as
+  // três faíscas), e cada um com a silhueta dele, para ler sem a cor (docs/bichinho-lore/itens/elixires.md). O do molde é a
+  // cabaça de barro: o vidro apertado na cintura, como a argila que a mão aperta, com o barro cor de terracota dentro
+  molde: { crumb: '#d0743e', sip: 1, rare: 3, tier: 'lendaria', c: { o: '#2e160c', h: '#ffffff', w: '#fff2b0', K: '#c0801a', y: '#f6c64a', Y: '#c0801a', l: '#f2b27a', t: '#d0743e', T: '#8e4222' }, rows: ['....oooo....', '....owKo....', '....oyYo....', '...ohltTo...', '..ohlttTTo..', '...otttTo...', '....oTTo....', '..ohltttTo..', '.ohlltttTTo.', '..ottttTTo..', '...oTTTTo...', '....oooo....'] },
+  // o do esquecimento é o vidro estreito e alto, com o lilás desbotado do cristal de memória no fundo e a névoa que sobe
+  // e some antes da rolha (o pontilhado ralo em cima): o que se aprendeu evaporando
+  esquecimento: { crumb: '#b4a6e0', sip: 1, rare: 3, tier: 'lendaria', c: { o: '#1c1630', h: '#ffffff', w: '#fff2b0', K: '#c0801a', y: '#f6c64a', Y: '#c0801a', G: '#a9b4cc', m: '#e8e2f6', v: '#b4a6e0', p: '#8a7cc4', P: '#554a8e' }, rows: ['....oooo....', '....owKo....', '....oyYo....', '...ohGGGo...', '...ohGmGo...', '...omGmGo...', '...ohmGmo...', '...ommmmo...', '...ohvvpo...', '...ovppPo...', '...oPPPPo...', '....oooo....'] },
 };
 // -- os itens que não são comida nem equipamento, desenhados como os do inventário (12×12 coloridos, com contorno)
 const PET_ITEM_ART = {
@@ -16316,6 +16323,16 @@ function petChatSuggest(input) {
 }
 $('#home-bichinho').addEventListener('input', ev => {
   if (ev.target.id === 'pet-chat-text') petChatSuggest(ev.target);
+  const mold = ev.target.dataset.petMolde, m = S.pet?.pet?.molde;
+  if (mold && m) {
+    const share = petMoldShares(m);
+    share[mold] = Math.max(0, Math.min(100, Math.round(+ev.target.value || 0)));
+    const next = petMoldPreview(m, share), sum = Object.values(share).reduce((a, b) => a + b, 0);
+    for (const x of m.stats) { const v = $(`#pet-molde-v-${x.key}`); if (v) v.textContent = nint(next[x.key]); }
+    $('#pet-molde-sum').textContent = `Soma das partes: ${nint(sum)}${sum === 100 ? '' : ' (vale a proporção)'}`;
+    const go = $('[data-pet-molde-go]');
+    if (go) go.disabled = !(m.have && sum);
+  }
 });
 $('#home-bichinho').addEventListener('keydown', ev => {
   if (ev.target.id !== 'pet-chat-text') return;
@@ -17124,7 +17141,6 @@ function petTalentTreeHtml(p, tree, mine) {
           ${Array.from({ length: Math.ceil(tree.cap / group) }, pip).join('')}</div>
         <div class="pettalentbudgetnotes">
           ${mine && tree.next ? `<small>Próximo ponto no nível ${nint(tree.next)}</small>` : ''}
-          ${mine && tree.free_reset ? '<small>Você tem 1 refazer grátis.</small>' : ''}
         </div>
       </div>
     </div>
@@ -17175,13 +17191,11 @@ function petTalentsHtml(p, mine) {
     </section>
     ${learned ? `${kvHead('Outros talentos aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
     ${paths ? `<details class="petmore" data-pet-fold="escolhas-unicas"><summary>Histórico das escolhas únicas</summary><ul class="petshoplist petpersona">${paths}</ul></details>` : ''}
-    ${mine && tree && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
-      ${tree.free_reset && tree.spent ? '<button type="button" class="btn ghost small" data-pet-respec="livre">Refazer árvore · grátis</button>' : ''}
-      ${tree.full_reset ? '<button type="button" class="btn ghost small" data-pet-respec="completo">Refazer árvore e escolhas únicas · grátis</button>'
-        : `<button type="button" class="btn ghost small" data-pet-respec="pago">Refazer árvore e escolhas únicas</button>
-      <small class="muted">${plural(T.respec.coins, 'moeda', 'moedas')} · ${nint(T.respec.po)} de pó de forja</small>`}</div>` : ''}
+    ${mine && T.respec && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
+      <button type="button" class="btn ghost small" data-pet-respec${T.respec.have ? '' : ' disabled'}>Refazer árvore e escolhas únicas</button>
+      <small class="muted">${T.respec.have ? `${esc(T.respec.label)}: tem ${nint(T.respec.have)}` : `Pede o ${esc(T.respec.label)}: o boticário vende um por semana, por ${plural(T.respec.price, 'moeda', 'moedas')}`}</small></div>` : ''}
     <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos abrem os graus mais altos. Em Suporte, reforçam o alcance ou a força da ajuda aos aliados. Alguns talentos têm versões no grau V. Complete o V e os dois atributos finais para liberar uma das seis escolhas únicas.</p>
-      <p class="kvnote">O refazer grátis devolve os pontos e guarda as escolhas únicas. O pago também permite escolher de novo. O preço dobra a cada vez. Depois do reset dos talentos, cada bichinho que já existia ganhou um refazer completo grátis, que devolve os pontos e as escolhas únicas, sem mexer no preço do pago.</p></details></section>`;
+      <p class="kvnote">Para refazer, ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de novo. O boticário vende um por semana.</p></details></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -17249,7 +17263,7 @@ function petTrainHtml(p) {
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Treino</h3>${infoBtn('O mini jogo aumenta a força pela nota. Completar facilita o próximo. Treinar sozinho rende menos. O elogio depois de obedecer e a bronca depois de teimar ensinam.', 'Como funciona o treino')}<span class="kindchip">${esc(p.stage_label)} · ${nint(p.xp)} XP</span></div>
     <div class="seg pettrainmode" role="group" aria-label="Como treinar"><button type="button" data-pet-solo="0" aria-pressed="false">Mini jogo</button><button type="button" data-pet-solo="1" aria-pressed="false">Sozinho</button></div>
     ${judge}${petStatsHtml(p, true)}
-    ${where}</section>
+    ${where}${petMoldHtml(p)}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Com o treinador</h3>
       ${infoBtn('São 30 segundos com o Professor Apito. No ataque, você mede o dano e os críticos. Na defesa, mede o dano recebido, as esquivas e os bloqueios. Sem custo nem recompensa.', 'Sobre o treino com o treinador')}</div>
       <div class="petspar"><button type="button" class="btn ghost small" data-pet-spar="ataque"${p.asleep ? ' disabled' : ''}>${petIcon('desafiar')} Ataque</button>
@@ -19829,6 +19843,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     S.pet = d;
     petSay(d.result);
     PET.menu = null;
+    if (action === 'molde') PET.molde = null;  // a divisão nova vira a de agora
     if (talentAction || action === 'refazer') {
       if (PET.talentView) { delete PET.talentView.step; delete PET.talentView.error; }
     }
@@ -19892,14 +19907,46 @@ async function petTalentChoice(btn) {
   if (!await ask(`Escolher ${btn.dataset.label}?`, { text: [btn.dataset.effect, 'Custa 1 ponto de talento. As outras opções deste nó ficam fechadas até refazer a árvore.'], ok: 'Gastar 1 ponto' })) return;
   petAct(btn.dataset.petTalentChoice, btn.dataset.arg, btn);
 }
-async function petRespec(btn) {  // refazer os talentos: confirma (com o preço) e refaz
-  const p = S.pet.pet, c = p.talents.respec, mode = btn.dataset.petRespec, free = mode === 'livre', full = mode === 'completo';
-  const title = free ? `Refazer a árvore de ${p.name} de graça?` : `Refazer a árvore e as escolhas únicas de ${p.name}${full ? ' de graça' : ''}?`;
-  const text = free ? 'Os pontos da árvore voltam para você distribuir. Suas escolhas únicas ficam guardadas e voltam a valer conforme você completa os caminhos. Você pode usar o refazer grátis uma vez.'
-    : full ? 'Os pontos da árvore voltam para você distribuir, e as escolhas únicas abrem de novo conforme você completa os caminhos. É o presente do reset dos talentos: vale uma vez e não muda o preço do refazer pago.'
-    : `Você recupera os pontos da árvore e pode escolher de novo conforme completa os caminhos. Custa ${plural(c.coins, 'moeda', 'moedas')} e ${nint(c.po)} de pó de forja. O próximo refazer pago custa o dobro.`;
-  if (!await ask(title, { text, ok: free || full ? 'Refazer de graça' : 'Refazer', danger: !free && !full })) return;
-  petAct('refazer', mode, btn);
+async function petRespec(btn) {  // refazer os talentos: ele bebe o Elixir do esquecimento
+  const p = S.pet.pet, c = p.talents.respec;
+  const text = `Os pontos da árvore voltam para você distribuir, e as escolhas únicas abrem de novo conforme você completa os caminhos. Gasta 1 ${c.label} (tem ${nint(c.have)}).`;
+  if (!await ask(`Refazer a árvore e as escolhas únicas de ${p.name}?`, { text, ok: 'Beber e refazer', danger: true })) return;
+  petAct('refazer', null, btn);
+}
+// o Elixir do molde (14/12/2026): o investido das forças muda de lugar. Cada ponto sai pela taxa da força de onde vem (o
+// talento vezes o que a natureza puxa ou segura) e entra pela de destino; a parte de cada força é proporcional
+function petMoldShares(m) {
+  if (!PET.molde || PET.molde.id !== S.pet.pet.id) {  // começa pela divisão de agora
+    const share = Object.fromEntries(m.stats.map(x => [x.key, m.units ? Math.round(x.invested / x.rate / m.units * 100) : 0]));
+    PET.molde = { id: S.pet.pet.id, share };
+  }
+  return PET.molde.share;
+}
+function petMoldPreview(m, share) {
+  const sum = Object.values(share).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(m.stats.map(x => [x.key, x.base + (sum ? Math.round(m.units * share[x.key] / sum * x.rate) : 0)]));
+}
+function petMoldHtml(p) {
+  const m = p.molde;
+  if (!m) return '';
+  const share = petMoldShares(m), next = petMoldPreview(m, share), sum = Object.values(share).reduce((a, b) => a + b, 0);
+  const rows = m.stats.map(x => `<li><span class="petoptname"><b>${esc(x.label)}</b><small>${petSpans([`fica ${nint(x.base)}`, `investido ${nint(x.invested)}`, `rende ×${x.rate.toFixed(2).replace('.', ',')}`])}</small></span>
+    <span class="petmoldval num" id="pet-molde-v-${x.key}">${nint(next[x.key])}</span>
+    <input type="number" class="petmoldin" id="pet-molde-${x.key}" data-pet-molde="${x.key}" min="0" max="100" step="1" inputmode="numeric" value="${share[x.key]}" aria-label="Parte de ${esc(x.label.toLowerCase())}"></li>`).join('');
+  return `${kvHead('Refazer as forças')}<ul class="petshoplist"><li class="${petRar('lendario')}">${petFoodImg('molde', 48, 'petmini petgearimg')}<span class="petoptname"><b>${esc(m.label)}</b>
+      <small>${petRarChip('lendario', 'Lendário')} ${petSpans([`tem ${nint(m.have)}`, 'o boticário vende um por semana'])}</small></span></li></ul>
+    <p class="kvnote">Muda de lugar o que ele investiu nas forças (o treino, o campo, as pipelines e os itens). O que veio ao nascer e dos níveis fica. Cada força rende pelo talento e pelo elemento, como no treino.</p>
+    ${m.units > 0 ? `<details class="petmore" data-pet-fold="molde"><summary>Redistribuir as forças</summary>
+      <p class="kvnote">Diga a parte de cada força. Ao lado de cada parte, a força depois do elixir.</p>
+      <ul class="petshoplist petmold">${rows}</ul>
+      <p class="kvnote" id="pet-molde-sum">Soma das partes: ${nint(sum)}${sum === 100 ? '' : ' (vale a proporção)'}</p>
+      <button type="button" class="btn ghost small" data-pet-molde-go${m.have && sum ? '' : ' disabled'}>Beber e redistribuir</button></details>` : ''}`;
+}
+async function petMoldGo(btn) {
+  const p = S.pet.pet, m = p.molde, share = petMoldShares(m), next = petMoldPreview(m, share);
+  const text = m.stats.filter(x => next[x.key] !== x.base + x.invested).map(x => `${x.label}: ${nint(x.base + x.invested)} → ${nint(next[x.key])}`);
+  if (!await ask(`Beber o ${m.label}?`, { text: [...text, `Gasta 1 elixir (tem ${nint(m.have)}).`], ok: 'Beber e redistribuir', danger: true })) return;
+  petAct('molde', Object.entries(share).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`).join(','), btn);
 }
 async function petGlance(id) {  // o bichinho tocado: o que dá para ver dele e o que o seu pode fazer com ele
   try { const g = await api(`/api/pet/${id}`); if (PET.pick === id) PET.glance = { id, data: g }; }
@@ -20328,16 +20375,21 @@ function petShop(stall) {  // a feira: as barracas num seletor, quem atende e o 
         ${here ? price(x.price, `data-sell="${x.key}"`, x.label, 'Vender') : cost(x.price)}</li>`).join('')}</ul>`
         : `<p class="kvnote muted">${esc(S.pet.pet.name)} não tem comida que ela compre.</p>`}`;
   };
-  const elixir = (st, here) => {  // o Elixir do avesso (a sugestão #20): no boticário de nível 6, um por semana por conta
-    const x = m?.elixir;
-    if (st.key !== 'boticario' || !x) return '';
+  const ELIXIR_TEXT = {  // o que cada elixir do boticário faz, na linha da loja
+    elixir: 'Troca a ordem dos dois elementos: o segundo passa a liderar e o de nascimento fica em segundo. Outro gole desfaz. A cor e a espécie não mudam.',
+    molde: 'Redistribui as forças que ele investiu (o treino, as pipelines, os itens). O que veio ao nascer e dos níveis fica. Bebe na ficha, em Treino.',
+    esquecimento: 'Refaz a árvore de talentos e as escolhas únicas: os pontos voltam para gastar. Bebe na árvore, em Talentos.',
+  };
+  const elixir = (st, here) => {  // os elixires do boticário, um de cada por semana por conta: o do avesso (nível 6), o do molde e o do esquecimento
+    const list = m?.elixirs;
+    if (st.key !== 'boticario' || !list) return '';
     const lv = m.shops?.boticario?.level || 1;
-    const open = lv >= x.level;  // a linha de item, como as outras da loja: o frasco, o nome, o que tem e o preço
-    return `${kvHead('Elixir do avesso')}<ul class="petshoplist"><li class="${petRar('lendario')}">${petFoodImg('elixir', 48, 'petmini petgearimg')}<span class="petoptname"><b>Elixir do avesso</b>
+    return `${kvHead('Elixires')}<ul class="petshoplist">${list.map(x => { const open = lv >= x.level;  // a linha de item, como as outras da loja: o frasco, o nome, o que tem e o preço
+      return `<li class="${petRar('lendario')}">${petFoodImg(x.key, 48, 'petmini petgearimg')}<span class="petoptname"><b>${esc(x.label)}</b>
         <small>${petRarChip('lendario', 'Lendário')} ${petSpans([`tem ${nint(x.have)}`, open ? 'um por semana' : `abre no nível ${nint(x.level)} do boticário`])}</small>
-        <small>Troca a ordem dos dois elementos: o segundo passa a liderar e o de nascimento fica em segundo. Outro gole desfaz. A cor e a espécie não mudam.</small></span>
+        <small>${esc(ELIXIR_TEXT[x.key] || '')}</small></span>
         ${!open ? cost(x.price) : !x.week ? '<small class="muted">na segunda tem outro</small>'
-          : here ? price(x.price, `data-elixir${m.coins >= x.price ? '' : ' disabled'}`, 'Elixir do avesso') : cost(x.price)}</li></ul>`;
+          : here ? price(x.price, `data-elixir="${x.key}"${m.coins >= x.price ? '' : ' disabled'}`, x.label) : cost(x.price)}</li>`; }).join('')}</ul>`;
   };
   const body = (st, here) => {
     if (!m) return '<p class="kvnote">Carregando…</p>';
@@ -20412,7 +20464,11 @@ ${level(st, here)}`;
       if (horn.dataset.horn === 'berrante_rancho' && !await ask('Comprar o Berrante do rancho?', { text: `Custa ${plural(m.berrante_rancho.price, 'moeda', 'moedas')}, e o ferreiro vende um por semana.`, ok: 'Comprar' })) return;
       req = { action: horn.dataset.horn || 'berrante', arg: null };
     }
-    else if (elixir) req = { action: 'elixir', arg: null };
+    else if (elixir) {
+      const x = m.elixirs.find(k => k.key === elixir.dataset.elixir);
+      if (x.price >= 100000 && !await ask(`Comprar o ${x.label}?`, { text: `Custa ${plural(x.price, 'moeda', 'moedas')}, e o boticário vende um por semana.`, ok: 'Comprar' })) return;
+      req = { action: 'elixir', arg: x.key === 'elixir' ? null : x.key };
+    }
     else if (chest) {
       const c = m.chests.find(k => k.size === +chest.dataset.chest);
       if (!await ask(`Comprar o baú de ${c.size} lugares?`, { text: `Custa ${plural(c.price, 'moeda', 'moedas')}. É uma compra só, para a conta toda.`, ok: 'Comprar' })) return;
@@ -23557,6 +23613,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (talentChoice) { petTalentChoice(talentChoice); return; }
   const respec = hit('[data-pet-respec]');
   if (respec) { petRespec(respec); return; }
+  const moldGo = hit('[data-pet-molde-go]');
+  if (moldGo) { petMoldGo(moldGo); return; }
   if (hit('[data-pet-loadsave]')) { petLoadSave(); return; }
   const loaduse = hit('[data-pet-loaduse]'), loaddel = hit('[data-pet-loaddel]');
   if (loaduse) { petAct('usar_equipamento', loaduse.dataset.petLoaduse, loaduse); return; }

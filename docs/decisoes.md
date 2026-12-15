@@ -4634,3 +4634,28 @@ conta à parte para virar vida); nenhuma luta passava por ele desde 07/12.
 - **Fica para o `bichinho-chefoes`:** o texto do golpe do chefão e o dos papéis da Reunião ainda descrevem o cerco (a ficha,
   "O que o cerco deixou").
 
+## Os elixires do refazer (14/12/2026, pedido do dono)
+
+O dono perguntou se dava para saber quantas vezes cada força foi treinada, para um refazer grátis das forças que
+devolvesse a energia desses treinos. Não dá: o jogo não conta os treinos por força (o `trained` é um peso para a
+personalidade, e a energia gasta só se guarda por conta e por dia, desde 09/12). Dá para saber os pontos investidos em
+cada força (`pet.stat_origin`), e devolver em energia seria grande demais (no bichinho de nível 545, uns 1.300 treinos,
+perto de 19.500 de energia guardada, e o treino de hoje rende menos que o do começo).
+
+- **O Elixir do molde** (a opção A, escolhida pelo dono): o investido muda de lugar, sem energia. Cada ponto vira treino
+  pela taxa da força de onde sai (o talento vezes o que a natureza puxa ou segura) e entra pela taxa da de destino, então
+  o talento e o elemento seguem valendo. O elemento é o da natureza (fixo): o par invertido do Elixir do avesso mudaria a
+  taxa e viraria ganho. O nascer e os níveis ficam. A opção B (os pontos 1:1) apagava o talento: treinar a força de
+  talento 1,6 e mover para a de 0,6.
+- **O preço:** 400 mil moedas, um por semana por conta, no boticário (o dono). Ninguém ganha um grátis.
+- **O Elixir do esquecimento:** o refazer da árvore virou um elixir (o dono: "pode transformar em poções para os outros
+  resets"), com o preço e a semana do molde (o dono escolheu igual ao molde, entre 200 mil e o preço de antes). Saíram o
+  grátis de cada bichinho, o completo do reset de 03/12 e o pago (moedas e pó pelo nível, dobrando). A conta que guardava
+  algum grátis num bichinho fora do salão ganhou um elixir, uma vez (o dono: "mantém 1x pra quem ainda tem"; a migração
+  94). Na produção, 9 contas.
+- **Em qualquer nível do boticário:** só duas contas têm o boticário no 6. O refazer da árvore era de todos, e prender os
+  dois elixires no nível do avesso deixaria sete contas sem refazer.
+- **A medida** (`scripts/bichinho_molde.py`, 14/12): o investido é 43% da força, na mediana dos bichinhos ativos. Tudo
+  na força que mais rende dá de +26 a +2.263 pontos (de +5% a +90% do investido); o maior salto é de quem treinou as
+  forças de talento baixo. É o que a regra quer (a build que ele teria se tivesse treinado ali), e o preço segura a volta.
+

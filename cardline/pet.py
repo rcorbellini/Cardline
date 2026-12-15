@@ -924,7 +924,7 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             base["talent_tree"] = state["talent_tree"]
             base["talents_before_tree"] = state.get("talents_before_tree", [])
         pettalents.migrate(base)
-        for key in ("paths", "path_due", "respec"):
+        for key in ("paths", "path_due"):
             if key in state:
                 base[key] = state[key]
     return base
@@ -1447,56 +1447,83 @@ def _choose_path(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: st
                text=f"{row['name']} escolheu {spec['label']}: {spec['text'][0].lower()}{spec['text'][1:]} {' e '.join(lost)} só voltam se refizer os talentos.")
 
 
-# O primeiro refazer da árvore é livre. O próximo refaz também as escolhas únicas e tem o preço de antes. Quem já existia no
-# reset dos talentos (03/12/2026) tem ainda um refazer completo grátis (`completo`), que também devolve as escolhas únicas.
-RESPEC = {"coins": 650, "po": 2.5}  # por nível
-
-
-def respec_cost(state: dict) -> dict:
-    """O preço do refazer pago, que dobra a cada vez que foi pago por este bichinho."""
-    k, lvl = 2 ** (state.get("respec") or {}).get("count", 0), level_of(state["xp"])
-    return {"coins": round(RESPEC["coins"] * lvl * k), "po": math.ceil(RESPEC["po"] * lvl * k)}
-
-
-def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, mode: str, now: float) -> str:
-    tree = state["talent_tree"]
-    points = pettalents.spent(state)
+# O refazer da árvore é o Elixir do esquecimento do boticário (14/12/2026, o dono): ele devolve os pontos e abre as escolhas
+# únicas de novo. Antes eram três (o grátis de cada bichinho, o completo do reset de 03/12 e o pago, de moedas e pó, que
+# dobrava); quem tinha algum grátis guardado ganhou um elixir na conta (`db._respec_potions`).
+def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> str:
     name = row["name"]
-    if mode == "livre":
-        if not tree["free_reset"]:
-            raise ValueError("O refazer gratuito deste bichinho já foi usado. Abra a ficha para ver o custo do próximo.")
-        if not points:
-            raise ValueError("Gaste pelo menos um ponto na árvore antes de usar o refazer gratuito.")
-        pettalents.reset(state)
-        tree["free_reset"] = False
-        return f"{name} refaz a árvore de graça. Os pontos liberados pelo nível voltaram para gastar."
-    if mode not in ("pago", "completo"):
-        raise ValueError("Escolha o tipo de refazer na ficha.")
-    if mode == "completo" and not tree.get("full_reset"):
-        raise ValueError("O refazer completo grátis deste bichinho já foi usado. Abra a ficha para ver o custo do próximo.")
-    if not points and not state.get("paths"):
+    if not pettalents.spent(state) and not state.get("paths"):
         raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
-    if mode == "completo":  # o presente do reset dos talentos (03/12/2026): como o pago, sem custo e sem dobrar o preço
-        tree["full_reset"] = False
-        pettalents.reset(state)
-        state["paths"], state["path_due"] = {}, []
-        _paths_due(con, row, state, now)
-        return f"{name} refaz a árvore e as escolhas únicas de graça. Os pontos voltaram para gastar e as escolhas abrem de novo."
-    cost = respec_cost(state)
-    have = petgear.mats(con, row["user_id"])
-    short = [f"{cost['coins'] - state['coins']} moedas"] if state["coins"] < cost["coins"] else []
-    short += [f"{cost['po'] - have['po']} de pó de forja"] if have["po"] < cost["po"] else []
-    if short:
-        raise ValueError(f"Para refazer, faltam {_names(short)}. O pó vem de desmontar itens.")
-    if not petgear.take(con, row["user_id"], "po", cost["po"], "refazer"):
-        raise ValueError("O saldo de pó mudou. Abra a ficha e tente de novo.")
-    state["coins"] -= cost["coins"]
-    petgear.flow(con, row["user_id"], "moedas", -cost["coins"], "refazer")
-    state["respec"] = {"count": (state.get("respec") or {}).get("count", 0) + 1}
+    if not petgear.take(con, row["user_id"], petshop.ESQUECER, 1, "refazer"):
+        raise ValueError("Você não tem Elixir do esquecimento. O boticário vende um por semana.")
     pettalents.reset(state)
     state["paths"], state["path_due"] = {}, []
     _paths_due(con, row, state, now)
-    return f"{name} refez a árvore e as escolhas únicas por {cost['coins']} moedas e {cost['po']} de pó."
+    return f"{name} bebeu o Elixir do esquecimento: os pontos da árvore voltaram para gastar e as escolhas únicas abrem de novo."
+
+
+def respec_view(con: sqlite3.Connection, user_id: int, now: float) -> dict:
+    """O Elixir do esquecimento na árvore: quantos a conta guarda, o preço e se a semana ainda tem."""
+    label, _, price = petshop.POTIONS[petshop.ESQUECER]
+    return {"label": label, "have": petgear.mats(con, user_id).get(petshop.ESQUECER, 0), "price": price,
+            "week": petshop.elixir_open(con, user_id, now, petshop.ESQUECER)}
+
+
+# --- o Elixir do molde: as forças investidas mudam de lugar (14/12/2026, o dono) --------------------------------------
+# O que ele trouxe ao nascer e o que os níveis deram ficam. O investido (o treino, o campo, as pipelines, os itens, a forma
+# rara) volta em "treinos": cada ponto vale 1 / (o talento × o elemento) da força de onde sai, e entra pela taxa da força
+# de destino. Assim o talento e o elemento continuam valendo: mover para a força de talento baixo rende menos pontos, como
+# o treino rendia. O elemento é o da natureza (fixo): o par invertido e o segundo elemento não mudam a conta, senão beber o
+# Elixir do avesso antes viraria ganho.
+
+def remold_rates(row: sqlite3.Row, state: dict) -> dict[str, float]:
+    """O quanto cada força rende por treino para este bichinho: o talento vezes o que a natureza puxa ou segura."""
+    talent, nature = aptitude(row["seed"], state.get("rarity", "comum")), ELEMENTS.get(row["element"]) or ELEMENTS["neutro"]
+    return {s: talent[s] * (PULL if nature["pull"] == s else DAMP if nature["damp"] == s else 1.0) for s in STATS}
+
+
+def remold_view(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> dict:
+    """O Elixir do molde na ficha: o que fica de cada força, o investido, a taxa e os treinos que ele devolve."""
+    rates, origin = remold_rates(row, state), stat_origin(con, row, state)
+    label, _, price = petshop.POTIONS[petshop.MOLDE]
+    units = sum(origin[s]["invested"] / rates[s] for s in STATS)
+    return {"label": label, "have": petgear.mats(con, row["user_id"]).get(petshop.MOLDE, 0), "price": price,
+            "week": petshop.elixir_open(con, row["user_id"], now, petshop.MOLDE), "units": round(units, 2),
+            "stats": [{"key": s, "label": STAT_LABELS[s], "base": origin[s]["born"] + origin[s]["level"], "invested": origin[s]["invested"],
+                       "rate": round(rates[s], 4)} for s in STATS]}
+
+
+def remold_split(arg: str | None) -> dict[str, int]:
+    """A divisão pedida, em partes inteiras (`vida:50,forca:50`; o que falta vale 0). Ela é a parte dos treinos de cada força."""
+    shares = dict.fromkeys(STATS, 0)
+    for piece in (arg or "").split(","):
+        key, _, value = piece.partition(":")
+        if not piece.strip():
+            continue
+        try:
+            n = int(value)
+        except ValueError:
+            raise ValueError("Diga a parte de cada força em números inteiros.") from None
+        if key.strip() not in STATS or n < 0:
+            raise ValueError("Diga a parte de cada força em números inteiros.")
+        shares[key.strip()] = n
+    if not sum(shares.values()):
+        raise ValueError("Ponha alguma parte em pelo menos uma força.")
+    return shares
+
+
+def remold(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | None, now: float) -> dict[str, int]:
+    """Bebe o Elixir do molde: os treinos do investido se dividem pelas partes pedidas, cada força pela taxa dela. Devolve a
+    força nova de cada uma."""
+    shares, view = remold_split(arg), remold_view(con, row, state, now)
+    if view["units"] <= 0:
+        raise ValueError(f"{row['name']} ainda não investiu nada nas forças: não há o que redistribuir.")
+    if not petgear.take(con, row["user_id"], petshop.MOLDE, 1, "molde"):
+        raise ValueError("Você não tem Elixir do molde. O boticário vende um por semana.")
+    total = sum(shares.values())
+    for x in view["stats"]:
+        state["stats"][x["key"]] = x["base"] + round(view["units"] * shares[x["key"]] / total * x["rate"])
+    return dict(state["stats"])
 
 
 def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str | None, now: float) -> dict:
@@ -1540,9 +1567,8 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             pettalents.inherit(state, (arg,), row["element"])
             state["memory"] = None
             out["text"] = f"{name} lembrou de {petpower.TALENTS[arg]['label']}, de {memory['from']}. O grau usa um ponto do nível."
-        else:
-            mode = arg or "livre"
-            out["text"] = _respec(con, row, state, mode, now)
+        else:  # `refazer`: o Elixir do esquecimento (o `arg` de antes, livre, completo ou pago, não muda nada)
+            out["text"] = _respec(con, row, state, now)
         _event(con, row, "talent", out["text"], now)
         shown = _shown(state, out, now)
         _save(con, row, state, now)
@@ -3377,7 +3403,7 @@ def _talents_view(state: dict, nature: str) -> dict:
     return {"tree": tree,
             "builds": [{"key": b["key"], "label": b["label"], "n": b["spent"]} for b in tree["branches"]],
             "learned": [t for b in tree["branches"] for t in b["talents"] if t["rank"]],
-            "respec": respec_cost(state), "paths": paths, "path_milestones": milestones,
+            "paths": paths, "path_milestones": milestones,
             "path_offer": ({"slot": pettalents.PATH_SLOTS.index(due[0]) + 1, "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
                             "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
                            if due else None)}
@@ -3588,6 +3614,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "rarity_info": {k: MON_RARITIES[state.get("rarity", "comum")][k] for k in ("talent", "level", "days")},
         "element_info": _element_info(first),
         "avesso": _avesso_view(con, row, state) if mine else None,
+        "molde": remold_view(con, row, state, now) if mine else None,
         "affinity": [{"key": k, "label": ELEMENTS[k]["label"], "value": round(v)} for k, v in aff],
         "sleep_until": _iso(state["sleep_until"]) if asleep(state, now) else None,
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
@@ -3600,7 +3627,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                   "end": _iso(state["trip"]["end"]), "why": state["trip"].get("why")} if state.get("trip") else None),
         "rare_form": ({"key": state["rare_form"], **{f: RARE_FORMS[state["rare_form"]][f] for f in ("label", "text")}}
                       if state.get("rare_form") in RARE_FORMS else None),
-        "talents": _talents_view(state, row["element"]),
+        "talents": _talents_view(state, row["element"]) | ({"respec": respec_view(con, row["user_id"], now)} if mine else {}),
         "build": petarena.build(row, state, petgear.worn(con, row["id"]), now, TRAIN_PLACE) if mine else None,
         "power": {**{k: v for k, v in petpower.power(first).items() if k != "fx"}, "partners": petpower.partners(first),
                   "spice": _spice_view(row, state),
@@ -4515,6 +4542,7 @@ def market(con: sqlite3.Connection, user_id: int, now: float | None = None) -> d
                                 "have": petgear.mats(con, user_id).get(petshop.RANCH_HORN, 0)},
             "elixir": {"week": petshop.elixir_open(con, user_id, now), "price": petshop.ELIXIR_PRICE, "level": petshop.ELIXIR_LEVEL,
                        "have": petgear.mats(con, user_id).get(petshop.ELIXIR, 0)},
+            "elixirs": petshop.elixirs(con, user_id, now),
             "smith_more": {"order": not today["n"].get("encomenda"), "gamble_left": petshop.GAMBLE_DAY - today["n"].get("aposta", 0),
                            "order_price": petshop.order_price(item_level),
                            "order_odds": [{"label": petgear.RARITIES[k]["label"], "percent": round(v, 1)} for k, v in petshop.odds(smith_lv).items()],
@@ -4658,6 +4686,14 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     if action == "voltar_chamado":  # tirar o bichinho do chamado de um amigo, quando quiser (dormindo e teimoso também)
         with con:
             out.update(petcall.take_back(con, row, state, now))
+            _save(con, row, state, now)
+        return out
+    if action == "molde":  # beber o Elixir do molde: o investido das forças muda de lugar (dormindo também)
+        with con:
+            got = remold(con, row, state, arg, now)
+            text = f"{name} bebeu o Elixir do molde: " + ", ".join(f"{STAT_LABELS[s].lower()} {got[s]}" for s in STATS) + "."
+            _event(con, row, "molde", text, now)
+            out.update(pose="happy", fx={"kind": "comer", "arg": petshop.MOLDE}, text=text)
             _save(con, row, state, now)
         return out
     if action == "avesso":  # beber o Elixir do avesso: o par de elementos se inverte (dormindo também)
@@ -4807,12 +4843,16 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         state["items"][arg] = state["items"].get(arg, 0) + 1
         petmetrics.count(con, row["user_id"], "feira", f"compra:{arg}", 1, cost)
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
-    elif action == "elixir":  # o Elixir do avesso do boticário (nível 6, um por semana por conta): a sugestão #20
+    elif action == "elixir":  # os elixires do boticário, um de cada por semana por conta: o do avesso (sem `arg`), o do molde e o do esquecimento
         _at_market(row, state, now)
-        cost = petshop.elixir(con, row, state, now)
-        petmetrics.count(con, row["user_id"], "feira", "elixir", 1, cost)
+        key = arg or petshop.ELIXIR
+        cost = petshop.elixir(con, row, state, now, key)
+        petmetrics.count(con, row["user_id"], "feira", key, 1, cost)
+        what = {petshop.ELIXIR: "Ele troca de lugar os dois elementos do bichinho.",
+                petshop.MOLDE: "Ele redistribui as forças que o bichinho investiu.",
+                petshop.ESQUECER: "Ele refaz a árvore de talentos e as escolhas únicas."}[key]
         out.update(pose="happy", fx={"kind": "comprar"},
-                   text=f"Comprado no boticário: um Elixir do avesso, por {cost} moedas. Ele troca de lugar os dois elementos do bichinho.")
+                   text=f"Comprado no boticário: um {petshop.POTIONS[key][0]}, por {cost} moedas. {what}")
     elif action == "bau":  # o baú maior do ateliê (nível 3: 80 lugares; 5: 100; 7: 120; 9: 140), uma vez por conta
         _at_market(row, state, now)
         try:

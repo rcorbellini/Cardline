@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.14.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.14.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -209,7 +209,15 @@ como falha. Com **Sozinho** ligado, ele treina sem o mini jogo e a nota sai do f
 Na ficha, o treinador mede uma rodada de 30 segundos de **ataque** (o dano por segundo, os críticos, o dano médio de cada
 golpe e de cada poder e de quantos em quantos segundos o poder sai) ou de **defesa** (o que ele leva, esquiva e segura),
 sem gastar nada. O treinador nunca cai: a rodada vai sempre até o fim, e o dano por segundo é o que se sustenta.
-Use antes e depois de trocar um item ou um talento: o número de "poder do equipamento" sozinho não diz se a luta melhorou."""
+Use antes e depois de trocar um item ou um talento: o número de "poder do equipamento" sozinho não diz se a luta melhorou.
+
+### O Elixir do molde
+Errou a build? O boticário vende o Elixir do molde ({_n(petshop.POTIONS[petshop.MOLDE][2])} moedas, um por semana por conta).
+Na ficha, em Treino, você diz a parte de cada força, e ele redistribui **o que foi investido** (o treino, o Campo, as
+pipelines, os itens e a forma rara). O que veio ao nascer e o que os níveis deram ficam onde estão. A conta anda em
+treinos: cada ponto sai pelo talento e pelo elemento da força de onde vem e entra pelos da força de destino, então mover
+para a força de talento baixo dá menos pontos, como o treino daria. O elemento é o da natureza: o Elixir do avesso não muda
+a conta."""
 
 
 def _crescer() -> str:
@@ -249,8 +257,8 @@ somam no atributo do ramo: {gates}.
   os graus IV e V, o segundo nó.
 - **O grau V** de alguns talentos tem duas versões: escolha uma.
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: {paths}.
-- **Refazer:** o primeiro refazer da árvore é de graça. Os outros custam {_n(pet.RESPEC['coins'])} moedas e
-  {_n(pet.RESPEC['po'])} de pó por nível, e o preço dobra a cada vez.
+- **Refazer:** ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de
+  novo. O boticário vende um por semana por conta ({_n(petshop.POTIONS[petshop.ESQUECER][2])} moedas).
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
   entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
   remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
@@ -860,14 +868,15 @@ SECTIONS: list[dict] = [
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`.", "sources": ("pet", "petbrain")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
-     "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira).", "sources": ("pet", "petshop")},
+     "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,
      "api": "`POST /api/pet/train` com `stat` e `solo`; sem `solo`, termine em `/api/pet/train/finish` com o `token` e a nota. "
+     "O Elixir do molde: `/api/pet/act` `molde` com as partes (`forca:3,vida:1`; a prévia em `pet.molde`), e `elixir` com `molde` compra. "
      "O treinador: `POST /api/pet/spar` com `mode` `ataque` ou `defesa`.", "sources": ("pet", "petarena")},
     {"key": "crescer", "title": "Níveis, fases e talentos", "summary": "As fases, a árvore, os nós de atributo e as escolhas únicas.",
      "body": _crescer, "api": "`/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, "
      "`chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: "
-     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (`livre`, `completo` ou `pago`), `lembranca`. "
+     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. "
      "A árvore em `pet.talents`.", "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy")},
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "

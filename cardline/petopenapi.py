@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.14.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.14.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -357,7 +357,11 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "berrante": ("feira", "—", "Compra o Berrante de laço (um por semana)."),
     "trombeta": ("lugares", "—", "Toca a Trombeta do Desafiante (o prêmio do campeão da Noite da Arena) onde o ativo está: um chefão de evento para "
                  "todos, por uma hora, fora das janelas do evento da agenda (ou depois que ele caiu). Se ele cair com a conta batendo, o baú dela traz um épico ou melhor."),
-    "elixir": ("feira", "—", "Compra o Elixir do avesso (boticário 6, um por semana)."),
+    "elixir": ("feira", "vazio (o do avesso), `molde` ou `esquecimento`", "Compra um elixir do boticário, um de cada por semana: o do avesso (nível 6, troca os elementos), "
+               "o do molde e o do esquecimento (400 mil moedas cada, em qualquer nível; `elixirs` em `GET /api/pet/feira`)."),
+    "molde": ("crescer", "as partes, `forca:3,vida:1` (só as que recebem; proporcionais)", "Bebe o Elixir do molde: o investido das forças "
+              "(`pet.molde.stats[].invested`) vira treinos pela taxa de cada força (`rate`: o talento vezes o elemento da natureza) e entra "
+              "nas forças pedidas pela taxa delas; o que fica (`base`, o nascer e os níveis) não muda."),
     "bau": ("feira", "o tamanho (80, 100, 120, 140)", "Aumenta o baú de equipamentos, uma vez por tamanho."),
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
     "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
@@ -366,7 +370,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "atributo_talento": ("crescer", "`chave:etapa:atributo`, a etapa de 1 a 4 e um dos dois atributos do ramo (ex.: `brilho:1:inteligencia`)",
                          "Gasta um ponto: soma no atributo e destrava os graus seguintes do talento; o 4º completa o talento e libera a próxima escolha única."),
     "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),
-    "refazer": ("crescer", "`livre` (o padrão) ou o modo oferecido", "Refaz os talentos."),
+    "refazer": ("crescer", "—", "Bebe o Elixir do esquecimento (`pet.talents.respec.have`): refaz a árvore e as escolhas únicas."),
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
     "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
     "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),

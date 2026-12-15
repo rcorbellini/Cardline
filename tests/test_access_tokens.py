@@ -275,6 +275,31 @@ def test_the_token_sees_the_quality_and_assimilates_a_legendary(world):
     assert not con.execute("SELECT 1 FROM pet_gear WHERE id = ?", (opt["donor"],)).fetchone()
 
 
+def test_the_token_buys_and_drinks_the_elixirs_of_the_mold_and_of_forgetting(world):
+    """Os elixires do refazer (14/12/2026) pelo token: a feira lista os três, a compra e os dois goles passam pela rota da
+    página, e a ficha traz a prévia do molde e o elixir da árvore."""
+    from cardline import pet, petshop
+    client, con, boss, friend = world
+    pid = pet.hatch(con, friend.id, None, "Musgo")
+    with con:
+        st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+        st["stats"]["forca"] += 50
+        st.update(coins=1_000_000, place="feira", food=90.0, energy=100.0, joy=90.0, spoil=80.0, respect=80.0)
+        con.execute("UPDATE pets SET state = ?, place = 'feira' WHERE id = ?", (json.dumps(st), pid))
+    token = create(client, con, friend)["token"]
+    market = client.get("/api/pet/feira", headers=bearer(token)).json()
+    assert {x["key"] for x in market["elixirs"]} == {petshop.ELIXIR, petshop.MOLDE, petshop.ESQUECER}
+    for key in (petshop.MOLDE, petshop.ESQUECER):
+        r = client.post("/api/pet/act", headers=bearer(token), json={"action": "elixir", "arg": key})
+        assert r.status_code == 200, r.text
+    view = client.get("/api/pet", headers=bearer(token)).json()["pet"]
+    assert view["molde"]["have"] == 1 and view["molde"]["units"] > 0 and view["talents"]["respec"]["have"] == 1
+    r = client.post("/api/pet/act", headers=bearer(token), json={"action": "molde", "arg": "vida:1"})
+    assert r.status_code == 200, r.text
+    after = client.get("/api/pet", headers=bearer(token)).json()["pet"]
+    assert {x["key"]: x["invested"] for x in after["molde"]["stats"]}["forca"] == 0 and after["molde"]["have"] == 0
+
+
 def test_the_token_reads_and_sends_to_the_suggestion_box_and_nothing_more(world):
     client, con, boss, friend = world
     made = create(client, con, friend)

@@ -4233,38 +4233,73 @@ def test_each_place_is_the_source_of_one_kind_of_gear():
     assert set(petgear.pulled_by("botas")) == {pet.PLACES["pico"]["label"], pet.PLACES["cidadela"]["label"]}
 
 
-def test_the_free_reset_is_separate_from_the_paid_reset(settings, people):
-    from cardline import pettalents
+def test_the_tree_reset_is_the_elixir_of_forgetting_sold_once_a_week(settings, people):
+    """O refazer da árvore virou o Elixir do esquecimento (14/12/2026, o dono): o boticário vende um por semana por conta, em
+    qualquer nível, e beber devolve os pontos e abre as escolhas únicas de novo. Nenhum bichinho nasce com refazer grátis."""
+    from cardline import petshop, pettalents
     con, boss, *_ = people
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
-    patch_state(con, pid, xp=pet.xp_for(20), level=20, coins=100_000, paths={"10": "furia", "20": "estouro"})
-    with pytest.raises(ValueError, match="Gaste pelo menos"):
-        pet.act(con, boss.id, "refazer", "livre", now=T0)
+    assert "free_reset" not in state_of(con, pid)["talent_tree"]
+    patch_state(con, pid, **WELL, xp=pet.xp_for(20), level=20, coins=petshop.POTIONS[petshop.ESQUECER][2] + 10, place="feira",
+                paths={"10": "furia", "20": "estouro"})
     for arg in ("firme:1", "firme:2"):
         pet.act(con, boss.id, "talento", arg, now=T0)
-    pet.act(con, boss.id, "atributo_talento", "firme:1:forca", now=T0)
-    pet.act(con, boss.id, "talento", "firme:3", now=T0)
-    first = pet.respec_cost(state_of(con, pid))
-    with pytest.raises(ValueError, match="de pó de forja"):
-        pet.act(con, boss.id, "refazer", "pago", now=T0)
-    assert pettalents.spent(state_of(con, pid)) == 4
-    pet.act(con, boss.id, "refazer", "livre", now=T0 + 1)
+    with pytest.raises(ValueError, match="não tem Elixir do esquecimento"):
+        pet.act(con, boss.id, "refazer", None, now=T0)
+    respec = pet.view(con, boss.id, boss, now=T0)["pet"]["talents"]["respec"]
+    assert respec["have"] == 0 and respec["week"]
+    pet.act(con, boss.id, "elixir", petshop.ESQUECER, now=T0 + 1)
+    with pytest.raises(pet.Limit, match="um Elixir do esquecimento por semana"):
+        pet.act(con, boss.id, "elixir", petshop.ESQUECER, now=T0 + 2)
+    assert state_of(con, pid)["coins"] == 10 and petgear.mats(con, boss.id)[petshop.ESQUECER] == 1
+    pet.act(con, boss.id, "refazer", "pago", now=T0 + 3)  # o modo de antes vem junto e não muda nada
     state = state_of(con, pid)
-    assert pettalents.available(state, 20) == 4 and state["paths"] == {"10": "furia", "20": "estouro"}
-    assert state["talent_tree"]["gates"] == state["talent_tree"]["variants"] == {}
-    assert state["coins"] == 100_000 and pet.respec_cost(state) == first
-    with pytest.raises(ValueError, match="já foi usado"):
-        pet.act(con, boss.id, "refazer", "livre", now=T0)
-    pet.act(con, boss.id, "talento", "casca:1", now=T0)
+    assert state["talents"] == [] and state["paths"] == {} and pettalents.available(state, 20) == pettalents.earned(20)
+    assert petgear.mats(con, boss.id)[petshop.ESQUECER] == 0
+    with pytest.raises(ValueError, match="não há o que refazer"):
+        pet.act(con, boss.id, "refazer", None, now=T0 + 4)
+
+
+def test_the_elixir_of_the_mold_moves_only_the_invested_by_talent_and_nature(settings, people):
+    """O Elixir do molde (14/12/2026, o dono, a opção A): o que veio ao nascer e o que os níveis deram ficam; o investido
+    volta em treinos pela taxa da força de onde sai (o talento vezes o que a natureza puxa ou segura) e entra pela taxa da
+    força de destino. Um por semana no boticário, por conta."""
+    from cardline import petshop
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Molde", now=T0)
     with con:
-        petgear.give(con, boss.id, "po", 500)
-        petgear.give(con, boss.id, "pedra", 5)
-    pet.act(con, boss.id, "refazer", "pago", now=T0 + 2)
-    state = state_of(con, pid)
-    assert state["talents"] == [] and state["paths"] == {} and not state.get("path_due")
-    assert state["coins"] == 100_000 - first["coins"] and petgear.mats(con, boss.id)["po"] == 500 - first["po"]
-    assert petgear.mats(con, boss.id)["pedra"] == 5
-    assert pet.respec_cost(state) == {"coins": 2 * first["coins"], "po": 2 * first["po"]}
+        con.execute("UPDATE pets SET element = 'brasa' WHERE id = ?", (pid,))  # a brasa puxa a força e segura a defesa
+    price = petshop.POTIONS[petshop.MOLDE][2]
+    born = state_of(con, pid)["stats"]
+    stats = dict(born) | {"forca": born["forca"] + 300, "vida": born["vida"] + 100}
+    patch_state(con, pid, **WELL, stats=stats, born_stats=born, coins=price, place="feira")
+    row, state = row_of(con, pid), state_of(con, pid)
+    rates = pet.remold_rates(row, state)
+    talent = pet.aptitude(row["seed"], state.get("rarity", "comum"))
+    assert rates["forca"] == pytest.approx(talent["forca"] * pet.PULL) and rates["defesa"] == pytest.approx(talent["defesa"] * pet.DAMP)
+    view = pet.view(con, boss.id, boss, now=T0)["pet"]["molde"]
+    units = 300 / rates["forca"] + 100 / rates["vida"]
+    assert view["units"] == pytest.approx(units, abs=.01) and view["have"] == 0
+    assert {x["key"]: x["invested"] for x in view["stats"]} == dict.fromkeys(pet.STATS, 0) | {"forca": 300, "vida": 100}
+    with pytest.raises(ValueError, match="não tem Elixir do molde"):
+        pet.act(con, boss.id, "molde", "defesa:1", now=T0)
+    pet.act(con, boss.id, "elixir", petshop.MOLDE, now=T0 + 1)
+    with pytest.raises(ValueError, match="números inteiros"):
+        pet.act(con, boss.id, "molde", "sorte:1", now=T0 + 2)
+    out = pet.act(con, boss.id, "molde", "defesa:3,velocidade:1", now=T0 + 3)
+    got = state_of(con, pid)["stats"]
+    assert got["forca"] == born["forca"] and got["vida"] == born["vida"]  # o nascer fica
+    assert got["defesa"] == born["defesa"] + round(units * .75 * rates["defesa"])
+    assert got["velocidade"] == born["velocidade"] + round(units * .25 * rates["velocidade"])
+    assert "Elixir do molde" in out["text"] and petgear.mats(con, boss.id)[petshop.MOLDE] == 0
+    # de volta para onde estava: os mesmos pontos, porque a conta anda pelos treinos (a diferença é só o arredondamento)
+    with con:
+        petgear.give(con, boss.id, petshop.MOLDE, 1)
+    back = pet.remold_view(con, row_of(con, pid), state_of(con, pid), T0)["units"]
+    pet.act(con, boss.id, "molde", f"forca:{round(300 / rates['forca'] * 1000)},vida:{round(100 / rates['vida'] * 1000)}", now=T0 + 4)
+    got = state_of(con, pid)["stats"]
+    assert back == pytest.approx(units, abs=sum(.5 / r for r in rates.values()))  # meio ponto por força, no arredondamento
+    assert abs(got["forca"] - stats["forca"]) <= 1 and abs(got["vida"] - stats["vida"]) <= 1 and got["defesa"] == born["defesa"]
 
 
 def test_each_talent_has_its_own_attributes_and_branches_at_rank_five(settings, people):
@@ -4313,7 +4348,7 @@ def test_each_talent_has_its_own_attributes_and_branches_at_rank_five(settings, 
     assert next(s for s in view["stats"] if s["key"] == "forca")["tree_bonus"] == 3
 
 
-def test_saved_unique_choices_activate_in_order_and_survive_the_free_reset(settings, people):
+def test_saved_unique_choices_activate_in_order_and_open_again_after_the_reset(settings, people):
     from cardline import pettalents
 
     con, boss, *_ = people
@@ -4344,9 +4379,11 @@ def test_saved_unique_choices_activate_in_order_and_survive_the_free_reset(setti
     assert talents["path_offer"] is None and talents["tree"]["completed"] == 1
     assert [slot["status"] for slot in talents["path_milestones"][:3]] == ["ativa", "guardada", "bloqueada"]
     assert [choice["active"] for choice in talents["paths"]] == [True, False]
-    act("refazer", "livre")
+    with con:
+        petgear.give(con, boss.id, "esquecimento", 1)
+    act("refazer", None)
     state = state_of(con, pid)
-    assert pettalents.available(state, 90) == 18 and state["paths"] == saved
+    assert pettalents.available(state, 90) == 18 and state["paths"] == {}
     assert pettalents.active_paths(state) == [] and pettalents.stats(state) == state["stats"]
 
 
