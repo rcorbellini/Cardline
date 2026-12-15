@@ -296,3 +296,28 @@ def test_the_token_reads_and_sends_to_the_suggestion_box_and_nothing_more(world)
     owner = bearer(create(client, con, boss)["token"])
     assert client.get("/api/ideas", headers=owner).json()["admin"] is False
     assert client.patch(f"/api/ideas/{idea}", json={"status": "feita", "reply": ""}, headers=owner).status_code == 403
+
+
+def test_the_admin_pauses_the_test_bots_and_a_bot_token_reads_the_signal(world, settings):
+    """O sinal atravessa o fio: o admin muda pela página, o token da conta de teste lê, e só o admin escreve."""
+    client, con, boss, friend = world
+    bot = create(client, con, friend, scope="bichinho", days=30)["token"]
+    r = client.get("/api/bots/estado", headers=bearer(bot))
+    assert r.status_code == 200 and r.json() == {"pausado": False}  # começa jogando
+
+    client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+    assert client.put("/api/admin/bots", json={"pausado": True}).json() == {"pausado": True}
+    client.cookies.clear()
+    assert client.get("/api/bots/estado", headers=bearer(bot)).json() == {"pausado": True}
+
+    assert client.put("/api/admin/bots", json={"pausado": False}, headers=bearer(bot)).status_code == 403  # o token não escreve
+    client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+    assert client.put("/api/admin/bots", json={"pausado": False}).status_code == 403  # conta comum também não
+    assert client.get("/api/bots/estado").json() == {"pausado": True}
+    client.cookies.clear()
+
+    client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+    assert client.put("/api/admin/bots", json={"pausado": False}).json() == {"pausado": False}
+    client.cookies.clear()
+    assert client.get("/api/bots/estado", headers=bearer(bot)).json() == {"pausado": False}
+    assert client.get("/api/bots/estado").status_code == 401  # sem token nem sessão, não lê

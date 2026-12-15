@@ -47,7 +47,7 @@ from pydantic import BaseModel, Field
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
 from . import ideas as ideas_mod
-from . import petchat, petmetrics
+from . import botsflag, petchat, petmetrics
 from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
@@ -743,6 +743,10 @@ class PackBody(BaseModel):
 
 class PlanBody(BaseModel):
     plan: str  # "free" ou "premium"
+
+
+class BotsBody(BaseModel):
+    pausado: bool
 
 
 class BossSessionBody(BaseModel):
@@ -3056,6 +3060,18 @@ def create_app(settings: Settings) -> FastAPI:
                      "updates": by("SELECT kind, COUNT(*) FROM jobs GROUP BY kind")},
             "users": users, "partner_videos": partner,
         }
+
+    @app.get("/api/bots/estado")
+    def bots_state():
+        """O sinal das contas de teste: o script delas lê aqui se deve jogar. Qualquer conta logada ou token do escopo
+        bichinho lê; só o `pausado`, nada mais."""
+        return {"pausado": botsflag.paused(settings.data_dir)}
+
+    @app.put("/api/admin/bots")
+    def admin_bots_set(body: BotsBody):
+        """O administrador pausa (`true`) ou retoma (`false`) as contas de teste."""
+        require_admin("pausa os bots de teste")
+        return {"pausado": botsflag.set_paused(settings.data_dir, body.pausado)}
 
     @app.patch("/api/admin/users/{user_id}")
     def admin_set_plan(user_id: int, body: PlanBody):

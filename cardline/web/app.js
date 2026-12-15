@@ -30773,7 +30773,18 @@ async function loadAdmin() {
   const models = api('/api/admin/video-models').catch(() => null);  // sem a lista dos modelos, o resto do painel aparece
   try { S.admin = await api('/api/admin/stats'); } catch (e) { patch($('#view-admin'), `<p class="empty">${esc(e.message)}</p>`); return; }
   S.adminModels = await models;
+  S.botsPaused = (await api('/api/bots/estado').catch(() => null))?.pausado ?? null;  // sem o estado, a seção some e o resto do painel aparece
   renderAdmin();
+}
+// as contas de teste do bichinho (tanque, arcano, golpe): o sinal que o script delas lê em /api/bots/estado
+function botsSection() {
+  if (S.botsPaused == null) return '';
+  const p = S.botsPaused;
+  return `<section><h3 class="grouphead">Bots de teste</h3><div class="panel kv formrows">
+      ${setRow('Estado', `<b class="${p ? 'down' : ''}">${p ? 'Pausados' : 'Jogando'}</b>
+        <button type="button" class="btn ghost small" data-bots-toggle>${p ? 'Retomar bots' : 'Pausar bots'}</button>`)}</div>
+    <p class="kvnote">Pausados, o script das contas tanque, arcano e golpe lê o sinal e não joga a rodada do cron. Retomar volta ao ritmo de sempre.</p>
+    <p class="error" id="bots-error" hidden></p></section>`;
 }
 // os modelos do vídeo em chroma key (os do realista e os de desenho): a linha com a capa, o nome e se já foi preparado; tocar abre a edição
 function modelsSection() {
@@ -30867,6 +30878,7 @@ function renderAdmin() {
       ${statCard('Pipelines', fmtInt(sum(a.runs.executed)), `${list(a.runs.executed, KIND)} · ${fmtInt(a.runs.today)} hoje`)}
       ${statCard('Contas', fmtInt(a.users.length), [count('free') && `${count('free')} grátis`, count('premium') && `${count('premium')} premium`].filter(Boolean).join(' · '))}
     </div>
+    ${botsSection()}
     <section><h3 class="grouphead">Contas</h3><ul class="panel slist runlist">${a.users.map(u => `<li><div class="runrow userrow">
         ${avatar(u, 'row')}
         <span class="rinfo"><span class="rtitle"><b>${esc(u.name || u.email)}</b></span>${u.name ? `<small>${esc(u.email)}</small>` : ''}
@@ -30894,6 +30906,13 @@ function renderAdmin() {
 }
 $('#view-admin').addEventListener('click', async ev => {
   if (ev.target.closest('[data-admin-reload]')) loadAdmin();
+  const bt = ev.target.closest('[data-bots-toggle]');
+  if (bt) {
+    bt.disabled = true;
+    try { S.botsPaused = (await api('/api/admin/bots', json({ pausado: !S.botsPaused }, 'PUT'))).pausado; renderAdmin(); }
+    catch (e) { $('#bots-error').textContent = e.message; $('#bots-error').hidden = false; bt.disabled = false; }
+    return;
+  }
   const pl = ev.target.closest('[data-plan-user]');
   if (pl) {  // tornar Premium ou voltar ao grátis: a linha mostra o plano novo na hora
     pl.disabled = true;
