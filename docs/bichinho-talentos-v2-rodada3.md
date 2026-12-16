@@ -473,3 +473,37 @@ o impacto líquido) saem do `scripts/bichinho_habilidades.py` para cada habilida
 Avatar (95 poderes por minuto no ciclo: o teto enquanto ele segura o poder; com o piso, o estouro leva essa garra, então ela não
 se perde em dano) e quase nada na Fúria (0,1). **O que a rede deixa na mesa** (sempre menos a rede): no duelo, o Avatar (+0,16),
 o Tiro (+0,09) e a Fúria (+0,04); no ciclo, nada acima do ruído. É o N3 da rodada 4 (a rede não usa o Avatar no duelo quando devia).
+
+## D3, V1 e V2 · A ablação: cada nó sai, o orçamento fica
+
+`variantes --variante ablacao`, o 400: cada nó do galho sai e os pontos dele vão para fora (o golpe e o arcano: o **Vigor** e a
+**Casca**; o tanque: o Eco arcano e o Firme). A variante contra a gêmea padrão (a mesma célula com o nó), 6 lutas por par nos
+sete elementos, contra três células sorteadas de cada lado do triângulo, e 80 rodadas pareadas do ciclo (Δ do placar).
+
+| Build | Sem o nó: contra a gêmea · contra quem ela vence · contra quem a vence (a gêmea) · o ciclo (Δ) |
+|---|---|
+| Golpe | Firme 40% · 70 (78) · 39 (35) · 0,00 — Letal 45% · 79 (79) · 55 (38) · −0,02 — Ponta 58% · 80 (79) · **13** (37) · +0,03 — Ímpeto 57% · 79 (82) · **63** (35) · +0,02 — Certeiro 60% · 81 (79) · **70** (37) · +0,04 — Águia **32%** · 70 (81) · 68 (37) · −0,03 — Duplo 58% · 80 (78) · **69** (34) · +0,02 — Sangria 62% · 87 (81) · 54 (37) · +0,03 — **Atirador** 64% · 78 (75) · 59 (38) · **−0,17** — Execução 58% · 83 (78) · 58 (36) · +0,03 |
+| Arcano | **Canalizar 19%** · 32 (68) · 4 (22) · −0,06 — Eco 53% · 81 (75) · 12 (22) · +0,04 — Foco **67%** · **92** (69) · 31 (17) · +0,06 — Fresta 62% · 81 (75) · 23 (19) · +0,03 — Vastidão 65% · 92 (72) · 28 (22) · **−0,08** — o do elemento 60% · 89 (72) · 21 (21) · −0,01 — Selo 59% · 87 (77) · 23 (23) · +0,04 — Transbordo 65% · 89 (71) · 29 (20) · +0,01 — Lançador 61% · 88 (70) · 27 (23) · 0,00 — Sobrecarga 44% · 75 (75) · 13 (25) · −0,02 |
+| Tanque | Casca 48% · 55 (59) · 21 (23) · −0,02 — **Vigor 0%** · 20 (61) · 6 (20) · −0,06 — Espinhos 48% · **15** (60) · 25 (21) · −0,02 — Provocar 52% · 61 (57) · 22 (20) · −0,01 — Pele gelada 44% · 44 (61) · 22 (20) · −0,04 — Guarda arcana 45% · 63 (63) · 15 (20) · −0,01 — Bastião 58% · 56 (61) · 25 (21) · −0,02 — **Muralha** 65% · 68 (62) · 26 (17) · **−0,14** — Canalizar 30% · 69 (59) · 18 (20) · −0,02 — Foco 60% · 60 (61) · 26 (23) · +0,02 |
+
+**O que a ablação diz:**
+
+1. **O Vigor é obrigatório e manda fora do galho dele** (o D3 da revisão confirmado). O tanque sem ele perde todas para a gêmea
+   (0%). E no golpe e no arcano, trocar quase **qualquer** nó pelo Vigor e pela Casca vence a gêmea (55–67% em 14 dos 18 nós):
+   o golpe com o Vigor no lugar do Certeiro vence o tanque em 70% (a gêmea 37%). O "híbrido defensivo" do V1 existe e é
+   **melhor** que o puro no duelo; no ciclo empata (Δ de −0,03 a +0,06). A causa é a que a proposta já tinha visto (§5.1: "o
+   Vigor é o talento mais forte do jogo") e a trava que ela recomendou **não está no código**: o grau III em diante de um talento
+   pedir 20 pontos no galho dele. Sem a trava, o Vigor V é o melhor talento de qualquer build.
+2. **O Eco não é obrigatório** (a revisão perguntava): sem ele, o arcano empata com a gêmea (53%) e rende um pouco mais no ciclo.
+   O obrigatório do arcano é o Canalizar (19%: é a identidade dele, como o Vigor do tanque), e o Foco é uma armadilha no duelo:
+   o arcano sem ele (com o Vigor no lugar) vence a gêmea em 67% e o tanque em 92% (com ele, 69%), e rende mais no ciclo (+0,06).
+   O Foco leva a garra a um poder por golpe, e o que passa disso vira força (`GARRA_OVER`) com perda.
+3. **As pedras (o V2):** o Atirador e a Muralha são escolha de verdade: sem elas o duelo melhora (64% e 65% contra a gêmea),
+   e o ciclo cai muito (−0,17 e −0,14). Quem quer a arena leva; quem quer o duelo, não. A Execução, o Bastião, o Lançador e a
+   Sobrecarga não são pedágio (sem elas a build não cai), mas também não pagam o que custam contra o Vigor (sem elas, de 44% a
+   61% contra a gêmea, o ciclo igual). Nenhuma pedra é imposto de acesso; três são fracas contra o Vigor.
+4. **O nó obrigatório pelo critério do detector** (a variante a 30% ou menos, com a mediana bem acima): o Canalizar no arcano
+   (19%) e o Vigor no tanque (0%); a Águia no golpe fica na beira (32%). São os talentos de identidade, e é o esperado.
+
+**O que isso pede (a decisão do dono):** ligar a trava do grau III (20 pontos no galho), que a proposta já recomendou e a régua não
+tem; depois, a ablação de novo. Sem a trava, o V1 tem alternativa coerente demais: o híbrido defensivo é a melhor build do duelo.
