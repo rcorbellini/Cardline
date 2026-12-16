@@ -259,18 +259,35 @@ script, 70 lutas e 70 rodadas por habilidade, pareadas:
 | Avatar, o mesmo com 1,2 | +0,214 (±0,097) | −0,020 (±0,040) | 0,98 | forte demais no duelo |
 | Avatar no 120 (o Foco II, `every` 3), sem correção | +0,114 (±0,075) | +0,019 (±0,041) | 1,03 | nada a corrigir: lá 45% passa da garra do golpe |
 | Carapaça, antes (o estouro em volta, raio 12) | −0,043 (±0,093) | −0,030 (±0,035) | 1,03 | o estouro pega 0,21 |
-| **Carapaça, o estouro volta em quem bateu, na parte dele** (`back`) | +0,343 (±0,119) | +0,067 (±0,040) | 1,03 | pega 1,95 (ninguém em 6%); o dano +67% |
+| Carapaça, o estouro volta em quem bateu, na parte dele (`back`) | +0,343 (±0,119) | +0,067 (±0,040) | 1,03 | pega 1,95 (ninguém em 6%); o dano +67% |
 | Carapaça, o raio 30 | +0,300 (±0,122) | +0,111 (±0,046) | 1,07 | pega 2,12; o dano +164% (pega quem não bateu) |
 
 - **O Avatar** passa a valer o que o desenho promete ("muita magia") também para quem já solta um poder por golpe: o estouro
   leva `max(45%, a garra do golpe ÷ o preço do poder)` do poder. No 120 nada muda (45% já passa de 1/3). Com 1,0 ele fica neutro
   no ciclo e bom no duelo, como a Fúria; 1,2 passa do ponto.
-- **A Carapaça** passa a devolver a cada um que bateu 70% do que ele pôs na casca, onde ele estiver. É o desenho ("o dano do
-  tanque vem do que ele aguentou") e tem contrajogo claro (parar de bater nele enquanto a casca dura; o arcano que estoura em
-  área devolve só a parte dele). O raio maior também resolve, mas pega quem não bateu e mais que dobra o dano: fica de fora.
-- **As duas viraram a regra da v2** (`petskills.SKILLS`: `floor` no Avatar, `back` na Carapaça; desligadas no jogo como tudo da
-  v2). A régua compara o antes com `V2["avatar_garra"] = 0` e `V2["casca_volta"] = 0`. A Carapaça no duelo sobe muito (+0,34):
-  o triângulo com ela está no A1 (o 400 e o 600 e o meio de novo, depois das correções).
+- **A Carapaça que devolve** a cada um que bateu 70% do que ele pôs na casca, onde ele estiver, é o desenho ("o dano do tanque
+  vem do que ele aguentou") e acerta. O raio maior também acerta, mas pega quem não bateu e mais que dobra o dano. No duelo as
+  duas sobem demais (+0,30 e +0,34): o triângulo diz se ela cabe (logo abaixo).
+- **O Avatar corrigido virou a regra da v2** (`petskills.SKILLS["avatar"]["floor"]`, desligada no jogo como tudo da v2; a régua
+  compara o antes com `V2["avatar_garra"] = 0`).
+- **A Carapaça que devolve, não.** Medida na matriz do 400 (só os pares com o tanque, 6 lutas, semente 0), ela vira a
+  soberana: o tanque com a Carapaça vence 84–88% contra todas, e o arcano, que devia vencê-lo, cai para 19–23%. No último em pé
+  sem volta ela passa de 2,4 (sete elementos acima do dobro) e no 600 também. Baixar a dose não basta: com o estouro a 0,85,
+  0,6 (o Espinhos V soma 0,5) ou o teto da casca a 15%, o tanque com a Carapaça segue em 78–88%. Sem a volta (como estava), a
+  Carapaça não manda no duelo (o arcano a vence 69–71%) e lidera só o último em pé (1,8; duas células perto de 2).
+
+  | A Carapaça no 400 (o duelo) | contra o golpe | o arcano contra ela | a célula mais forte |
+  |---|---|---|---|
+  | Em volta, raio 12 (como estava) | 49–73% | **69–71%** | o arcano da maré (100%, o elemento) |
+  | Devolve, o estouro 1,2 (0,7 e o Espinhos V) | 83–94% | 19–23% | o tanque da folha com a Carapaça, 87% |
+  | Devolve, o estouro 0,85 · 1,0 | 84–94% | 20–27% | 87% |
+  | Devolve, o estouro 0,6 | 80–91% | 31–36% | 83% |
+  | Devolve, o teto 15% (25% com a Guarda arcana V) | 85–94% | 19–23% | 88% |
+
+  **Fica como estava** (`back` 0, o texto honesto: "estoura em volta com 70% do que segurou; só pega quem está colado"), e a volta
+  fica medida como variante (`V2["casca_volta"] = 1`). O que a Carapaça faz de verdade hoje é a casca, não o dano do que
+  aguentou. Para ela devolver sem mandar, a dose está abaixo de 0,6 (não medida) ou a volta precisa de outro preço: é a
+  decisão do dono no fim.
 
 ## A1 · O triângulo em todas as faixas
 
@@ -300,3 +317,30 @@ régua dá) está em `scripts/bichinho_equilibrio.py`, `cells`.
 - **O 220 e o 310 têm os confrontos quase certos que sobram** (199 pares do arcano contra o tanque no 220; 249 do tanque contra
   o golpe no 310). A causa é a mesma do A2: o contra de cada um chega tarde na ordem da régua. O tanque só leva a Guarda arcana
   (o contra do arcano) no 310, e o golpe só leva a Sangria e o Duplo depois do 310. As ordens alternativas estão medidas no A8.
+
+## A4 · Os três efeitos do Atirador, e a Carapaça a 70%
+
+Cada efeito desligado sozinho (`V2["atirador_alvo" | "atirador_pos" | "atirador_recuo"] = 0`), no 400, 1.000 rodadas, semente 0,
+contra a base da mesma régua (1.500 rodadas). Esta bateria rodou com o Avatar corrigido e a Carapaça que devolve (a variante que
+depois ficou de fora, H9); as diferenças entre as linhas valem, o nível absoluto do tanque no último em pé não.
+
+| Variante | Placar: golpe · arcano · tanque | Último em pé no ciclo (golpe) | Último em pé sem volta: golpe · arcano · tanque | Abates do golpe por rodada |
+|---|---|---|---|---|
+| Base (os três efeitos) | 0,99 · 1,01 · 1,00 | 0,62 [0,56–0,67] | 0,28 · 0,99 · 1,76 | 9,29 |
+| **Sem a escolha do alvo** (cai na Provocação, vai no mais perto) | **0,86** · **1,12** · 1,02 | **0,72** [0,65–0,79] | 0,52 · 1,45 · 1,03 | **6,95** |
+| Sem a posição na ponta do alcance | 0,99 · 1,01 · 1,00 | 0,65 [0,58–0,72] | 0,28 · 1,04 · 1,68 | 9,35 |
+| Sem o recuo que não perde o ritmo | 0,98 · 1,02 · 1,00 | 0,59 [0,53–0,66] | 0,28 · 1,00 · 1,72 | 8,84 |
+| A Carapaça a 100% (com o Espinhos V, 1,5) em vez de 70% (1,2) | 0,99 · 1,01 · 1,00 | 0,58 | 0,29 · 0,96 · 1,78 (a Carapaça 2,43 contra 2,42) | 9,29 |
+
+- **O Atirador é a escolha do alvo.** Ela sozinha leva o golpe de 0,86 para 0,99 no placar e o arcano de 1,12 para 1,01: é a
+  correção do detector de 15/12 (o arcano mandava na arena). A posição e o recuo não mexem em nada que se meça (±0,01 no placar,
+  dentro do ruído no último em pé).
+- **O preço da escolha do alvo** é o golpe que fica menos em pé (0,72 → 0,62 no ciclo, 0,52 → 0,28 sem volta): ele deixa a
+  Provocação de lado e vai no mais frágil, e quem fica em pé é o tanque que ele ignorou (1,03 → 1,76 sem volta). É a troca que o
+  A3 descreve: o golpe derruba (6,95 → 9,29 abates), não sobrevive.
+- **A Carapaça a 70% contra 100%** não muda nada medível (o placar e o último em pé iguais). O que pesa na Carapaça é a casca,
+  não o estouro (H9). A correção de 15/12 ("a Carapaça a 70% tirou o tanque sem elemento do dobro") foi ruído: fica 70% porque
+  tanto faz, e o texto diz o que ela faz.
+- **Proposta (o orçamento de complexidade):** o Atirador fica só com a escolha do alvo; a posição, o recuo e os 30% a menos
+  colado saem (três regras a menos; a posição e o recuo medidos aqui, os 30% colado só no duelo do 200, A2, onde também não
+  mexem). A decisão é do dono (no fim).

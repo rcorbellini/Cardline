@@ -36,10 +36,12 @@ NEED = 10  # os pontos no galho que destravam a habilidade da build
 # ocasião lê (o campo de luta mede). `ref`: de onde veio a ideia (o documento cita a fonte)
 SKILLS = {
     # o golpe: um alvo, rápido, crítico
-    "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.5, "rate": 1.2, "spend": 1.0,
+    # a força da Fúria vem mais do Letal (a rodada 3, o A8: no 50, com o Letal I, ela era a soberana do um contra um em cinco
+    # elementos; com 1,3 e +8% por grau do Letal, sobra o golpe da maré, e no 400 ela fica em 1,7, quase o 1,75 de antes)
+    "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.3, "rate": 1.2, "spend": 1.0,
               "sense": "sequencia", "ref": "Frenzy (Diablo II), Enrage e Recklessness (WoW)",
               "text": "Depois de cinco acertos seguidos no mesmo alvo, entra em fúria por seis segundos: cada golpe gasta a garra e bate "
-                      "50% mais forte, 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
+                      "30% mais forte (e mais 8% por grau do Letal), 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
     "tiro": {"build": "golpe", "label": "Tiro certeiro", "cost": 1.0, "cd": 8.0, "aim": .8, "k": 1.8,
              "sense": "alvo_esquivo", "ref": "Guided Arrow (Diablo II), Aimed Shot (WoW)",
              "text": "Para e mira por um instante; o tiro não erra, sempre crita e bate 80% mais forte. Levar um atordoamento "
@@ -69,12 +71,14 @@ SKILLS = {
     "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
               "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
               "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
-    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12),
-    # devolvido a cada um que bateu, na parte dele (`back`, a rodada 3: em volta, no raio 12, não pegava ninguém em 81% das vezes)
-    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": 1.0, "radius": 12.0,
+    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12).
+    # Em volta, no raio 12, ele não pega ninguém em 81% das vezes (quem bate fica a 18–24: a rodada 3, H9). Devolver a cada um que
+    # bateu (`back`) acerta, mas faz da Carapaça a soberana (o duelo 84–88% contra todas, o último em pé 2,4), mesmo com o estouro a
+    # 0,6: fica desligado (0) até a dose ser medida; a régua liga com `V2["casca_volta"] = 1`
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": 0.0, "radius": 12.0,
                  "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
-                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, devolve a cada um "
-                         "que bateu 70% do que ele pôs nela."},
+                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
+                         "com 70% do que segurou (só pega quem está colado nele)."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
 MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)
@@ -91,7 +95,7 @@ CANDIDATES = {
 CANDIDATE_FEED = {"ferrao": (("sangria", "pct", .001),)}  # a Sangria, que já é a ferida do golpe, afia o Ferrão
 # os graus das habilidades: os talentos de hoje que viram o grau delas (o talento, o número, o quanto cada grau soma)
 FEED = {
-    "furia": (("letal", "k", .05), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
+    "furia": (("letal", "k", .08), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
     "tiro": (("certeiro", "k", .1), ("aguia", "aim", -.04)),
     "cambalhota": (("aguia", "jump", 1.0),),
     "leque": (("eco_arcano", "targets", .2), ("vastidao", "k", .02)),

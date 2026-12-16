@@ -8703,8 +8703,9 @@ def test_the_shell_burst_and_the_reflections_do_not_loop(skills_on, monkeypatch)
 
 
 def test_the_shell_gives_back_to_whoever_hit_it_wherever_they_are(skills_on, monkeypatch):
-    """A Carapaça devolve a cada um que bateu nela a parte dele, onde ele estiver (o H9 da rodada 3: em volta, com o raio 12, o
-    estouro não pegava quem bate de longe). Sem raio nenhum, quem bateu leva o estouro mesmo assim; com a volta desligada, ninguém."""
+    """A Carapaça que devolve (`back`, a variante medida no H9 da rodada 3; desligada na v2 até a dose ser medida) leva a cada um
+    que bateu nela a parte dele, onde ele estiver. Sem raio nenhum, quem bateu leva o estouro mesmo assim; com a volta desligada,
+    ninguém."""
     skills_on.petpower.V2["decide"] = "sempre"
     monkeypatch.setitem(skills_on.SKILLS["carapaca"], "radius", 0.0)
 
