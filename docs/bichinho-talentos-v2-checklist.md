@@ -13,7 +13,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
-| **I · Identidade das builds (o eixo)** | 10 | 2 | 6 | 1 | |
+| **I · Identidade das builds (o eixo)** | 10 | 2 | 7 | 1 | |
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
 | H · Cada habilidade | 11 | 10 |  | 1 |  |
