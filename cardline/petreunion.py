@@ -136,10 +136,16 @@ def _queen_stay() -> float:
     return petlair.QUEEN_STAY
 
 
+def auto_queen(start: float) -> bool:
+    """Se a Reunião é uma sessão do painel com a Rainha marcada (ela desce sozinha, sem oferenda). Sem a marca, a sessão do
+    painel é como a terça: a Rainha só vem pela oferenda das doze relíquias (15/12/2026, o dono)."""
+    s = petsessions.reunion_from(start)
+    return s is not None and bool(s["queen"])
+
+
 def tail(start: float) -> float:
     """O que a fase 2 pode somar depois do fim da janela: a preparação e as três horas da Rainha (zero antes de `SINCE`)."""
-    s = petsessions.reunion_from(start)
-    return PREP + _queen_stay() if start >= _SINCE and (s is None or s["queen"]) else 0.0
+    return PREP + _queen_stay() if start >= _SINCE else 0.0  # a sessão do painel também: sem a marca, a Rainha vem só pela oferenda
 
 
 def next_start(ts: float, full: bool = False) -> float:
@@ -2005,7 +2011,7 @@ def descend(con: sqlite3.Connection, rv: dict) -> bool:
     last = max(con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (s,)).fetchone()["done"] for s in rv["slots"])
     if last >= rv["end"]:
         return False
-    panel = petsessions.reunion_from(rv["start"]) is not None  # a sessão do painel com a Rainha marcada (o teste do administrador) vale como oferenda
+    panel = auto_queen(rv["start"])  # a sessão do painel com a Rainha marcada (o teste do administrador) vale como oferenda
     off = None if panel else offering(con, rv["rslot"])
     if off is None and not panel:  # sem a oferenda, a terça é a Reunião de sempre (12/12/2026, o dono)
         return False
@@ -2070,8 +2076,8 @@ def offer_open(con: sqlite3.Connection, now: float) -> tuple[dict | None, str | 
     if now < start - TEASE:
         return None, "A oferenda abre com o selo da Reunião no mapa, dois dias antes."
     rv = spec(start)
-    if petsessions.reunion_from(start) is not None:
-        return None, "Esta Reunião é uma sessão do painel: a Rainha vem pela escolha de quem a marcou."
+    if auto_queen(start):
+        return None, "Esta Reunião é uma sessão do painel com a Rainha marcada: ela desce sozinha, sem oferenda."
     if tail(start) <= 0:
         return None, "Esta Reunião não tem a Rainha."
     if over(con, rv) or now >= rv["end"]:

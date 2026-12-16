@@ -671,6 +671,16 @@ def test_a_panel_reunion_brings_both_phases_with_its_power(settings):
     assert petdefense.called_at(con, "bosque", q["t0"] + 180) is None
 
 
+def test_panel_reunion_with_queen_refuses_offering(settings):
+    con = db.connect(settings.db_path)
+    now = quiet_time()
+    start = now + 3 * HOUR
+    petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 1.0, now, True)
+    petsessions.refresh(con)
+    assert petreunion.auto_queen(start)
+    assert petreunion.offer_open(con, start - 60)[0] is None  # marcada: ela desce sozinha, sem oferenda
+
+
 def test_panel_reunion_without_queen(settings):
     con = db.connect(settings.db_path)
     now = quiet_time()
@@ -678,7 +688,10 @@ def test_panel_reunion_without_queen(settings):
     session = petsessions.create(con, boss_admin(con), "reuniao", "bosque", start, 90, 1.0, now)
     petsessions.refresh(con)
     rv = petreunion.spec(start)
-    assert not session["queen"] and petreunion.tail(start) == 0
+    assert not session["queen"] and petreunion.tail(start) > 0  # sem a marca: como a terça, a Rainha só vem pela oferenda
+    assert not petreunion.auto_queen(start)
+    rv_open, why = petreunion.offer_open(con, start - 60)  # e a oferenda das doze relíquias vale na sessão do painel
+    assert why is None and rv_open["rslot"] == rv["rslot"]
     with con:
         for slot in rv["slots"]:
             con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (?, 'bosque', 0, 100, '', '', ?, 1)", (slot, start + 600))
