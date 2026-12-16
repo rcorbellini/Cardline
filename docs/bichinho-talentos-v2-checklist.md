@@ -13,11 +13,11 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
-| **I · Identidade das builds (o eixo)** | 12 | 5 | 6 | 1 | |
+| **I · Identidade das builds (o eixo)** | 12 | 4 | 7 | 1 | |
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
 | H · Cada habilidade | 11 | 10 |  | 1 |  |
-| N · Rede neural (P0) | 8 | | | 8 | |
+| N · Rede neural (anotado: vai para o refactory da rede) | 8 | | | 8 | |
 | A · Arena e progressão (P0) | 8 | 6 | 1 | 1 |  |
 | D · Detector (P0) | 3 | 3 |  |  |  |
 | P · Defesa e chefões (P0) | 5 | | | 5 | |
@@ -63,7 +63,7 @@ proposta inicial, para o dono validar depois da primeira medida.
 | I9 | A identidade é **perceptível** para quem joga | Na página (o bloco Na Ficha, L1, no ar), na reprise (o que a habilidade fez, L3) e no jogo de verdade: as contas sintéticas jogam a v2 e dizem se as builds parecem diferentes | 🔶 L1 no ar; o resto espera a v2 |
 | I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ❌ A mistura dos lugares (`53aad1a`, atrás da chave) só derruba o tanque (as Dunas 1.665 → 1.397; o Abismo já era assim). Na defesa o dano sai do item e as builds matam igual: o contra do golpe e do arcano espera a etapa 3 do motor único |
 | I11 | Decidido pelo dono (16/12): **uma regra só, o lugar é que se ajusta.** Quando o contra de uma build não aparece num contexto (a defesa, um chefão), não se cria regra do lugar nem se mexe no talento para aquele lugar: confere-se que o lugar usa a mesma regra do `petfighter` e ajusta-se o próprio lugar (as levas, a casca, a esquiva, a regeneração e o imune dos monstrinhos, a composição) | 🔶 A regra foi conferida e a mistura medida (a régua C não estaciona: 70% · 67% · 864 níveis por dia). Falta a etapa 3 do motor único |
-| I12 | Decidido pelo dono (16/12): **o modelo da garra na v2.** Com mais coisa gastando garra, o golpe e a garra precisam se desligar cada vez mais. O Foco pode encher a garra mais depressa ou aumentar quanto de garra o bichinho guarda (o "segundo poder" era a ideia de outro talento). Desenhar o modelo antes de mexer no Foco e no Lançador | ✅ Regra da v2 (`ab83722`), com o contrato refeito (271 testes). Abertos: a garra que o arcano perde acima do teto (o Avatar perde 82 poderes por minuto e volta a −0,05 na arena) e o golpe > arcano em 63% (34% no 220, pela Sobrecarga) |
+| I12 | Decidido pelo dono (16/12): **o modelo da garra na v2.** Com mais coisa gastando garra, o golpe e a garra precisam se desligar cada vez mais. O Foco pode encher a garra mais depressa ou aumentar quanto de garra o bichinho guarda (o "segundo poder" era a ideia de outro talento). Desenhar o modelo antes de mexer no Foco e no Lançador | 🔶 Regra da v2 (`ab83722`), com o contrato refeito (271 testes). O golpe > arcano em 63% no 400 e 34% no 220 fica aceito pelo dono (16/12: "ok se no 400 equilibra"). A fazer (o dono aprovou): a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se perder |
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
 
@@ -127,6 +127,8 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ O Ferrão foi testado na rodada 3 (como variante, desligado): não sobe o último em pé do golpe. Espera a decisão do A3 |
 
 ## N · Rede neural (P0, §7)
+
+**Decidido pelo dono (16/12):** o grupo N fica só anotado. Vem a seguir um refactory completo da rede neural e do comportamento do bichinho, e estes itens (o crédito local, o registro de cada uso, a vitória contando o placar do A3, o N8) entram nele. A v2 é publicada sem a rodada 4.
 
 | ID | O quê | Estado |
 |---|---|---|
