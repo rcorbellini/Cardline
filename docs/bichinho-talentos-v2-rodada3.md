@@ -605,3 +605,81 @@ nível, e em nenhuma no placar: ela é a melhor para sobrar no fim, não para po
 
 As medidas desta rodada estão em `/tmp/claude-1000/talentos-r3/` (os JSON e os logs; fora do git, como os de antes). Para refazer:
 os comandos estão no topo de cada seção e em `scripts/bichinho_equilibrio.py` e `scripts/bichinho_habilidades.py`.
+
+## Depois das decisões do dono, 16/12
+
+O dono decidiu três ajustes e corrigiu o rumo: "nosso pedido inicial não foi focado em balanceio e sim em identidade das
+build, elas serem perceptíveis e relevantes as escolhas dos talentos". Cada ajuste é julgado primeiro pela identidade, e o
+equilíbrio só confere que nada ficou soberano nem inviável. A identidade inteira está em `docs/bichinho-talentos-v2-identidade.md`.
+
+### 1. A Carapaça devolve a quem bateu, a 15% (`f13cd31`)
+
+**A identidade:** "o dano do tanque vem do reflexo". A volta virou uma dose (`back`: a fração do que cada um pôs na casca que volta
+para ele, onde estiver). A curva no 400 (a v2 com o Atirador novo e a trava; 6 lutas por par só com os pares do tanque, 600
+rodadas do ciclo, 42 lutas e 42 rodadas por dose no `bichinho_habilidades.py`):
+
+| Dose | O estouro pega (ciclo) | tanque > golpe | arcano > tanque | A Carapaça contra o golpe · o arcano contra ela | Soberanas no duelo | Placar · último em pé no ciclo · sem volta (a Carapaça) |
+|---|---|---|---|---|---|---|
+| 0 (em volta, raio 12, como estava) | 0,19 (vazio em 84%) | 75% | 81% | 73% · 72% | 0 | 0,99 · 1,47 · 1,74 |
+| **0,15** | **1,96 (vazio em 7%)** | **77%** | **79%** | 79% · **65%** | **0** | 0,98 · 1,45 · 1,78 |
+| 0,3 | 1,96 | 79% | 75% | 85% · 55% | 2 | 1,00 · 1,56 · 1,96 |
+| 0,45 | 1,88 | 80% | 72% | 89% · 45% | 5 | 1,00 · 1,45 · 1,95 |
+| (a rodada 3, a volta a 1,2) | 1,95 | — | — | 83–94% · 19–23% | 7 | — |
+
+**Fica 0,15.** É a maior dose em que a Carapaça acerta de verdade, o triângulo fica na meta (65–80) e o contra dela ainda vale: o
+arcano vence o tanque com a Carapaça em 65%. A 0,3 o tanque com a Carapaça passa a vencer o arcano, e a build perde o contra; a
+0,45 ela é soberana. Nenhuma célula fica acima do dobro no placar em dose nenhuma; no último em pé sem volta, a Carapaça fica na
+beira em toda dose, como antes (o intervalo cruza o 2). A segunda semente e a parte do reflexo no dano do tanque estão logo
+abaixo. O texto: "quando acaba, devolve a cada um que bateu nela 15% do que ele pôs, onde ele estiver".
+
+**As duas sementes com a dose 0,15** (o 400, 1.000 rodadas cada):
+
+| Semente | Placar: golpe · arcano · tanque | A Carapaça: placar · último em pé no ciclo · sem volta | Acima do dobro (todas na beira) |
+|---|---|---|---|
+| 0 | 0,98 · 1,04 · 0,98 | 0,99 · 1,47 · 1,68 | sem volta: o tanque da sombra com a Carapaça 2,46 [1,82–3,10], o arcano da maré com o Leque 2,23, o tanque da brasa com a Carapaça 2,12 |
+| 1 | 0,99 · 1,04 · 0,97 | 0,98 · 1,39 · 1,60 | sem volta: o arcano da folha com o Leque 2,20, o arcano da rocha com o Avatar 2,02 |
+
+Nada acima do dobro no placar nem no último em pé do ciclo, nas duas sementes; no último em pé sem volta, nenhuma célula passa nas
+duas sementes nem fica com o intervalo inteiro acima de 2 (a regra do D2). **Nenhuma soberana nova.**
+
+### 2. A trava do grau III (`def7207`)
+
+**A identidade:** "talento forte pede investimento" (o I7). O grau III em diante de um talento de outro galho pede 20 pontos no
+galho dele (`petskills.rank_lock`, a peça "trava" da v2; a página pergunta no `pettalents.talent_reason`, com o que falta). Na
+régua, o talento de fora para no II (com o nó que abre o III) e os pontos seguem para o próximo: o tanque do 400 leva as cinco
+magias do híbrido no II (o Canalizar, o Foco, o Eco, a Fresta e a Vastidão), em vez do Canalizar e do Foco no V.
+
+**A ablação de novo** (o 400; o nó sai e os 9 pontos vão para fora, agora o Vigor, a Casca, os Espinhos e a Provocação no II; 6
+lutas por par, 60 rodadas pareadas):
+
+| | Sem a trava (a rodada 3) | Com a trava |
+|---|---|---|
+| O golpe sem cada nó contra a gêmea (dos 10 nós) | 55–64% em 8 (o Vigor V no lugar) | 44–62%, a mediana 55% |
+| O golpe sem o Certeiro contra o tanque (a gêmea) | 70% (37%) | 50% (26%) |
+| O golpe sem o Ímpeto contra o tanque | 63% (35%) | 43% (29%) |
+| O arcano sem cada nó contra a gêmea | 53–67% em 9 | 44–66% (o Foco 66%, a Vastidão 62%, o Transbordo 62%) |
+| O tanque sem o Vigor | 0% | 1% (o Vigor é a identidade dele) |
+| O ciclo (Δ da variante) | −0,06 a +0,06 | −0,07 a +0,08 (o Atirador −0,19) |
+
+- **A trava encolhe o híbrido defensivo pela metade, mas ele segue competitivo no duelo**: com o Vigor, a Casca e os Espinhos
+  no II, o golpe sem um nó de ataque vence o tanque em 43–51% (a gêmea, 26–29%) e empata com a gêmea (a mediana 55%). No ciclo
+  ele empata (Δ ±0,04). É uma alternativa coerente (o V1): o golpe que troca um talento de dano por defesa vai melhor contra o
+  tanque e igual no resto. Não é soberana: o triângulo fica na meta (abaixo).
+- **O Foco segue armadilha no 400** (sem ele, 66% contra a gêmea e +0,08 no ciclo): é o I5 (o Foco apagado), em
+  `docs/bichinho-talentos-v2-identidade.md`.
+
+**O triângulo com os três ajustes** (8 lutas por par, semente 0), contra a v2 da rodada 3:
+
+| Nível | A rodada 3 | Com os três ajustes | Acima de 90% (de 441 em cada lado) |
+|---|---|---|---|
+| 120 | 58 · 53 · 66 | 60 · 54 · 65 | 20 · 24 · 41 |
+| 200 | 80 · 57 · 73 | 80 · 57 · 71 | 101 · 20 · 68 |
+| 220 | 75 · 46 · 85 | 76 · 46 · 83 | 83 · 29 · 168 |
+| 310 | 88 · 68 · 75 | **92** · 60 · 73 | **253** · 37 · 102 |
+| 400 | 67 · 75 · 78 | **77 · 68** · 78 | 78 · 58 · 140 |
+| 600 | 64 · 75 · 76 | **74 · 66** · 76 | 61 · 57 · 129 |
+
+O 400 e o 600 seguem na meta (65–80), mas o golpe perdeu de 7 a 10 pontos nos dois lados (o tanque o vence mais, ele vence o
+arcano menos), e o 310 passou de 92%. A causa é o ajuste do Atirador (abaixo). As células que passam da metade das outras por 75%
+no um contra um são do arcano com o Avatar (de três a cinco por faixa, já antes) e, no 600, o golpe da maré com a Fúria e o tanque
+da sombra com a Carapaça (23 a 25 de 42, na beira); nenhuma lidera dois campos.
