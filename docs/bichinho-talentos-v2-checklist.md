@@ -23,7 +23,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 | C · Continuidade entre gerações (P0) | 9 | | | 9 | |
 | B · Jogo de verdade (régua B) | 3 | | | 3 | |
 | V · Diversidade e escolhas | 5 | 1 | | 4 | |
-| L · Legibilidade e contrato | 5 | | | 5 | |
+| L · Legibilidade e contrato | 5 | 2 | | 3 | |
 | M · Migração e legado (P0) | 5 | 1 | | 3 | 1 |
 | X · Ativação | 3 | | | 3 | |
 | E · Raridade e patrimônio | 2 | 1 | | 1 | |
@@ -38,7 +38,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 4. **Rodada 4:** a rede (N): o crédito local e o registro de cada uso.
 5. **Rodada 5:** as habilidades na defesa e nos chefões (P).
 6. **Rodada 6:** a migração (M), a legibilidade (L) e a ativação (X).
-7. **Fora da fila:** a entrega 1 da revisão (só legibilidade do jogo de hoje, sem mexer na luta: o valor efetivo de cada
+7. ✅ **Fora da fila (no ar em 15/12, `9edc17c`):** a entrega 1 da revisão (só legibilidade do jogo de hoje, sem mexer na luta: o valor efetivo de cada
    talento, a explicação da imunidade) pode ir ao ar antes de tudo, se o dono quiser (L1, L2).
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
@@ -181,8 +181,8 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| L1 | Na página e na API: o valor do texto, o valor de verdade, o contexto e o quanto o próximo ponto rende | ⬜ Pode sair antes (jogo de hoje) |
-| L2 | Dizer quando a faixa, a imunidade, o teto ou a potência reduzida limitam um talento | ⬜ Pode sair antes (jogo de hoje) |
+| L1 | Na página e na API: o valor do texto, o valor de verdade, o contexto e o quanto o próximo ponto rende | ✅ No ar em 15/12 (`9edc17c`, a entrega 1): o bloco Na Ficha no detalhe do talento, hoje e com o próximo grau, e `GET /api/pet/talentos/valor` (escopo `bichinho`, OpenAPI 2026.12.15.2). Teste: `test_each_talent_shows_what_it_really_moves_in_the_sheet`; nos 9 bichinhos vivos a resposta sai sem erro |
+| L2 | Dizer quando a faixa, a imunidade, o teto ou a potência reduzida limitam um talento | ✅ No ar em 15/12 (`9edc17c`): a faixa do crítico (o custo do próximo ponto acima de 50%); a imunidade no porquê do muro (`wall.shut_out`) e na leva protegida, com o nome dele (quem não tem elemento não recebe: o protegido sai da roda). O teto e a potência reduzida aparecem no número da Ficha, sem frase própria (fica para o L5) |
 | L3 | A reprise mostra o que a habilidade fez e, quando der, por que não saiu | ⏸️ N4 |
 | L4 | O contrato das automações: escolher a habilidade, o refazer, as opções, os pré-requisitos (pelo token do escopo `bichinho`, no OpenAPI) | ⏸️ X |
 | L5 | Mínimo para ligar: a descrição bate com a mecânica, e os valores essenciais aparecem | ⏸️ X |
