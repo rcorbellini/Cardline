@@ -4,7 +4,7 @@
 > A1 a A5, A8, D1 a D3, H1 a H10, G10, V1, V2 e V5. Tudo desligado no jogo (`petskills.ON = False`, `petpower.V2` vazio): a régua
 > `scripts/bichinho_v2_igual.py` confere, antes de cada commit, que a chave desligada é a versão publicada.
 
-(em construção: as seções se completam conforme as rodadas da régua terminam)
+As seções seguem a ordem em que foram medidas; o placar da rodada e o que o dono decide estão no fim.
 
 ## Como medi
 
@@ -541,3 +541,67 @@ antecessor deixou; `petgear.equip` não pede nível). 8 lutas por par, semente 0
 O item muito acima empurra o 120 para o tanque (a vida e a escala da luta crescem com o Poder dos itens, `power_scale`, e é o
 tanque que mais tem de onde multiplicar): o arcano deixa de vencê-lo (66% → 56%) e o tanque passa a vencer o golpe em 73%. Não
 inverte nenhum lado. É a régua C (outra sessão) que diz se isso é um problema do sucessor; daqui, fica o número.
+
+## O placar da rodada 3
+
+| Item | Estado | A prova |
+|---|---|---|
+| A1 | 🔶 | O 400 (67 · 75 · 78) e o 600 (64 · 75 · 76) na meta, o 120 e o 200 também; a herança medida no 120. Ficam o 220 (o arcano, a Sobrecarga), o 310 (o tanque contra o golpe, 88%) e o 50 (a Fúria em dois elementos); do 1 ao 100 não há triângulo |
+| A2 | ✅ | O 200: 97% → 79–80% com a Ponta da Lança em 3º na régua (`a5c895a`) |
+| A3 | 🟦 | O golpe tem 0,99–1,00 do placar (o que paga); o baixo é o último em pé (0,55 no ciclo, 0,30 sem volta), que pesa no objetivo "vitória" e no aprendizado da rede. O Ferrão e o abate não mudam o último em pé |
+| A4 | ✅ | O Atirador é a escolha do alvo (a posição e o recuo não mexem); a Carapaça a 70% ou 100% dá no mesmo |
+| A5 | ✅ | O Atirador não anula o Brado (a chamada vem antes); o Brado e a Investida neutros no placar, com contrajogo (a distância de 24, o teto de 2 s) |
+| A8 | 🔶 | Os quase certos são todos a favor do triângulo, e o lado fraco tem resposta na build; 17–43% dos pares acima de 90% ficam para o dono |
+| D1 | ✅ | O detector com o domínio local com intervalo, a inviabilidade, a escolha obrigatória e os quase certos (`2d25020`) |
+| D2 | ✅ | Duas sementes: o placar bate, o último em pé sem volta não; nenhuma célula acima do dobro nas duas; a regra proposta |
+| D3 | ✅ | A ablação nas três builds: o Vigor manda fora do galho (a trava do grau III não está no código) |
+| H1–H9 | ✅ | Medidas no duelo e no ciclo; o Avatar corrigido (`cdd3796`); a Carapaça medida e devolvida ao desenho de antes (`459fc5d`) |
+| H10 | ✅ | O Leque especificado |
+| H11 | ✅ (candidata) | O Ferrão medido: placar 1,01, sem risco na arena; falta o chefão (P1) |
+| G10 | ✅ | As cinco métricas no `scripts/bichinho_habilidades.py` |
+| V1 | 🔶 | As alternativas existem (o golpe anti-tanque, o híbrido defensivo, o arcano sem o Foco); o híbrido defensivo é melhor que o puro no duelo, por causa do Vigor sem a trava |
+| V2 | ✅ | Nenhuma pedra é pedágio; o Atirador e a Muralha são escolha (o duelo contra a arena); a Execução, o Bastião, o Lançador e a Sobrecarga são fracas contra o Vigor |
+| V5 | ✅ (não) | A identidade inteira dá ao arcano 54% de poder e quatro células à frente |
+
+## A arena de seis por build, o resumo (a v2 da rodada 3)
+
+| Nível, semente | O placar do ciclo: golpe · arcano · tanque | O último em pé no ciclo | O último em pé sem volta | Acima do dobro (todas na beira: o intervalo cruza o 2) |
+|---|---|---|---|---|
+| 400, 0 (1.000 rodadas) | 0,99 · 1,03 · 0,98 | 0,55 · 1,18 · 1,29 | 0,30 · 1,22 · 1,48 | o tanque da brasa com a Carapaça 2,38; o arcano da maré com o Leque 2,16 |
+| 400, 1 (1.000) | 1,00 · 1,03 · 0,97 | 0,57 · 1,17 · 1,25 | 0,31 · 1,39 · 1,28 | quatro (a Carapaça da sombra, o Leque da folha e da maré, o Meteoro da maré), 2,04 a 2,16 |
+| 600, 0 (1.000) | 0,99 · 1,03 · 0,97 | 0,56 · 1,17 · 1,28 | 0,27 · 1,32 · 1,42 | o tanque com a Carapaça da folha, da brasa e sem elemento, 2,06 a 2,19 |
+| 400, a régua de 15/12 (a revisão) | — | — | 0,33 · 1,23 · 1,43 | nenhuma (a maior 1,99) |
+
+**A confirmação do 600** (o D2): das três células de 15/12 entre 2,06 e 2,32 (o tanque da brasa com a Carapaça e com a
+Investida, o arcano da maré com o Leque), só o tanque da brasa com a Carapaça passa do dobro de novo (2,10 [1,54–2,65]); nenhuma
+fica com o intervalo inteiro acima de 2. A Carapaça do tanque aparece na beira do último em pé sem volta em toda semente e
+nível, e em nenhuma no placar: ela é a melhor para sobrar no fim, não para pontuar.
+
+## O que o dono decide
+
+1. **O último em pé do golpe (o A3).** O golpe pontua na média (0,99–1,00) e cai cedo (0,55 no ciclo). Hoje o último em pé decide
+   o objetivo "vitória" e o aprendizado da rede. **Recomendo:** o objetivo "vitória" contar também o 1º do placar (somando à regra
+   de 07/12, que conta o último em pé), e o crédito da rede pelo placar no N2 (rodada 4). Alternativa: aceitar o golpe como a
+   build que derruba e cai, com a explicação na página. Não recomendo mexer na luta (o Ferrão e o abate não mudam isso).
+2. **A trava do grau III** (o grau III em diante de um talento pede 20 pontos no galho dele; a proposta, §5.1). Sem ela, o Vigor
+   V manda em qualquer build (a ablação). **Recomendo ligar na v2** e medir de novo; fica no `pettalents` (a página), fora do que
+   esta rodada pode mexer.
+3. **A Carapaça (o H9).** O estouro em volta quase nunca pega ninguém (84% das vezes vazio); devolver a quem bateu acerta, mas
+   faz dela a soberana (84–88% no duelo) mesmo a 0,6. **Recomendo** ficar como está, com o texto honesto ("só pega quem está
+   colado"), e medir a volta numa dose abaixo de 0,6 na próxima rodada. A alternativa é a Carapaça ser só a casca, sem estouro.
+4. **O Atirador mais simples (o A4).** **Recomendo** ficar só com a escolha do alvo e tirar a posição, o recuo e os 30% a menos
+   colado: três regras sem efeito medido.
+5. **Os quase certos (o A8).** 17% a 43% dos pares de cada lado do triângulo passam de 90%, todos a favor de quem devia vencer.
+   **Recomendo** aceitar (é o triângulo com a habilidade certa) e, se o dono quiser macio, reforçar a habilidade mais fraca do
+   lado que perde (a Cambalhota, 46% contra todas), não tirar do forte.
+
+## O que fica para a próxima rodada
+
+- O 220 (a Sobrecarga: o crítico do poder ou o `need` dela) e o 310 (o tanque completo contra o golpe incompleto), medidos de novo
+  com a trava do grau III.
+- A Carapaça que devolve numa dose abaixo de 0,6.
+- O Ferrão nos chefões (a rodada 5, P1), antes de qualquer decisão sobre ele.
+- A rede (a rodada 4): o crédito local (o N2), o Avatar e o Tiro que a rede deixa na mesa no duelo (o N3).
+
+As medidas desta rodada estão em `/tmp/claude-1000/talentos-r3/` (os JSON e os logs; fora do git, como os de antes). Para refazer:
+os comandos estão no topo de cada seção e em `scripts/bichinho_equilibrio.py` e `scripts/bichinho_habilidades.py`.
