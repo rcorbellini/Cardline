@@ -473,3 +473,69 @@ rodada e a parte das rodadas em que a casa aguenta), antes → depois da mistura
 da Cidadela agora: elas punem o tanque, não a build que deviam. O contra do golpe e do arcano na defesa espera a etapa 3 do motor
 único; quando ela vier, a mesma régua (`bichinho_identidade.py tempo` e o muro por lugar) mede as Dunas e a Cidadela de novo. Um
 chefão não foi preciso.
+
+### O equilíbrio com a garra nova (a grade de proteção)
+
+**O triângulo** (8 lutas por par, semente 0; antes = a v2 com o recuo, a Provocação colada e a Vastidão, sem a garra nova):
+
+| Nível | Antes | Com a garra nova | Acima de 90% (de 441) |
+|---|---|---|---|
+| 120 | 58 · 53 · 66 | 58 · **49** · 72 | 22 · 19 · 58 |
+| 200 | 80 · 57 · 71 | 79 · **46** · 80 | 100 · 24 · 148 |
+| 220 | 76 · 46 · 83 | 75 · **34** · **90** | 77 · 31 · **239** |
+| 310 | 90 · 67 · 73 | 90 · 55 · 77 | 205 · 35 · 145 |
+| 400 | 70 · 74 · 78 | 70 · **63** · **81** | 46 · 40 · 168 |
+| 600 | 67 · 73 · 77 | 67 · **64** · **81** | 38 · 50 · 153 |
+
+**A arena de seis** (o 400, 1.000 rodadas por semente): o placar 0,92 · 1,09 · 0,99 (semente 0) e 0,92 · 1,09 · 0,98 (semente 1),
+iguais ao de antes da garra (0,92 · 1,09 · 0,99). No último em pé sem volta, o arcano da maré com o Leque passa do dobro nas duas
+sementes (2,16 [1,59–2,74] e 2,33 [1,76–2,90]), sempre com o intervalo cruzando o 2: **na beira, não confirmado** (a regra do D2).
+Nenhuma soberana: as que lideram o um contra um (o arcano com o Avatar e o Meteoro, de 22 a 26 de 42) não lideram outro campo.
+
+**O arcano ficou mais forte no duelo**, mais no meio da vida: o golpe vence o arcano em 63–64% no 400 e no 600 (abaixo da meta de
+65), e em **34% no 220** (já era 46%: a Sobrecarga do 220, agora com a garra que solta mais). O arcano vence o tanque em 81%, um
+ponto acima da meta, e em 90% no 220. Na arena (o placar) nada mudou.
+
+**A correção pela identidade do golpe (como o dono pediu), tentada:** o Golpe firme já é o contra do arcano no golpe (quebra a
+concentração e tira garra). Com mais força nele (a chance de 0,2 para 0,3 e 0,45 por grau), o golpe contra o arcano fica igual
+(220: 34% → 35–36%; 400: 63% → 63–64%; 6 lutas por par). Tirar um ponto de garra não pesa contra quem enche dois poderes. **Não há
+correção limpa no golpe com o que existe; fica em 63%** no 400, como o dono deixou. O que segura o 220 é a Sobrecarga (a rodada 3:
+sem ela no 220, o triângulo volta). Ela é do arcano, e mexer nela seria frear o arcano, o que o dono não quer: fica para ele.
+
+### As nove habilidades com a garra nova (o G10; o 400, 56 lutas e 56 rodadas por habilidade, pareadas)
+
+| Habilidade | Duelo: impacto | Ciclo: placar · impacto | Garra por uso | Garra perdida no teto (poderes/min vivo) |
+|---|---|---|---|---|
+| Fúria | **+0,179** (±0,101) | 0,89 · +0,016 | 0 | 0 |
+| Tiro certeiro | +0,071 (±0,084) | 0,94 · +0,026 | 1 | 0 |
+| Cambalhota | 0 (sai em 11%) | 0,88 · −0,016 | 0,5 | 0 |
+| Leque | 0 (um alvo) | **1,15 · +0,110** (±0,043) | 1 | **31** |
+| Meteoro | 0 | 1,04 · −0,013 | 2 | **35** |
+| Avatar | +0,018 (±0,061) | 1,06 · **−0,048** (±0,036) | 1 | **82** |
+| Investida | −0,018 | 0,98 · +0,038 | 1 | 0 |
+| Brado | −0,036 | 1,01 · +0,004 | 0,5 | 0 |
+| Carapaça | +0,054 | 1,04 · +0,034 | 1 | 0 |
+
+**O que muda com a garra nova:** a garra perdida agora existe e é do arcano. Ele enche 3,5 poderes por segundo de garra, e o teto de
+dois transborda enquanto ele segura o poder (o Avatar, 82 poderes por minuto; o Meteoro juntando, 35) ou quando solta mais devagar
+do que enche (o Leque, 31). O Avatar volta a ficar levemente negativo no ciclo (−0,048), porque os seis segundos segurando o poder
+agora custam a garra que transborda. As do golpe e do tanque não perdem garra. **A proposta (para a próxima rodada, não mexi):** o
+Avatar e o Meteoro, que seguram o poder, guardam até o teto deles e o resto vira estouro (o Avatar) ou o meteoro maior (o Meteoro),
+em vez de transbordar; é a regra do G3 com o teto de dois.
+
+## O placar do grupo I (16/12, depois da garra e do lugar)
+
+| ID | Estado | O número |
+|---|---|---|
+| I1 · Golpe | 🔶 | Ritmo 1,53 vez o do arcano (do 220 em diante; 1,17 no 120) ✅, crítico +11 pontos e +2,0 de dano ✅, um alvo 96% ✅; a distância 0,73–0,77 (o alvo 0,8) ❌; o contra na defesa não existe (I10) |
+| I2 · Arcano | ✅ na arena · ❌ na defesa | 132–153 poderes por minuto (12 a 16 vezes o golpe), 1,99 alvos por poder; o contra (o imune, a resistência) não aparece na defesa |
+| I3 · Tanque | 🔶 | Aguenta 2,4 vezes, 57% do dano vem do reflexo ✅; atrai 48% (o alvo 50%) 🔶; o contra dele aparece no Abismo (−36% no muro) ✅ |
+| I4 · Suporte | ✅ | Fora do escopo |
+| I5 · Nenhum apagado | ✅ | O Certeiro (+16%), o Foco (+21% na garra), o Lançador (+50% na garra), a Vastidão (+25% nos alvos no grupo) e a Provocação acesos |
+| I6 · Escolhas relevantes | 🔶 | Os caminhos do 220 dão perfis diferentes; no 400 o galho fecha (a escolha é a habilidade e o híbrido) |
+| I7 · Investimento | ✅ | A trava do grau III e as pedras |
+| I8 · Segunda habilidade | 🔶 | O H e o G10 medidos; a rede é a rodada 4 |
+| I9 · Perceptível | 🔶 | Espera a v2 na página |
+| I10 · Os três campos | ❌ | A defesa não separa as builds (nem em níveis nem em tempo); a mistura só mexe no tanque. Espera a etapa 3 do motor único |
+| I11 · Uma regra, o lugar se ajusta | 🔶 | A regra conferida, a mistura no código atrás da chave e medida, a régua C sem estacionar; o lugar não consegue mostrar o contra do golpe e do arcano enquanto a defesa não vê a build |
+| I12 · O modelo da garra | ✅ | A opção 1 é regra da v2 (`ab83722`), o contrato G refeito nos testes; ficam a garra perdida do arcano e o golpe > arcano em 63% |
