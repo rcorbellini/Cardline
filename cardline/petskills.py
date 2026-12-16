@@ -71,14 +71,14 @@ SKILLS = {
     "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
               "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
               "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
-    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12).
-    # Em volta, no raio 12, ele não pega ninguém em 81% das vezes (quem bate fica a 18–24: a rodada 3, H9). Devolver a cada um que
-    # bateu (`back`) acerta, mas faz da Carapaça a soberana (o duelo 84–88% contra todas, o último em pé 2,4), mesmo com o estouro a
-    # 0,6: fica desligado (0) até a dose ser medida; a régua liga com `V2["casca_volta"] = 1`
-    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": 0.0, "radius": 12.0,
+    # quando acaba, devolve a cada um que bateu 15% do que ele pôs na casca, onde ele estiver (`back`, o dono, 16/12/2026: "o dano
+    # vem do reflexo"). Em volta, no raio 12 (com `k`), o estouro não pegava ninguém em 84% das vezes; a curva da dose (a rodada 3):
+    # 0,15 pega 1,96 por estouro e deixa o triângulo na meta (77 · 79), 0,3 já deixa o tanque com ela vencer o arcano (o contra) e
+    # 0,45 a faz soberana no duelo. `back` 0 volta ao estouro em volta (a régua compara com `V2["casca_volta"]`)
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": .15, "radius": 12.0,
                  "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
-                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
-                         "com 70% do que segurou (só pega quem está colado nele)."},
+                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, devolve a cada um "
+                         "que bateu nela 15% do que ele pôs, onde ele estiver."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
 MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)

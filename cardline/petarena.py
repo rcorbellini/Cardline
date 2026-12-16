@@ -166,11 +166,11 @@ def shooter(f: dict) -> bool:
     return bool(f.get("atirador")) and bool(V2.get("atirador_alvo", 1.0))
 
 
-def shell_back(f: dict) -> bool:
-    """A Carapaça devolve a cada um que bateu a parte dele (`back`, a rodada 3 dos talentos v2) ou estoura em volta, no raio (a
-    régua compara: `V2["casca_volta"] = 0`)."""
+def shell_back(f: dict) -> float:
+    """A dose da Carapaça que devolve (`back`: a fração do que cada um pôs na casca que volta para ele, onde estiver; o dono,
+    16/12/2026). Zero: ela estoura em volta, no raio, com `k`. A régua troca a dose com `V2["casca_volta"]`."""
     sk = f.get("skill") or {}
-    return bool(V2.get("casca_volta", sk.get("back", 0)))
+    return float(V2.get("casca_volta", sk.get("back", 0.0)))
 
 
 def _fresh_skill(f: dict) -> None:
@@ -932,7 +932,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     by = f.pop("shell_by", {})
                     hit = [j for j in foes_of(i) if by.get(j)]
                     for j in hit:
-                        hurt(i, j, by[j] * f["skill"]["k"], 9)
+                        hurt(i, j, by[j] * shell_back(f), 9)
                 else:
                     hit = [j for j in foes_of(i) if dist(fighters[j], f) <= f["skill"]["radius"]]
                     for j in hit:
