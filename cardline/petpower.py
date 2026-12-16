@@ -307,12 +307,14 @@ NO_MOD.update(haste=1.0, far=1.0, crit_band=0.0, reach_band=0.0, atirador=0.0, c
 # a potência inteira dos talentos de identidade (o V5 da rodada 3, só a régua: `petskills.enable(("identidade",))`): o golpe do
 # Firme, o poder do Canalizar e a vida do Vigor multiplicam fora da potência da arena. Sem a régua, 1 (nada muda)
 NO_MOD.update(dmg_id=1.0, splash_id=1.0, hp_id=1.0)
+# os alvos a mais do poder (a Vastidão da v2, o dono, 16/12/2026: "soma alvos de verdade, não só raio"); sem a v2, 0
+NO_MOD.update(spread=0.0)
 V2: dict = {}  # as regras do protótipo ligadas nesta rodada (vazio: o jogo de hoje)
 TREE_COMBAT_MODS = petsupport.MODS + ("hunt_streak", "bleed_cashout", "riposte", "spell_guard", "recover_control",
                     "spell_mark", "overflow_spell", "spell_heal", "focused_spell", "spell_pierce")
 ITEM_RULES = ("pierce", "spell_crit", "reflect", "def_dmg", "vel_armor", "vel_spell", "far_spell")  # as regras dos lendários (a fresta também na Ponta da Lança)
 TAKE_MAX = ("basic_chance", "pierce")  # os que não somam: vale a maior fonte (a Raiz funda; a fresta do crítico, 11/12/2026)
-COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES + ("crit_band", "atirador", "caster")  # o que vai do kit para o lutador, na defesa e na arena
+COMBAT_MODS = TREE_COMBAT_MODS + ITEM_RULES + ("crit_band", "atirador", "caster", "spread")  # o que vai do kit para o lutador, na defesa e na arena
 MULT = ("reach", "rate", "slow", "splash", "fx", "dmg", "hp", "radius", "haste", "far", "dmg_id", "splash_id", "hp_id")  # os que multiplicam; o resto soma
 CAPS = {"guard": .6, "thorns": .6, "chill": .6, "echo": .6, "lifesteal": .3, "taunt": 1.0, "disrupt": .5}  # o teto dos que somam
 

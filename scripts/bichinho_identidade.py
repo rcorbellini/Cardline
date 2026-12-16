@@ -58,8 +58,11 @@ KINDS = {0: "golpe", 8: "golpe", 1: "critico", 2: "poder", 4: "ferida", 5: "comb
 LEVAS = ("nenhum", "blindado", "esquivo", "regenera", "imune")
 
 
+AJUSTE: dict = {}  # `--ajuste CHAVE=VALOR`: `petpower.V2` só nesta rodada (as variantes de teste)
+
+
 def opts(v2: bool) -> dict:
-    return {"lever": {"nivel": 1.0, "item": 1.0}, "v2": v2, "skills": v2, "ajuste": {}, "mexe": [], "ordem": {}, "item_de": {}}
+    return {"lever": {"nivel": 1.0, "item": 1.0}, "v2": v2, "skills": v2, "ajuste": dict(AJUSTE), "mexe": [], "ordem": {}, "item_de": {}}
 
 
 def fighter(spec: dict, seed: int = 7) -> dict:
@@ -364,6 +367,7 @@ def main() -> None:
     p.add_argument("--rodadas-grupo", type=int, default=80, help="as rodadas do ciclo nos talentos do grupo e nos caminhos")
     p.add_argument("--procs", type=int, default=15)
     p.add_argument("--sem-grupo", action="store_true", help="nos talentos, só a ficha (sem a arena dos talentos do grupo)")
+    p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (as variantes de teste)")
     p.add_argument("--saida")
     p.add_argument("--hoje")
     p.add_argument("--v2-json")
@@ -372,6 +376,7 @@ def main() -> None:
         part_tabela(a)
         return
     a.niveis = [int(x) for x in a.niveis.split(",")]
+    AJUSTE.update({k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)})
     o = opts(a.v2)
     EQ._install(o)
     out = json.loads(Path(a.saida).read_text()) if a.saida and Path(a.saida).exists() else {}

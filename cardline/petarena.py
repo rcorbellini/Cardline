@@ -160,10 +160,25 @@ def resist(f: dict, g: dict) -> float:
 
 
 def shooter(f: dict) -> bool:
-    """O Atirador (a pedra do golpe, a árvore v2) escolhe o alvo: o mais frágil ao alcance, sem cair na Provocação. Só isso: a
-    posição na ponta do alcance, o recuo sem perder o ritmo e os 30% a menos colado saíram (o dono, 16/12/2026; na rodada 3 nenhum
-    dos três mexia no que se mede). A régua desliga a escolha com `V2["atirador_alvo"] = 0`; sem a pedra, nada muda."""
+    """O Atirador (a pedra do golpe, a árvore v2) escolhe o alvo: o mais frágil ao alcance, sem cair na Provocação (a não ser a do
+    tanque investido, `taunt_calls`). A posição na ponta do alcance e os 30% a menos colado saíram (o dono, 16/12/2026). A régua
+    desliga a escolha com `V2["atirador_alvo"] = 0`; sem a pedra, nada muda."""
     return bool(f.get("atirador")) and bool(V2.get("atirador_alvo", 1.0))
+
+
+def recoils(f: dict) -> bool:
+    """O Atirador recua sem perder o ritmo (o "de longe" do golpe; o dono o devolveu em 16/12/2026: no duelo do 400 ele valia 6
+    pontos contra o tanque). A régua desliga com `V2["atirador_recuo"] = 0`."""
+    return bool(f.get("atirador")) and bool(V2.get("atirador_recuo", 1.0))
+
+
+def taunt_calls(me: dict, g: dict) -> bool:
+    """A Provocação de `g` chama `me`: sempre, a não ser o Atirador, que só cai na Provocação no grau V (`petskills.TAUNT_SHOOTER`, o
+    dono, 16/12/2026: o tanque investido puxa até o golpe que escolhe o alvo). A régua troca o limite com `V2["provoca_atirador"]`."""
+    if not shooter(me):
+        return True
+    need = V2.get("provoca_atirador", petskills.TAUNT_SHOOTER)
+    return bool(need) and g["taunt"] >= need
 
 
 def shell_back(f: dict) -> float:
@@ -650,6 +665,16 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     heal(i, min(before, dealt) * restore / (1 - restore))
             else:
                 hurt(i, j, dmg * V2.get("aoe_k", 1.0), 2)  # o protótipo: os vizinhos do alvo levam tanto do estouro
+        extra = f.get("spread", 0.0) * V2.get("vastidao_alvo", petskills.SPREAD_ON)  # a Vastidão: os alvos a mais, perto do alvo
+        if extra:
+            n = int(extra) + (rng.random() < extra % 1)
+            near = sorted((k for k in foes_of(i) if k not in hit and fighters[k]["hp"] > 0
+                           and dist(fighters[k], fighters[target]) <= reach(f)), key=lambda k: (dist(fighters[k], fighters[target]), k))[:n]
+            for k in near:
+                g = fighters[k]
+                size = f["splash"] * petpower.POWER_K * star * echo * petskills.SPREAD_K
+                hurt(i, k, size * edge(f, g) * mitigate(g, True, size) * resist(f, g), 2)
+                hit.append(k)
         if spill:
             others = [j for j in hit if j != target and fighters[j]["hp"] > 0]
             if others:
@@ -963,7 +988,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
         taunt = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH  # a Provocação chama quem está perto
-                 and not shooter(me)]  # o Atirador (a pedra do golpe) escolhe o alvo: não cai na Provocação
+                 and taunt_calls(me, fighters[j])]  # o Atirador (a pedra do golpe) só cai na Provocação do grau V
         chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))]
         if not chosen:  # o rancor: quanto mais ele deve ao rival, mais vezes vai nele (a dívida é a de `owed`)
             chosen = [j for j in foes if str(fighters[j]["row"]["id"]) in rivals
@@ -1093,7 +1118,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         me["x"], me["y"] = nx, ny
         keep(me)
         turned = abs(vx - me["vx"]) + abs(vy - me["vy"]) > .25
-        me["vx"], me["vy"], me["back"] = vx, vy, go < 0 and stance in ("ataca", "especial")
+        me["vx"], me["vy"], me["back"] = vx, vy, go < 0 and stance in ("ataca", "especial") and not recoils(me)  # o Atirador recua sem perder o ritmo
         if turned or t - me["keys"][-1][0] >= 1.0:
             me["keys"].append([round(t, 1), round(me["x"], 1), round(me["y"], 1)])
 
@@ -1275,6 +1300,12 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 if sk and skill_ready(i, j) and use_skill(i, j):  # a habilidade (`petskills`) toma o lugar do golpe
                     continue
                 f["charge"] = petskills.capped(f, t, every(f))  # enquanto o poder espera, a garra não passa do máximo (o contrato, G3)
+                model = V2.get("garra", 0.0)  # o modelo da garra da v2 em teste (o I12): um teto para todos, em poderes
+                if model and not petskills.holds_power(f, t):
+                    top = every(f) * (V2.get("garra_teto", 2.0) if model == 1 else 1.0)
+                    if f["charge"] > top:
+                        f["lost"] = f.get("lost", 0.0) + (f["charge"] - top) / every(f)  # a garra perdida no teto (a régua mede)
+                        f["charge"] = top
                 mode = f["sk_mode"] if sk and t < f["sk_until"] else None  # o modo vale desde o golpe que o abriu (G8)
                 if mode == "furia":  # a Fúria: cada golpe gasta a garra e o poder não sai
                     before = f["charge"]
@@ -1295,6 +1326,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     strike(i, j)
                 elif f["charge"] >= every(f) or (not sk and f["stance"] == "especial" and f["charge"] >= every(f) - 1):
                     power(i, j)
+                    if V2.get("garra") == 1 and f["charge"] >= every(f) and fighters[j]["hp"] > 0:  # o poder sai pela garra: a
+                        power(i, j)  # garra que ainda tem um poder solta o segundo no mesmo golpe (o teto é de dois)
                 else:
                     keep_charge(i)
                     strike(i, j)

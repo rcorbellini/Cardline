@@ -199,6 +199,11 @@ FAIXAS = {  # a faixa pessoal: o grau I (os graus seguem `pettalents.WEIGHTS`)
     "certeiro": {"crit": .05, "crit_band": .05},  # a faixa do crítico: o grau V leva o 1 por 1 de 50% a 61%
     "ponta_lanca": {"pierce": .22},  # a fresta do crítico, menor: com a faixa pessoal, o golpe crita mais (era 0,2636)
 }
+# a Vastidão soma alvos de verdade (o dono, 16/12/2026): além do raio, o poder pega mais `spread` inimigos perto do alvo (a parte
+# inteira sempre, a fração na sorte), cada um com `SPREAD_K` do estouro. `SPREAD_ON` liga na v2 (a régua troca com
+# `V2["vastidao_alvo"]`)
+WIDE = {"vastidao": {"radius": 1.3, "spread": .45}}  # o grau V soma 0,99: um alvo a mais
+SPREAD_K, SPREAD_ON = .5, 0.0
 FUSED = {
     "duplo": {"double": .1, "hunt_streak": .025},  # o Ritmo de Caça entra no Duplo
     "sangria": {"bleed": .25, "bleed_cashout": .1},  # o Talho Rápido entra na Sangria
@@ -231,6 +236,9 @@ ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`)
 # do Firme, o poder do Canalizar, a vida do Vigor) passa para o campo que multiplica inteiro (`dmg_id`...); o resto do talento
 # fica como está. Só a régua liga (`enable(("identidade",))`), fora das peças da v2
 IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "vigor": ("hp", "hp_id")}
+# a Provocação que chama até o Atirador (o dono, 16/12/2026): a partir deste tanto de `taunt` (o Provocar no grau V soma 1,0). None:
+# o Atirador nunca cai na Provocação
+TAUNT_SHOOTER: float | None = None
 # a trava do grau III (a proposta, §5.1; o dono aprovou no pacote da árvore e pediu em 16/12/2026): o grau III em diante de um
 # talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
 # ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade
@@ -248,7 +256,7 @@ def enable(pieces=PIECES) -> None:
         for key, mod in FAIXAS.items():
             T[key]["mod"] = dict(mod)
     if "fusoes" in pieces:
-        for key, mod in FUSED.items():
+        for key, mod in {**FUSED, **WIDE}.items():
             T[key]["mod"] = dict(mod)
     if "pedras" in pieces:
         for key, spec in STONES.items():

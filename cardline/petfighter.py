@@ -116,8 +116,9 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     arcane = pettalents.lean(state) == "arcano"
     every, over = petpower.garra(arcane, m["every"], round(md("power")))
     ahead = max(0.0, -m["every"])  # os golpes que os talentos adiantam o poder (o `freq_k` de cada um deixa o poder mais fraco)
-    if petpower.V2.get("foco_teto"):  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta de
-        ahead = min(ahead, (petpower.GARRA_ARCANO if arcane else petpower.GARRA) - 1)  # verdade; o que passa do teto vira força inteira
+    model = petpower.V2.get("garra", 0.0)  # o modelo da garra da v2 em teste (o I12): 1, o poder sai pela garra; 2, o teto de um poder
+    if petpower.V2.get("foco_teto") or model:  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta
+        ahead = min(ahead, (petpower.GARRA_ARCANO if arcane else petpower.GARRA) - 1)  # de verdade; o que passa do teto vira força inteira
     if p.item == "log":
         rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
         item = 1 + petarena.GEAR_K * rating / 10
@@ -136,6 +137,8 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     center, _ = petpower.cadence(p.rate[0] * (1 + c["velocidade"] / p.rate[1]) * petpower.focus_k(c) * (1 - .1 * traits["dorminhoco"] * will)
                                  * m["rate"] ** stack * m["haste"] * (1 + md("rate")))
     gain, floor = petpower.garra_gain(pace, center, every)
+    if model:  # no modelo da v2, o que passa de um poder por golpe enche a garra (não vira força): o Foco enche mais depressa
+        gain, over, floor = gain * over, 1.0, 1.0
     on = awake or not p.asleep
     dmg = ((p.dmg[0] + p.dmg[1] * (s["forca"] + m["def_dmg"] * s["defesa"])) * item * heart * (1 + .15 * traits["valente"] * will)
            * (1 + md("dmg")) * m["dmg"] ** stack * m["dmg_id"] * push)
@@ -146,8 +149,14 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     crit = petpower.crit(crit, 100 * m["crit_band"]) if p.crit_rule == "faixas" else crit
     splash_k = 1.0
     if m["caster"]:  # o Lançador (o protótipo): mais estouros, cada um menor (a conta sobe pouco: a pressa vale `CASTER_K`)
-        pace *= 1 + m["caster"]
+        if model:  # no modelo da v2, o Lançador acelera a garra, não o golpe (o golpe segue o mais rápido)
+            gain *= 1 + m["caster"]
+        else:
+            pace *= 1 + m["caster"]
         splash_k = (1 + m["caster"]) ** -petpower.V2.get("caster_k", .4)
+    if model == 2 and gain > every:  # o modelo 2: um poder por golpe, e o que passa disso vira força do poder (a regra de hoje)
+        splash_k *= gain / every
+        gain = float(every)
     slow = petpower.slow(s["defesa"] / p.slow_d * m["slow"] + md("slow")) if p.slow == "faixas" else petarena.AURA0 * m["slow"]
     hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * m["hp_id"] * (1 + p.lives_k * m["lives"])
     return {"profile": p.name, "row": row, "state": state, "items": items, "kit": k, "mind": mind, "traits": traits, "will": will,
