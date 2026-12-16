@@ -145,3 +145,32 @@ a 60%. Cada saída é um poder completo, então tudo o que o poder carrega se re
 contra 1 cada (3 no total) do poder comum com a área. Espalhados, é 0,6 em cada (1,8 no total). Os 180% da revisão são o caso
 espalhado; o colado é 300% do poder comum. A régua mede o caso de verdade (o H4, abaixo). A ficha e o manual precisam dizer, numa
 linha: "cada um dos três leva o poder a 60%, com a área, o Eco e o efeito; o combo sai uma vez".
+
+**As hipóteses da revisão, medidas** (o 400, 1.000 rodadas cada, semente 0; a base com 1.500):
+
+| Variante | Placar: golpe · arcano · tanque | Último em pé no ciclo: golpe | Último em pé sem volta: golpe | Abates do golpe por rodada |
+|---|---|---|---|---|
+| A base | 1,00 · 1,02 · 0,98 | 0,59 [0,54–0,66] | 0,31 [0,28–0,36] | 9,54 |
+| O Ferrão como quarta opção do golpe (`--candidata ferrao`) | 1,00 · 1,02 · 0,99 | 0,68 [0,62–0,75] | 0,37 [0,31–0,42] | 9,57 |
+| A Execução devolve a garra e a recarga no abate (`execucao_abate=1`) | 1,00 · 1,01 · 0,98 | 0,56 [0,49–0,63] | 0,35 [0,30–0,40] | 9,61 |
+
+- **O Ferrão** (cada golpe tira 1% da vida máxima do alvo por 6 s, recarga 12 s) sai como uma opção a mais sem mandar: o placar
+  dele é 1,01 (a Fúria 1,00, o Tiro 1,02, a Cambalhota 0,98) e o último em pé no ciclo 0,76, igual à Cambalhota (0,77). Ele não
+  muda a build: o golpe com Ferrão derruba o mesmo e cai o mesmo.
+- **A recompensa por abate** não mexe em nada (os abates já são do golpe; recarregar depois do abate não o mantém vivo), e
+  traz o risco que a revisão aponta (a bola de neve). Fica de fora.
+- **Por que nenhuma das duas resolve:** o que falta ao golpe não é dano nem finalização (ele já tem 53% dos abates). Ele é a
+  build de vida menor, sem guarda, que vai em quem está perto; no fim, quem sobra é quem aguenta. Pôr dano não muda isso.
+
+**A conclusão do A3:**
+
+1. **A inviabilidade da revisão não existe no que paga.** No placar do ciclo, que decide a liga, o campeão do dia e a Noite, o
+   golpe está em 1,00 [0,99–1,01], com as três habilidades entre 0,98 e 1,02. O 0,33 é o último em pé numa arena sem volta, que
+   o jogo não tem; no ciclo de verdade ele é 0,59.
+2. **O último em pé ainda pesa onde não devia:** no objetivo "vitória" e no aprendizado da rede (o golpe que derrubou três e
+   caiu aprende −, o tanque que ficou em pé sem derrubar ninguém aprende +). A correção é ligar o que existe (o degrau 2), não
+   mexer na luta: o crédito da rede pelo placar ou local (o N2, rodada 4) e o objetivo "vitória" contar também o 1º do
+   placar (a decisão do dono, abaixo).
+3. **Nenhuma habilidade nova para isso.** O Ferrão fica como candidata medida (o H11), boa para o golpe contra a vida grande
+   e sem risco na arena, mas o risco dele é o chefão (1% da vida máxima por golpe num chefão escalado: a rodada 5, P1). Não
+   entra sem a medida dos chefões.
