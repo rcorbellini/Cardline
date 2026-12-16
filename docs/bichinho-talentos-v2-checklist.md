@@ -14,15 +14,15 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
 | R · Reconciliação e fatos | 3 | 3 | | | |
-| G · Contrato da garra (P0) | 10 | 9 | | 1 | |
-| H · Cada habilidade | 11 | | | 11 | |
+| G · Contrato da garra (P0) | 10 | 10 |  |  |  |
+| H · Cada habilidade | 11 | 9 |  | 1 | 1 |
 | N · Rede neural (P0) | 8 | | | 8 | |
-| A · Arena e progressão (P0) | 8 | 1 | | 7 | |
-| D · Detector (P0) | 3 | | | 3 | |
+| A · Arena e progressão (P0) | 8 | 4 | 2 | 1 | 1 |
+| D · Detector (P0) | 3 | 3 |  |  |  |
 | P · Defesa e chefões (P0) | 5 | | | 5 | |
 | C · Continuidade entre gerações (P0) | 10 | 8 | 1 | 1 | |
 | B · Jogo de verdade (régua B) | 3 | 2 | 1 | | |
-| V · Diversidade e escolhas | 5 | 1 | | 4 | |
+| V · Diversidade e escolhas | 5 | 3 | 1 | 1 |  |
 | L · Legibilidade e contrato | 5 | 2 | | 3 | |
 | M · Migração e legado (P0) | 5 | 2 | | 3 | |
 | X · Ativação | 3 | | | 3 | |
@@ -34,7 +34,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 1. **Rodada 1 (15/12):** R, o contrato da garra (G), M1. ✅ Feita
 2. ✅ **Rodada 2 (feita em 15/12, `924aa56`):** as réguas que não dependem da v2: a régua C (as gerações no motor de hoje, o *baseline*) e a régua B (a vida de
    verdade: quanto tempo em cada faixa, quantos chegam ao 400). Pode correr junto com o fim do G.
-3. **Rodada 3:** a v2 medida de novo, já com o contrato da garra: A1, A2, A4, D1–D3 e H.
+3. ✅ **Rodada 3 (feita em 16/12, branch `talentos-r3`):** a v2 medida de novo, já com o contrato da garra: A1, A2, A4, D1–D3 e H.
 4. **Rodada 4:** a rede (N): o crédito local e o registro de cada uso.
 5. **Rodada 5:** as habilidades na defesa e nos chefões (P).
 6. **Rodada 6:** a migração (M), a legibilidade (L) e a ativação (X).
@@ -84,23 +84,23 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | G7 | Híbridos | A habilidade é a da build que manda (`lean`, o galho com mais graus). Os 10 pontos da habilidade contam só os graus; as pedras do protótipo contam graus e nós de atributo | **Duas contas diferentes** para "pontos no galho" | Uma conta só: os graus, os nós de atributo e o custo das pedras (`pettalents.branch_spent`, a mesma da página). A habilidade destrava mesmo com 10 pontos (o nível 50, com o galho concentrado), como a revisão assume (§4.2) | ✅ Corrigido: `test_the_branch_points_count_grades_attribute_nodes_and_stones` |
 | G8 | Ordem e estado | A ordem de quem bate é sorteada a cada passo. A habilidade toma o lugar do golpe daquele passo. O estado é por vida (volta zerado na volta à areia), e a reprise leva `skills` e as marcas | **O modo era lido antes da habilidade sair:** no golpe que abria a Fúria, o poder ainda saía | O modo vale desde o golpe que o abre | ✅ Corrigido (o mesmo teste do G2, que falha no código de antes) |
 | G9 | Os testes | Conservação (a garra nunca negativa nem acima do máximo), nenhum ciclo sem fim, a reserva nunca trava, o combo não come a reserva, a fúria segura o poder desde o primeiro golpe | | | ✅ 6 testes novos (`tests/test_pet.py`, o fim do arquivo); 265 passam |
-| G10 | A medida | Custo por uso, frequência, garra desperdiçada, poderes sacrificados, impacto líquido | | Entra na régua da rodada 3 | ⏸️ G9 |
+| G10 | A medida | Custo por uso, frequência, garra desperdiçada, poderes sacrificados, impacto líquido | | Entra na régua da rodada 3 | ✅ As cinco métricas de custo e uso em `scripts/bichinho_habilidades.py`, nos dois campos |
 
 ## H · Cada habilidade (§6, a tabela)
 
 | ID | Habilidade | O que validar | Estado |
 |---|---|---|---|
-| H1 | Fúria | Mais forte nos chefões e fraca na arena? A garra líquida e as interrupções. **Achado do G:** ela pede luta longa; num um contra um de 5,4 s ela não saiu (5 erros em 11 golpes quebram a sequência) | ⬜ Rodada 3 |
-| H2 | Tiro certeiro | Morte de um golpe com Execução, Letal e a fresta; itens herdados muito acima | ⬜ Rodada 3 |
-| H3 | Cambalhota | Sobrevive sem perder dano demais? A distância, a velocidade, a areia que fecha, a perseguição | ⬜ Rodada 3 |
-| H4 | Leque | Três alvos a 60% são 180% de um poder; dizer o que soma por cima (área, Corrente, Eco, efeito) | ⬜ Rodada 3 |
-| H5 | Meteoro | Acertos de verdade, desperdício, interrupção | ⬜ Rodada 3 |
-| H6 | Avatar | Frequência, efeitos do elemento, crítico do poder, Eco, garra, combos; nenhum disparo em cadeia (o G3 é o primeiro passo) | ⬜ Rodada 3 |
-| H7 | Investida | Atordoamento em cadeia com vários tanques; a distância; o alvo imune | ⬜ Rodada 3 |
-| H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ⬜ Rodada 3 |
-| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | ⬜ Rodada 3 |
-| H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ⬜ Rodada 3 |
-| H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ A3 |
+| H1 | Fúria | Mais forte nos chefões e fraca na arena? A garra líquida e as interrupções. **Achado do G:** ela pede luta longa; num um contra um de 5,4 s ela não saiu (5 erros em 11 golpes quebram a sequência) | ✅ Sai em 75% dos duelos e é a que mais pesa no um contra um (+0,107); no ciclo dura 2,8 s porque o alvo troca (é o desenho). No 50 era soberana: a força base foi a 1,3 e +8% por grau do Letal |
+| H2 | Tiro certeiro | Morte de um golpe com Execução, Letal e a fresta; itens herdados muito acima | ✅ Nenhuma morte de um tiro, nem com o item herdado (o maior tirou 47% da vida, em 616 tiros) |
+| H3 | Cambalhota | Sobrevive sem perder dano demais? A distância, a velocidade, a areia que fecha, a perseguição | ✅ +5% de tempo vivo com o mesmo dano por segundo |
+| H4 | Leque | Três alvos a 60% são 180% de um poder; dizer o que soma por cima (área, Corrente, Eco, efeito) | ✅ Pega 2,26 alvos; cada poder vale 1,75 do comum. A mais forte da arena (+0,17), sem ser soberana |
+| H5 | Meteoro | Acertos de verdade, desperdício, interrupção | ✅ Acerta 2,58 por queda, sem queda vazia |
+| H6 | Avatar | Frequência, efeitos do elemento, crítico do poder, Eco, garra, combos; nenhum disparo em cadeia (o G3 é o primeiro passo) | ✅ Defeito corrigido: com o Foco V, trocava um poder inteiro por 45% (ciclo −0,092). Agora o estouro leva ao menos o poder que o golpe encheria (`cdd3796`) |
+| H7 | Investida | Atordoamento em cadeia com vários tanques; a distância; o alvo imune | ✅ Atordoa 1,21 por salto; o maior atordoamento seguido de um alvo é 3,8 s |
+| H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ✅ Puxa 1,82 por grito, mas os amigos apanham só 1% menos |
+| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | 🟦 O estouro sai vazio em 84% das vezes. Devolver a quem bateu acerta, mas a deixou soberana (84–88% no duelo); voltou ao estouro em volta (`459fc5d`). Recomendado: ficar assim, com o texto honesto ("só pega quem está colado") |
+| H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ✅ Cada alvo leva um poder completo a 60%, com área, Eco e efeito; o combo sai uma vez só |
+| H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ O Ferrão foi testado na rodada 3 (como variante, desligado): não sobe o último em pé do golpe. Espera a decisão do A3 |
 
 ## N · Rede neural (P0, §7)
 
@@ -108,7 +108,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 |---|---|---|
 | N1 | O motor valida a ação (alvo, ocasião, garra, recarga), e a rede escolhe entre as que estão disponíveis | ⬜ |
 | N2 | O crédito local por habilidade: o resultado da rodada inteira pesa menos sobre uma decisão certa. Testar derrotas contra quem é muito mais forte | ⬜ |
-| N3 | A escolha a cada 1,6 s deixa a habilidade sair nas ocasiões de verdade? A habilidade disponível que nunca sai é defeito, não equilíbrio | ⬜ |
+| N3 | A escolha a cada 1,6 s deixa a habilidade sair nas ocasiões de verdade? A habilidade disponível que nunca sai é defeito, não equilíbrio | ⬜ Achado da rodada 3: no duelo, a rede deixa na mesa o Avatar (+0,16), o Tiro (+0,09) e a Fúria (+0,04) |
 | N4 | O registro: uso, ocasião, custo, alvos, resultado e o motivo de não ter saído, na reprise e na API | ⬜ |
 | N5 | Medir redes novas e treinadas, personalidades, idades e a troca de habilidade ou de build | ⬜ |
 | N6 | Manter o elogio, a bronca e o jeito de cada um | ⬜ |
@@ -119,22 +119,22 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | ⬜ Rodada 3 |
-| A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ⬜ Rodada 3 |
-| A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | ⬜ Rodada 3 |
-| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ⬜ Rodada 3 |
-| A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ⬜ Rodada 3 |
+| A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | 🔶 Na meta no 120, 200, 400 (67 · 75 · 78) e 600 (64 · 75 · 76), nos híbridos e com a herança no 120 (`docs/bichinho-talentos-v2-rodada3.md`). Abertos: o 220 (o arcano manda pela Sobrecarga, 85%), o 310 (o tanque vence o golpe em 88%), o 50 (a Fúria em dois elementos) e do 1 ao 100, onde o triângulo ainda não existe |
+| A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ✅ No 200, de 97% para 79–80%: na régua o golpe chegava ao 200 sem a Ponta da Lança; com ela em 3º, nada se perde contra o arcano nem no ciclo. Nenhum número do jogo mudou (`a5c895a`) |
+| A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | 🟦 No placar do ciclo (o que paga a liga e a Noite), o golpe está em 0,99–1,00, com 53% dos abates. O 0,33 mede o último em pé numa arena sem volta, que o jogo não tem; no ciclo de verdade, 0,55–0,59. O Ferrão e a recompensa por abate não sobem o último em pé. Recomendado: a vitória conta também o 1º do placar, e a rede aprende pelo placar (N2) |
+| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ O Atirador é só a escolha do alvo (sem ela, o golpe cai de 0,99 para 0,86 no ciclo); a posição e o recuo não mexem em nada medido. A Carapaça a 70% ou a 100% dá no mesmo |
+| A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ✅ O Atirador não anula o Brado (a chamada é lida antes da escolha do alvo). O Brado e a Investida ficam neutros no placar e têm contrajogo: o alcance de 24 do puxão e o teto de 2 s do atordoamento |
 | A6 | Ler como a arena de seis e a liga escolhem quem entra, quem luta com quem e a classificação | ✅ A arena e os desafios não olham nível nem equipamento: entram juntos os que se veem como amigos. No ciclo, quem não é o campeão aprende −0,03 (`docs/bichinho-talentos-v2-regua-c.md` §11) |
 | A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ⬜ Liberado pelo C1. Medir junto o aprendizado para trás de quem perde por diferença de poder (vai com o N2) |
-| A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | ⏸️ A1 |
+| A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | 🔶 Os pares acima de 90% são todos a favor do triângulo (0 a 2 ao contrário), e o lado fraco tem resposta na própria build; mas 17–43% dos pares de cada lado passam de 90% (`2d25020`). Aceitar é decisão do dono |
 
 ## D · Detector (P0, §5.4)
 
 | ID | O quê | Estado |
 |---|---|---|
-| D1 | As categorias novas: domínio local, inviabilidade (o 0,33), escolha obrigatória e regressão entre gerações, além da soberania | ⬜ |
-| D2 | A estatística: várias sementes, a amostra declarada, o intervalo de incerteza e a confirmação das combinações na beira (o 600: 2,06 a 2,32) | ⬜ |
-| D3 | A ablação: tirar cada nó com o mesmo orçamento (o Eco e o Vigor primeiro), em cada modo e nível | ⬜ |
+| D1 | As categorias novas: domínio local, inviabilidade (o 0,33), escolha obrigatória e regressão entre gerações, além da soberania | ✅ O domínio local com intervalo, a inviabilidade, a escolha obrigatória e a origem dos pares quase certos |
+| D2 | A estatística: várias sementes, a amostra declarada, o intervalo de incerteza e a confirmação das combinações na beira (o 600: 2,06 a 2,32) | ✅ Duas sementes de 1.000 rodadas: o placar bate (±0,01); o último em pé sem volta varia 0,2. Nenhuma célula acima do dobro com o intervalo inteiro acima de 2, nem no 600 |
+| D3 | A ablação: tirar cada nó com o mesmo orçamento (o Eco e o Vigor primeiro), em cada modo e nível | ✅ O Vigor manda fora do galho: trocar quase qualquer nó do golpe ou do arcano por Vigor e Casca vence a gêmea (55–67%). A trava do grau III da proposta não está no código. O Eco não é obrigatório |
 
 ## P · Defesa e chefões (P0, §8, §9)
 
@@ -173,11 +173,11 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | ⬜ Rodada 3 |
-| V2 | As pedras são escolha, não pedágio | ⬜ Rodada 3 |
+| V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | 🔶 As alternativas existem; o híbrido defensivo é melhor que o puro no duelo, por causa do Vigor sem a trava do grau III |
+| V2 | As pedras são escolha, não pedágio | ✅ Nenhuma pedra é pedágio. O Atirador e a Muralha são escolha de verdade (−0,17 e −0,14 no ciclo sem elas). A Execução, o Bastião, o Lançador e a Sobrecarga perdem para o Vigor |
 | V3 | A contagem dos pontos para as pedras e a habilidade, com os talentos herdados (a lembrança) | ✅ Com o G7: uma conta só; o talento herdado é um grau e conta como tal |
 | V4 | Do 1 ao 49: farm e escolhas úteis para o sucessor e para quem começa do zero | ⬜ Liberado pelo C1: no motor de hoje o farm do começo é dos itens (C9); falta medir com a v2 |
-| V5 | A faixa pessoal e tirar a potência reduzida só dos talentos de identidade (avaliar) | ⬜ Rodada 3 |
+| V5 | A faixa pessoal e tirar a potência reduzida só dos talentos de identidade (avaliar) | ✅ Resposta: não. Sem a potência reduzida nos talentos de identidade, o poder do arcano sobe 54%, o triângulo vai a 73 · 61 · 87 e quatro arcanos ficam soberanos |
 
 ## L · Legibilidade e contrato (§4.3, entrega 1)
 
