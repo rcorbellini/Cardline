@@ -8700,3 +8700,21 @@ def test_the_shell_burst_and_the_reflections_do_not_loop(skills_on, monkeypatch)
     back = [s for s in rp["shots"] if s[4] == 9]
     direct = [s for s in rp["shots"] if s[4] in (0, 1, 2, 6, 8)]
     assert bursts and len(back) <= len(direct) + sum(s[3] for s in bursts)
+
+
+def test_the_shell_gives_back_to_whoever_hit_it_wherever_they_are(skills_on, monkeypatch):
+    """A Carapaça que devolve (`back`, a variante medida no H9 da rodada 3; desligada na v2 até a dose ser medida) leva a cada um
+    que bateu nela a parte dele, onde ele estiver. Sem raio nenhum, quem bateu leva o estouro mesmo assim; com a volta desligada,
+    ninguém."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    monkeypatch.setitem(skills_on.SKILLS["carapaca"], "radius", 0.0)
+
+    def burst_hits(back: float) -> int:
+        monkeypatch.setitem(skills_on.SKILLS["carapaca"], "back", back)
+        tank = petarena.fighter(ROW | {"id": 1, "seed": 7}, _skilled("tanque", 30, "carapaca"), [], T0)
+        foe = petarena.fighter(ROW | {"id": 2, "seed": 8}, _skilled("golpe", 30), [], T0)
+        _, rp = petarena.brawl([tank, foe], [0, 1], T0, 9, last=True)
+        return sum(s[3] for s in rp["skills"] if s[2] == "carapaca" and len(s) > 4)
+
+    assert burst_hits(1.0) > 0
+    assert burst_hits(0.0) == 0

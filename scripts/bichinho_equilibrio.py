@@ -54,18 +54,26 @@ sys.path.insert(0, str(HERE.parent))
 
 import arena_balance as AB  # noqa: E402
 
-from cardline import pet, petarena, petdefense, petgear, petpower, petskills  # noqa: E402
+from cardline import pet, petarena, petdefense, petgear, petpower, petskills, pettalents  # noqa: E402
 
 BUILDS = ("golpe", "arcano", "tanque")
 ELEMENTS = tuple(pet.WHEEL) + ("neutro",)
 SIDES = (("tanque", "golpe"), ("golpe", "arcano"), ("arcano", "tanque"))
 GEAR = {400: 1960, 600: 2940}  # o nível do item de cada faixa (o 400 da régua de sempre, `arena_balance.TREE_LEVELS`; o 600 na mesma razão)
+GEAR_RATIO = 4.9  # as outras faixas (o 1, o 50, o 120, o 220, o 310...) na mesma razão: o item da faixa é 4,9 vezes o nível
+LEVELS = (1, 50, 100, 120, 200, 220, 310, 400, 600)  # as faixas em que os nós existem (a habilidade no 50, as pedras no 120 e no 220,
+# o tanque completo no 310, o golpe e o arcano no 400): o item A1 do checklist dos talentos v2
 SET = {"golpe": "dunas", "arcano": "abismo", "tanque": "bosque"}  # o melhor do tipo, pela parte `conjuntos` (15/12/2026)
 RARITY = "lendario"
 SPREAD = 200_000
 LEVAS = ("nenhum", "blindado", "esquivo", "regenera", "imune")
 LEVER = {"nivel": 1.0, "item": 1.0}
 OPTS: dict = {}  # o que vai para cada processo: as alavancas, a árvore v2, as habilidades
+
+
+def gear_level(level: int) -> int:
+    """O nível do item da faixa: o da tabela, ou `GEAR_RATIO` vezes o nível (nunca abaixo de 5)."""
+    return GEAR.get(level) or max(5, round(GEAR_RATIO * level))
 
 
 # --- o bichinho da régua ------------------------------------------------------------------------------------------------
@@ -78,7 +86,14 @@ def _install(opts: dict) -> None:
     petgear.PCT["lendario"] = .60 * LEVER["item"]
     if opts.get("v2"):
         petskills.enable()
+    if opts.get("identidade"):  # `--identidade`: o V5, os talentos de identidade sem a potência reduzida da arena
+        petskills.enable(("identidade",))
+    for build, order in (opts.get("ordem") or {}).items():  # `--ordem BUILD=a,b,c`: a ordem do galho trocada (os híbridos, as variantes)
+        petskills.ORDER[build] = tuple(order)
     petpower.V2.update(opts.get("ajuste", {}))
+    for c in opts.get("candidatas", ()):  # `--candidata CHAVE[:A_QUE_SAI]`: uma candidata no cardápio (o Ferrão), só nesta rodada
+        key, _, rep = c.partition(":")
+        petskills.candidate(key, rep or None)
     for key, field, value in opts.get("mexe", ()):  # SKILL.CAMPO ou TALENTO.CAMPO, só nesta rodada
         if key in petskills.SKILLS:
             petskills.SKILLS[key][field] = value
@@ -117,20 +132,29 @@ def kit(build: str, level: int, element: str) -> dict:
 
 def cell(build: str, element: str, level: int, gearset: str | None = "tipo", skill: str | None = None) -> dict:
     gs = SET[build] if gearset == "tipo" else gearset
-    spec = dict(level=level, gear=(GEAR[level], "lendario"), gearset=gs, **kit(build, level, element))
+    inherited = (OPTS.get("item_de") or {})  # `--item-de BUILD=NÍVEL`: os itens herdados (o sucessor com as peças do antecessor)
+    item = inherited.get(build) or inherited.get("todas") or gear_level(level)
+    spec = dict(level=level, gear=(item, "lendario"), gearset=gs, **kit(build, level, element))
     if skill:
         spec["skill"] = skill
     return spec
 
 
-def cells(level: int) -> list[tuple[str, dict]]:
-    """As células da régua: build × elemento (× a habilidade, com as habilidades ligadas)."""
+def unlocked(spec: dict, build: str) -> bool:
+    """A habilidade da build destrava no kit: os pontos do galho (os graus, os nós e as pedras) chegam a `petskills.NEED`."""
+    return pettalents.branch_spent({"talents": spec["talents"], "talent_tree": spec["talent_tree"]}, build) >= petskills.NEED
+
+
+def cells(level: int, builds: tuple = BUILDS) -> list[tuple[str, dict]]:
+    """As células da régua: build × elemento (× a habilidade, com as habilidades ligadas e destravadas: nos níveis sem a
+    habilidade, as nove não se comparam, o item A1)."""
     out = []
-    for b in BUILDS:
-        menu = petskills.menu(b) if OPTS.get("skills") else (None,)
+    for b in builds:
         for e in ELEMENTS:
+            base = cell(b, e, level)
+            menu = petskills.menu(b) if OPTS.get("skills") and unlocked(base, b) else (None,)
             for s in menu:
-                out.append((f"{b}/{e}" + (f"/{s}" if s else ""), cell(b, e, level, skill=s)))
+                out.append((f"{b}/{e}" + (f"/{s}" if s else ""), dict(base, skill=s) if s else base))
     return out
 
 
@@ -171,7 +195,7 @@ def relation(ea: str, eb: str) -> str:
 
 def part_conjuntos(pool, a, out) -> None:
     level = a.niveis[0]
-    print(f"\n== os conjuntos lendários de cada build (nível {level}, itens {GEAR[level]}), contra as outras duas sem conjunto, nos seis elementos")
+    print(f"\n== os conjuntos lendários de cada build (nível {level}, itens {gear_level(level)}), contra as outras duas sem conjunto, nos seis elementos")
     res = {}
     for b in BUILDS:
         foes = [x for x in BUILDS if x != b]
@@ -194,7 +218,11 @@ def part_matriz(pool, a, out) -> None:
         cs = cells(level)
         names = [n for n, _ in cs]
         pairs = list(itertools.combinations(range(len(cs)), 2))
-        games = [(cs[i][1], cs[j][1], SPREAD * (p + 1) + level) for p, (i, j) in enumerate(pairs)]
+        if a.so_triangulo:  # só os pares do triângulo (uma build contra outra): o A1 em todas as faixas, mais barato
+            pairs = [(i, j) for i, j in pairs if build_of(names[i]) != build_of(names[j])]
+        if a.com:  # só os pares em que uma das duas é desta build (a variante que só mexe nela)
+            pairs = [(i, j) for i, j in pairs if a.com in (build_of(names[i]), build_of(names[j]))]
+        games = [(cs[i][1], cs[j][1], SPREAD * (p + 1) + level + SEED_STEP * a.semente) for p, (i, j) in enumerate(pairs)]
         win = {}
         for (i, j), x in zip(pairs, duels(pool, games, a.lutas)):
             win[names[i], names[j]], win[names[j], names[i]] = x, 1 - x
@@ -211,22 +239,43 @@ def element_of(name: str) -> str:
     return name.split("/")[1]
 
 
+def skill_of(name: str) -> str:
+    parts = name.split("/")
+    return parts[2] if len(parts) > 2 else "-"
+
+
+NEAR = .90  # o confronto quase certo (o item A8): a vitória de um lado acima disso
+
+
 def report_matrix(names: list[str], win: dict) -> None:
     for x, y in SIDES:
         vals = [v for (p, q), v in win.items() if build_of(p) == x and build_of(q) == y]
+        if not vals:
+            continue
+        se = statistics.stdev(vals) / math.sqrt(len(vals)) if len(vals) > 1 else 0.0
+        by_skill = defaultdict(list)
+        for (p, q), v in win.items():
+            if build_of(p) == x and build_of(q) == y:
+                by_skill[skill_of(p), skill_of(q)].append(v)
+        near = sum(v >= NEAR or v <= 1 - NEAR for v in vals)
+        print(f"   {x} > {y}: {statistics.mean(vals):4.1%} (±{1.96 * se:.1%}); os pares acima de {NEAR:.0%} para um lado: {near} de {len(vals)}")
+        if len(by_skill) > 1:
+            print("      por habilidade (de quem deve vencer × do outro): " + " · ".join(
+                f"{a_}×{b_} {statistics.mean(v):.0%}" for (a_, b_), v in sorted(by_skill.items())))
         by = defaultdict(list)
         for (p, q), v in win.items():
             if build_of(p) == x and build_of(q) == y:
                 by[relation(element_of(p), element_of(q))].append(v)
         rel = " · ".join(f"{k} {statistics.mean(v):.0%}" for k, v in sorted(by.items()))
-        print(f"   {x} > {y}: {statistics.mean(vals):4.0%}   pela relação dos elementos (de quem deve vencer): {rel}")
+        print(f"      pela relação dos elementos (de quem deve vencer): {rel}")
     for b in BUILDS:  # a mesma build, elemento contra elemento: o elemento a favor vira o par?
         by = defaultdict(list)
         for (p, q), v in win.items():
             if build_of(p) == b == build_of(q):
                 by[relation(element_of(p), element_of(q))].append(v)
-        print(f"   {b} contra {b}: " + " · ".join(f"{k} {statistics.mean(v):.0%}" for k, v in sorted(by.items())))
-    force = {n: statistics.mean(v for (p, q), v in win.items() if p == n) for n in names}
+        if by:
+            print(f"   {b} contra {b}: " + " · ".join(f"{k} {statistics.mean(v):.0%}" for k, v in sorted(by.items())))
+    force = {n: statistics.mean([v for (p, q), v in win.items() if p == n] or [.5]) for n in names}
     top = sorted(force.items(), key=lambda kv: -kv[1])
     print("   as mais fortes (a vitória média contra todas): " + "; ".join(f"{n} {v:.0%}" for n, v in top[:6]))
     print("   as mais fracas: " + "; ".join(f"{n} {v:.0%}" for n, v in top[-4:]))
@@ -253,33 +302,142 @@ def sovereign_duel(names: list[str], win: dict) -> list[str]:
     return out
 
 
-def _six(args):
-    picks, k, level = args
+SEED_STEP = 7_919  # `--semente N`: cada semente desloca as sementes de todos os bichinhos e das lutas (D2: várias sementes)
+
+
+def _arena(args):
+    """Uma rodada da arena de seis células: `seis` (até sobrar um, sem volta: a régua de 15/12) ou `ciclo` (a arena de verdade,
+    a diária e a Noite: `pet.ROUND_FIGHT` segundos com volta em `pet.RESPAWN`, a areia que fecha e o placar de `petarena.score`).
+    Devolve o que cada um fez: quem ficou por último, os pontos, os abates (de quem em quem), o dano dado e as habilidades."""
+    picks, k, level, mode, seed0 = args
     now = AB.NOW + k * 3 * 3600
-    fighters = [petarena.fighter(*AB.make(**dict(spec, seed=900_000 + 13 * k + i)), now) for i, (_, spec) in enumerate(picks)]
+    fighters = [petarena.fighter(*AB.make(**dict(spec, seed=seed0 + 13 * k + i)), now) for i, (_, spec) in enumerate(picks)]
     side = petarena.pacts(fighters, k, None)
-    winners, rp = petarena.brawl(fighters, side, now, k, petarena.TIME, last=True, hunt=False)
-    kills = Counter()
-    return [n for n, _ in picks], [picks[w][0] for w in winners]
+    if mode == "ciclo":
+        winners, rp = petarena.brawl(fighters, side, now, k, limit=pet.ROUND_FIGHT, last=True, hunt=False, respawn=pet.RESPAWN)
+        acts = petarena.score(rp, side, winners[0])
+    else:
+        winners, rp = petarena.brawl(fighters, side, now, k, petarena.TIME, last=True, hunt=False)
+        acts = None
+    n = len(picks)
+    dealt = [0.0] * n
+    hits: dict[int, list] = {}
+    for sh in rp["shots"]:
+        if sh[1] >= 0 and sh[1] != sh[2] and sh[3] > 0 and sh[4] not in (7, 10):
+            dealt[sh[1]] += sh[3]
+            hits.setdefault(sh[2], []).append(sh)
+    kills = []  # [quem abateu, quem caiu]: o último que acertou antes da queda (a regra do placar)
+    for t, down in rp["downs"]:
+        got = [sh for sh in hits.get(down, []) if sh[0] <= t]
+        if got:
+            kills.append([got[-1][1], down])
+    used = Counter(sk[1] for sk in rp.get("skills", ()))
+    rec = {"n": [x for x, _ in picks], "w": winners[0], "d": [round(x) for x in dealt], "k": kills, "u": [used[i] for i in range(n)],
+           "q": [sum(1 for d in rp["downs"] if d[1] == i) for i in range(n)]}
+    if acts:
+        rec["p"] = [a["pontos"] for a in acts]
+        rec["a"] = [[a["abate"], a["ajuda"], a["time"], a["ultimo"]] for a in acts]
+    return rec
+
+
+def ratios(recs: list[dict], key: str) -> dict[str, list[float]]:
+    """O valor de cada célula em cada rodada em que ela entrou, em vezes o esperado: `w` (ficou por último: 6 ou 0) ou `p` (os
+    pontos dela ÷ a média da rodada)."""
+    out: dict[str, list[float]] = defaultdict(list)
+    for r in recs:
+        if key == "w":
+            for i, name in enumerate(r["n"]):
+                out[name].append(len(r["n"]) * (i == r["w"]))
+        else:
+            mean = sum(r["p"]) / len(r["p"]) or 1.0
+            for i, name in enumerate(r["n"]):
+                out[name].append(r["p"][i] / mean)
+    return out
+
+
+def boot(recs: list[dict], key: str, group, reps: int = 400, seed: int = 1) -> dict[str, tuple[float, float, float]]:
+    """O valor de cada grupo (a build, a habilidade) e o intervalo de 95% por reamostragem das rodadas (o item D2: a incerteza
+    declarada). `group` diz de que grupo é cada célula."""
+    def value(sample):
+        acc: dict[str, list[float]] = defaultdict(list)
+        for name, xs in ratios(sample, key).items():
+            acc[group(name)].append(statistics.mean(xs))
+        return {g: statistics.mean(v) for g, v in acc.items()}
+    point = value(recs)
+    rng = random.Random(seed)
+    draws = [value([recs[rng.randrange(len(recs))] for _ in recs]) for _ in range(reps)]
+    out = {}
+    for g, v in point.items():
+        xs = sorted(d.get(g, v) for d in draws)
+        out[g] = (v, xs[int(.025 * reps)], xs[int(.975 * reps) - 1])
+    return out
+
+
+def cell_ci(xs: list[float]) -> tuple[float, float, float]:
+    """A média de uma célula e o intervalo de 95% pela aproximação normal (a célula entra umas 6 ÷ 63 das rodadas)."""
+    m = statistics.mean(xs)
+    se = statistics.stdev(xs) / math.sqrt(len(xs)) if len(xs) > 1 else float("inf")
+    return m, m - 1.96 * se, m + 1.96 * se
+
+
+def _arena_part(pool, a, out, mode: str) -> None:
+    """A arena de seis (`seis`) ou o ciclo de verdade (`ciclo`): as rodadas, o valor de cada build e de cada célula com o intervalo,
+    e as que passam do dobro (com o intervalo que cruza o 2, a confirmar: o item D2)."""
+    for level in a.niveis:
+        cs = cells(level)
+        rng = random.Random(level * 1000 + a.semente)
+        seed0 = 900_000 + SEED_STEP * a.semente
+        base = 100_000 * a.semente
+        forced = [c for c in cs if c[0] in (a.forca or ())]
+        jobs = []
+        for k in range(a.rodadas):  # `--forca CÉLULA`: ela entra em toda rodada (a confirmação das que ficam na beira)
+            pick = forced[:1] + rng.sample([c for c in cs if c not in forced[:1]], 6 - len(forced[:1]))
+            jobs.append((pick, base + k, level, mode, seed0))
+        recs = list(pool.map(_arena, jobs, chunksize=2))
+        out.setdefault(mode + "_rodadas", {})[str(level)] = recs
+        keys = ("w", "p") if mode == "ciclo" else ("w",)
+        label = {"w": "fica por último", "p": "os pontos do placar"}
+        print(f"\n== {'o ciclo de verdade (com volta, o placar)' if mode == 'ciclo' else 'a arena de seis (até sobrar um)'}, nível {level}: "
+              f"{a.rodadas} rodadas de seis células sorteadas, semente {a.semente}; em vezes o esperado (1 = a média)")
+        for key in keys:
+            byb = boot(recs, key, build_of)
+            share = {nm: cell_ci(xs) for nm, xs in ratios(recs, key).items()}
+            out.setdefault(mode if key == "w" and mode == "seis" else f"{mode}_{key}", {})[str(level)] = {nm: round(v[0], 3) for nm, v in share.items()}
+            print(f"   {label[key]}: " + " · ".join(f"{b} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for b, v in sorted(byb.items(), key=lambda kv: BUILDS.index(kv[0]))))
+            if any(len(nm.split("/")) > 2 for nm in share):
+                bys = boot(recs, key, lambda nm: nm.split("/")[0] + "/" + (nm.split("/")[2] if len(nm.split("/")) > 2 else "-"))
+                print("      por habilidade: " + " · ".join(f"{g} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for g, v in sorted(bys.items())))
+            top = sorted(share.items(), key=lambda kv: -kv[1][0])
+            print("      as que mais rendem: " + "; ".join(f"{nm} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for nm, v in top[:5]))
+            print("      as que menos rendem: " + "; ".join(f"{nm} {v[0]:.2f}" for nm, v in top[-3:]))
+            over = [(nm, v) for nm, v in top if v[0] >= SIX_TOP]
+            edge = [(nm, v) for nm, v in top if v[0] < SIX_TOP <= v[2]]
+            print(f"      acima do dobro: " + ("; ".join(f"{nm} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for nm, v in over) or "nenhuma")
+                  + f"; na beira (o intervalo cruza o 2): {len(edge)}")
+        if mode == "ciclo":  # o valor de derrubar: de quem em quem saem os abates, e o dano dado por build
+            km = Counter()
+            for r in recs:
+                for killer, down in r["k"]:
+                    km[build_of(r["n"][killer]), build_of(r["n"][down])] += 1
+            tot = sum(km.values()) or 1
+            print("   os abates (quem derruba quem, a parte de todos): " + " · ".join(
+                f"{x}→{y} {km[x, y] / tot:.0%}" for x in BUILDS for y in BUILDS if km[x, y]))
+            parts = defaultdict(lambda: [0, 0, 0, 0])
+            for r in recs:
+                for i, nm in enumerate(r["n"]):
+                    for j in range(4):
+                        parts[build_of(nm)][j] += r["a"][i][j]
+            seen = Counter(build_of(nm) for r in recs for nm in r["n"])
+            print("   por rodada (abate · ajuda · time · último): " + " · ".join(
+                f"{b} {' / '.join(f'{x / seen[b]:.2f}' for x in parts[b])}" for b in BUILDS if seen[b]))
 
 
 def part_seis(pool, a, out) -> None:
-    for level in a.niveis:
-        cs = cells(level)
-        rng = random.Random(level)
-        jobs = [(rng.sample(cs, 6), k, level) for k in range(a.rodadas)]
-        seen, won = Counter(), Counter()
-        for names, winners in pool.map(_six, jobs, chunksize=2):
-            seen.update(names)
-            won.update(winners)
-        share = {n: (won[n] / seen[n]) * 6 if seen[n] else 0.0 for n, _ in cs}
-        out.setdefault("seis", {})[str(level)] = {n: round(v, 3) for n, v in share.items()}
-        byb = {b: statistics.mean(v for n, v in share.items() if build_of(n) == b) for b in BUILDS}
-        print(f"\n== a arena de seis, nível {level}: {a.rodadas} rodadas de seis células sorteadas; a vitória em vezes a esperada (1 = 1/6)")
-        print("   por build: " + " · ".join(f"{b} {v:.2f}" for b, v in byb.items()))
-        top = sorted(share.items(), key=lambda kv: -kv[1])
-        print("   as que mais vencem: " + "; ".join(f"{n} {v:.2f}" for n, v in top[:6]))
-        print("   soberanas na arena de seis (o dobro do esperado ou mais): " + ("; ".join(f"{n} {v:.2f}" for n, v in top if v >= SIX_TOP) or "nenhuma"))
+    _arena_part(pool, a, out, "seis")
+
+
+def part_ciclo(pool, a, out) -> None:
+    _arena_part(pool, a, out, "ciclo")
 
 
 def _levas(kind: str) -> None:
@@ -359,12 +517,24 @@ def part_chefoes(pool, a, out) -> None:
         print("   as que mais tiram na média dos doze: " + "; ".join(f"{n} {v:.2f}" for n, v in top[:5]))
 
 
+def load(paths: str) -> dict:
+    """Um ou mais JSON da régua (separados por vírgula), juntos: cada parte e cada nível do último que o traz."""
+    data: dict = {}
+    for path in paths.split(","):
+        for key, val in json.loads(Path(path).read_text()).items():
+            if isinstance(val, dict) and isinstance(data.get(key), dict):
+                data[key].update(val)
+            else:
+                data[key] = val
+    return data
+
+
 def part_soberana(path: str) -> None:
     """O detector sobre o JSON gravado: onde cada combinação (a build e o elemento, com qualquer habilidade) lidera, e a soberana,
     a que lidera em dois campos ou mais (o um contra um, a arena de seis, o muro, os chefões)."""
-    data = json.loads(Path(path).read_text())
+    data = load(path)
     combo = lambda name: "/".join(name.split("/")[:2])  # noqa: E731 (a habilidade é escolha da build: a combinação é build/elemento)
-    for level in sorted({*data.get("matriz", {}), *data.get("seis", {}), *data.get("muro", {}), *data.get("chefoes", {})}, key=int):
+    for level in sorted({*data.get("matriz", {}), *data.get("seis", {}), *data.get("ciclo_p", {}), *data.get("muro", {}), *data.get("chefoes", {})}, key=int):
         flags: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
         grid = data.get("matriz", {}).get(level)
         if grid:
@@ -374,6 +544,9 @@ def part_soberana(path: str) -> None:
         for n, v in data.get("seis", {}).get(level, {}).items():
             if v >= SIX_TOP:
                 flags[combo(n)]["arena de seis"].append(f"{n} {v:.2f}")
+        for n, v in data.get("ciclo_p", {}).get(level, {}).items():  # a arena de verdade: o placar do ciclo (o dobro dos pontos da média)
+            if v >= SIX_TOP:
+                flags[combo(n)]["o placar da arena"].append(f"{n} {v:.2f}")
         wall = data.get("muro", {}).get(level, {})
         for leva in sorted({k.split("|")[1] for k in wall}):
             vals = sorted(((v, k.split("|")[0]) for k, v in wall.items() if k.endswith("|" + leva)), reverse=True)
@@ -396,6 +569,102 @@ def part_soberana(path: str) -> None:
             print("   nenhuma")
 
 
+# --- o detector com as categorias da revisão 2 (§5.4, o item D1) ------------------------------------------------------------
+# Os limites abaixo são propostas declaradas (a revisão: "não se define uma faixa universal de viabilidade sem dados"): a régua
+# mostra o número e o intervalo, e a categoria é o primeiro filtro, não o veredito.
+UNVIABLE_DUEL = .50  # a build que não vence o lado do triângulo que deveria vencer
+UNVIABLE_ARENA = .80  # a build com menos de 80% dos pontos da média no placar da arena (com o intervalo inteiro abaixo de 0,9)
+UNVIABLE_LAST = .50  # a build que fica por último em menos da metade do esperado (a régua de 15/12; o 0,33 do golpe)
+SKILL_GAP = .10  # a habilidade que vence as outras duas da build por 10 pontos ou mais, nos dois campos: a escolha obrigatória
+NODE_TOLL = .30  # o nó cuja falta faz a variante vencer a gêmea em 30% ou menos: o nó obrigatório (com os outros bem acima)
+
+
+def part_detector(path: str) -> None:
+    """As categorias da revisão 2 sobre os JSON da régua: a soberania (a de sempre), o domínio local com o intervalo (confirmado ou
+    na beira), a inviabilidade (a build e a habilidade sistematicamente abaixo no papel dela) e a escolha obrigatória (a habilidade
+    que manda nos dois campos, o nó que não se troca). A regressão entre gerações é a régua C (outra sessão)."""
+    part_soberana(path)
+    data = load(path)
+    levels = sorted({*data.get("matriz", {}), *data.get("ciclo_p", {}), *data.get("seis", {}), *data.get("variantes", {})}, key=int)
+    for level in levels:
+        print(f"\n== nível {level}: as categorias da revisão 2")
+        grid = {tuple(k.split(">")): v for k, v in data.get("matriz", {}).get(level, {}).items()}
+        recs = data.get("ciclo_rodadas", {}).get(level)
+        last = data.get("seis_rodadas", {}).get(level)
+        # os confrontos quase certos (o A8): de quem deve vencer, acima de `NEAR`, por par de habilidades e pela relação do elemento
+        for x, y in SIDES:
+            rows = [(p_, q, v) for (p_, q), v in grid.items() if build_of(p_) == x and build_of(q) == y]
+            if not rows:
+                continue
+            near = [(p_, q, v) for p_, q, v in rows if v >= NEAR]
+            by_sk, by_rel = Counter(), Counter()
+            all_sk, all_rel = Counter(), Counter()
+            for p_, q, v in rows:
+                all_sk[skill_of(p_), skill_of(q)] += 1
+                all_rel[relation(element_of(p_), element_of(q))] += 1
+            for p_, q, v in near:
+                by_sk[skill_of(p_), skill_of(q)] += 1
+                by_rel[relation(element_of(p_), element_of(q))] += 1
+            upset = sum(v <= 1 - NEAR for _, _, v in rows)
+            print(f"   quase certos {x} > {y}: {len(near)} de {len(rows)} a favor de quem deve vencer, {upset} ao contrário; "
+                  "pela relação: " + " · ".join(f"{k} {by_rel[k] / all_rel[k]:.0%}" for k in sorted(all_rel)) + "; os pares de habilidade com mais: "
+                  + " · ".join(f"{a_}×{b_} {n / all_sk[a_, b_]:.0%}" for (a_, b_), n in by_sk.most_common(3)))
+        # o domínio local, com o intervalo: no placar e no último em pé, a célula acima do dobro, confirmada ou na beira
+        for label, rr, key in (("o placar da arena", recs, "p"), ("o último em pé (sem volta)", last, "w")):
+            if not rr:
+                continue
+            share = {nm: cell_ci(xs) for nm, xs in ratios(rr, key).items()}
+            sure = [f"{nm} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for nm, v in share.items() if v[1] >= SIX_TOP]
+            edge = [f"{nm} {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]" for nm, v in share.items() if v[0] < SIX_TOP <= v[2] or v[1] < SIX_TOP <= v[0]]
+            print(f"   domínio local em {label}: confirmadas {len(sure)}" + (f" ({'; '.join(sure[:4])})" if sure else "")
+                  + f"; na beira (o intervalo cruza o 2) {len(edge)}" + (f" ({'; '.join(sorted(edge)[:4])}{' ...' if len(edge) > 4 else ''})" if edge else ""))
+        # a inviabilidade da build: o lado do triângulo que ela devia vencer, o placar e o último em pé
+        for b in BUILDS:
+            notes = []
+            fav = [v for (p_, q), v in grid.items() if build_of(p_) == b and build_of(q) == BEATS[b]]
+            if fav and statistics.mean(fav) < UNVIABLE_DUEL:
+                notes.append(f"vence {BEATS[b]} só em {statistics.mean(fav):.0%}")
+            if recs:
+                v = boot(recs, "p", build_of).get(b)
+                if v and v[0] < UNVIABLE_ARENA and v[2] < .9:
+                    notes.append(f"o placar {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]")
+            if last:
+                v = boot(last, "w", build_of).get(b)
+                if v and v[0] < UNVIABLE_LAST:
+                    notes.append(f"o último em pé {v[0]:.2f} [{v[1]:.2f}-{v[2]:.2f}]")
+            print(f"   inviabilidade da build {b}: " + ("; ".join(notes) if notes else "não"))
+        # a habilidade: a inviável (bem abaixo das outras da build) e a obrigatória (bem acima das duas, nos dois campos)
+        for b in BUILDS:
+            skills = sorted({skill_of(p_) for p_, _ in grid if build_of(p_) == b} - {"-"})
+            if len(skills) < 2:
+                continue
+            duel = {sk: statistics.mean(v for (p_, q), v in grid.items() if build_of(p_) == b and skill_of(p_) == sk) for sk in skills}
+            arena = {}
+            if recs:
+                bys = boot(recs, "p", lambda nm: skill_of(nm) if build_of(nm) == b else "_")
+                arena = {sk: bys[sk][0] for sk in skills if sk in bys}
+            line = " · ".join(f"{sk} {duel[sk]:.0%}" + (f"/{arena[sk]:.2f}" if sk in arena else "") for sk in skills)
+            verdict = []
+            for sk in skills:
+                others = [x for x in skills if x != sk]
+                if all(duel[sk] - duel[x] >= SKILL_GAP for x in others) and (not arena or all(arena.get(sk, 0) - arena.get(x, 0) >= SKILL_GAP for x in others)):
+                    verdict.append(f"{sk} OBRIGATÓRIA")
+                if all(duel[x] - duel[sk] >= SKILL_GAP for x in others) and (not arena or all(arena.get(x, 0) - arena.get(sk, 0) >= SKILL_GAP for x in others)):
+                    verdict.append(f"{sk} inviável")
+            print(f"   as habilidades do {b} (a vitória contra todas no um contra um / o placar): {line}" + (f" → {'; '.join(verdict)}" if verdict else ""))
+        # o nó obrigatório: a ablação (a variante sem o nó, com o orçamento mantido, contra a gêmea)
+        for b, rows in (data.get("variantes", {}).get(level) or {}).items():
+            abl = {n: r for n, r in rows.items() if n.startswith("sem ")}
+            if not abl:
+                continue
+            med = statistics.median(r["contra_gemea"] for r in abl.values())
+            toll = [f"{n[4:]} ({r['contra_gemea']:.0%})" for n, r in abl.items() if r["contra_gemea"] <= NODE_TOLL and med > NODE_TOLL + .1]
+            worst = sorted(abl.items(), key=lambda kv: kv[1]["contra_gemea"])[:3]
+            print(f"   os nós do {b} (a variante sem ele contra a gêmea; a mediana {med:.0%}): os que mais pesam "
+                  + ", ".join(f"{n[4:]} {r['contra_gemea']:.0%} (ciclo {r['ciclo'][0] - r['ciclo'][1]:+.2f})" for n, r in worst)
+                  + (f" → OBRIGATÓRIOS: {', '.join(toll)}" if toll else " → nenhum obrigatório"))
+
+
 def part_raridade(pool, a, out) -> None:
     """A distância que a raridade do bichinho abre: a lendária contra a comum, a mesma build, o mesmo elemento e os mesmos
     itens (o dono, 15/12/2026: "talvez diminuir de todos ou apenas do lendário ajudaria"). Com `--nivel-forca`, o depois."""
@@ -411,16 +680,97 @@ def part_raridade(pool, a, out) -> None:
         out.setdefault("raridade", {})[str(level)] = res
 
 
-PARTS = {"raridade": part_raridade, "conjuntos": part_conjuntos, "matriz": part_matriz, "seis": part_seis, "muro": part_muro, "chefoes": part_chefoes}
+# --- as variantes: a ablação (D3) e as alternativas de cada build (V1, V2) ----------------------------------------------------
+# Cada variante é uma ordem do galho trocada (a mesma conta de `petskills.tree_kit`), medida de três jeitos, sempre pareada com a
+# gêmea padrão (a mesma build, o mesmo elemento e a mesma habilidade): o duelo direto (a variante contra a gêmea), o triângulo (contra
+# as outras builds, os dois lados) e o ciclo de verdade (a mesma rodada com a variante e com a gêmea no mesmo lugar).
+FILL = {"golpe": ("vigor", "casca"), "arcano": ("vigor", "casca"), "tanque": ("eco_arcano", "firme")}  # o que recebe os pontos que sobram
+LOSES_TO = {"golpe": "tanque", "arcano": "golpe", "tanque": "arcano"}  # a build que vence cada uma (o triângulo)
+BEATS = {v: k for k, v in LOSES_TO.items()}
+
+
+def variants(spec: str, build: str) -> dict[str, tuple]:
+    """As variantes de uma rodada. `ablacao`: cada nó do galho sai, e os pontos dele vão para os de fora (`FILL`, o orçamento
+    mantido); `NOME=a,b,c`: uma ordem dada."""
+    base = tuple(petskills.ORDER[build])
+    if spec == "ablacao":
+        return {f"sem {x}": tuple(k for k in base if k != x) + FILL[build] for x in base}
+    name, _, order = spec.partition("=")
+    return {name: tuple(order.split(","))}
+
+
+def _twin_six(args):
+    """Uma rodada do ciclo com a variante num lugar e, na mesma semente, a gêmea padrão no mesmo lugar: os pontos de cada uma."""
+    picks, slot, twin, k, level, seed0 = args
+    a = _arena((picks, k, level, "ciclo", seed0))
+    b = _arena((picks[:slot] + [twin] + picks[slot + 1:], k, level, "ciclo", seed0))
+    ra = a["p"][slot] / (sum(a["p"]) / len(a["p"]) or 1.0)
+    rb = b["p"][slot] / (sum(b["p"]) / len(b["p"]) or 1.0)
+    return ra, rb
+
+
+def part_variantes(pool, a, out) -> None:
+    for level in a.niveis:
+        base_cells = dict(cells(level))
+        for build in a.builds:
+            keep = tuple(petskills.ORDER[build])
+            for spec in a.variante:
+                for name, order in variants(spec, build).items():
+                    petskills.ORDER[build] = order
+                    try:
+                        var = dict(cells(level, (build,)))
+                    finally:
+                        petskills.ORDER[build] = keep
+                    twins = [(n, var[n], base_cells[n]) for n in var if n in base_cells]
+                    if not twins:  # a variante tirou a habilidade (menos de 10 pontos no galho): compara com a gêmea sem ela
+                        twins = [(n, var[n], base_cells[n + "/" + petskills.menu(build)[0]]) for n in var if n + "/" + petskills.menu(build)[0] in base_cells]
+                    rng = random.Random(f"{level}:{build}:{name}")
+                    direct = duels(pool, [(v, d, 4_000_000 + 97 * i + SEED_STEP * a.semente) for i, (_, v, d) in enumerate(twins)], a.lutas)
+                    sides = {}
+                    for other, label in ((BEATS[build], "vence"), (LOSES_TO[build], "perde")):
+                        foes = [spec_ for n, spec_ in base_cells.items() if build_of(n) == other]
+                        games = [(v, rng.choice(foes), 5_000_000 + 131 * i + SEED_STEP * a.semente) for i, (_, v, _) in enumerate(twins) for _ in range(3)]
+                        base_games = [(d, f, s_) for (_, _, d), (_, f, s_) in zip([t for t in twins for _ in range(3)], games)]
+                        x, y = duels(pool, games, max(2, a.lutas // 2)), duels(pool, base_games, max(2, a.lutas // 2))
+                        sides[label] = (statistics.mean(x), statistics.mean(y))
+                    jobs = []
+                    pool_cells = list(base_cells.items())
+                    for k in range(a.rodadas):
+                        n_, v_, d_ = twins[k % len(twins)]
+                        others = rng.sample([c for c in pool_cells if c[0] != n_], 5)
+                        slot = rng.randrange(6)
+                        picks = others[:slot] + [(n_, v_)] + others[slot:]
+                        jobs.append((picks, slot, (n_, d_), 7_000_000 + k + 100_000 * a.semente, level, 950_000 + SEED_STEP * a.semente))
+                    six = list(pool.map(_twin_six, jobs, chunksize=2))
+                    diff = [x - y for x, y in six]
+                    se = statistics.stdev(diff) / math.sqrt(len(diff)) if len(diff) > 1 else 0.0
+                    row = {"contra_gemea": statistics.mean(direct), "vence": sides["vence"], "perde": sides["perde"],
+                           "ciclo": (statistics.mean(x for x, _ in six), statistics.mean(y for _, y in six)), "ciclo_ic": 1.96 * se}
+                    out.setdefault("variantes", {}).setdefault(str(level), {}).setdefault(build, {})[name] = row
+                    print(f"   {level} {build:7} {name:24} contra a gêmea {row['contra_gemea']:4.0%} · contra {BEATS[build]} {sides['vence'][0]:4.0%} (a gêmea {sides['vence'][1]:4.0%})"
+                          f" · contra {LOSES_TO[build]} {sides['perde'][0]:4.0%} (a gêmea {sides['perde'][1]:4.0%}) · ciclo {row['ciclo'][0]:.2f} (a gêmea {row['ciclo'][1]:.2f}, Δ {row['ciclo'][0] - row['ciclo'][1]:+.2f} ±{row['ciclo_ic']:.2f})",
+                          flush=True)
+
+
+PARTS = {"raridade": part_raridade, "conjuntos": part_conjuntos, "matriz": part_matriz, "seis": part_seis, "ciclo": part_ciclo,
+         "muro": part_muro, "chefoes": part_chefoes, "variantes": part_variantes}
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("parts", nargs="+", choices=list(PARTS) + ["soberana"])
+    p.add_argument("parts", nargs="+", choices=list(PARTS) + ["soberana", "detector"])
     p.add_argument("--niveis", default="400")
     p.add_argument("--lutas", type=int, default=16, help="as lutas de cada par do um contra um")
     p.add_argument("--rodadas", type=int, default=600, help="as rodadas da arena de seis")
     p.add_argument("--sementes", type=int, default=2, help="as sementes de cada chefão")
+    p.add_argument("--com", help="na matriz, só os pares com esta build")
+    p.add_argument("--item-de", action="append", default=[], help="BUILD=NÍVEL (ou todas=NÍVEL): o item herdado, acima da faixa")
+    p.add_argument("--so-triangulo", action="store_true", help="na matriz, só os pares de builds diferentes (o triângulo)")
+    p.add_argument("--semente", type=int, default=0, help="desloca as sementes de todos (D2: rodar de novo com outra e comparar)")
+    p.add_argument("--forca", action="append", help="na arena de seis e no ciclo, esta célula entra em toda rodada (a confirmação)")
+    p.add_argument("--variante", action="append", default=[], help="nas variantes: `ablacao` ou NOME=a,b,c (a ordem do galho)")
+    p.add_argument("--builds", default="golpe,arcano,tanque", help="nas variantes: as builds")
+    p.add_argument("--ordem", action="append", default=[], help="BUILD=a,b,c: a ordem do galho trocada só nesta rodada (híbridos, variantes)")
     p.add_argument("--lugar", default="praca")
     p.add_argument("--levas", default=",".join(LEVAS))
     p.add_argument("--procs", type=int, default=14)
@@ -430,6 +780,8 @@ def main() -> None:
     p.add_argument("--item-forca", type=float, default=1.0)
     p.add_argument("--so-lendario", action="store_true", help="a `--nivel-forca` só no bichinho lendário (a comum fica)")
     p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (atirador_livre=1, resist=0.8...)")
+    p.add_argument("--candidata", action="append", default=[], help="CHAVE[:A_QUE_SAI]: uma candidata no cardápio (o Ferrão), só nesta rodada")
+    p.add_argument("--identidade", action="store_true", help="o V5: o Firme, o Canalizar e o Vigor sem a potência reduzida da arena")
     p.add_argument("--mexe", action="append", default=[], help="HABILIDADE.CAMPO=VALOR ou TALENTO.CAMPO=VALOR, só nesta rodada")
     p.add_argument("--saida")
     p.add_argument("--ler")
@@ -437,15 +789,22 @@ def main() -> None:
     if "soberana" in a.parts:
         part_soberana(a.ler or a.saida)
         return
+    if "detector" in a.parts:
+        part_detector(a.ler or a.saida)
+        return
     a.niveis = [int(x) for x in a.niveis.split(",")]
     a.levas = a.levas.split(",")
+    a.builds = a.builds.split(",")
     mexe = []
     for item in a.mexe:
         key, _, rest = item.partition(".")
         field, _, value = rest.partition("=")
         mexe.append((key, field, float(value)))
     opts = {"lever": {"nivel": a.nivel_forca, "item": a.item_forca}, "v2": a.v2 or a.habilidades, "skills": a.habilidades,
-            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "mexe": mexe, "so_lendario": a.so_lendario}
+            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "mexe": mexe, "so_lendario": a.so_lendario,
+            "ordem": {b: o.split(",") for b, _, o in (x.partition("=") for x in a.ordem)},
+            "item_de": {b: int(n) for b, _, n in (x.partition("=") for x in a.item_de)}, "candidatas": a.candidata,
+            "identidade": a.identidade}
     _install(opts)
     out = json.loads(Path(a.saida).read_text()) if a.saida and Path(a.saida).exists() else {}  # junta as partes de várias rodadas
     out.update(opts=opts, niveis=a.niveis)

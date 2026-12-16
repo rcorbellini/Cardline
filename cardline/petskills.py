@@ -36,10 +36,12 @@ NEED = 10  # os pontos no galho que destravam a habilidade da build
 # ocasião lê (o campo de luta mede). `ref`: de onde veio a ideia (o documento cita a fonte)
 SKILLS = {
     # o golpe: um alvo, rápido, crítico
-    "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.5, "rate": 1.2, "spend": 1.0,
+    # a força da Fúria vem mais do Letal (a rodada 3, o A8: no 50, com o Letal I, ela era a soberana do um contra um em cinco
+    # elementos; com 1,3 e +8% por grau do Letal, sobra o golpe da maré, e no 400 ela fica em 1,7, quase o 1,75 de antes)
+    "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.3, "rate": 1.2, "spend": 1.0,
               "sense": "sequencia", "ref": "Frenzy (Diablo II), Enrage e Recklessness (WoW)",
               "text": "Depois de cinco acertos seguidos no mesmo alvo, entra em fúria por seis segundos: cada golpe gasta a garra e bate "
-                      "50% mais forte, 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
+                      "30% mais forte (e mais 8% por grau do Letal), 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
     "tiro": {"build": "golpe", "label": "Tiro certeiro", "cost": 1.0, "cd": 8.0, "aim": .8, "k": 1.8,
              "sense": "alvo_esquivo", "ref": "Guided Arrow (Diablo II), Aimed Shot (WoW)",
              "text": "Para e mira por um instante; o tiro não erra, sempre crita e bate 80% mais forte. Levar um atordoamento "
@@ -55,9 +57,12 @@ SKILLS = {
                 "sense": "juntos", "ref": "Meteor (Diablo II, Path of Exile)",
                 "text": "Guarda dois poderes e chama um meteoro no ponto do alvo: cai um segundo depois, num estouro 60% mais largo "
                         "e 2,4 vezes mais forte. Quem anda rápido sai de baixo."},
-    "avatar": {"build": "arcano", "label": "Avatar do elemento", "cost": 1.0, "cd": 15.0, "dur": 6.0, "k": .45, "radius": .6,
+    # o estouro leva ao menos o poder que o golpe encheria (`floor`, a rodada 3): com o Foco V a garra enche um poder por golpe, e o
+    # Avatar trocava esse poder por 45% dele (o impacto no ciclo era −0,09; com o piso, −0,02, e no 120 nada muda)
+    "avatar": {"build": "arcano", "label": "Avatar do elemento", "cost": 1.0, "cd": 15.0, "dur": 6.0, "k": .45, "floor": 1.0, "radius": .6,
                "sense": "no_alcance", "ref": "Avatar of Fire (Path of Exile), Combustion e Metamorphosis (WoW)",
-               "text": "Por seis segundos, todo golpe vira um pequeno estouro do elemento (45% do poder, em área), e o poder não sai."},
+               "text": "Por seis segundos, todo golpe vira um estouro do elemento em área (45% do poder, ou o poder inteiro de quem "
+                       "já solta um por golpe), e o poder não sai."},
     # o tanque: aguenta, puxa, controla
     "investida": {"build": "tanque", "label": "Investida de pedra", "cost": 1.0, "cd": 10.0, "stun": 1.0, "radius": 9.0, "guard": .4,
                   "guard_dur": 1.5, "k": 1.0,
@@ -66,16 +71,31 @@ SKILLS = {
     "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
               "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
               "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
-    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12)
-    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "radius": 12.0,
+    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12).
+    # Em volta, no raio 12, ele não pega ninguém em 81% das vezes (quem bate fica a 18–24: a rodada 3, H9). Devolver a cada um que
+    # bateu (`back`) acerta, mas faz da Carapaça a soberana (o duelo 84–88% contra todas, o último em pé 2,4), mesmo com o estouro a
+    # 0,6: fica desligado (0) até a dose ser medida; a régua liga com `V2["casca_volta"] = 1`
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": 0.0, "radius": 12.0,
                  "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
                  "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
-                         "com 70% do que segurou."},
+                         "com 70% do que segurou (só pega quem está colado nele)."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
+MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)
+
+# as candidatas (a revisão 2 dos talentos, §16: "o Ferrão deve ser uma das primeiras hipóteses de teste para o golpe"). Ficam fora do
+# cardápio: a régua põe uma nele só na rodada dela (`candidate`); o jogo nunca vê
+CANDIDATES = {
+    # o Ferrão: a resposta do golpe à vida grande (o tanque, quem se cura). O dano sai da vida máxima de quem leva, então cresce com
+    # ela; a guarda e a casca seguram, os espinhos não voltam (não é golpe). O risco: o chefão de vida enorme (a etapa P1)
+    "ferrao": {"build": "golpe", "label": "Ferrão", "cost": 1.0, "cd": 12.0, "dur": 6.0, "pct": .01,
+               "sense": "vida_grande", "ref": "Bio-Arcane Barrage (Kog'Maw, LoL)",
+               "text": "Por seis segundos, cada golpe que acerta tira também 1% da vida máxima do alvo."},
+}
+CANDIDATE_FEED = {"ferrao": (("sangria", "pct", .001),)}  # a Sangria, que já é a ferida do golpe, afia o Ferrão
 # os graus das habilidades: os talentos de hoje que viram o grau delas (o talento, o número, o quanto cada grau soma)
 FEED = {
-    "furia": (("letal", "k", .05), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
+    "furia": (("letal", "k", .08), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
     "tiro": (("certeiro", "k", .1), ("aguia", "aim", -.04)),
     "cambalhota": (("aguia", "jump", 1.0),),
     "leque": (("eco_arcano", "targets", .2), ("vastidao", "k", .02)),
@@ -89,6 +109,15 @@ FEED = {
 
 def menu(build: str) -> tuple:
     return MENU.get(build, ())
+
+
+def candidate(key: str, replaces: str | None = None) -> None:
+    """Põe uma candidata (`CANDIDATES`) no cardápio da build dela, só neste processo (a régua): no lugar de `replaces`, ou como
+    mais uma opção."""
+    spec = CANDIDATES[key]
+    SKILLS[key] = dict(spec)
+    FEED[key] = CANDIDATE_FEED.get(key, ())
+    MENU[spec["build"]] = tuple(k for k in MENU[spec["build"]] if k not in (replaces, key)) + (key,)
 
 
 def chosen(state: dict, lean: str | None) -> str | None:
@@ -188,10 +217,16 @@ STONES = {  # a primeira pede 20 pontos no galho; a segunda, 40. O efeito inteir
     "muralha": {"build": "tanque", "need": 40, "label": "Muralha", "mod": {"reflect": .03 / W1, "haste": .9 ** (1 / W1)}},
 }
 ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`), e, no tanque, o que sobra nas magias
-    "golpe": ("firme", "letal", "impeto", "certeiro", "ponta_lanca", "aguia", "duplo", "sangria", "atirador", "execucao"),
+    # o golpe leva a Ponta da Lança (o contra da guarda) antes do Ímpeto e do Certeiro: sem ela, no 200 o tanque o vencia em 97%; com
+    # ela, 79%, sem perder nada contra o arcano (a rodada 3, o item A2)
+    "golpe": ("firme", "letal", "ponta_lanca", "impeto", "certeiro", "aguia", "duplo", "sangria", "atirador", "execucao"),
     "arcano": ("canalizar", "eco_arcano", "foco", "fresta_arcana", "vastidao", "elemento", "selo_arcano", "transbordo", "lancador", "sobrecarga"),
     "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco"),
 }
+# o V5 da revisão 2 (avaliar): os talentos de identidade sem a potência reduzida da arena. O número que define a build (o golpe
+# do Firme, o poder do Canalizar, a vida do Vigor) passa para o campo que multiplica inteiro (`dmg_id`...); o resto do talento
+# fica como está. Só a régua liga (`enable(("identidade",))`), fora das peças da v2
+IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "vigor": ("hp", "hp_id")}
 PIECES = ("faixas", "fusoes", "pedras", "habilidades")
 LIVE: set[str] = set()
 
@@ -211,6 +246,12 @@ def enable(pieces=PIECES) -> None:
         for key, spec in STONES.items():
             T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "cost": STONE_COST, "label": spec["label"], "text": "",
                       "trait": "valente", "mod": dict(spec["mod"]), "mark": "estrela", "tree_only": True}
+    if "identidade" in pieces:
+        for key, (field, whole) in IDENTITY.items():
+            mod = dict(T[key]["mod"])
+            if field in mod:
+                mod[whole] = mod.pop(field)
+            T[key]["mod"] = mod
     if "habilidades" in pieces:
         ON = True
         _sense()
