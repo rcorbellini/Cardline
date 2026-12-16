@@ -39,6 +39,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 4. **Rodada 4:** a rede (N): o crédito local e o registro de cada uso.
 5. **Rodada 5:** as habilidades na defesa e nos chefões (P).
 6. **Rodada 6:** a migração (M), a legibilidade (L) e a ativação (X).
+8. **A publicação da v2 (o dono, 16/12: "fecha e publica antes os outros itens"):** o combate (I12, P1, P2, P4, P5 e a fotografia com a chave ligada) com o agente do `talentos-r3`; a migração, o legado e a régua C com a v2 (M3–M5, X3, C10, A7, V4) com o agente do `talentos-regua`; depois a página, a API, o manual, o contrato e o `BALANCE` (X1, L4, L5) e a publicação. Ficam anotados, sem bloquear: o grupo N (o refactory da rede), o P3 e o I10 (a etapa 3 do motor único) e a economia (EB e E2, a iniciativa B).
 7. ✅ **Fora da fila (no ar em 15/12, `9edc17c`):** a entrega 1 da revisão (só legibilidade do jogo de hoje, sem mexer na luta: o valor efetivo de cada
    talento, a explicação da imunidade) pode ir ao ar antes de tudo, se o dono quiser (L1, L2).
 
@@ -124,7 +125,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ✅ Puxa 1,82 por grito, mas os amigos apanham só 1% menos |
 | H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | ✅ Decidido pelo dono e feito (`f13cd31`): cada um recebe de volta 15% do que pôs na casca. Os estouros vazios caem de 84% para 7%, o arcano ainda vence a Carapaça (65%) e não sobra nenhuma soberana; 0,3 já deixa duas |
 | H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ✅ Cada alvo leva um poder completo a 60%, com área, Eco e efeito; o combo sai uma vez só |
-| H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ O Ferrão foi testado na rodada 3 (como variante, desligado): não sobe o último em pé do golpe. Espera a decisão do A3 |
+| H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ✅ Anotado: o Ferrão não sobe o último em pé, e o A3 foi decidido pela vitória contando o placar (vai com o refactory da rede) |
 
 ## N · Rede neural (P0, §7)
 
@@ -145,7 +146,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | 🔶 Na meta no 120, 200, 400 (67 · 75 · 78) e 600 (64 · 75 · 76), nos híbridos e com a herança no 120 (`docs/bichinho-talentos-v2-rodada3.md`). Abertos: o 220 (o arcano manda pela Sobrecarga, 85%), o 310 (o tanque vence o golpe em 88%), o 50 (a Fúria em dois elementos) e do 1 ao 100, onde o triângulo ainda não existe |
+| A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | ✅ Na meta no 400 e no 600, onde vale o critério do dono (11/12: "se no 400 não tem dominante tá bom, durante o caminho não é um problema"; 16/12: o 220 "ok se no 400 equilibra"). As faixas de baixo ficam registradas (o 220, o 310, o 50 e o 1–100) |
 | A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ✅ No 200, de 97% para 79–80%: na régua o golpe chegava ao 200 sem a Ponta da Lança; com ela em 3º, nada se perde contra o arcano nem no ciclo. Nenhum número do jogo mudou (`a5c895a`) |
 | A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | ✅ Decidido pelo dono (16/12): o golpe fica sendo quem derruba (0,99 no placar do ciclo, 53% dos abates). A vitória passa a contar também o 1º do placar, e a rede aprende pelo placar: a implementação vai com o N2 e o N8 (rodada 4). O 0,33 era o último em pé numa arena sem volta |
 | A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ Feito (`0341fc5`): só a escolha do alvo. O recuo valia uns 6 pontos contra o tanque e 5 contra o arcano; sem ele, a distância do golpe cai de 0,82 para 0,77 do alcance, e no 310 o tanque vence o golpe em 92% |
@@ -211,7 +212,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 |---|---|---|
 | L1 | Na página e na API: o valor do texto, o valor de verdade, o contexto e o quanto o próximo ponto rende | ✅ No ar em 15/12 (`9edc17c`, a entrega 1): o bloco Na Ficha no detalhe do talento, hoje e com o próximo grau, e `GET /api/pet/talentos/valor` (escopo `bichinho`, OpenAPI 2026.12.15.2). Teste: `test_each_talent_shows_what_it_really_moves_in_the_sheet`; nos 9 bichinhos vivos a resposta sai sem erro |
 | L2 | Dizer quando a faixa, a imunidade, o teto ou a potência reduzida limitam um talento | ✅ No ar em 15/12 (`9edc17c`): a faixa do crítico (o custo do próximo ponto acima de 50%); a imunidade no porquê do muro (`wall.shut_out`) e na leva protegida, com o nome dele (quem não tem elemento não recebe: o protegido sai da roda). O teto e a potência reduzida aparecem no número da Ficha, sem frase própria (fica para o L5) |
-| L3 | A reprise mostra o que a habilidade fez e, quando der, por que não saiu | ⏸️ N4 |
+| L3 | A reprise mostra o que a habilidade fez e, quando der, por que não saiu | ⏸️ O porquê de não ter saído vai com o refactory da rede (N4); a marca do que a habilidade fez entra na reprise com o X1 |
 | L4 | O contrato das automações: escolher a habilidade, o refazer, as opções, os pré-requisitos (pelo token do escopo `bichinho`, no OpenAPI) | ⏸️ X |
 | L5 | Mínimo para ligar: a descrição bate com a mecânica, e os valores essenciais aparecem | ⏸️ X |
 
