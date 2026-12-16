@@ -392,3 +392,84 @@ cópia do banco, a chave desligada; a média dos casos G0 a G5):
 - **O I10 medido em tempo, não em níveis:** o muro (o recorde) esconde todo contra que não trava. O farm vem do tempo de limpar a
   leva no nível da conta: a régua do I10 deve ser o tempo por leva de cada build em cada lugar, no nível em que ela farma.
 - **O protegido do 300** não: pune o elemento, endurece o começo do sucessor e não dá a cara do arcano.
+
+## A garra da v2, a opção 1 (16/12, a decisão do dono)
+
+**O que entrou (`ab83722`, a peça "garra" da v2, desligada no jogo):** o poder sai pela garra, sem esperar o golpe (até dois no
+golpe, e a garra cheia solta o resto entre um golpe e outro, no alvo ao alcance); o Lançador acelera a garra, não o golpe; o que
+passa de um poder por golpe (o Foco, os itens) enche a garra; todos guardam até dois poderes (`petskills.GARRA_TOP`). A régua
+compara com `V2["garra"] = 0` (o de antes).
+
+**O contrato da garra refeito (G1 a G9):**
+
+| | Com o modelo da v2 | A prova |
+|---|---|---|
+| Conservação | a garra nunca negativa e nunca acima de dois poderes, por qualquer fonte (o golpe, a dor, o fôlego, a ajuda) | `test_the_garra_stays_between_zero_and_the_top_with_every_skill`, agora nos dois modelos (as nove habilidades) |
+| Nenhum ciclo sem fim | o estouro da Carapaça e os reflexos seguem sem voltar; o poder pela garra gasta a garra | `test_the_shell_burst_and_the_reflections_do_not_loop` |
+| A reserva do Meteoro | junta dois poderes (o teto dele é o mesmo de todos); quem junta não solta pela garra nem entra no combo | `test_the_meteor_saving_never_locks_the_power`, `..._does_not_vanish_in_a_friends_combo` |
+| A Fúria e o Avatar seguram o poder | quem segura o poder não solta pela garra (`holds_power`) e não passa do teto | `test_the_fury_holds_the_power_from_the_hit_that_opens_it` e o de conservação |
+| O poder sem esperar o golpe | um bichinho que bate devagar e enche três poderes por golpe solta mais no modelo novo | `test_the_v2_garra_releases_the_power_without_waiting_for_a_hit` (novo) |
+| O Lançador | acelera a garra, não o golpe | `test_the_v2_launcher_speeds_the_garra_not_the_blow` (novo) |
+
+**A identidade com a garra nova** (o 400; a ficha e o ciclo, dois de cada build, 150 rodadas):
+
+| | Antes (o modelo de hoje na v2) | Com a garra nova | O alvo |
+|---|---|---|---|
+| O ritmo do golpe ÷ o do arcano: 120 · 220 · 400 | 0,78 · 1,03 · 1,03 | **1,17 · 1,54 · 1,53** | ≥ 1,3 (✅ do 220 em diante; no 120 o golpe ainda não tem o Ímpeto V) |
+| Os poderes por minuto do arcano (o golpe): 120 · 220 · 400 | 82 · 121 · 100 (10) | **91 · 153 · 132** (9–11) | ≥ 5 vezes o golpe ✅ |
+| Os alvos por poder do arcano (o 400) | 2,00 | 1,99 | ≥ 1,8 ✅ |
+| O Foco no grau V (a garra por segundo, em poderes) | 0% | **+21%** (2,93 → 3,54) | ≥ 10% ✅ (o I5 acende) |
+| O Lançador (a garra por segundo; o ritmo) | o ritmo +50% | **a garra +50%** (2,36 → 3,54), o ritmo igual (1,74) | ✅ |
+| O dano por segundo do arcano no ciclo | 46–48 mil | 49,3 mil | — |
+| Os golpes que o tanque atrai | 49% | 48% | ≥ 50% 🔶 |
+
+## O contra pelo lugar (16/12, a decisão do dono)
+
+**O que entrou (`53aad1a`, a peça "lugar" da v2, desligada no jogo):** a mistura das levas de três lugares puxa para os monstrinhos
+que já são de lá (`petskills.PLACE_MIX`, lida em `petdefense.roster`): as **Dunas** para o Escaravelho (casca 0,55 que guarda os
+vizinhos: o contra pensado para o golpe), o **Abismo** para o Devorador (vida 3 vezes e regenera: o do tanque) e a **Cidadela** para a
+Harpia (voa rápida e espalhada: o estouro em área pega menos, o do arcano). Nenhum chefão mudou; o protegido segue no 1.000.
+
+**O tempo para limpar a leva** (o I10 medido em tempo: o 400, a v2, a média de três elementos, no nível 1.900, perto do muro; o tempo da
+rodada e a parte das rodadas em que a casa aguenta), antes → depois da mistura:
+
+| Lugar | Golpe | Arcano | Tanque |
+|---|---|---|---|
+| praca | 100 s, passa 100% → 100 s, 100% | 100 s, passa 100% → 100 s, 100% | 100 s, passa 100% → 100 s, 100% |
+| dunas | 100 s, passa 67% → 92 s, 67% | 100 s, passa 67% → 90 s, 67% | 100 s, passa 0% → 96 s, 67% |
+| abismo | 90 s, passa 100% → 90 s, 100% | 90 s, passa 100% → 91 s, 100% | 92 s, passa 100% → 95 s, 100% |
+| cidadela | 89 s, passa 100% → 100 s, 100% | 89 s, passa 100% → 100 s, 100% | 92 s, passa 100% → 100 s, 67% |
+| geleira | 91 s, passa 67% → 91 s, 67% | 91 s, passa 67% → 91 s, 67% | 93 s, passa 33% → 93 s, 33% |
+| pantano | 79 s, passa 100% → 79 s, 100% | 80 s, passa 100% → 80 s, 100% | 85 s, passa 100% → 85 s, 100% |
+| pico | 92 s, passa 100% → 92 s, 100% | 90 s, passa 100% → 90 s, 100% | 96 s, passa 100% → 96 s, 100% |
+| vulcao | 90 s, passa 67% → 90 s, 67% | 90 s, passa 67% → 90 s, 67% | 92 s, passa 67% → 92 s, 67% |
+**O muro por lugar** (o 400, a v2, a média de três elementos), antes → depois:
+
+| Lugar | Golpe | Arcano | Tanque |
+|---|---|---|---|
+| Praça | 2.069 → 2.069 | 2.069 → 2.071 | 2.022 → 2.022 |
+| Dunas | 1.681 → 1.725 | 1.689 → 1.737 | 1.665 → **1.397** |
+| Abismo | 2.000 → 2.000 | 2.018 → 2.002 | **1.280 → 1.278** |
+| Cidadela | 2.020 → 2.024 | 2.029 → 2.035 | 1.997 → 2.010 |
+| Geleira | 1.754 → 1.754 | 1.757 → 1.763 | 1.699 → 1.699 |
+| Pântano | 2.060 → 2.060 | 2.070 → 2.077 | 2.058 → 2.058 |
+
+**A régua C com a mistura** (as 9 contas, a chave desligada, os casos G0 a G5): passa 70% → 70%; G1 a G3 67% → 67%; no principal
+22% → 21%; os níveis por dia sozinho 864 → 864; as moedas 100%. **O farm do sucessor não estaciona.**
+
+**O que as medidas dizem:**
+
+1. **O tempo também não separa as builds.** Num nível em que todos passam (900), a rodada dura o que a leva leva para entrar (69 a
+   91 s para as três, a diferença é o tanque mais lento em 5 a 15 s); perto do muro (1.900), quem não passa é decidido pelo elemento
+   (o protegido do 1.000 em diante), não pela build. As três builds matam igual na defesa.
+2. **A mistura só mexe no tanque.** As Dunas da casca grossa derrubam o tanque (1.665 → 1.397), não o golpe (1.681 → 1.725); a
+   Cidadela das Harpias não pega o arcano. O tanque é o único com o dano baixo na defesa, então qualquer lugar mais duro pega ele.
+3. **A causa não é o lugar:** na defesa o dano do bichinho sai do item (o perfil `defesa`, o item inteiro), e a casca e a esquiva
+   são frações fixas; a build quase não mexe no quanto ele mata. Pela regra única, o lugar só consegue mostrar um contra que o motor
+   da defesa já enxergue. É a etapa 3 do motor único (a defesa com a casca relativa ao tamanho do golpe e o perfil da arena), da
+   outra sessão (`b3e9666` mede isso).
+
+**A recomendação:** ficar com o Abismo (o contra do tanque, que já existia e a mistura confirma) e **não** ligar a mistura das Dunas e
+da Cidadela agora: elas punem o tanque, não a build que deviam. O contra do golpe e do arcano na defesa espera a etapa 3 do motor
+único; quando ela vier, a mesma régua (`bichinho_identidade.py tempo` e o muro por lugar) mede as Dunas e a Cidadela de novo. Um
+chefão não foi preciso.
