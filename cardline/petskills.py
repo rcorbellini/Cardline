@@ -203,7 +203,7 @@ FAIXAS = {  # a faixa pessoal: o grau I (os graus seguem `pettalents.WEIGHTS`)
 # inteira sempre, a fração na sorte), cada um com `SPREAD_K` do estouro. `SPREAD_ON` liga na v2 (a régua troca com
 # `V2["vastidao_alvo"]`)
 WIDE = {"vastidao": {"radius": 1.3, "spread": .45}}  # o grau V soma 0,99: um alvo a mais
-SPREAD_K, SPREAD_ON = .5, 0.0
+SPREAD_K, SPREAD_ON = .5, 1.0  # ligada na v2: no 400, 2,00 alvos por poder no grupo (eram 1,59)
 FUSED = {
     "duplo": {"double": .1, "hunt_streak": .025},  # o Ritmo de Caça entra no Duplo
     "sangria": {"bleed": .25, "bleed_cashout": .1},  # o Talho Rápido entra na Sangria
