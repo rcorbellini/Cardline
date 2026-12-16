@@ -15,9 +15,9 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 |---|---|---|---|---|---|
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
-| H · Cada habilidade | 11 | 9 |  | 1 | 1 |
+| H · Cada habilidade | 11 | 9 | 1 | 1 |  |
 | N · Rede neural (P0) | 8 | | | 8 | |
-| A · Arena e progressão (P0) | 8 | 4 | 2 | 1 | 1 |
+| A · Arena e progressão (P0) | 8 | 6 | 1 | 1 |  |
 | D · Detector (P0) | 3 | 3 |  |  |  |
 | P · Defesa e chefões (P0) | 5 | | | 5 | |
 | C · Continuidade entre gerações (P0) | 10 | 8 | 1 | 1 | |
@@ -98,7 +98,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | H6 | Avatar | Frequência, efeitos do elemento, crítico do poder, Eco, garra, combos; nenhum disparo em cadeia (o G3 é o primeiro passo) | ✅ Defeito corrigido: com o Foco V, trocava um poder inteiro por 45% (ciclo −0,092). Agora o estouro leva ao menos o poder que o golpe encheria (`cdd3796`) |
 | H7 | Investida | Atordoamento em cadeia com vários tanques; a distância; o alvo imune | ✅ Atordoa 1,21 por salto; o maior atordoamento seguido de um alvo é 3,8 s |
 | H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ✅ Puxa 1,82 por grito, mas os amigos apanham só 1% menos |
-| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | 🟦 O estouro sai vazio em 84% das vezes. Devolver a quem bateu acerta, mas a deixou soberana (84–88% no duelo); voltou ao estouro em volta (`459fc5d`). Recomendado: ficar assim, com o texto honesto ("só pega quem está colado") |
+| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | 🔶 O estouro em volta sai vazio em 84% das vezes; devolver a quem bateu com a dose cheia deixou a Carapaça soberana (`459fc5d`). Decidido pelo dono (16/12): **devolver a quem bateu, mais fraco, agora**: achar a dose que acerta sem ficar soberana |
 | H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ✅ Cada alvo leva um poder completo a 60%, com área, Eco e efeito; o combo sai uma vez só |
 | H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ O Ferrão foi testado na rodada 3 (como variante, desligado): não sobe o último em pé do golpe. Espera a decisão do A3 |
 
@@ -121,12 +121,12 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 |---|---|---|
 | A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | 🔶 Na meta no 120, 200, 400 (67 · 75 · 78) e 600 (64 · 75 · 76), nos híbridos e com a herança no 120 (`docs/bichinho-talentos-v2-rodada3.md`). Abertos: o 220 (o arcano manda pela Sobrecarga, 85%), o 310 (o tanque vence o golpe em 88%), o 50 (a Fúria em dois elementos) e do 1 ao 100, onde o triângulo ainda não existe |
 | A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ✅ No 200, de 97% para 79–80%: na régua o golpe chegava ao 200 sem a Ponta da Lança; com ela em 3º, nada se perde contra o arcano nem no ciclo. Nenhum número do jogo mudou (`a5c895a`) |
-| A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | 🟦 No placar do ciclo (o que paga a liga e a Noite), o golpe está em 0,99–1,00, com 53% dos abates. O 0,33 mede o último em pé numa arena sem volta, que o jogo não tem; no ciclo de verdade, 0,55–0,59. O Ferrão e a recompensa por abate não sobem o último em pé. Recomendado: a vitória conta também o 1º do placar, e a rede aprende pelo placar (N2) |
-| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ O Atirador é só a escolha do alvo (sem ela, o golpe cai de 0,99 para 0,86 no ciclo); a posição e o recuo não mexem em nada medido. A Carapaça a 70% ou a 100% dá no mesmo |
+| A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | ✅ Decidido pelo dono (16/12): o golpe fica sendo quem derruba (0,99 no placar do ciclo, 53% dos abates). A vitória passa a contar também o 1º do placar, e a rede aprende pelo placar: a implementação vai com o N2 e o N8 (rodada 4). O 0,33 era o último em pé numa arena sem volta |
+| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ Medido: só a escolha do alvo pesa (sem ela, 0,99 → 0,86). Decidido pelo dono (16/12): o Atirador fica **só com a escolha do alvo**; saem a posição, o recuo e os 30% a menos colado (a fazer, atrás da chave). A Carapaça a 70% ou 100% dá no mesmo |
 | A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ✅ O Atirador não anula o Brado (a chamada é lida antes da escolha do alvo). O Brado e a Investida ficam neutros no placar e têm contrajogo: o alcance de 24 do puxão e o teto de 2 s do atordoamento |
 | A6 | Ler como a arena de seis e a liga escolhem quem entra, quem luta com quem e a classificação | ✅ A arena e os desafios não olham nível nem equipamento: entram juntos os que se veem como amigos. No ciclo, quem não é o campeão aprende −0,03 (`docs/bichinho-talentos-v2-regua-c.md` §11) |
 | A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ⬜ Liberado pelo C1. Medir junto o aprendizado para trás de quem perde por diferença de poder (vai com o N2) |
-| A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | 🔶 Os pares acima de 90% são todos a favor do triângulo (0 a 2 ao contrário), e o lado fraco tem resposta na própria build; mas 17–43% dos pares de cada lado passam de 90% (`2d25020`). Aceitar é decisão do dono |
+| A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | ✅ Decidido pelo dono (16/12): aceitar. Os pares acima de 90% (17–43% de cada lado) são todos a favor do triângulo, e o lado fraco tem resposta na própria build (`2d25020`) |
 
 ## D · Detector (P0, §5.4)
 
@@ -134,7 +134,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 |---|---|---|
 | D1 | As categorias novas: domínio local, inviabilidade (o 0,33), escolha obrigatória e regressão entre gerações, além da soberania | ✅ O domínio local com intervalo, a inviabilidade, a escolha obrigatória e a origem dos pares quase certos |
 | D2 | A estatística: várias sementes, a amostra declarada, o intervalo de incerteza e a confirmação das combinações na beira (o 600: 2,06 a 2,32) | ✅ Duas sementes de 1.000 rodadas: o placar bate (±0,01); o último em pé sem volta varia 0,2. Nenhuma célula acima do dobro com o intervalo inteiro acima de 2, nem no 600 |
-| D3 | A ablação: tirar cada nó com o mesmo orçamento (o Eco e o Vigor primeiro), em cada modo e nível | ✅ O Vigor manda fora do galho: trocar quase qualquer nó do golpe ou do arcano por Vigor e Casca vence a gêmea (55–67%). A trava do grau III da proposta não está no código. O Eco não é obrigatório |
+| D3 | A ablação: tirar cada nó com o mesmo orçamento (o Eco e o Vigor primeiro), em cada modo e nível | ✅ O Vigor manda fora do galho: trocar quase qualquer nó do golpe ou do arcano por Vigor e Casca vence a gêmea (55–67%). O Eco não é obrigatório. A trava do grau III (o grau III de outro galho pede 20 pontos), que o dono aprovou no pacote da árvore, não estava no código: a fazer, atrás da chave, e medir de novo |
 
 ## P · Defesa e chefões (P0, §8, §9)
 
