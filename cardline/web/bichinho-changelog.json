@@ -1,7 +1,21 @@
 [
   {
+    "date": "2026-12-16",
+    "changes": [
+      "O bichinho come a comida que ganha de presente na hora, com os efeitos e limites normais."
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "changes": [
+      "Novo: na aba Talentos, o detalhe de cada talento ganha o bloco Na Ficha, com o que ele muda de verdade nos números da luta: hoje, no grau que você tem, e com o próximo grau. O texto do talento diz o que ele promete; o bloco mostra quanto sobra depois das faixas e da potência da arena. Acima de 50% de crítico, por exemplo, cada ponto custa mais, e o bloco diz quanto. O talento que age só na luta (a área, os efeitos, a ajuda aos aliados) também diz isso. Os programas leem em GET /api/pet/talentos/valor.",
+      "Novo: na Defesa, o porquê do muro conta quantos dos monstrinhos que passaram eram protegidos do elemento do seu bichinho, que não sentem o golpe nem o poder dele. Em Os monstrinhos daqui, a leva protegida explica, com o nome dele, qual protegido ele não fere e como derrubar (um amigo de outro elemento ou um combo). A luta não muda."
+    ]
+  },
+  {
     "date": "2026-12-14",
     "changes": [
+      "Novo: numa Reunião dos Filhos marcada pelo painel sem a opção da Rainha, as doze relíquias podem ser oferecidas como numa terça. A Rainha só desce com a oferenda; marcada no painel, ela continua descendo sozinha.",
       "Novo: o Elixir do molde, no boticário (400 mil moedas, um por semana). Na ficha, em Treino, você diz a parte de cada força, e ele redistribui o que o bichinho investiu: o treino, o Campo, as pipelines, os itens e a forma rara. O que veio ao nascer e dos níveis fica. Cada força rende pelo talento e pelo elemento da natureza, como no treino: mover para uma força de talento baixo dá menos pontos.",
       "Mudou: refazer a árvore de talentos agora pede o Elixir do esquecimento, também no boticário (400 mil moedas, um por semana). Ele devolve os pontos e abre as escolhas únicas de novo. Saíram o refazer grátis de cada bichinho e o pago, de moedas e pó. Quem ainda tinha algum refazer grátis guardado ganhou um Elixir do esquecimento na conta.",
       "Mudou: o Berrante mostra primeiro os amigos mais fortes na luta do chefão de agora (antes, pela força na Defesa). A dica do chefão na Defesa não diz mais que o golpe sozinho tem 15% da força: essa era a regra da luta antiga, e todo chefão luta a luta solta desde 07/12. As lutas não mudam.",

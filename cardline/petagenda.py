@@ -57,7 +57,7 @@ def _item(kind: str, start: float, end: float, now: float, place: str, session: 
 def _queen(con: sqlite3.Connection | None, start: float, now: float) -> str | None:
     """A Rainha na terça (pedido do dono, 14/12/2026: a oferenda é o evento maior e fica em destaque): "oferecida" com a
     oferenda feita, "aberta" enquanto ela pode ser feita, e None sem a Rainha (a sessão do painel decide por si)."""
-    if con is None or petsessions.reunion_from(start) is not None or petreunion.tail(start) <= 0:
+    if con is None or petreunion.auto_queen(start) or petreunion.tail(start) <= 0:
         return None
     rv = petreunion.spec(start)
     if petreunion.offering(con, rv["rslot"]) is not None:

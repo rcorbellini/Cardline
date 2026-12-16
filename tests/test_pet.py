@@ -1744,10 +1744,15 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
     # só brinca junto quem está no mesmo lugar
     patch_state(con, theirs, place="praia")
     assert "mesmo lugar" in pet.glance(con, boss, theirs, now=T0 + DAY)["actions"]["play_block"]
-    # o presente: a comida sai da sua sacola e vai para a dele, um por dia; o dono dele é avisado
+    # o presente: ele come na hora, um por dia; o dono dele é avisado
+    patch_state(con, theirs, food=100)
+    with pytest.raises(ValueError, match="barriga cheia"):
+        pet.gift(con, boss, theirs, "pimenta_dragao", now=T0 + 4)
+    assert state_of(con, mine)["items"]["pimenta_dragao"] == 1
+    patch_state(con, theirs, food=50)
     out = pet.gift(con, boss, theirs, "pimenta_dragao", now=T0 + 4)
-    assert "ganhou pimenta-dragão" in out["text"]
-    assert state_of(con, mine)["items"]["pimenta_dragao"] == 0 and state_of(con, theirs)["items"]["pimenta_dragao"] == 1
+    assert "pimenta-dragão" in out["text"] and out["fx"]["kind"] == "comer"
+    assert state_of(con, mine)["items"]["pimenta_dragao"] == 0 and state_of(con, theirs)["items"].get("pimenta_dragao", 0) == 0
     with pytest.raises(pet.Limit, match="já deu um presente"):
         pet.gift(con, boss, theirs, "biscoito", now=T0 + 5)
     with pytest.raises(ValueError, match="não está na sacola"):
@@ -1758,11 +1763,14 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
         assert client.get(f"/api/pet/{theirs}").json()["name"] == "Dela"
         assert client.get(f"/api/pet/{hidden}").status_code == 404
-        patch_state(con, theirs, place="praca")
+        patch_state(con, theirs, place="praca", food=50, sleep_until=0)
         r = client.post(f"/api/pet/{theirs}/play")
         assert r.status_code == 200 and r.json()["result"]["text"] and r.json()["actions"]["play"] is False
-        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 200
-        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 429
+        token, _ = auth.new_token(con, boss.id, "Teste", "bichinho", 30)
+        client.cookies.clear()
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}, headers=headers).status_code == 200
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}, headers=headers).status_code == 429
 
 
 def test_the_frontier_opens_with_the_level_with_its_own_monsters_and_a_stronger_defense(settings, people):
@@ -8782,3 +8790,48 @@ def test_the_v2_launcher_speeds_the_garra_not_the_blow(skills_on):
     skills_on.petpower.V2["garra"] = 1.0
     new = petarena.fighter(ROW, st, [], T0)
     assert new["rate"] < old["rate"] and new["gain"] > old["gain"]
+
+
+def test_each_talent_shows_what_it_really_moves_in_the_sheet(settings, people):
+    """O valor de verdade de cada talento (a entrega 1 da revisão dos talentos, 15/12/2026): a Ficha sem os graus dele e com eles,
+    e com o próximo grau. Acima de 50% de crítico, o Certeiro rende bem menos que o texto promete; o talento que não mexe na
+    Ficha (a Vastidão, a área do poder) volta vazio; e só o dono vê, pela rota do bichinho (o token do escopo alcança)."""
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Mira", now=T0)
+    patch_state(con, pid, **WELL, talents=["certeiro"] * 3 + ["vastidao"] * 2,
+                stats={"vida": 140, "forca": 220, "inteligencia": 160, "destreza": 2000, "velocidade": 150, "defesa": 100})
+    v = pet.talent_values(con, boss.id, now=T0 + 60)
+    assert v["pet"] == pid and v["base"]["raw_crit"] > .5 and v["base"]["crit_cost"] >= 10
+    cert = v["talents"]["certeiro"]
+    before, after = cert["now"]["crit"]
+    assert cert["rank"] == 3 and before < after < before + .05  # o texto promete 16 pontos; acima de 50%, rende menos de 5
+    assert cert["next"]["crit"][1] > cert["next"]["crit"][0]
+    assert v["talents"]["vastidao"]["rank"] == 2 and v["talents"]["vastidao"]["now"] == {}  # age na luta (a área), não na Ficha
+    letal = v["talents"]["letal"]
+    assert "now" not in letal and letal["next"]["crit_k"][1] > letal["next"]["crit_k"][0]
+    with pytest.raises(LookupError):
+        pet.talent_values(con, friend.id, now=T0 + 60)  # sem bichinho
+    assert auth.token_allows("bichinho", "/api/pet/talentos/valor")
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        got = client.get("/api/pet/talentos/valor")
+        assert got.status_code == 200 and got.json()["pet"] == pid and "certeiro" in got.json()["talents"]
+        client.cookies.set(auth.COOKIE, auth.new_session(con, friend.id))
+        assert client.get("/api/pet/talentos/valor").status_code == 404
+
+
+def test_the_wall_counts_the_protected_that_passed_by_the_element_they_shrug_off(monkeypatch):
+    """O porquê do muro (a entrega 1 da revisão dos talentos, 15/12/2026): a rodada conta os protegidos que passaram, pelo elemento
+    que eles não sentem, e a leva protegida diz, com o nome dele, qual protegido ele não fere."""
+    place = "pico"
+    row = {"id": 1, "user_id": 1, "name": "Faísca", "element": "raio", "seed": 1}
+    state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL | {"place": place}
+    monster = petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 3_000, 0.0, "raio", None) | {"lane": 0}
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [monster | {"immune": "raio"}])
+    res = petdefense.simulate(place, 1_000, [petdefense.fighter(row, state, None, T0, True, place)])
+    assert res["leaks"] == 1 and res["shut_out"] == {"raio": 1}
+    beast = next(b for b in petdefense.bestiary(1_000, place, row, state) if b["key"] == "protegido")
+    assert "Raio" in beast["you"] and "Faísca" in beast["you"] and "1.000" in beast["you"]
+    assert "you" not in next(b for b in petdefense.bestiary(1_000, place) if b["key"] == "protegido")
+    plain = row | {"element": "neutro"}  # o protegido sai da roda: quem não tem elemento não tem um que ele não fere
+    assert "you" not in next(b for b in petdefense.bestiary(1_000, place, plain, state | {"element": "neutro"}) if b["key"] == "protegido")

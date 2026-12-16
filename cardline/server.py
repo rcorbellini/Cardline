@@ -2038,6 +2038,13 @@ def create_app(settings: Settings) -> FastAPI:
         """O baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`)."""
         return pet_call(pet_mod.chest, con(), me())
 
+    @app.get("/api/pet/talentos/valor")
+    def pet_talent_values():
+        """O valor de verdade de cada talento do bichinho ativo de quem entrou: os números da Ficha sem os graus dele e com eles
+        (`now`) e com o próximo grau (`next`), depois das faixas e da potência da arena. O texto do talento diz o que ele promete;
+        isto diz o que muda na luta. Só leitura."""
+        return pet_call(pet_mod.talent_values, con(), me())
+
     @app.get("/api/pet/looks")
     def pet_looks():
         """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""

@@ -925,6 +925,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     post_fx: list[list] = []
     core_log: list[list] = []  # no Forte, cada mordida no cristal: [t, quem, vidas]
     nxt, t, kills, leaks, uid, fired = 0, 0.0, 0, 0, 0, 0
+    shut_out: Counter = Counter()  # os protegidos que passaram, pelo elemento que eles não sentem (o porquê do muro, 15/12/2026)
     tallies: list[petmetrics.BossTally] = []  # a conta de cada chefão da rodada (o do lugar, o de evento)
 
     breath = ENTRY_K * ENTRY_SECS * sum(f["dmg"] * f["rate"] for _, f in posts if f["awake"] and f["dmg"] > 0)
@@ -1520,6 +1521,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             for m in [m for m in active if m["x"] >= PATH]:  # chegou na casa
                 lives -= m["lives"]
                 leaks += 1
+                if m.get("immune"):
+                    shut_out[m["immune"]] += 1
                 m.update(end=round(t + DT, 1), fate="casa")
                 if "bs" in m:
                     m["bs"].lives += m["lives"]
@@ -1687,6 +1690,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 m["bs"].lives += m["lives"]
                 m["bs"].fate = "casa"
         leaks += 1
+        if m.get("immune"):
+            shut_out[m["immune"]] += 1
         m.update(end=round(t, 1), fate="casa")
         m["keys"].append([m["end"], round(m["x"], 1)])
     if surv:  # as "vidas" são os bichinhos que ficaram de pé
@@ -1694,6 +1699,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         lives, lives_max = len(live), sum(1 for _, f in posts if f["awake"])
     if hunt:
         leaks = sum(m["hp"] > 0 for m in active)
+        shut_out = Counter(m["immune"] for m in active if m["hp"] > 0 and m.get("immune"))
         limit = hunt_status(t, live)
     falls_by = [0] * len(posts)  # quem acabou no chão
     for i, d in enumerate(pdown):
@@ -1701,7 +1707,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     out = {"level": level, "passed": lives > 0 and (not hunt or leaks <= limit),
            "post_stats": [{k: round(v, 1) for k, v in sorted(c.items())} for c in pst], "lives": max(0, lives), "lives_max": lives_max, "kills": kills, "leaks": leaks,
            "falls_by": falls_by,
-           "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first,
+           "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first, "shut_out": dict(shut_out),
            "mates": dict(mates), "fort": fort, "survival": surv, "bosses": [b.summary(t) for b in tallies]}
     if support.active:
         for j, amount in enumerate(support.credit):
@@ -2671,8 +2677,9 @@ def claim_milestone(con: sqlite3.Connection, user_id: int, place: str, level: in
     return {"gear": gear, "milestones": slots}
 
 
-def bestiary(level: int, place: str = "praca") -> list[dict]:
-    """Os monstrinhos que já aparecem até este nível, os que vêm logo depois e o chefão do lugar."""
+def bestiary(level: int, place: str = "praca", pet_row=None, state: dict | None = None) -> list[dict]:
+    """Os monstrinhos que já aparecem até este nível, os que vêm logo depois e o chefão do lugar. Com o bichinho, a leva
+    protegida diz qual protegido ele não fere (o do elemento dele, 15/12/2026)."""
     region = REGIONS.get(place)
     out = [{"key": species(place, k), "label": species_label(species(place, k)), "text": m["text"], "from": m["from"], "seen": level >= m["from"]}
            for k, m in MONSTERS.items() if (m.get("region") == place if region else not m.get("region"))]
@@ -2683,8 +2690,16 @@ def bestiary(level: int, place: str = "praca") -> list[dict]:
             for k, m in MODS.items()]
     if place not in FORTS:
         start = PROTECTED[-1][0]
-        out.append({"key": "protegido", "label": "Leva protegida", "text": _MOD_TEXT["protegido"], "from": start,
-                    "seen": level >= start, "mod": True})
+        one = {"key": "protegido", "label": "Leva protegida", "text": _MOD_TEXT["protegido"], "from": start, "seen": level >= start, "mod": True}
+        el = pet.lead(pet_row, state)[0] if pet_row is not None and state is not None else None
+        if el in pet.WHEEL:  # o protegido que ele não fere, com o nome dele; o protegido sai da roda, então quem não tem elemento não tem um (o porquê do muro diz quantos passaram)
+            words = {2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis"}
+            steps = [f"{'Do nível' if i == 0 else 'do'} {f'{n:,}'.replace(',', '.')}{' em diante' if i == 0 else ''}, um em {words.get(k, k)}"
+                     for i, (n, k) in enumerate(sorted(PROTECTED))]
+            one["you"] = (f"Os protegidos não sentem o próprio elemento: os de {pet.ELEMENTS[el]['label']} não sentem o golpe nem o poder "
+                          f"de {pet_row['name']} e passam, se ninguém de outro elemento os derrubar. O combo com um amigo passa. "
+                          f"{'; '.join(steps)}.")
+        out.append(one)
     return out
 
 
@@ -2796,7 +2811,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                  "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
                  "capsules": away.get("capsules", 0),
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
-        "bestiary": bestiary(shown, d["place"]),
+        "bestiary": bestiary(shown, d["place"], row, state),
     }, "records": records(con, user.id, now)}
     if rv:
         command = live["command"]

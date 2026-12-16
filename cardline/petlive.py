@@ -752,6 +752,10 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
                                                for i, f in enumerate(a["fighters"])}}  # o muro guardado: as rodadas seguradas contam como esta
             if "survivor_limit" in res:
                 d["state"]["fail_res"]["survivor_limit"] = res["survivor_limit"]
+            # os protegidos contra o elemento do bichinho desta conta que passaram (o porquê do muro diz, 15/12/2026)
+            el = next((f["element"] for f in a["fighters"] if str(f["user"]) == str(u)), None)
+            if el and (res.get("shut_out") or {}).get(el):
+                d["state"]["fail_res"].update(shut_out=res["shut_out"][el], shut_label=pet.ELEMENTS[el]["label"])
         else:  # acima do nível da sala, ou abaixo dela numa sala que não passou, ou todos no muro
             outcome[u] = {"from": mine, "to": mine, "best": d["best"], "outcome": "segurou"}
         petdefense.store(con, d, end)  # lida agora: o `since` (o crédito da conta) fica como estava
