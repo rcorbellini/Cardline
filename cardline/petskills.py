@@ -239,6 +239,10 @@ IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "v
 # a Provocação que chama até o Atirador (o dono, 16/12/2026): a partir deste tanto de `taunt` (o Provocar no grau V soma 1,0). None:
 # o Atirador nunca cai na Provocação. Medido no 400 (o ciclo, dois de cada build): o tanque atrai 64% dos golpes (era 42%)
 TAUNT_SHOOTER: float | None = 1.0
+# e só quando o tanque está a até tanto do alcance do Atirador (a Provocação de sempre chama até 1,5). Com 1,5, o tanque atraía 64%
+# mas o arcano mandava no último em pé (o golpe preso no tanque: o placar dele 0,84, o arcano da maré com o Leque 2,97 [2,37–3,57]);
+# com 0,6, o tanque atrai 49%, o placar do golpe fica em 0,92 e nenhuma célula passa do dobro com o intervalo inteiro
+TAUNT_SHOOTER_REACH = .6
 # a trava do grau III (a proposta, §5.1; o dono aprovou no pacote da árvore e pediu em 16/12/2026): o grau III em diante de um
 # talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
 # ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade
