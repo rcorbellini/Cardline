@@ -205,7 +205,10 @@ com o intervalo de 95%.
   o desenho quer. **Não é defeito.** Os chefões são a rodada 5.
 - **H2 Tiro certeiro.** Tira 9,9% (duelo) e 14,0% (ciclo) da vida máxima do alvo, o maior 41%. Abate de um tiro em 118 de 508
   tiros no ciclo (o alvo já ferido), **nenhum da vida cheia de uma vez**: com a Execução e a fresta, no 400 e com o item da
-  faixa, não há morte de um golpe. Com o item herdado muito acima, a medida está no A1 (o item herdado).
+  faixa, não há morte de um golpe. **Com o item herdado muito acima** (o golpe do 120 com as peças do 400, 1.960, contra células
+  com o item da faixa, 588; 56 lutas e 56 rodadas): o golpe vence 88% dos duelos e faz 1,29 do placar, e o tiro tira 12–13% da
+  vida máxima, o maior 47%, **nenhum da vida cheia de uma vez** (em 616 tiros). A diferença de poder aparece na luta inteira,
+  não num tiro só: não há morte de um golpe nem com a herança.
 - **H3 Cambalhota.** No ciclo ele fica vivo 95,2 s em vez de 90,6 s (+5%) com o mesmo dano por segundo vivo (33,7 mil contra
   33,2 mil): sobrevive sem perder dano. No duelo quase não sai (13%): no um contra um ninguém chega a meio alcance dele. É o
   desenho (a fuga de quem chega perto).
@@ -524,3 +527,17 @@ maior salto; a potência reduzida existe justamente para isso. Tirar só de um t
 Canalizar menor), o que é outra proposta. A faixa pessoal (o crítico e o alcance) já faz o papel de "o talento de identidade
 vale inteiro" para o golpe (o Ímpeto e a Águia multiplicam fora da potência desde a v2). O V5 fica respondido: **não**, com o
 número.
+
+## A1 (a herança) · O 120 com o item do 400
+
+`--item-de todas=1960`: todas as células do 120 com as seis peças lendárias no nível do item do 400 (o sucessor que veste o que o
+antecessor deixou; `petgear.equip` não pede nível). 8 lutas por par, semente 0:
+
+| O 120 | tanque > golpe | golpe > arcano | arcano > tanque | Acima de 90% | Lideram o um contra um |
+|---|---|---|---|---|---|
+| Com o item da faixa (588) | 58% | 53% | 66% | 22 · 25 · 41 | quatro arcanos |
+| **Com o item do 400 (1.960)** | **73%** | 53% | **56%** | 66 · 27 · 22 | três arcanos e três tanques com a Carapaça (até 28 de 42) |
+
+O item muito acima empurra o 120 para o tanque (a vida e a escala da luta crescem com o Poder dos itens, `power_scale`, e é o
+tanque que mais tem de onde multiplicar): o arcano deixa de vencê-lo (66% → 56%) e o tanque passa a vencer o golpe em 73%. Não
+inverte nenhum lado. É a régua C (outra sessão) que diz se isso é um problema do sucessor; daqui, fica o número.

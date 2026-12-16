@@ -353,6 +353,7 @@ def main() -> None:
     p.add_argument("--candidata", action="append", default=[], help="CHAVE[:A_QUE_SAI]: uma candidata no cardápio (o Ferrão)")
     p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (atirador_alvo=0...)")
     p.add_argument("--mexe", action="append", default=[], help="HABILIDADE.CAMPO=VALOR")
+    p.add_argument("--item-de", action="append", default=[], help="BUILD=NÍVEL (ou todas=NÍVEL): o item herdado, acima da faixa (o H2)")
     p.add_argument("--saida")
     a = p.parse_args()
     mexe = []
@@ -361,7 +362,8 @@ def main() -> None:
         field, _, value = rest.partition("=")
         mexe.append((key, field, float(value)))
     opts = {"lever": {"nivel": 1.0, "item": 1.0}, "v2": True, "skills": True, "mexe": mexe, "so_lendario": False,
-            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "candidatas": a.candidata}
+            "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "candidatas": a.candidata,
+            "item_de": {b: int(n) for b, _, n in (x.partition("=") for x in a.item_de)}}
     _install(opts)
     out = {"opts": opts}
     with ProcessPoolExecutor(a.procs, initializer=_install, initargs=(opts,)) as pool:
