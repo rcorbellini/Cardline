@@ -109,6 +109,17 @@ def project(xp: float, rate: float, days: float, catchup: int) -> int:
     return pet.level_of(xp)
 
 
+def reach_day(xp: float, rate: float, lived: float, left: float, catchup: int, level: int) -> float | None:
+    """O dia da vida em que ele chega ao `level`, na experiência por dia de agora (None: não chega antes do fim)."""
+    d = lived
+    while pet.level_of(xp) < level:
+        if d >= lived + left or rate <= 0:
+            return None
+        xp += rate * (2.0 if pet.level_of(xp) < catchup else 1.0)
+        d += 1
+    return d
+
+
 def run_vida(con: sqlite3.Connection, now: float, out: dict) -> None:
     ms = milestones(con)
     rate = xp_rate(con, now)
@@ -160,8 +171,9 @@ def run_vida(con: sqlite3.Connection, now: float, out: dict) -> None:
     out["vidas_encerradas"] = ended
     # a projeção: cada ativo até o fim da vida dele, na experiência por dia de agora
     print("\n**A projeção até o fim da vida** (o ativo de cada conta; a experiência por dia dos últimos 7 dias, constante):\n")
-    print("| bichinho | raridade | nível hoje | dias vividos | dias que faltam | exp/dia | nível no fim (projeção) | chega ao 400? |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| bichinho | raridade | nível hoje | dias vividos | dias que faltam | exp/dia | nível no fim (projeção) | chega ao 400? |"
+          " a parte da vida com o 50 · 120 · 220 · 400 |")
+    print("|---|---|---|---|---|---|---|---|---|")
     proj = []
     for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} ORDER BY id"):
         st = pet._open(r, now)
@@ -172,8 +184,16 @@ def run_vida(con: sqlite3.Connection, now: float, out: dict) -> None:
         left = (st["born"] + st["span"] - now) / DAY
         rr = rate.get(r["user_id"], 0.0)
         end = project(st.get("xp", 0), rr, left, st.get("catchup", 0))
-        proj.append({"pet": r["id"], "user": r["user_id"], "level": lvl, "lived": lived, "left": left, "rate": rr, "end": end})
-        print(f"| {name(r['user_id'], r['id'])} | {st.get('rarity')} | {lvl} | {lived:.0f} | {left:.0f} | {rr:.0f} | {end} | {'sim' if end >= 400 else 'não'} |")
+        m = ms.get(r["id"], {})
+        start = st["born"]
+        span = lived + left
+        share = {}
+        for L in MARKS:  # o dia em que chegou (o marco no diário) ou em que chegaria (a projeção)
+            d = (m[L] - start) / DAY if L in m else (0.0 if lvl >= L else reach_day(st.get("xp", 0), rr, lived, left, st.get("catchup", 0), L))
+            share[L] = min(1.0, max(0.0, (span - d) / span)) if d is not None else 0.0
+        proj.append({"pet": r["id"], "user": r["user_id"], "level": lvl, "lived": lived, "left": left, "rate": rr, "end": end, "share": share})
+        print(f"| {name(r['user_id'], r['id'])} | {st.get('rarity')} | {lvl} | {lived:.0f} | {left:.0f} | {rr:.0f} | {end} | {'sim' if end >= 400 else 'não'} |"
+              f" {' · '.join(pct(share[L]) for L in MARKS)} |")
     reach = sum(p["end"] >= 400 for p in proj)
     print(f"\n{reach} de {len(proj)} ativos chegam ao 400 na projeção ({sum(p['level'] >= 400 for p in proj)} já chegaram).")
     out["projecao"] = proj
@@ -316,10 +336,18 @@ def run_pessoas(con: sqlite3.Connection, now: float, out: dict) -> None:
         days[r["user_id"]].add(r["day"])
         if r["key"] not in VIEWS:
             acts[r["user_id"]][r["day"]] += r["n"]
+    # as horas com ação: só os eventos que a pessoa (ou o programa dela) dispara; a defesa, a Arena, a expedição que volta e
+    # o que o bichinho faz sozinho também escrevem no diário, e não contam
     hours: dict = defaultdict(lambda: defaultdict(set))
-    for r in con.execute("SELECT user_id, at FROM pet_events WHERE at >= ? AND kind IN ('talent','gear','stash','trip','battle','call','gift','care','look','fight','playdate')",
+    api: Counter = Counter()
+    tot: Counter = Counter()
+    for r in con.execute("SELECT user_id, at, via FROM pet_events WHERE at >= ? AND (kind IN ('talent','stash','call','gift','playdate')"
+                         " OR (kind = 'trip' AND text LIKE '%partiu%')"
+                         " OR (kind = 'battle' AND text LIKE '% desafiou %'))",
                          (datetime.fromtimestamp(now - WEEK * DAY).astimezone().isoformat(timespec="seconds"),)):
         hours[r["user_id"]][r["at"][:10]].add(r["at"][11:13])
+        tot[r["user_id"]] += 1
+        api[r["user_id"]] += r["via"] == "api"
     rate = xp_rate(con, now)
     day0 = time.strftime("%Y-%m-%d", time.localtime(now - WEEK * DAY))
     po = {r["user_id"]: r["g"] / WEEK for r in con.execute("SELECT user_id, SUM(gain) g FROM pet_flow WHERE res = 'po' AND day >= ? GROUP BY user_id", (day0,))}
@@ -327,8 +355,8 @@ def run_pessoas(con: sqlite3.Connection, now: float, out: dict) -> None:
         "SELECT user_id, SUM(gain) g FROM pet_flow WHERE res = 'po' AND src = 'covil:ajuda' AND day >= ? GROUP BY user_id", (day0,))}
     car = carried(con, now)
     print("\n## B3: humanos e agentes\n")
-    print("| conta | quem joga | dias de dados | ações/dia (sem as telas) | horas com ação/dia | nível | idade (dias) | exp/dia | pó/dia | pó de ajudar | defesa carregada |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| conta | quem joga | dias de dados | ações/dia (sem as telas) | horas com ação/dia | pelo token | nível | idade (dias) | exp/dia | pó/dia | pó de ajudar | defesa carregada |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     rows = {}
     for r in con.execute(f"SELECT * FROM pets WHERE {pet.LIVE} ORDER BY user_id"):
         uid = r["user_id"]
@@ -341,9 +369,10 @@ def run_pessoas(con: sqlite3.Connection, now: float, out: dict) -> None:
         kind = "agente" if uid in SYNTH else "humano"
         rows[uid] = {"kind": kind, "acts": a, "hours": h, "level": pet.level_of(st.get("xp", 0)), "age": (now - st["born"]) / DAY,
                      "xp": rate.get(uid, 0.0), "po": po.get(uid, 0.0), "help_po": help_po.get(uid, 0.0) / max(1.0, po.get(uid, 0.0)),
-                     "carried": c["carregada"] / t if t else 0.0, "days": len(days.get(uid, ()))}
+                     "carried": c["carregada"] / t if t else 0.0, "days": len(days.get(uid, ())),
+                     "api": api[uid] / tot[uid] if tot[uid] else 0.0}
         x = rows[uid]
-        print(f"| {name(uid, r['id'])} | {kind} | {x['days']} | {a:.0f} | {h:.1f} | {x['level']} | {x['age']:.0f} | {x['xp']:.0f} | {x['po']:,.0f} |"
+        print(f"| {name(uid, r['id'])} | {kind} | {x['days']} | {a:.0f} | {h:.1f} | {pct(x['api'])} | {x['level']} | {x['age']:.0f} | {x['xp']:.0f} | {x['po']:,.0f} |"
               f" {pct(x['help_po'])} | {pct(x['carried'])} |")
     out["pessoas"] = rows
 
