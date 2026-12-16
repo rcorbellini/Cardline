@@ -13,17 +13,17 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
-| **I · Identidade das builds (o eixo)** | 10 | 1 | 3 | 6 | |
+| **I · Identidade das builds (o eixo)** | 10 | 2 | 6 | 1 | |
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
-| H · Cada habilidade | 11 | 9 | 1 | 1 |  |
+| H · Cada habilidade | 11 | 10 |  | 1 |  |
 | N · Rede neural (P0) | 8 | | | 8 | |
 | A · Arena e progressão (P0) | 8 | 6 | 1 | 1 |  |
 | D · Detector (P0) | 3 | 3 |  |  |  |
 | P · Defesa e chefões (P0) | 5 | | | 5 | |
 | C · Continuidade entre gerações (P0) | 10 | 8 | 1 | 1 | |
 | B · Jogo de verdade (régua B) | 3 | 2 | 1 | | |
-| V · Diversidade e escolhas | 5 | 3 | 1 | 1 |  |
+| V · Diversidade e escolhas | 5 | 4 |  | 1 |  |
 | L · Legibilidade e contrato | 5 | 2 | | 3 | |
 | M · Migração e legado (P0) | 5 | 2 | | 3 | |
 | X · Ativação | 3 | | | 3 | |
@@ -52,16 +52,16 @@ proposta inicial, para o dono validar depois da primeira medida.
 
 | ID | O dono pediu | Como se vê (o critério proposto) | Estado |
 |---|---|---|---|
-| I1 | **Golpe:** ataca muito rápido, um alvo, crítico expressivo, de longe; sofre com muita defesa ou esquiva | Na ficha, o golpe tem o maior ritmo, o maior alcance e o maior crítico, com diferença visível (hoje são quase iguais: 2,58 contra 2,00 golpes/s; 65% contra 63% de crítico). A maior parte do dano é em um alvo. Contra a leva blindada e a esquiva, ele perde mais que as outras builds | ⬜ |
-| I2 | **Arcano:** muita magia em área, de longe; bom contra muita defesa; sofre com a imunidade e a resistência ao elemento | Muitos poderes, e cada um pega vários alvos no grupo (hoje 1,2 a 1,5). A casca pesa menos nele que no golpe. Contra o protegido e o imune, ele perde mais que as outras | ⬜ |
-| I3 | **Tanque:** resiste muito e puxa os bichos; o dano vem da defesa, do reflexo ou de umas magias (o híbrido); sofre contra quem cura ou tem muita vida | É quem mais aguenta e quem atrai a maior parte dos golpes no grupo (hoje 59–62%). A maior parte do dano vem dos espinhos, do reflexo ou da defesa convertida. Contra a cura e a vida grande, ele perde mais que as outras | ⬜ |
+| I1 | **Golpe:** ataca muito rápido, um alvo, crítico expressivo, de longe; sofre com muita defesa ou esquiva | Na ficha, o golpe tem o maior ritmo, o maior alcance e o maior crítico, com diferença visível (hoje são quase iguais: 2,58 contra 2,00 golpes/s; 65% contra 63% de crítico). A maior parte do dano é em um alvo. Contra a leva blindada e a esquiva, ele perde mais que as outras builds | 🔶 No 400: crítico 11 pontos acima dos outros (hoje 1), alcance +29% (hoje 18%), 96% do dano em um alvo. ❌ O ritmo: o arcano bate 2,60 contra 2,67 do golpe (o Lançador). No 120 e no 220, alcance e crítico iguais aos dos outros (`docs/bichinho-talentos-v2-identidade.md`; `scripts/bichinho_identidade.py`) |
+| I2 | **Arcano:** muita magia em área, de longe; bom contra muita defesa; sofre com a imunidade e a resistência ao elemento | Muitos poderes, e cada um pega vários alvos no grupo (hoje 1,2 a 1,5). A casca pesa menos nele que no golpe. Contra o protegido e o imune, ele perde mais que as outras | 🔶 Frequência ✅: 8 a 12 vezes os poderes do golpe (hoje 2 a 6). ❌ A área: 1,75 → 1,60 alvos por poder. ❌ O contra está invertido: o imune pune o tanque (0,00) e o golpe (0,39 no 120 e no 220), e o arcano passa (0,99) |
+| I3 | **Tanque:** resiste muito e puxa os bichos; o dano vem da defesa, do reflexo ou de umas magias (o híbrido); sofre contra quem cura ou tem muita vida | É quem mais aguenta e quem atrai a maior parte dos golpes no grupo (hoje 59–62%). A maior parte do dano vem dos espinhos, do reflexo ou da defesa convertida. Contra a cura e a vida grande, ele perde mais que as outras | 🔶 Aguenta 2,4 vezes os outros ✅; metade do dano vem do reflexo (51%, a Carapaça a 0,15) ✅. ❌ Puxa menos: 62% → 42% dos golpes, porque o Atirador ignora a Provocação |
 | I4 | **Suporte:** nenhum no um contra um, potencializa os outros | Fica como está nesta revisão | ✅ Fora do escopo (o dono) |
-| I5 | Os talentos não podem ficar "apagados" | Cada talento move, no grau V, o número da identidade dele (o Certeiro o crítico, a Águia o alcance, a Vastidão os alvos por poder), no contexto em que ele vale. Nenhum talento sem efeito medido | ⬜ |
-| I6 | A escolha de talentos é relevante | Dentro de um galho, caminhos diferentes dão jeitos diferentes de lutar (o golpe veloz, crítico, anti-esquiva; o arcano de frequência, área, controle; o tanque de proteção, reflexo, defesa no ataque), e não só "mais forte" ou "mais fraco". Liga com o V1 | ⬜ |
-| I7 | Talento forte pede investimento mínimo no galho | As pedras de 20 e 40 pontos e a trava do grau III (o dono aprovou) | 🔶 As pedras estão no código; a trava está sendo posta |
+| I5 | Os talentos não podem ficar "apagados" | Cada talento move, no grau V, o número da identidade dele (o Certeiro o crítico, a Águia o alcance, a Vastidão os alvos por poder), no contexto em que ele vale. Nenhum talento sem efeito medido | 🔶 O Certeiro acendeu (+1% → +16%). Seguem apagados: o Foco no 400 (0% nos poderes, −5% no poder), a Vastidão no grupo (+21% nos alvos) e a Provocação no grupo (+30%; hoje +57%) |
+| I6 | A escolha de talentos é relevante | Dentro de um galho, caminhos diferentes dão jeitos diferentes de lutar (o golpe veloz, crítico, anti-esquiva; o arcano de frequência, área, controle; o tanque de proteção, reflexo, defesa no ataque), e não só "mais forte" ou "mais fraco". Liga com o V1 | 🔶 No 220 os caminhos dão perfis diferentes com força parecida (o golpe veloz bate 49% mais rápido que o crítico, e o crítico crita 11 pontos a mais; o arcano de frequência solta o dobro de poderes, e o de área pega 25% mais alvos). No 400 o galho puro fecha inteiro: a escolha vira a habilidade e o híbrido |
+| I7 | Talento forte pede investimento mínimo no galho | As pedras de 20 e 40 pontos e a trava do grau III (o dono aprovou) | ✅ As pedras de 20 e 40 e a trava do grau III (`def7207`, atrás da chave; a página diz o que falta) |
 | I8 | A segunda habilidade, que gasta garra, e a rede decide quando alternar | As nove habilidades mudam o jeito de lutar (H) e a rede as usa nas ocasiões certas (N3) | 🔶 H quase fechado; o N3 é da rodada 4 |
 | I9 | A identidade é **perceptível** para quem joga | Na página (o bloco Na Ficha, L1, no ar), na reprise (o que a habilidade fez, L3) e no jogo de verdade: as contas sintéticas jogam a v2 e dizem se as builds parecem diferentes | 🔶 L1 no ar; o resto espera a v2 |
-| I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ⬜ |
+| I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ❌ O muro não vê a build: a casca, a esquiva e a regeneração pesam igual nas três (1%). Espera a etapa 3 do motor único |
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
 
@@ -120,7 +120,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | H6 | Avatar | Frequência, efeitos do elemento, crítico do poder, Eco, garra, combos; nenhum disparo em cadeia (o G3 é o primeiro passo) | ✅ Defeito corrigido: com o Foco V, trocava um poder inteiro por 45% (ciclo −0,092). Agora o estouro leva ao menos o poder que o golpe encheria (`cdd3796`) |
 | H7 | Investida | Atordoamento em cadeia com vários tanques; a distância; o alvo imune | ✅ Atordoa 1,21 por salto; o maior atordoamento seguido de um alvo é 3,8 s |
 | H8 | Brado | Na arena livre, no grupo e na defesa; contra o Atirador | ✅ Puxa 1,82 por grito, mas os amigos apanham só 1% menos |
-| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | 🔶 O estouro em volta sai vazio em 84% das vezes; devolver a quem bateu com a dose cheia deixou a Carapaça soberana (`459fc5d`). Decidido pelo dono (16/12): **devolver a quem bateu, mais fraco, agora**: achar a dose que acerta sem ficar soberana |
+| H9 | Carapaça | Espinhos, Muralha, regeneração e Carapaça juntos: sobe sem parar? Volta em ciclo? (o G4 diz que não volta). **Achado do G:** o estouro sai em volta do tanque com raio 12, e quem bate de longe fica a uns 21–30 dele (0,72 a 0,82 do alcance): o estouro só pega quem chega perto. Medir quanto ele acerta de verdade | ✅ Decidido pelo dono e feito (`f13cd31`): cada um recebe de volta 15% do que pôs na casca. Os estouros vazios caem de 84% para 7%, o arcano ainda vence a Carapaça (65%) e não sobra nenhuma soberana; 0,3 já deixa duas |
 | H10 | O Leque, especificado | O que soma e o que não soma, escrito na ficha e no manual | ✅ Cada alvo leva um poder completo a 60%, com área, Eco e efeito; o combo sai uma vez só |
 | H11 | Ferrão e Lampejo | Candidatos. O Ferrão é a primeira hipótese para o golpe contra a vida grande (§16) | ⏸️ O Ferrão foi testado na rodada 3 (como variante, desligado): não sobe o último em pé do golpe. Espera a decisão do A3 |
 
@@ -144,7 +144,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | A1 | O triângulo em todas as faixas (1, 50, 100, 120, 200, 220, 300/310, 400, 600), nos híbridos e com herança | 🔶 Na meta no 120, 200, 400 (67 · 75 · 78) e 600 (64 · 75 · 76), nos híbridos e com a herança no 120 (`docs/bichinho-talentos-v2-rodada3.md`). Abertos: o 220 (o arcano manda pela Sobrecarga, 85%), o 310 (o tanque vence o golpe em 88%), o 50 (a Fúria em dois elementos) e do 1 ao 100, onde o triângulo ainda não existe |
 | A2 | **Bloqueador:** o tanque vencia o golpe em até 99% no meio (120 e 200, rodada 1) | ✅ No 200, de 97% para 79–80%: na régua o golpe chegava ao 200 sem a Ponta da Lança; com ela em 3º, nada se perde contra o arcano nem no ciclo. Nenhum número do jogo mudou (`a5c895a`) |
 | A3 | **Bloqueador:** o golpe em 0,33 na arena de seis. A revisão recusa isso como identidade. Testar o valor de derrubar o alvo prioritário, a pressão contínua e a resposta à vida grande (o Ferrão, a recompensa por abate) | ✅ Decidido pelo dono (16/12): o golpe fica sendo quem derruba (0,99 no placar do ciclo, 53% dos abates). A vitória passa a contar também o 1º do placar, e a rede aprende pelo placar: a implementação vai com o N2 e o N8 (rodada 4). O 0,33 era o último em pé numa arena sem volta |
-| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ Medido: só a escolha do alvo pesa (sem ela, 0,99 → 0,86). Decidido pelo dono (16/12): o Atirador fica **só com a escolha do alvo**; saem a posição, o recuo e os 30% a menos colado (a fazer, atrás da chave). A Carapaça a 70% ou 100% dá no mesmo |
+| A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ Feito (`0341fc5`): só a escolha do alvo. O recuo valia uns 6 pontos contra o tanque e 5 contra o arcano; sem ele, a distância do golpe cai de 0,82 para 0,77 do alcance, e no 310 o tanque vence o golpe em 92% |
 | A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ✅ O Atirador não anula o Brado (a chamada é lida antes da escolha do alvo). O Brado e a Investida ficam neutros no placar e têm contrajogo: o alcance de 24 do puxão e o teto de 2 s do atordoamento |
 | A6 | Ler como a arena de seis e a liga escolhem quem entra, quem luta com quem e a classificação | ✅ A arena e os desafios não olham nível nem equipamento: entram juntos os que se veem como amigos. No ciclo, quem não é o campeão aprende −0,03 (`docs/bichinho-talentos-v2-regua-c.md` §11) |
 | A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ⬜ Liberado pelo C1. Medir junto o aprendizado para trás de quem perde por diferença de poder (vai com o N2) |
@@ -195,7 +195,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | 🔶 As alternativas existem; o híbrido defensivo é melhor que o puro no duelo, por causa do Vigor sem a trava do grau III |
+| V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | ✅ Com a trava do grau III, o híbrido defensivo encolheu pela metade (o golpe sem o Certeiro contra o tanque: 70% → 50%; o puro, 26%) e empata no ciclo: é alternativa coerente, sem mandar |
 | V2 | As pedras são escolha, não pedágio | ✅ Nenhuma pedra é pedágio. O Atirador e a Muralha são escolha de verdade (−0,17 e −0,14 no ciclo sem elas). A Execução, o Bastião, o Lançador e a Sobrecarga perdem para o Vigor |
 | V3 | A contagem dos pontos para as pedras e a habilidade, com os talentos herdados (a lembrança) | ✅ Com o G7: uma conta só; o talento herdado é um grau e conta como tal |
 | V4 | Do 1 ao 49: farm e escolhas úteis para o sucessor e para quem começa do zero | ⬜ Liberado pelo C1: no motor de hoje o farm do começo é dos itens (C9); falta medir com a v2 |
