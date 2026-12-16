@@ -215,6 +215,10 @@ ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`)
     "arcano": ("canalizar", "eco_arcano", "foco", "fresta_arcana", "vastidao", "elemento", "selo_arcano", "transbordo", "lancador", "sobrecarga"),
     "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco"),
 }
+# o V5 da revisão 2 (avaliar): os talentos de identidade sem a potência reduzida da arena. O número que define a build (o golpe
+# do Firme, o poder do Canalizar, a vida do Vigor) passa para o campo que multiplica inteiro (`dmg_id`...); o resto do talento
+# fica como está. Só a régua liga (`enable(("identidade",))`), fora das peças da v2
+IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "vigor": ("hp", "hp_id")}
 PIECES = ("faixas", "fusoes", "pedras", "habilidades")
 LIVE: set[str] = set()
 
@@ -234,6 +238,12 @@ def enable(pieces=PIECES) -> None:
         for key, spec in STONES.items():
             T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "cost": STONE_COST, "label": spec["label"], "text": "",
                       "trait": "valente", "mod": dict(spec["mod"]), "mark": "estrela", "tree_only": True}
+    if "identidade" in pieces:
+        for key, (field, whole) in IDENTITY.items():
+            mod = dict(T[key]["mod"])
+            if field in mod:
+                mod[whole] = mod.pop(field)
+            T[key]["mod"] = mod
     if "habilidades" in pieces:
         ON = True
         _sense()

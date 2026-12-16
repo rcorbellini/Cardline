@@ -86,6 +86,8 @@ def _install(opts: dict) -> None:
     petgear.PCT["lendario"] = .60 * LEVER["item"]
     if opts.get("v2"):
         petskills.enable()
+    if opts.get("identidade"):  # `--identidade`: o V5, os talentos de identidade sem a potência reduzida da arena
+        petskills.enable(("identidade",))
     for build, order in (opts.get("ordem") or {}).items():  # `--ordem BUILD=a,b,c`: a ordem do galho trocada (os híbridos, as variantes)
         petskills.ORDER[build] = tuple(order)
     petpower.V2.update(opts.get("ajuste", {}))
@@ -761,6 +763,7 @@ def main() -> None:
     p.add_argument("--so-lendario", action="store_true", help="a `--nivel-forca` só no bichinho lendário (a comum fica)")
     p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (atirador_livre=1, resist=0.8...)")
     p.add_argument("--candidata", action="append", default=[], help="CHAVE[:A_QUE_SAI]: uma candidata no cardápio (o Ferrão), só nesta rodada")
+    p.add_argument("--identidade", action="store_true", help="o V5: o Firme, o Canalizar e o Vigor sem a potência reduzida da arena")
     p.add_argument("--mexe", action="append", default=[], help="HABILIDADE.CAMPO=VALOR ou TALENTO.CAMPO=VALOR, só nesta rodada")
     p.add_argument("--saida")
     p.add_argument("--ler")
@@ -782,7 +785,8 @@ def main() -> None:
     opts = {"lever": {"nivel": a.nivel_forca, "item": a.item_forca}, "v2": a.v2 or a.habilidades, "skills": a.habilidades,
             "ajuste": {k: float(v) for k, _, v in (x.partition("=") for x in a.ajuste)}, "mexe": mexe, "so_lendario": a.so_lendario,
             "ordem": {b: o.split(",") for b, _, o in (x.partition("=") for x in a.ordem)},
-            "item_de": {b: int(n) for b, _, n in (x.partition("=") for x in a.item_de)}, "candidatas": a.candidata}
+            "item_de": {b: int(n) for b, _, n in (x.partition("=") for x in a.item_de)}, "candidatas": a.candidata,
+            "identidade": a.identidade}
     _install(opts)
     out = json.loads(Path(a.saida).read_text()) if a.saida and Path(a.saida).exists() else {}  # junta as partes de várias rodadas
     out.update(opts=opts, niveis=a.niveis)

@@ -134,10 +134,10 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     gain, floor = petpower.garra_gain(pace, center, every)
     on = awake or not p.asleep
     dmg = ((p.dmg[0] + p.dmg[1] * (s["forca"] + m["def_dmg"] * s["defesa"])) * item * heart * (1 + .15 * traits["valente"] * will)
-           * (1 + md("dmg")) * m["dmg"] ** stack * push)
+           * (1 + md("dmg")) * m["dmg"] ** stack * m["dmg_id"] * push)
     # o poder: o que passa de um por golpe vira força (`over`); cada golpe adiantado pelos talentos o deixa mais fraco (`freq_k`)
     splash = ((p.splash[0] + p.splash[1] * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * item * scale ** p.spell_scale * heart
-              * m["splash"] ** stack_spell * over * p.freq_k ** max(0.0, -m["every"]) * push * floor)
+              * m["splash"] ** stack_spell * m["splash_id"] * over * p.freq_k ** max(0.0, -m["every"]) * push * floor)
     crit = p.crit[0] + s["destreza"] / p.crit[1] + m["crit"] + md("crit") + (p.star if not petpower.basic(first)["fx"] else 0.0)
     crit = petpower.crit(crit, 100 * m["crit_band"]) if p.crit_rule == "faixas" else crit
     splash_k = 1.0
@@ -145,7 +145,7 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
         pace *= 1 + m["caster"]
         splash_k = (1 + m["caster"]) ** -petpower.V2.get("caster_k", .4)
     slow = petpower.slow(s["defesa"] / p.slow_d * m["slow"] + md("slow")) if p.slow == "faixas" else petarena.AURA0 * m["slow"]
-    hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * (1 + p.lives_k * m["lives"])
+    hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * m["hp_id"] * (1 + p.lives_k * m["lives"])
     return {"profile": p.name, "row": row, "state": state, "items": items, "kit": k, "mind": mind, "traits": traits, "will": will,
             "awake": awake, "element": first, "element2": second, "rating": rating, "item": item,
             "dmg": dmg if on else 0.0, "splash": splash * splash_k if on else 0.0, "every": every, "rate": pace, "gain": gain,
