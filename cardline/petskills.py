@@ -222,13 +222,20 @@ ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`)
     # ela, 79%, sem perder nada contra o arcano (a rodada 3, o item A2)
     "golpe": ("firme", "letal", "ponta_lanca", "impeto", "certeiro", "aguia", "duplo", "sangria", "atirador", "execucao"),
     "arcano": ("canalizar", "eco_arcano", "foco", "fresta_arcana", "vastidao", "elemento", "selo_arcano", "transbordo", "lancador", "sobrecarga"),
-    "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco"),
+    # o tanque leva as magias com o que sobra (o híbrido do dono); com a trava do grau III, cada uma para no II e os pontos que sobram
+    # vão para a próxima
+    "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco",
+               "eco_arcano", "fresta_arcana", "vastidao"),
 }
 # o V5 da revisão 2 (avaliar): os talentos de identidade sem a potência reduzida da arena. O número que define a build (o golpe
 # do Firme, o poder do Canalizar, a vida do Vigor) passa para o campo que multiplica inteiro (`dmg_id`...); o resto do talento
 # fica como está. Só a régua liga (`enable(("identidade",))`), fora das peças da v2
 IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "vigor": ("hp", "hp_id")}
-PIECES = ("faixas", "fusoes", "pedras", "habilidades")
+# a trava do grau III (a proposta, §5.1; o dono aprovou no pacote da árvore e pediu em 16/12/2026): o grau III em diante de um
+# talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
+# ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade
+LOCK_RANK, LOCK_NEED = 3, 20
+PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava")
 LIVE: set[str] = set()
 
 
@@ -276,12 +283,27 @@ def _sense() -> None:
     b._weights.cache_clear()
 
 
+def rank_lock(state: dict, key: str, rank: int, own: str | None) -> str | None:
+    """Por que o grau `rank` de `key` ainda não pode (a trava do grau III), ou None. `own` é o galho do bichinho (o `lean`); o
+    talento do próprio galho não trava. Desligada (fora de `LIVE`), nada muda."""
+    from . import pettalents
+    spec = petpower.TALENTS.get(key) or {}
+    if "trava" not in LIVE or rank < LOCK_RANK or spec.get("build") in (None, own):
+        return None
+    have = pettalents.branch_spent(state, spec["build"])
+    if have >= LOCK_NEED:
+        return None
+    return (f"O grau III de um talento de outro galho pede {LOCK_NEED} pontos no galho dele "
+            f"({have} de {LOCK_NEED} no galho {spec['build']}).")
+
+
 def tree_kit(build: str, level: int, element: str, skip: tuple = ()) -> dict:
     """O kit da régua pela árvore v2: o galho na ordem de `ORDER` (nove pontos por talento; a pedra assim que o galho tem o
     `need` dela, a `STONE_COST` pontos) e as escolhas únicas de hoje."""
     import arena_balance as AB  # a régua (scripts/) está no caminho de quem chama
     from . import pettalents
     points, talents, gates, in_branch = pettalents.earned(level), [], {}, 0
+    spent: Counter = Counter()  # os pontos em cada galho (a trava do grau III olha o galho do talento)
     skip = tuple(skip) + tuple(petpower.V2.get("tira", ()))
     stones = [k for k in ORDER[build] if k in petpower.TALENTS and petpower.TALENTS[k].get("tier") == "pedra" and k not in skip]
     for key in ORDER[build]:
@@ -296,10 +318,13 @@ def tree_kit(build: str, level: int, element: str, skip: tuple = ()) -> dict:
             if not points:
                 break
             if step == "grau":
+                if "trava" in LIVE and spec["build"] != build and talents.count(key) + 1 >= LOCK_RANK and spent[spec["build"]] < LOCK_NEED:
+                    break  # a trava do grau III: o talento de fora para no II (e no nó que vem antes do III)
                 talents.append(key)
             else:
                 gates.setdefault(key, {})[step] = AB.TREE_ATTR[spec["build"]]
             points -= 1
+            spent[spec["build"]] += 1
             in_branch += spec["build"] == build
             while stones and in_branch >= petpower.TALENTS[stones[0]]["need"] and points >= STONE_COST:
                 talents.append(stones.pop(0))

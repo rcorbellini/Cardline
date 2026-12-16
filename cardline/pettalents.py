@@ -175,6 +175,9 @@ def talent_reason(state: dict, key: str, rank: int, points: int) -> str | None:
         return "Escolha o primeiro nó de atributo deste talento para liberar o grau III."
     if rank >= 4 and "2" not in gates:
         return "Escolha o segundo nó de atributo deste talento para liberar os graus IV e V."
+    from . import petskills  # a trava do grau III da árvore v2 (desligada no jogo: `petskills.LIVE` vazio)
+    if reason := petskills.rank_lock(state, key, rank, lean(state)):
+        return reason
     return None if points else "Ganhe mais um ponto de talento."
 
 

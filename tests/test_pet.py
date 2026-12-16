@@ -8718,3 +8718,39 @@ def test_the_shell_gives_back_to_whoever_hit_it_wherever_they_are(skills_on, mon
 
     assert burst_hits(1.0) > 0
     assert burst_hits(0.0) == 0
+
+
+def _lock_state(golpe: int, tanque: int) -> dict:
+    """Um golpe com `golpe` graus no galho dele e o Vigor no II com o nó que abre o III, e `tanque` graus a mais no galho do tanque."""
+    from cardline import pettalents
+    state = _skilled("golpe", golpe)
+    others = [k for k, s in petpower.TALENTS.items() if s.get("build") == "tanque" and k != "vigor" and not s.get("element")
+              and s.get("tier") != "pedra"]
+    state["talents"] += ["vigor", "vigor"] + [k for k in others for _ in range(5)][:tanque]
+    state["talent_tree"] = pettalents.new_tree() | {"gates": {"vigor": {"1": "vida"}}}
+    return state
+
+
+def test_the_grade_three_of_another_branch_needs_twenty_points_there(skills_on):
+    """A trava do grau III (o dono, 16/12/2026): o golpe leva o Vigor até o II; o III pede 20 pontos no galho do tanque. Com os 20,
+    ele passa; o talento do próprio galho nunca trava; desligada, nada muda."""
+    from cardline import pettalents
+    blocked = _lock_state(golpe=25, tanque=0)
+    assert "20 pontos" in (pettalents.talent_reason(blocked, "vigor", 3, 5) or "")
+    assert pettalents.talent_reason(blocked, "letal", 3, 5) is None or "20 pontos" not in pettalents.talent_reason(blocked, "letal", 3, 5)
+    assert pettalents.talent_reason(_lock_state(golpe=25, tanque=17), "vigor", 3, 5) is None  # 2 + 1 nó + 17 = 20 no tanque
+    skills_on.LIVE.discard("trava")
+    assert pettalents.talent_reason(blocked, "vigor", 3, 5) is None
+
+
+def test_the_ruler_tree_stops_other_branch_talents_at_grade_two(skills_on, monkeypatch):
+    """Na régua (`petskills.tree_kit`), o tanque do 400 leva as magias do híbrido só até o II (o resto vai para a magia seguinte),
+    e o galho dele segue completo."""
+    from collections import Counter
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent.parent / "scripts"))  # a régua mora em scripts/
+    kit = skills_on.tree_kit("tanque", 400, "mare")
+    ranks = Counter(kit["talents"])
+    magic = [k for k in ranks if petpower.TALENTS[k]["build"] == "arcano"]
+    assert magic and all(ranks[k] <= 2 for k in magic)
+    assert ranks["vigor"] == 5 and ranks["casca"] == 5

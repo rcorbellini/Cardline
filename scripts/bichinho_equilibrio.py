@@ -684,7 +684,9 @@ def part_raridade(pool, a, out) -> None:
 # Cada variante é uma ordem do galho trocada (a mesma conta de `petskills.tree_kit`), medida de três jeitos, sempre pareada com a
 # gêmea padrão (a mesma build, o mesmo elemento e a mesma habilidade): o duelo direto (a variante contra a gêmea), o triângulo (contra
 # as outras builds, os dois lados) e o ciclo de verdade (a mesma rodada com a variante e com a gêmea no mesmo lugar).
-FILL = {"golpe": ("vigor", "casca"), "arcano": ("vigor", "casca"), "tanque": ("eco_arcano", "firme")}  # o que recebe os pontos que sobram
+# o que recebe os pontos que sobram (com a trava do grau III, cada talento de fora para no II: a lista segue)
+FILL = {"golpe": ("vigor", "casca", "espinhos", "provocar"), "arcano": ("vigor", "casca", "espinhos", "provocar"),
+        "tanque": ("eco_arcano", "firme", "letal", "fresta_arcana")}
 LOSES_TO = {"golpe": "tanque", "arcano": "golpe", "tanque": "arcano"}  # a build que vence cada uma (o triângulo)
 BEATS = {v: k for k, v in LOSES_TO.items()}
 
