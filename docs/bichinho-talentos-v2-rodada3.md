@@ -399,3 +399,57 @@ contra um passam da metade por uma ou duas células).
 
 Os limites são o primeiro filtro, não o veredito (a revisão: "não se define uma faixa universal de viabilidade sem dados"): o
 detector mostra o número e o intervalo, e a categoria aponta onde olhar.
+
+**O meio, com as correções** (a matriz do triângulo, 8 lutas por par, semente 0):
+
+| Nível | tanque > golpe | golpe > arcano | arcano > tanque | Acima de 90% (de 441 em cada lado) | Lideram o um contra um | Antes das correções (o A1 de cima) |
+|---|---|---|---|---|---|---|
+| 50 | 46% (±2) | 68% (±2) | 51% (±2) | 18 · 37 · 25 | a Fúria da folha e da maré (era em cinco elementos) | 45 · 69 · 50 |
+| 120 | 58% (±2) | 53% (±2) | 66% (±2) | 22 · 25 · 41 | quatro arcanos (o Avatar sem elemento, 77%; já liderava antes) | 58 · 54 · 65 |
+| 200 | **80%** (±2) | 57% (±2) | 73% (±2) | 109 · 20 · 68 | quatro arcanos da maré e sem elemento | 79 · 63 · 68 |
+| 220 | 75% (±2) | **46%** (±2) | **85%** (±2) | 73 · 18 · **174** | o arcano com o Avatar em quatro elementos, e outros | 75 · 52 · 83 |
+| 310 | **88%** (±1) | 68% (±2) | 75% (±2) | **189** · 63 · 104 | três arcanos com o Avatar, três tanques | 88 · 72 · 71 |
+
+**O que fica aberto no meio** (o A1 é 🔶):
+
+- **O 220 é do arcano.** Ele chega à segunda pedra (a Sobrecarga: o poder crita) no 220, com o Foco V (um poder por golpe), e
+  vence o golpe (54%) e o tanque (85%). Já era assim antes do piso do Avatar (52% e 83%); o piso dá ao Avatar o lugar do Meteoro
+  como a mais forte. O tanque com a Guarda arcana mais cedo não muda (34–35% contra o arcano, a gêmea 32–34%; medido com a
+  Carapaça que devolve). **O arcano sem a Sobrecarga no 220** (os 4 pontos no Vigor; 8 lutas, 60 rodadas pareadas) perde para a
+  gêmea no duelo (33%), mas o triângulo volta: o tanque perde 60% para ele (era 80%), o golpe vence 66% (era 54%), e no ciclo ele
+  rende **mais** (1,14 contra 1,08, ±0,05). A Sobrecarga é um pico do um contra um que custa no grupo (a vida −10%). O jeito do
+  dono é ajustar a pedra que já existe (o crítico do poder a menos que a metade da chance, ou o `need` dela), medido antes; não
+  medi nesta rodada.
+- **O 310 é do tanque contra o golpe** (88%): o tanque fecha o galho no 310 (a Pele gelada, que deixa lento quem bate, e a Guarda
+  arcana), e o golpe ainda não tem o Duplo e a Sangria. Pôr a Sangria ou o Duplo antes do Certeiro piora o golpe (contra a gêmea
+  28–30%; contra o tanque 12–16% contra 9–10%): não é a ordem. No 400 o par volta a 67%.
+- **O 50 ainda tem a Fúria em dois elementos** (a folha e a maré; o golpe da maré é o mais forte em toda faixa). Com a Fúria a
+  1,3 o resto saiu.
+- **Do 1 ao 100 o triângulo não existe** (o tanque 45–50% contra o golpe): a identidade do tanque chega com os Espinhos.
+
+## D2 · A estatística: as sementes, a amostra e a beira
+
+**A amostra de cada medida** está ao lado dela. As duas sementes do 400 (o ciclo e o último em pé, 1.000 rodadas cada, as mesmas
+regras; a semente troca os bichinhos, as redes e o sorteio das rodadas):
+
+| Medida (o 400) | Semente 0 | Semente 1 | Bate? |
+|---|---|---|---|
+| O placar: golpe · arcano · tanque | 0,99 · 1,03 · 0,98 | 1,00 · 1,03 · 0,97 | sim (dentro dos intervalos de ±0,01) |
+| O placar por habilidade (Leque · Avatar · Fúria) | 1,12 · 0,95 · 1,00 | 1,12 · 0,95 · 1,00 | sim |
+| O último em pé no ciclo: golpe | 0,55 [0,48–0,62] | 0,57 [0,51–0,65] | sim |
+| O último em pé sem volta: golpe · arcano · tanque | 0,30 · 1,22 · 1,48 | 0,31 · 1,39 · 1,28 | **não no arcano e no tanque** |
+| As células acima do dobro no último em pé sem volta | o tanque da brasa com a Carapaça 2,38; o arcano da maré com o Leque 2,16 | o tanque da sombra com a Carapaça 2,16; o arcano da folha com o Leque 2,12; o arcano da maré com o Meteoro 2,11 e com o Leque 2,04 | só o arcano da maré com o Leque nas duas |
+
+**O que isso diz:**
+
+- **O placar é estável** (as duas sementes dentro de ±0,01). É a medida da arena que dá para usar como critério.
+- **O último em pé sem volta não é.** O intervalo por reamostragem das rodadas (±0,08 por build) não pega a variação entre sementes
+  (0,17 a 0,20 no arcano e no tanque): a rede de cada bichinho e o sorteio das seis células pesam mais que o número de rodadas.
+  A régua de 15/12 com uma semente só tirava conclusão de uma diferença desse tamanho.
+- **A beira:** nenhuma célula ficou acima do dobro com o intervalo inteiro acima de 2, em nenhuma das duas sementes; das seis
+  que passaram do dobro em alguma, só uma (o arcano da maré com o Leque) passou nas duas. Com 1.000 rodadas cada célula entra em
+  umas 95, e o intervalo de uma célula é de ±0,5. **No 600** (1.000 rodadas, semente 0, na fila final) a confirmação das três
+  células de 15/12 (2,06 a 2,32) está no fim deste documento.
+- **A regra que proponho** para o detector: uma combinação só é "acima do dobro" se passar nas duas sementes **e** o intervalo
+  da soma das duas ficar acima de 2; a amostra mínima é de 2 × 1.000 rodadas no ciclo. O placar entra como o critério principal
+  da arena (o que paga), o último em pé como o secundário (o que ensina a rede e conta o objetivo).
