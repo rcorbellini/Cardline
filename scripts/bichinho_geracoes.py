@@ -258,24 +258,107 @@ def edges(con, row, st: dict, items: list, now: float) -> dict[str, int]:
         WORN_OVERRIDE.pop(row["id"], None)
 
 
+SEEDS = 3  # as sortes da rodada em cada nível que o muro prova: passa quem passa na maioria
+
+
+def wall(place: str, f: dict) -> int:
+    """O muro firme contra a sorte. A régua do muro (`bichinho_muro.wall`) dobra até falhar e corta ao meio, e uma rodada
+    azarada num nível redondo (1.024, 2.048) parava a busca ali, com o muro verdadeiro em 4.000. Aqui cada nível passa pela
+    maioria de `SEEDS` sortes da rodada (a assinatura do time, o nível e a sorte)."""
+    base = petdefense.signature([f])
+
+    def passes(lv: int) -> bool:
+        ok = 0
+        for k in range(SEEDS):
+            ok += bool(petdefense.simulate(place, lv, [f], seed=f"{base}:{lv}:{k}")["passed"])
+            if ok * 2 > SEEDS or (k + 1 - ok) * 2 > SEEDS:
+                break
+        return ok * 2 > SEEDS
+
+    lo, hi = 0, 1
+    while hi <= 20_000 and passes(hi):
+        lo, hi = hi, hi * 2
+    if hi > 20_000:
+        return 20_001
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if passes(mid) else (lo, mid)
+    return hi
+
+
+RETRY = petdefense.WALL_RETRY  # a rodada que falha deixa a conta no muro por tantas rodadas antes de tentar de novo
+PACE_N, PACE_STEP = 12, 30  # os níveis provados acima do nível da conta em cada lugar (uma rodada cada)
+
+
+def pace(place: str, f: dict, start: int) -> float:
+    """A chance de passar uma rodada sozinho logo acima do nível da conta: `PACE_N` níveis, de `PACE_STEP` em `PACE_STEP`
+    (uma rodada cada, a sorte pelo nível). O muro não é uma linha: há níveis difíceis (os especiais, os protegidos) que
+    passam 3 vezes em 10 no meio de níveis que passam sempre, e o primeiro que falha muda muito com a sorte."""
+    return statistics.fmean(petdefense.simulate(place, lv, [f], seed=f"ritmo:{place}:{lv}")["passed"]
+                            for lv in range(start, start + PACE_N * PACE_STEP, PACE_STEP))
+
+
+def per_day(p: float) -> float:
+    """Os níveis por dia sozinho com a chance `p` por rodada: cada falha segura a conta `RETRY` rodadas no muro."""
+    return 0.0 if p <= 0 else ROUNDS_DAY / (1 + RETRY * (1 - p) / p)
+
+
+def paces(a: dict, row, st: dict, items: list, now: float) -> dict[str, float]:
+    """A chance de passar sozinho logo acima do nível da conta, em cada lugar em que ela tem nível na defesa."""
+    return {p: pace(p, petdefense.fighter(row, st, items, now, True, p), a["defs"][p][0]) for p in petdefense.OF if p in a["defs"]}
+
+
+def edges(con, row, st: dict, items: list, now: float) -> dict[str, int]:
+    """A beira do covil em cada chefão (o grau mais alto que ele derruba sozinho na hora)."""
+    WORN_OVERRIDE[row["id"]] = items
+    try:
+        return {spec["key"]: CG.Covil(con, row, st, place, now).edge() for place, spec in petlair.bosses().items()}
+    finally:
+        WORN_OVERRIDE.pop(row["id"], None)
+
+
+SEEDS = 3  # as sortes da rodada em cada nível que o muro prova: passa quem passa na maioria
+
+
+def wall(place: str, f: dict) -> int:
+    """O muro firme contra a sorte. A régua do muro (`bichinho_muro.wall`) dobra até falhar e corta ao meio, e uma rodada
+    azarada num nível redondo (1.024, 2.048) parava a busca ali, com o muro verdadeiro em 4.000. Aqui cada nível passa pela
+    maioria de `SEEDS` sortes da rodada (a assinatura do time, o nível e a sorte)."""
+    base = petdefense.signature([f])
+
+    def passes(lv: int) -> bool:
+        ok = 0
+        for k in range(SEEDS):
+            ok += bool(petdefense.simulate(place, lv, [f], seed=f"{base}:{lv}:{k}")["passed"])
+            if ok * 2 > SEEDS or (k + 1 - ok) * 2 > SEEDS:
+                break
+        return ok * 2 > SEEDS
+
+    lo, hi = 0, 1
+    while hi <= 20_000 and passes(hi):
+        lo, hi = hi, hi * 2
+    if hi > 20_000:
+        return 20_001
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if passes(mid) else (lo, mid)
+    return hi
+
+
 def walls(a: dict, row, st: dict, items: list, now: float) -> dict[str, int]:
-    """O muro sozinho (a régua do muro, `bichinho_muro.wall`) em cada lugar em que a conta tem nível na defesa."""
-    import bichinho_muro as M
-    return {p: M.wall(p, petdefense.fighter(row, st, items, now, True, p)) for p in petdefense.OF if p in a["defs"]}
-
-
-def stock(a: dict, w: dict[str, int]) -> int:
-    """Os níveis da defesa que ele ainda sobe sozinho, somados nos lugares: o muro acima do nível da conta em cada um."""
-    return sum(max(0, w[p] - a["defs"][p][0]) for p in w)
+    """O muro sozinho (`wall`, firme contra a sorte) em cada lugar em que a conta tem nível na defesa."""
+    return {p: wall(p, petdefense.fighter(row, st, items, now, True, p)) for p in petdefense.OF if p in a["defs"]}
 
 
 def medir(con, a: dict, row, st: dict, items: list | None, now: float, beira: bool = True) -> dict:
-    """O caso medido: o muro sozinho em cada lugar (e o estoque do que ainda sobe), a beira do covil em cada chefão."""
+    """O caso medido: a chance de passar sozinho logo acima do nível da conta em cada lugar (e os níveis por dia que isso dá
+    no melhor lugar), a beira do covil em cada chefão."""
     items = a["items"] if items is None else items
-    w = walls(a, row, st, items, now)
+    pc = paces(a, row, st, items, now)
     out = {"L": pet.level_of(st["xp"]), "forcas": round(sum(st["stats"].values())), "talentos": len(st.get("talents") or []),
            "pontos": pettalents.spent(st) if st.get("talent_tree") else 0, "poder": petgear.rating(petgear.power(items, row["element"])),
-           "muros": w, "muro": w.get(a["main"], 0), "estoque": stock(a, w), "acima": sum(w[p] > a["defs"][p][0] for p in w)}
+           "ritmo": pc, "passa": statistics.fmean(pc.values()) if pc else 0.0, "principal": pc.get(a["main"], 0.0),
+           "sozinho_dia": max((per_day(p) for p in pc.values()), default=0.0)}
     if beira:
         out["beira"] = edges(con, row, st, items, now)
     return out
@@ -332,11 +415,10 @@ def levels_day(a: dict) -> float:
     return 10 * a["bosses_day"]
 
 
-def solo_k(a: dict, estoque: int) -> float:
-    """A parte dos níveis por dia da conta que ele sobe sozinho num dia: o estoque (o muro acima do nível da conta, somado
-    nos lugares), até uma rodada a cada `LEVEL_TIME` (864 por dia), contra os níveis que a conta subiu por dia com a sala.
-    É o primeiro dia: depois, o estoque acaba e o que sobe é o que o muro cresce."""
-    return min(1.0, min(ROUNDS_DAY, estoque) / max(1.0, levels_day(a)))
+def solo_k(a: dict, sozinho_dia: float) -> float:
+    """A parte dos níveis por dia da conta que ele sobe sozinho, no melhor lugar (`per_day` da chance de passar logo acima do
+    nível da conta), contra os níveis que a conta subiu por dia com a sala."""
+    return min(1.0, sozinho_dia / max(1.0, levels_day(a)))
 
 
 def farm(a: dict, L: int, kept: float, solo: float) -> dict:
@@ -395,15 +477,16 @@ def pct(x: float) -> str:
 def run_cases(con, now: float, accs: list[dict], a_out: dict, beira: bool = True) -> None:
     print("\n## C1 e C2: o sucessor em cada estágio (o motor " + ("v2" if OPTS["v2"] else "de hoje, a chave desligada") + ")\n")
     print("Farm de 24 h contra o G0, por recurso: na sala de hoje · sozinho (o primeiro dia). O muro é a mediana, nos lugares,"
-          " do muro do caso sobre o do G0; o estoque, os níveis que ele ainda sobe sozinho acima do nível da conta.\n")
+          " A chance de passar é a média, nos lugares, de uma rodada sozinho logo acima do nível da conta (12 níveis em cada);"
+          " os níveis por dia sozinho saem dela no melhor lugar (cada falha segura a conta 30 rodadas).\n")
     for a in accs:
         defs = a["defs"].get(a["main"], (0, 0))
         print(f"### {a['name']}: nível {a['L0']}, {a['rarity']}, {a['element']}, {a['lean']}; Poder {petgear.rating(a['power'])};"
               f" lugar principal {a['main']} (conta no {defs[0]}); {levels_day(a):.0f} níveis da defesa e {a['xp_day']:.0f} de experiência"
               f" por dia; volta rápida até o {a['catchup']}; herança {pct(a['heir'])} (linhagem {a['lin_after']})\n")
-        print("| caso | nível | dias | forças | pontos | muro principal | muro / G0 | lugares acima | estoque | beira (mediana) | Δ beira |"
+        print("| caso | nível | dias | forças | pontos | passa (média) | passa no principal | níveis/dia sozinho | beira (mediana) | Δ beira |"
               " chamados que derruba | teto | moedas | pó | fragmentos | experiência | combustível/dia |")
-        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         res = {}
         base, w0 = None, None
         for key, L in stages(a):
@@ -415,16 +498,15 @@ def run_cases(con, now: float, accs: list[dict], a_out: dict, beira: bool = True
             e = m.get("beira") or {}
             med = statistics.median(e.values()) if e else 0
             if key == "G0":
-                base, w0 = med, m["muros"]
-            wr = statistics.median(m["muros"][p] / max(1, w0[p]) for p in w0) if w0 else 1.0
+                base = med
             kept = covil_kept(a, e) if e else 1.0
-            sk = solo_k(a, m["estoque"])
+            sk = solo_k(a, m["sozinho_dia"])
             fm = farm(a, m["L"], kept, sk)
             days = 0.0 if L is None else days_to(L, a["catchup"], a["xp_day"])
-            res[key] = m | {"dias": days, "covil": kept, "solo": sk, "muro_rel": wr, "farm": fm, "beira_med": med}
+            res[key] = m | {"dias": days, "covil": kept, "solo": sk, "farm": fm, "beira_med": med}
             r = lambda k: (f"{pct(fm[k][1] / fm[k][0])} · {pct(fm[k][2] / fm[k][0])}" if fm[k][0] else "—")  # noqa: E731
-            print(f"| {key} | {m['L']} | {days:.1f} | {m['forcas']} | {m['pontos']} | {m['muro']} | {wr:.2f} | {m['acima']}/{len(m['muros'])} |"
-                  f" {m['estoque']} | {med:.0f} | {med - base:+.0f} | {pct(kept)} | {petgear.CAP_K * m['L']} | {r('moedas')} | {r('po')} |"
+            print(f"| {key} | {m['L']} | {days:.1f} | {m['forcas']} | {m['pontos']} | {pct(m['passa'])} | {pct(m['principal'])} |"
+                  f" {m['sozinho_dia']:.0f} | {med:.0f} | {med - base:+.0f} | {pct(kept)} | {petgear.CAP_K * m['L']} | {r('moedas')} | {r('po')} |"
                   f" {r('fragmentos')} | {r('xp')} | {fm['combustivel'][1]:.1f} (G0 {fm['combustivel'][0]:.1f}) |")
         a_out[a["name"]] = {"L0": a["L0"], "main": a["main"], "xp_day": a["xp_day"], "catchup": a["catchup"], "heir": a["heir"],
                             "levels_day": levels_day(a), "casos": res}
@@ -593,9 +675,9 @@ def run_talentos(con, now: float, accs: list[dict], out: dict, n: int) -> None:
     """O talento do começo com os itens herdados (C9): o que os 10 primeiros pontos dão na defesa, no covil e na arena, e o
     salto de poder ao nascer (o sucessor contra o G0 e contra o primeiro bichinho de uma conta nova no mesmo nível)."""
     print("\n## O talento do começo e o salto ao nascer (C9)\n")
-    print("| conta | caso | muro principal (sem talentos) | estoque (sem) | beira, mediana (sem) | arena: contra o G0 | arena: com talentos contra sem |"
+    print("| conta | caso | passa, média (sem talentos) | níveis/dia sozinho (sem) | beira, mediana (sem) | arena: contra o G0 | arena: com talentos contra sem |"
           " arena: contra o novato do mesmo nível |")
-    print("|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|")
     res = {}
     for a in accs:
         g0 = (dict(a["row"]), a["st"], a["items"])
@@ -611,9 +693,9 @@ def run_talentos(con, now: float, accs: list[dict], out: dict, n: int) -> None:
             vst = arena_duel([(row, st, a["items"]), (row_n, st_n, a["items"])], n, now) if L > 1 else float("nan")
             vsn = arena_duel([(row, st, a["items"]), nov], n, now)
             bm, bn = statistics.median(m["beira"].values()), statistics.median(mn["beira"].values())
-            res[f"{a['name']}:{L}"] = {"muro": (m["muro"], mn["muro"]), "estoque": (m["estoque"], mn["estoque"]), "beira": (bm, bn),
+            res[f"{a['name']}:{L}"] = {"passa": (m["passa"], mn["passa"]), "dia": (m["sozinho_dia"], mn["sozinho_dia"]), "beira": (bm, bn),
                                        "vs_g0": vs0, "vs_sem": vst, "vs_novato": vsn}
-            print(f"| {a['name']} | G{'1' if L == 1 else '2' if L == 50 else '3'} ({L}) | {m['muro']} ({mn['muro']}) | {m['estoque']} ({mn['estoque']}) |"
+            print(f"| {a['name']} | G{'1' if L == 1 else '2' if L == 50 else '3'} ({L}) | {pct(m['passa'])} ({pct(mn['passa'])}) | {m['sozinho_dia']:.0f} ({mn['sozinho_dia']:.0f}) |"
                   f" {bm:.0f} ({bn:.0f}) | {pct(vs0)} | {'—' if L == 1 else pct(vst)} | {pct(vsn)} |")
     out["talentos"] = res
 
@@ -638,7 +720,6 @@ def run_novato(con, now: float, accs: list[dict], out: dict) -> None:
     print("\n## O primeiro bichinho de uma conta sem legado (C5)\n")
     print("| referência | nível | itens | muro sozinho (régua do muro) | beira (mediana) | o sucessor da conta veterana no mesmo nível: muro, beira |")
     print("|---|---|---|---|---|---|")
-    import bichinho_muro as M
     res = {}
     a = accs[0]
     for L in (1, 50, 120, 220):
@@ -649,10 +730,10 @@ def run_novato(con, now: float, accs: list[dict], out: dict) -> None:
                       "refine": 0, "quality": None, "effect": None, "source": "presente"}]
         else:
             row, st, items = novice(a, L)
-        w = M.wall(a["main"], petdefense.fighter(row, st, items, now, True, a["main"]))
+        w = wall(a["main"], petdefense.fighter(row, st, items, now, True, a["main"]))
         e = edges(con, row, st, items, now)
         rs, ss = sucessor(a, L)
-        ws = M.wall(a["main"], petdefense.fighter(rs, ss, a["items"], now, True, a["main"]))
+        ws = wall(a["main"], petdefense.fighter(rs, ss, a["items"], now, True, a["main"]))
         es = edges(con, rs, ss, a["items"], now)
         res[L] = {"muro": w, "beira": statistics.median(e.values()), "muro_suc": ws, "beira_suc": statistics.median(es.values())}
         gear = "1 comum de nível 1" if L == 1 else f"6 épicos no {items[0]['level']}"
@@ -663,7 +744,6 @@ def run_novato(con, now: float, accs: list[dict], out: dict) -> None:
 def run_muros(now: float, accs: list[dict], out: dict) -> None:
     """O muro (a régua do muro: a busca por metades, `bichinho_muro.wall`) em cada lugar da defesa, do G0 e do sucessor no 1,
     no 50 e no 220: quanto do muro fica e em quantos lugares ele ainda passa do nível da conta sozinho."""
-    import bichinho_muro as M
     print("\n## O muro em cada lugar (a régua do muro), o G0 e o sucessor\n")
     print("| conta | lugares | muro do G0 (mediana) | G1: muro / G0 (mediana, menor) | G2 | G3b | lugares em que o muro passa do nível da conta: G0 · G1 · G2 |")
     print("|---|---|---|---|---|---|---|")
@@ -671,7 +751,7 @@ def run_muros(now: float, accs: list[dict], out: dict) -> None:
     for a in accs:
         places = [p for p in petdefense.OF if p in a["defs"]]
         cases = {"G0": (dict(a["row"]), a["st"])} | {k: sucessor(a, L) for k, L in (("G1", 1), ("G2", 50), ("G3b", 220)) if L <= a["L0"]}
-        walls = {k: {p: M.wall(p, petdefense.fighter(r, s, a["items"], now, True, p)) for p in places} for k, (r, s) in cases.items()}
+        walls = {k: {p: wall(p, petdefense.fighter(r, s, a["items"], now, True, p)) for p in places} for k, (r, s) in cases.items()}
         ratio = {k: [walls[k][p] / max(1, walls["G0"][p]) for p in places] for k in walls if k != "G0"}
         above = {k: sum(walls[k][p] > a["defs"][p][0] for p in places) for k in walls}
         res[a["name"]] = {"walls": walls, "above": above, "levels": {p: a["defs"][p][0] for p in places}}
@@ -684,8 +764,8 @@ def run_muros(now: float, accs: list[dict], out: dict) -> None:
 def run_identidade(con, now: float, accs: list[dict], out: dict) -> None:
     """A troca de identidade (C4, G6) e a troca pela reserva (G7), com os itens do G0."""
     print("\n## A troca de identidade (C4, G6) e pela reserva (G7)\n")
-    print("| conta | caso | nível | muro principal | estoque | beira (mediana) | Δ beira contra o mesmo nível | chamados que derruba |")
-    print("|---|---|---|---|---|---|---|")
+    print("| conta | caso | nível | passa (média) | níveis/dia sozinho | beira (mediana) | Δ beira contra o mesmo nível | chamados que derruba |")
+    print("|---|---|---|---|---|---|---|---|")
     res = {}
     for a in accs:
         other_el = next(e for e in pet.WHEEL if e != a["element"] and pet.edge(e, a["element"]) == 0)
@@ -705,8 +785,8 @@ def run_identidade(con, now: float, accs: list[dict], out: dict) -> None:
                 m = same if label.startswith("mesmo") else medir(con, a, row, st, None, now)
                 med = statistics.median(m["beira"].values())
                 kept = covil_kept(a, m["beira"])
-                res[f"{a['name']}:{L}:{label}"] = {"muro": m["muro"], "estoque": m["estoque"], "beira": med, "kept": kept}
-                print(f"| {a['name']} | {label} | {L} | {m['muro']} | {m['estoque']} | {med:.0f} | {med - base:+.0f} | {pct(kept)} |")
+                res[f"{a['name']}:{L}:{label}"] = {"passa": m["passa"], "dia": m["sozinho_dia"], "beira": med, "kept": kept}
+                print(f"| {a['name']} | {label} | {L} | {pct(m['passa'])} | {m['sozinho_dia']:.0f} | {med:.0f} | {med - base:+.0f} | {pct(kept)} |")
         # G7: um morador da reserva de verdade, promovido, com os itens do G0
         for r in con.execute("SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL ORDER BY id", (a["uid"],)).fetchall():
             st = awake(pet._stored(r, now))
@@ -714,17 +794,46 @@ def run_identidade(con, now: float, accs: list[dict], out: dict) -> None:
                 continue
             m = medir(con, a, dict(r), st, a["items"], now)
             med = statistics.median(m["beira"].values())
-            res[f"{a['name']}:reserva:{r['id']}"] = {"L": m["L"], "muro": m["muro"], "estoque": m["estoque"], "beira": med, "catchup": st.get("catchup"),
+            res[f"{a['name']}:reserva:{r['id']}"] = {"L": m["L"], "passa": m["passa"], "dia": m["sozinho_dia"], "beira": med, "catchup": st.get("catchup"),
                                                      "lineage": st.get("lineage"), "kept": covil_kept(a, m["beira"])}
             print(f"| {a['name']} | da reserva: #{r['id']} ({st.get('rarity')}, {r['element']}, volta até {st.get('catchup') or 0}) |"
-                  f" {m['L']} | {m['muro']} | {m['estoque']} | {med:.0f} | — | {pct(covil_kept(a, m['beira']))} |")
+                  f" {m['L']} | {pct(m['passa'])} | {m['sozinho_dia']:.0f} | {med:.0f} | — | {pct(covil_kept(a, m['beira']))} |")
     out["identidade"] = res
+
+
+def wall_seed(place: str, f: dict, seed: str) -> int:
+    """O muro com a sorte da rodada fixa em `seed` (a régua do muro usa a assinatura do time)."""
+    passes = lambda lv: petdefense.simulate(place, lv, [f], seed=f"{seed}:{lv}")["passed"]  # noqa: E731
+    lo, hi = 0, 1
+    while hi <= 20_000 and passes(hi):
+        lo, hi = hi, hi * 2
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if passes(mid) else (lo, mid)
+    return hi
+
+
+def run_ruido(now: float, accs: list[dict], out: dict, n: int = 8) -> None:
+    """A incerteza do muro: o mesmo caso com `n` sortes da rodada diferentes, no lugar principal (o G0 e o G1)."""
+    print(f"\n## A incerteza do muro ({n} sementes por caso, lugar principal)\n")
+    print("| conta | caso | mediana | menor | maior | G1 / G0 (mediana das razões) |")
+    print("|---|---|---|---|---|---|")
+    res = {}
+    for a in accs:
+        cases = {"G0": (dict(a["row"]), a["st"]), "G1": sucessor(a, 1)}
+        ws = {k: [wall_seed(a["main"], petdefense.fighter(r, st, a["items"], now, True, a["main"]), f"ruido{i}") for i in range(n)]
+              for k, (r, st) in cases.items()}
+        ratio = statistics.median(g1 / max(1, g0) for g0, g1 in zip(ws["G0"], ws["G1"]))
+        res[a["name"]] = ws | {"ratio": ratio}
+        for k, v in ws.items():
+            print(f"| {a['name']} | {k} | {statistics.median(v):.0f} | {min(v)} | {max(v)} | {ratio:.2f} |")
+    out["ruido"] = res
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("partes", nargs="*", default=["contas", "casos"],
-                   help="contas, casos, muros, tempo, combustivel, geracoes, frequencia, talentos, novato, identidade")
+                   help="contas, casos, muros, tempo, combustivel, geracoes, frequencia, talentos, novato, identidade, ruido")
     p.add_argument("--banco", type=Path, default=DB)
     p.add_argument("--nivel", type=int, default=80, help="o nível mínimo do G0")
     p.add_argument("--pet", type=int, nargs="*", default=[], help="só estes bichinhos (o ativo de cada conta)")
@@ -761,6 +870,8 @@ def main() -> None:
         run_identidade(con, now, accs, out)
     if "muros" in a.partes:
         run_muros(now, accs, out)
+    if "ruido" in a.partes:
+        run_ruido(now, accs, out)
     print(f"\n({time.time() - t0:.0f} s; banco {a.banco.name}, {len(accs)} contas, {'v2 ligada' if a.v2 else 'chave desligada'})")
     if a.saida:
         a.saida.write_text(json.dumps(out, default=str, ensure_ascii=False, indent=1))
