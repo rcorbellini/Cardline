@@ -159,11 +159,11 @@ def resist(f: dict, g: dict) -> float:
     return k if k and f["element"] and f["element"] == g["element"] else 1.0
 
 
-def shooter(f: dict, part: str) -> bool:
-    """O Atirador (a pedra do golpe, o protótipo) e cada efeito dele: `pos` (fica na ponta do alcance), `recuo` (recua sem perder
-    o ritmo) e `alvo` (escolhe o mais frágil e não cai na Provocação). A régua desliga um por vez (`V2["atirador_pos"] = 0`...,
-    o item A4 do checklist dos talentos v2); sem a pedra, nada muda."""
-    return bool(f.get("atirador")) and bool(V2.get("atirador_" + part, 1.0))
+def shooter(f: dict) -> bool:
+    """O Atirador (a pedra do golpe, a árvore v2) escolhe o alvo: o mais frágil ao alcance, sem cair na Provocação. Só isso: a
+    posição na ponta do alcance, o recuo sem perder o ritmo e os 30% a menos colado saíram (o dono, 16/12/2026; na rodada 3 nenhum
+    dos três mexia no que se mede). A régua desliga a escolha com `V2["atirador_alvo"] = 0`; sem a pedra, nada muda."""
+    return bool(f.get("atirador")) and bool(V2.get("atirador_alvo", 1.0))
 
 
 def shell_back(f: dict) -> bool:
@@ -755,8 +755,6 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         pierce = min(1.0, f.get("pierce", 0.0)) if crit else 0.0  # o crítico que atravessa (o lendário, a Ponta da Lança): a defesa segura menos
         base = edge(f, g) * (through(g["armor"] * (on(g, "crack") or 1.0) * (1 - pierce), False, f["dmg"]) if pierce else mitigate(g, False, f["dmg"]))
         dmg = f["dmg"] * (1 + md(f, "dmg")) * base * rng.uniform(*LUCK) * (CRIT_K + f["critdmg"] if crit else 1)
-        if f.get("atirador") and dist(f, g) < .5 * reach(f):  # o Atirador (o protótipo): colado, bate mais fraco
-            dmg *= 1 - V2.get("atirador_close", .3)
         if sure:  # o Tiro certeiro
             dmg *= f["skill"]["k"]
             f["sk_sure"] = False
@@ -958,14 +956,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         forced = me.get("aid_taunt")
         if forced and forced[0] > t and forced[1] in foes:
             return forced[1]
-        if shooter(me, "alvo"):  # o Atirador vai no mais frágil ao alcance (a vida, a guarda e os espinhos): o detector, 15/12/2026
+        if shooter(me):  # o Atirador vai no mais frágil ao alcance (a vida, a guarda e os espinhos): o detector, 15/12/2026
             close = [j for j in foes if dist(me, fighters[j]) <= reach(me) * 1.5] or foes
             return min(close, key=lambda j: (fighters[j]["hp"] * (1 + fighters[j]["guard"] + fighters[j]["thorns"]), j))
         recent = {p[1]: p[5] for p in powers if p[0] >= t - 2.0}  # quem soltou o poder agora há pouco e em quem
         focus = [j for j in foes if any(side[w] == side[i] and j in hit for w, hit in recent.items() if w != i)]
         rivals = me["state"].get("rivals") or {}
         taunt = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH  # a Provocação chama quem está perto
-                 and not shooter(me, "alvo")]  # o Atirador (a pedra do golpe) escolhe o alvo: não cai na Provocação
+                 and not shooter(me)]  # o Atirador (a pedra do golpe) escolhe o alvo: não cai na Provocação
         chosen = focus or taunt or [j for j in foes if hunt and (i, j) in ((0, 1), (1, 0))]
         if not chosen:  # o rancor: quanto mais ele deve ao rival, mais vezes vai nele (a dívida é a de `owed`)
             chosen = [j for j in foes if str(fighters[j]["row"]["id"]) in rivals
@@ -1038,10 +1036,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         ux, uy = (foe["x"] - me["x"]) / d, (foe["y"] - me["y"]) / d  # para o alvo
         go, side_k = 0.0, CIRCLE  # para a frente (negativo: para trás) e o quanto rodeia
         stance = me["stance"]
-        if stance in ("ataca", "especial") and shooter(me, "pos"):  # o Atirador (o protótipo): fica na ponta do alcance
-            want = r * .92
-            go = 1.0 if d > want else -.9 if d < want - 2 else 0.0
-        elif stance in ("ataca", "especial"):
+        if stance in ("ataca", "especial"):
             theirs = reach(foe)
             if r > theirs + 2:  # alcança mais longe: fica fora do alcance dele e bate de lá (quem é mais rápido decide)
                 want = min(r * .92, theirs + (r - theirs) * .6)
@@ -1098,7 +1093,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         me["x"], me["y"] = nx, ny
         keep(me)
         turned = abs(vx - me["vx"]) + abs(vy - me["vy"]) > .25
-        me["vx"], me["vy"], me["back"] = vx, vy, go < 0 and stance in ("ataca", "especial") and not shooter(me, "recuo")  # recua sem perder o ritmo
+        me["vx"], me["vy"], me["back"] = vx, vy, go < 0 and stance in ("ataca", "especial")
         if turned or t - me["keys"][-1][0] >= 1.0:
             me["keys"].append([round(t, 1), round(me["x"], 1), round(me["y"], 1)])
 

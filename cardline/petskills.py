@@ -209,7 +209,8 @@ FUSED = {
 RETIRED = ("ritmo_caca", "talho_rapido", "brilho", "pedra", "retomada", "alento_arcano", "aparo")
 W1 = .7  # `pettalents.WEIGHTS[1]`: o grau I rende tanto (a pedra tem um grau só e vale inteira)
 STONES = {  # a primeira pede 20 pontos no galho; a segunda, 40. O efeito inteiro (o grau I rende `WEIGHTS[1]`)
-    "atirador": {"build": "golpe", "need": 20, "label": "Atirador", "mod": {"atirador": 1.0}},
+    "atirador": {"build": "golpe", "need": 20, "label": "Atirador", "mod": {"atirador": 1.0},
+                 "text": "Escolhe o alvo: vai no mais frágil ao alcance (a vida, a guarda e os espinhos) e não cai na Provocação."},
     "execucao": {"build": "golpe", "need": 40, "label": "Execução", "mod": {"critdmg": .6 / W1, "hp": .9 ** (1 / W1)}},
     "lancador": {"build": "arcano", "need": 20, "label": "Lançador", "mod": {"caster": .5 / W1}},
     "sobrecarga": {"build": "arcano", "need": 40, "label": "Sobrecarga", "mod": {"spell_crit": .5 / W1, "hp": .9 ** (1 / W1)}},
@@ -244,7 +245,7 @@ def enable(pieces=PIECES) -> None:
             T[key]["mod"] = dict(mod)
     if "pedras" in pieces:
         for key, spec in STONES.items():
-            T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "cost": STONE_COST, "label": spec["label"], "text": "",
+            T[key] = {"tier": "pedra", "build": spec["build"], "need": spec["need"], "cost": STONE_COST, "label": spec["label"], "text": spec.get("text", ""),
                       "trait": "valente", "mod": dict(spec["mod"]), "mark": "estrela", "tree_only": True}
     if "identidade" in pieces:
         for key, (field, whole) in IDENTITY.items():
