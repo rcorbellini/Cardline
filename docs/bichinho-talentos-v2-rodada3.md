@@ -344,3 +344,58 @@ depois ficou de fora, H9); as diferenças entre as linhas valem, o nível absolu
 - **Proposta (o orçamento de complexidade):** o Atirador fica só com a escolha do alvo; a posição, o recuo e os 30% a menos
   colado saem (três regras a menos; a posição e o recuo medidos aqui, os 30% colado só no duelo do 200, A2, onde também não
   mexem). A decisão é do dono (no fim).
+
+## A1 (fim) e A8 · O triângulo com as correções, e os confrontos quase certos
+
+**A v2 da rodada 3** (a ordem do golpe com a Ponta em 3º, o Avatar com o piso, a Fúria vinda do Letal, a Carapaça como estava),
+a matriz do triângulo, 10 lutas por par, semente 0:
+
+| Nível | tanque > golpe | golpe > arcano | arcano > tanque | Acima de 90% para quem deve vencer (de 441) | Ao contrário | Lideram o um contra um |
+|---|---|---|---|---|---|---|
+| 400 (a proposta de 15/12) | 67% | 78% | 73% | — | — | — |
+| **400** | **67%** (±1,7) | **75%** (±2,0) | **78%** (±1,9) | 77 · 169 · 189 | 0 · 0 · 2 | o arcano da sombra com o Avatar (22 de 42 por 75%+, a beira) |
+| 600 (a proposta) | 64% | 79% | 73% | — | — | — |
+| **600** | **64%** (±1,9) | **75%** (±2,0) | **76%** (±2,0) | 67 · 172 · 184 | 2 · 1 · 0 | o golpe da maré com a Fúria e o arcano da maré com o Avatar (23 de 42, a beira) |
+
+Os três lados ficam na meta do 400 (65–80) e no 600. Nenhuma soberana (nenhuma lidera dois campos; as três que lideram o um
+contra um passam da metade por uma ou duas células).
+
+**De onde vêm os quase certos** (o detector novo, `detector`, o 400):
+
+| Lado | Os pares acima de 90% | Pela relação do elemento (a favor · contra · neutro · o mesmo) | Os pares de habilidade com mais |
+|---|---|---|---|
+| tanque > golpe | 77 de 441 (17%) | 24% · 5% · 13% · 22% | a Investida, a Carapaça e o Brado contra a **Cambalhota** (29–39%) |
+| golpe > arcano | 169 (38%) | 58% · 28% · 41% · 38% | a **Fúria** contra o Leque, o Meteoro e o Avatar (51–61%) |
+| arcano > tanque | 189 (43%) | 55% · 27% · 46% · 48% | o **Avatar** contra o Brado e a Investida (59–65%) |
+
+**A leitura (o A8):**
+
+- **Nenhum quase certo vai contra o triângulo** (0 a 2 pares de 441 ao contrário): quem tem vantagem de build e de elemento e a
+  habilidade certa vence quase sempre; o contrário não acontece. É o desenho do triângulo, não uma combinação que manda.
+- **O lado fraco tem resposta na própria build** e ela tira metade dos quase certos: contra o golpe, o Avatar do arcano (a Fúria
+  contra o Avatar 78% na média, contra o Leque 86%); contra o arcano, a Carapaça do tanque (o Avatar contra ela 74%, contra o
+  Brado 90%); contra o tanque, a Fúria do golpe (a Investida contra a Fúria 56%, contra a Cambalhota 77%). A habilidade é escolha
+  de quem joga, e a escolha conta: é o "pender pode, dominar não" de 11/12.
+- **O que fica para o dono:** 17% a 43% dos pares de cada lado acima de 90%. A revisão pede "resolvidos ou justificados". A
+  justificativa é a de cima (todos a favor do triângulo, todos com uma resposta da build que perde). Se o dono quiser o triângulo
+  mais macio (menos de 90% em quase todo par), o jeito dele é um talento do lado fraco contra o forte, não tirar do forte; a
+  primeira candidata é a habilidade da build que perde (a Cambalhota contra o tanque é a mais fraca: 46% contra todas).
+- **No meio** (o 50 ao 310, com as correções) a medida está logo abaixo.
+
+## D1 · O detector com as categorias da revisão 2
+
+`scripts/bichinho_equilibrio.py detector --ler A.json,B.json` (os JSON das outras partes, juntos). Além da soberania de 15/12
+(lidera dois campos ou mais), ele mostra:
+
+| Categoria | O critério (proposto, declarado no código) | No 400 da v2 da rodada 3 |
+|---|---|---|
+| Soberania | lidera dois campos ou mais (o duelo, a arena, o muro, os chefões) | **nenhuma** |
+| Domínio local | uma célula acima do dobro num campo, **com o intervalo de 95%**: confirmada (o intervalo inteiro acima de 2) ou na beira (cruza o 2) | no placar: 0 confirmadas, 0 na beira. No último em pé sem volta: 0 confirmadas, 16 na beira (o tanque da brasa com a Carapaça 2,38 [1,78–2,97], o arcano da maré com o Leque 2,16 [1,59–2,74]) |
+| Inviabilidade da build | vence o lado do triângulo que devia em menos de 50%; ou o placar abaixo de 0,80 (com o intervalo abaixo de 0,9); ou o último em pé abaixo de 0,50 | **o golpe no último em pé sem volta, 0,30** [0,25–0,36] (o A3); no placar e no duelo, nenhuma |
+| Escolha obrigatória (a habilidade) | uma habilidade 10 pontos acima das outras duas da build **nos dois campos** (o duelo e o placar); a inviável, 10 abaixo nos dois | nenhuma. A Fúria manda no duelo (64% contra 46% e 52%) mas empata no placar (1,00 contra 0,96 e 1,01); o Leque manda no placar (1,12 contra 0,95 e 1,02) mas não no duelo (47% contra 57% e 50%) |
+| Escolha obrigatória (o nó) | a variante sem o nó (o orçamento mantido) vence a gêmea em 30% ou menos, com a mediana bem acima (o D3) | no D3 |
+| Os confrontos quase certos (o A8) | os pares acima de 90%, pela relação do elemento e pelos pares de habilidade | no A8 |
+| Regressão entre gerações | a régua C (outra sessão, branch `talentos-regua`) | — |
+
+Os limites são o primeiro filtro, não o veredito (a revisão: "não se define uma faixa universal de viabilidade sem dados"): o
+detector mostra o número e o intervalo, e a categoria aponta onde olhar.
