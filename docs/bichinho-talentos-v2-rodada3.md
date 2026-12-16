@@ -271,3 +271,32 @@ script, 70 lutas e 70 rodadas por habilidade, pareadas:
 - **As duas viraram a regra da v2** (`petskills.SKILLS`: `floor` no Avatar, `back` na Carapaça; desligadas no jogo como tudo da
   v2). A régua compara o antes com `V2["avatar_garra"] = 0` e `V2["casca_volta"] = 0`. A Carapaça no duelo sobe muito (+0,34):
   o triângulo com ela está no A1 (o 400 e o 600 e o meio de novo, depois das correções).
+
+## A1 · O triângulo em todas as faixas
+
+A matriz só do triângulo (as builds diferentes; 63 células onde a habilidade destrava, 21 no nível 1), 12 lutas por par, semente
+0, com a ordem nova do golpe (o A2) e **antes** das correções do Avatar e da Carapaça (o meio está medido de novo depois delas,
+logo abaixo). A meta da proposta: 50–85 no 60, 55–85 no 120, 60–85 no 200, 65–80 no 400. A ficha de cada faixa (o que a ordem da
+régua dá) está em `scripts/bichinho_equilibrio.py`, `cells`.
+
+| Nível | O que chegou | tanque > golpe | golpe > arcano | arcano > tanque | Pares acima de 90% (dos 441 de cada lado) | Soberanas no um contra um |
+|---|---|---|---|---|---|---|
+| 1 | nada (sem habilidade; 21 células) | 45% (±5) | 60% (±6) | 49% (±5) | 3 · 1 · 2 (de 49) | nenhuma |
+| 50 | a habilidade (10 pontos) | **45%** (±2) | 69% (±2) | 50% (±2) | 21 · 66 · 40 | **o golpe com a Fúria**, cinco elementos (a maré 80%) |
+| 100 | | 50% (±2) | 61% (±2) | 68% (±2) | 16 · 37 · 76 | a Fúria (brasa, maré), o arcano sem elemento (Meteoro, Avatar) |
+| 120 | a primeira pedra | 58% (±2) | 54% (±2) | 65% (±2) | 31 · 32 · 68 | o arcano sem elemento com o Avatar |
+| 200 | | **79%** (±2) | 63% (±2) | 68% (±2) | 155 · 43 · 80 | o arcano da maré (Meteoro), o tanque da maré e da sombra (Carapaça) |
+| 220 | a segunda pedra | 75% (±2) | 52% (±2) | **83%** (±2) | 107 · 21 · **199** | sete arcanos |
+| 310 | o tanque completo | **88%** (±1) | 72% (±2) | 71% (±2) | **249** · 121 · 104 | seis tanques (Carapaça, Investida) |
+
+**Leitura:**
+
+- **Do 1 ao 100 o triângulo ainda não existe** (o tanque contra o golpe fica em 45–50%). É o esperado: a identidade chega aos
+  poucos (no 50 o tanque tem a Casca V e um grau de Vigor, e os Espinhos só chegam depois). Fica dentro da meta do 60 (50–85)
+  só no par golpe > arcano. Não é bloqueador, mas a régua C (o sucessor) e o V4 (o 1 ao 49) precisam saber disso.
+- **No 50, a Fúria manda** (soberana em cinco elementos): a primeira habilidade do golpe chega quando o tanque ainda não tem
+  os Espinhos nem a Provocação, que são o contra dela. Ver o A8.
+- **O 200 saiu do bloqueador** (97% → 79%) com a ordem nova.
+- **O 220 e o 310 têm os confrontos quase certos que sobram** (199 pares do arcano contra o tanque no 220; 249 do tanque contra
+  o golpe no 310). A causa é a mesma do A2: o contra de cada um chega tarde na ordem da régua. O tanque só leva a Guarda arcana
+  (o contra do arcano) no 310, e o golpe só leva a Sangria e o Duplo depois do 310. As ordens alternativas estão medidas no A8.
