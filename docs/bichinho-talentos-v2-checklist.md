@@ -24,7 +24,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 | B · Jogo de verdade (régua B) | 3 | | | 3 | |
 | V · Diversidade e escolhas | 5 | 1 | | 4 | |
 | L · Legibilidade e contrato | 5 | 2 | | 3 | |
-| M · Migração e legado (P0) | 5 | 1 | | 3 | 1 |
+| M · Migração e legado (P0) | 5 | 2 | | 3 | |
 | X · Ativação | 3 | | | 3 | |
 | E · Raridade e patrimônio | 2 | 1 | | 1 | |
 | EB · Economia (iniciativa B, em paralelo) | 6 | | | 6 | |
@@ -192,7 +192,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | ID | O quê | Estado |
 |---|---|---|
 | M1 | A versão da árvore: a 5 já é a do Elixir do esquecimento; a v2 será a **6**, sem mexer na migração da 5 | ✅ Decidido no código (a 6 ainda não existe) |
-| M2 | O refazer da v2: desde 14/12 o refazer é o Elixir do esquecimento (400 mil, um por semana). A árvore muda debaixo de quem joga, então precisa de um refazer gratuito, uma vez | 🟦 Automático na 6 (recomendado, como em 03/12) ou um Elixir de presente por bichinho |
+| M2 | O refazer da v2: desde 14/12 o refazer é o Elixir do esquecimento (400 mil, um por semana). A árvore muda debaixo de quem joga, então precisa de um refazer gratuito, uma vez | ✅ Decidido pelo dono (15/12): refazer **automático** na `TREE_VERSION` 6, uma vez (a implementação entra no M3) |
 | M3 | Guardar os pontos, a lembrança, a fusão, as variantes, os elixires, as escolhas únicas e os itens; migração que roda duas vezes sem estrago; os talentos fundidos e os que saem resgatados; o refazer sem prêmio duplicado | ⬜ |
 | M4 | A lembrança e a fusão com os talentos que saem (a lembrança filtra por `TALENTS`) | ⬜ |
 | M5 | Os testes da morte, da aposentadoria, da promoção, da herança dos itens, do farm e do legado | ⬜ |
