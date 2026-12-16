@@ -683,3 +683,44 @@ O 400 e o 600 seguem na meta (65–80), mas o golpe perdeu de 7 a 10 pontos nos 
 arcano menos), e o 310 passou de 92%. A causa é o ajuste do Atirador (abaixo). As células que passam da metade das outras por 75%
 no um contra um são do arcano com o Avatar (de três a cinco por faixa, já antes) e, no 600, o golpe da maré com a Fúria e o tanque
 da sombra com a Carapaça (23 a 25 de 42, na beira); nenhuma lidera dois campos.
+
+### 3. O Atirador só com a escolha do alvo (`0341fc5`)
+
+Saíram a posição na ponta do alcance, o recuo sem perder o ritmo e os 30% a menos colado; o texto da pedra diz o que ficou
+("Escolhe o alvo: vai no mais frágil ao alcance, a vida, a guarda e os espinhos, e não cai na Provocação").
+
+**Pela identidade ("o golpe de longe"), o ajuste custa.** Na rodada 3 os três efeitos não mexiam na arena (o A4). No duelo,
+mexem. Medido no código de antes da decisão (a exportação de `3805ec0`, que tem os três), o 400, só os pares do golpe, 8 lutas:
+
+| O Atirador | tanque > golpe | golpe > arcano | Distância ÷ alcance do golpe na arena |
+|---|---|---|---|
+| Os três efeitos (antes) | 67% | 75% | 0,82 |
+| Só a posição (sem o recuo e sem os 30% colado) | 73% | 70% | — |
+| **Só a escolha do alvo (agora)** | **72%** | **68%** | **0,77** |
+| No código de agora, com a Carapaça e a trava (o triângulo de cima) | 77% | 68% | 0,77 |
+
+- **O recuo que não perde o ritmo era o "atacante range" do golpe no duelo**: somado aos 30% colado que saíram junto, ele valia 6 pontos contra o tanque e 5
+  contra o arcano. A posição na ponta do alcance vale pouco (1 a 2 pontos), e os 30% a menos colado eram contra o próprio golpe.
+- **Na arena nada muda** (o placar do golpe 0,98–0,99, igual; os golpes que o tanque atrai, 41–42%, iguais): quem tirava os
+  golpes do tanque era a escolha do alvo, que ficou.
+- **Nada ficou soberano** (o 400 e o 600 na meta: 77 · 68 · 78 e 74 · 66 · 76; o placar e o último em pé sem célula confirmada
+  acima do dobro, nas duas sementes e no 600). Mas o golpe perdeu 7 a 10 pontos nos dois lados do triângulo, e o 310 passou de
+  92% contra o tanque.
+- **A recomendação, pela identidade:** devolver ao Atirador o recuo que não perde o ritmo (a cara "de longe" no duelo), sem a
+  posição e sem os 30% colado. É uma regra a mais do que o dono decidiu, então fica como decisão dele, com o número.
+
+**O 600 com os três ajustes** (1.000 rodadas, semente 0): o placar 0,99 · 1,04 · 0,97; o último em pé no ciclo 0,56 · 1,16 ·
+1,29; sem volta, só o tanque da brasa com a Carapaça passa do dobro (2,04 [1,49–2,59], na beira).
+
+### O que entrou no código (16/12)
+
+| Commit | O quê |
+|---|---|
+| `0341fc5` | O Atirador só com a escolha do alvo |
+| `def7207` | A trava do grau III (`petskills.rank_lock`, `pettalents.talent_reason`), com dois testes |
+| `f13cd31` | A Carapaça devolve 15% (`back`), com o texto e o teste |
+| `4f863ca` | A régua da identidade (`scripts/bichinho_identidade.py`) |
+| `e221c42` | A variante de teste do Foco no teto (o I5) |
+
+Chave desligada em cada um: `test_pet` 268 passam, `bichinho_v2_igual` 0 campos diferentes e 13 de 13 lutas iguais (contra a
+`39330a5`, a base do branch).
