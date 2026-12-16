@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.15.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.16.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -785,7 +785,7 @@ _Carinho, brincar, presentes, laços e defender junto._
 Nos lugares aparecem os bichinhos das contas que você pode ver (até 6 por cena). Toque num deles para:
 - **Fazer carinho** (torcer): um por dia em cada um.
 - **Brincar junto:** no mesmo lugar, uma vez por dia em cada par.
-- **Dar um presente:** uma comida da sua sacola, um por dia em cada um.
+- **Dar um presente:** uma comida da sua sacola, que ele come na hora com todos os efeitos, ou um cristal de memória para a conta dele. Um presente por dia em cada um. A comida segue os limites normais de alimentação.
 - **Desafiar:** veja *A Arena e a liga*.
 
 ### Os laços

@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-16",
+    "changes": [
+      "O bichinho come a comida que ganha de presente na hora, com os efeitos e limites normais."
+    ]
+  },
+  {
     "date": "2026-12-15",
     "changes": [
       "Novo: na aba Talentos, o detalhe de cada talento ganha o bloco Na Ficha, com o que ele muda de verdade nos números da luta: hoje, no grau que você tem, e com o próximo grau. O texto do talento diz o que ele promete; o bloco mostra quanto sobra depois das faixas e da potência da arena. Acima de 50% de crítico, por exemplo, cada ponto custa mais, e o bloco diz quanto. O talento que age só na luta (a área, os efeitos, a ajuda aos aliados) também diz isso. Os programas leem em GET /api/pet/talentos/valor.",

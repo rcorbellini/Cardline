@@ -1744,10 +1744,15 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
     # só brinca junto quem está no mesmo lugar
     patch_state(con, theirs, place="praia")
     assert "mesmo lugar" in pet.glance(con, boss, theirs, now=T0 + DAY)["actions"]["play_block"]
-    # o presente: a comida sai da sua sacola e vai para a dele, um por dia; o dono dele é avisado
+    # o presente: ele come na hora, um por dia; o dono dele é avisado
+    patch_state(con, theirs, food=100)
+    with pytest.raises(ValueError, match="barriga cheia"):
+        pet.gift(con, boss, theirs, "pimenta_dragao", now=T0 + 4)
+    assert state_of(con, mine)["items"]["pimenta_dragao"] == 1
+    patch_state(con, theirs, food=50)
     out = pet.gift(con, boss, theirs, "pimenta_dragao", now=T0 + 4)
-    assert "ganhou pimenta-dragão" in out["text"]
-    assert state_of(con, mine)["items"]["pimenta_dragao"] == 0 and state_of(con, theirs)["items"]["pimenta_dragao"] == 1
+    assert "pimenta-dragão" in out["text"] and out["fx"]["kind"] == "comer"
+    assert state_of(con, mine)["items"]["pimenta_dragao"] == 0 and state_of(con, theirs)["items"].get("pimenta_dragao", 0) == 0
     with pytest.raises(pet.Limit, match="já deu um presente"):
         pet.gift(con, boss, theirs, "biscoito", now=T0 + 5)
     with pytest.raises(ValueError, match="não está na sacola"):
@@ -1758,11 +1763,14 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
         assert client.get(f"/api/pet/{theirs}").json()["name"] == "Dela"
         assert client.get(f"/api/pet/{hidden}").status_code == 404
-        patch_state(con, theirs, place="praca")
+        patch_state(con, theirs, place="praca", food=50, sleep_until=0)
         r = client.post(f"/api/pet/{theirs}/play")
         assert r.status_code == 200 and r.json()["result"]["text"] and r.json()["actions"]["play"] is False
-        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 200
-        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}).status_code == 429
+        token, _ = auth.new_token(con, boss.id, "Teste", "bichinho", 30)
+        client.cookies.clear()
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}, headers=headers).status_code == 200
+        assert client.post(f"/api/pet/{theirs}/gift", json={"item": "biscoito"}, headers=headers).status_code == 429
 
 
 def test_the_frontier_opens_with_the_level_with_its_own_monsters_and_a_stronger_defense(settings, people):

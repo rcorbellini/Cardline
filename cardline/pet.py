@@ -5462,7 +5462,7 @@ def play_with(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float 
 
 
 def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: float | None = None) -> dict:
-    """Dar um presente: uma comida da sua sacola vai para a sacola do outro (um por dia em cada um). O dono é avisado."""
+    """Dar comida para o outro comer na hora ou enviar um cristal, uma vez por dia. O dono é avisado."""
     now = _ts(now)
     row, state = _visible(con, user, pet_id, now)
     found = _living(con, user.id, now)
@@ -5479,20 +5479,33 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
         raise ValueError("Essa comida não está na sacola.")
     label = "um cristal de memória" if crystal else ITEMS[key]["label"].lower()
     who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
+    out: dict = {"pose": "happy", "fx": {"kind": "comprar", "arg": key}}
+    shown = False
     with con:
-        _event(con, row, "gift", f"{who} deu {label} para {row['name']}.", now, f"{user.id}:{_day(now)}")
         if crystal:
             petgear.take(con, user.id, "cristal", 1, "presente")
             petgear.give(con, row["user_id"], "cristal", 1, "presente")
         else:
-            mine["items"][key] -= 1
+            if asleep(state, now):
+                raise ValueError(f"{row['name']} está dormindo. Espere ele acordar para dar comida.")
+            before = stage_of(state["xp"])[0]
             state["items"][key] = state["items"].get(key, 0) + 1
+            _eat(row, state, key, now, out)
+            mine["items"][key] -= 1
+            petgoals.tick(con, row, state, "cuidado", now)
+            _grow(con, row, state, before, now)
+            shown = _shown(state, out, now)
+        _event(con, row, "gift", f"{who} deu {label} para {row['name']}." + (f" {out['text']}" if not crystal else ""), now, f"{user.id}:{_day(now)}")
         _stim(state, "novidade", .5, now)
         _save(con, row, state, now)
         _event(con, me, "gift", f"{me['name']} deu {label} para {row['name']}.", now)
         _save(con, me, mine, now)
-        notify.add(con, row["user_id"], "pet", f"{who} deu {label} para {row['name']}.", link="#/inicio/bichinho")
-    return {"text": f"{row['name']} ganhou {label} de {me['name']}.", "pose": "happy", "fx": {"kind": "comprar", "arg": key}}
+        notify.add(con, row["user_id"], "pet", f"{who} deu {label} para {row['name']}." + (f" {out['text']}" if not crystal else ""), link="#/inicio/bichinho")
+    if shown:
+        _scene_bump(state["place"])
+    if crystal:
+        out["text"] = f"{row['name']} ganhou {label} de {me['name']}."
+    return out
 
 
 # --- a luta ---------------------------------------------------------------------------------------
