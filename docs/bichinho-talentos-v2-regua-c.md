@@ -2,8 +2,9 @@
 
 A rodada 2 do checklist (`docs/bichinho-talentos-v2-checklist.md`): a continuidade entre gerações (a régua C, itens C1 a C9),
 o jogo de verdade (a régua B, B1 a B3), a leitura da arena de seis e da liga (A6) e o teto do item novo (EB1). Tudo medido no
-**motor de hoje, com a chave da v2 desligada**. As duas réguas rodam também com a v2 ligada (`--v2`, `petskills.enable()`),
-mas essa medida fica para a rodada 3. Nenhum número do jogo mudou.
+**motor de hoje, com a chave da v2 desligada**. A régua C roda também com a v2 ligada (`--v2`, `petskills.enable()`: todo caso,
+o G0 também, sai do kit da árvore v2), e a corrida de prova já passa; a medida da v2 fica para a rodada 3. A régua B lê o jogo
+de verdade e não tem chave. Nenhum número do jogo mudou.
 
 A premissa (o dono, 15/12/2026): **a temporada é a vida do bichinho, não a da conta.** O bichinho morre, os itens e os recordes
 ficam, e o próximo precisa continuar.
@@ -49,13 +50,13 @@ pelo kit da régua da arena (o galho concentrado). A rede nova, sem laços.
 
 **As medidas de cada caso:**
 
-- **O muro sozinho** em cada lugar em que a conta tem nível (a régua do muro, `bichinho_muro.wall`): o primeiro nível que
-  ele não passa sem ninguém.
-- **O estoque**: a soma, nos lugares, do muro acima do nível da conta. É o que ele ainda sobe sozinho.
+- **A chance de passar sozinho** uma rodada da defesa logo acima do nível da conta, em cada lugar em que ela tem nível (12
+  níveis, de 30 em 30, uma rodada cada; `petdefense.simulate` com o lutador do jogo). Dela saem **os níveis por dia sozinho**
+  no melhor lugar: cada falha segura a conta 30 rodadas no muro (`WALL_RETRY`).
 - **A beira do covil** em cada um dos 12 chefões (`bichinho_covil_grau.Covil`), e a parte dos chamados dos últimos 7 dias que
   ele derrubaria sozinho.
 - **O farm de 24 h**, por recurso, contra o G0, em dois limites. **Na sala de hoje:** a defesa sobe como subia (a sala passa e
-  toda conta até o nível dela sobe um, `petlive._close_waves`). **Sozinho:** a defesa sobe o que o estoque deixa (até uma
+  toda conta até o nível dela sobe um, `petlive._close_waves`). **Sozinho:** a defesa sobe os níveis por dia sozinho (até uma
   rodada a cada 100 s, 864 por dia), contra os níveis que a conta subiu por dia. Nos dois, o item novo nasce no teto do nível
   dele (`petgear.cap`, 12 × o nível): as moedas do desmanche caem com o teto, o pó do desmanche vem da raridade e fica. O
   covil próprio fica na parte dos chamados que ele derruba.
@@ -65,9 +66,14 @@ pelo kit da régua da arena (o galho concentrado). A rede nova, sem laços.
 **O que fica de fora:** o sorteio das forças do ovo (a média); a sala ao vivo com os bichinhos de outras contas além do
 limite "na sala de hoje"; as mecânicas da semana do covil; o sono, a fome e o humor da hora (ele mede acordado); a Reunião e a
 Noite em detalhe (contam como as outras origens); o refino feito com o pó guardado; a experiência por dia como constante (a
-da conta nos últimos 7 dias). O "sozinho" é o primeiro dia: depois, o estoque acaba e ele sobe o que o muro cresce.
+da conta nos últimos 7 dias). O "sozinho" vale enquanto houver um lugar fácil logo acima do nível da conta; depois, ele sobe o que a força cresce.
 
-**A incerteza:** __RUIDO__
+**A incerteza:** o primeiro nível que o bichinho não passa sozinho (o muro da régua do muro) muda muito com a sorte da
+rodada onde há níveis difíceis no caminho (os especiais, os protegidos, que passam 3 vezes em 10 entre níveis que passam
+sempre). Com 8 sortes, o G0 do #105 vai de 1.015 a 4.129 no mesmo lugar; o #72 vai de 3.264 a 3.276, a Bibi de 669 a 675. Por
+isso a régua C mede **a chance de passar** uma rodada logo acima do nível da conta (12 níveis em cada lugar, ±4 pontos na média
+dos 13 lugares) e não o muro, e deixa o muro firme (a maioria de três sortes) só para o novato, como ordem de grandeza. Os duelos
+da arena são 20 por par (±22 pontos no meio). A beira do covil é a da régua do covil (`bichinho_covil_grau.Covil`).
 
 ## 2. C1 e C2: o sucessor em cada estágio
 
@@ -150,7 +156,33 @@ metade com os lados trocados, a luta do jogo), contra o G0, contra ele mesmo sem
 
 ## 4. C4 e G7: a troca de identidade e a troca pela reserva
 
-__IDENTIDADE__
+O sucessor no 50 e no 220 com os itens do G0, trocando uma coisa de cada vez; e os moradores de verdade da reserva promovidos
+(G7), com os itens do G0, a volta rápida e a linhagem que eles guardaram do dia em que nasceram.
+
+| Conta | Caso | Nível | Chance de passar | Beira do covil | Δ beira | Chamados que derruba |
+|---|---|---|---|---|---|---|
+| #72 (arcano, brasa, lendário) | o mesmo | 50 · 220 | 86% · 90% | 288 · 290 | — | 100% |
+| | outro elemento (raio) | 50 · 220 | 85% · 90% | 288 · 290 | 0 · 0 | 100% |
+| | outro galho (golpe) | 50 · 220 | 86% · 90% | 286 · 288 | −2 · −2 | 100% |
+| | outro galho e elemento | 50 · 220 | 85% · 90% | 286 · 288 | −2 · −2 | 100% |
+| | comum | 50 · 220 | 85% · 89% | 288 · 290 | 0 · 0 | 100% |
+| | sem a herança das forças | 50 · 220 | 85% · 89% | 286 · 290 | −2 · 0 | 100% |
+| | 7 moradores da reserva (37 a 83) | — | 51% a 91% | 280 a 287 | — | 100% |
+| #105 (arcano, maré, comum) | o mesmo | 50 · 220 | 72% · 82% | 418 · 422 | — | 97% · 98% |
+| | outro elemento (folha) | 50 · 220 | 73% · 84% | 418 · 422 | 0 · 0 | 97% · 98% |
+| | outro galho (golpe) | 50 · 220 | 64% · 67% | 417 · 420 | −1 · −2 | 97% · 98% |
+| | outro galho e elemento | 50 · 220 | 63% · 68% | 418 · 420 | 0 · −2 | 97% · 98% |
+| | sem a herança das forças | 50 · 220 | 62% · 84% | 416 · 421 | −2 · −1 | 97% · 98% |
+| | 2 moradores da reserva (77 e 129) | — | 54% · 76% | 414 · 416 | — | 97% |
+| #113 (@biafontes) e #179 | todas as trocas, no 50 | 50 | 58% (#113) · 89% (#179), iguais em todas | iguais | 0 | iguais |
+
+- **Trocar o elemento ou a raridade não muda o farm; ficar sem a herança das forças custa de 0 a 10 pontos no 50 e nada no
+  220.** Trocar o galho custa de 0 a 15 pontos na chance de passar
+  (o arcano do #105 virando golpe: 82% para 67% no 220) e até 2 graus no covil. Os itens servem a qualquer identidade: a conta
+  não fica presa ao galho de antes. A especialização patrimonial não impede experimentar outra identidade (§3.4 da revisão).
+- **A troca pela reserva (G7) funciona:** o morador promovido, de qualquer raridade e sem volta rápida nem herança (ele nasceu
+  com um ativo vivo, o achado da rodada 1), passa de 51% a 91% e derruba os mesmos chamados. O que ele perde (a volta rápida e
+  a herança calculadas no dia em que nasceu) pesa na experiência e na arena, não no farm.
 
 ## 5. C5: o primeiro bichinho de uma conta sem legado
 
