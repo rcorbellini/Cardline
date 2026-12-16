@@ -5154,6 +5154,15 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
     return out
 
 
+def talent_values(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
+    """O valor de verdade de cada talento do bichinho ativo (a entrega 1 da revisão dos talentos, 15/12/2026): a Ficha com e sem
+    os graus dele e com o próximo grau, no campo de treino, como a Ficha da página (`petarena.talent_values`). Só leitura: não
+    gasta nada nem mexe nele."""
+    now = _ts(now)
+    row, state = _mine(con, user_id, now)
+    return {"pet": row["id"]} | petarena.talent_values(row, state, petgear.worn(con, row["id"]), now, row["element"], TRAIN_PLACE)
+
+
 def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = None) -> dict:
     """Validar o ataque ou a defesa com o treinador do campo (19/11/2026, pedido do dono; a luta e a medida em
     `petarena.spar`). Ele fica onde está (desde 03/12/2026, o dono: não vai mais ao campo), e a

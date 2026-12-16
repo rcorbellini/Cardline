@@ -13003,16 +13003,18 @@ function petHud2(text, monsters, limit) {  // a linha da defesa na cena e no car
   const count = limit == null ? '' : `<span class="pethuntcount${monsters > limit ? ' down' : ''}" title="Monstros vivos / limite">${nint(monsters)}/${nint(limit)}</span> vivos · `;
   for (const el of document.querySelectorAll('#pet-hud2, .pethud2')) patch(el, count + esc(text));
 }
-function petWallWhy(w) {  // o porquê do muro, da última tentativa do nível da conta (11/12/2026, a sugestão #57)
+function petWallWhy(w, name) {  // o porquê do muro, da última tentativa do nível da conta (11/12/2026, a sugestão #57)
   if (w.survival && !w.lives_max) return `Na última tentativa, no fim da rodada ninguém do time estava acordado na sala (dormiu ou saiu). A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas.`;
   const retry = ` A sala tenta de novo quando muda quem está nela ou a cada ${nint(w.retry)} rodadas. Treino, itens melhores e amigos na sala ajudam.`;
+  // os protegidos contra o elemento dele que passaram (15/12/2026): o golpe e o poder dele não os ferem
+  const shut = w.shut_out ? ` Dos que passaram, ${nint(w.shut_out)} ${w.shut_out === 1 ? 'era protegido' : 'eram protegidos'} do elemento de ${name} (${w.shut_label}): o golpe e o poder dele não os ferem. Um amigo de outro elemento na sala, ou um combo, derruba esses.` : '';
   if (w.survival && w.lives > 0 && w.survivor_limit != null && w.leaks > w.survivor_limit) {
-    return `Na última tentativa, ficaram ${nint(w.leaks)} monstros vivos ao fim do tempo. O limite era ${nint(w.survivor_limit)}.` + retry;
+    return `Na última tentativa, ficaram ${nint(w.leaks)} monstros vivos ao fim do tempo. O limite era ${nint(w.survivor_limit)}.` + shut + retry;
   }
   const why = w.survival ? (w.lives <= 0 ? 'o time todo caiu' : 'a sala não passou') : 'as vidas do Primeiro Ovo acabaram';
   return `Na última tentativa, ${why} aos ${nint(Math.round(w.time))} s${w.level % 10 === 0 ? ', com o chefão do nível de pé' : ''}, ${w.kills ? `com ${plural(w.kills, 'abate', 'abates')}` : 'sem nenhum abate'}.`
     + (w.level % 2000 === 0 ? ' É um marco de grau: os monstrinhos ficam mais fortes de uma vez.' : '')
-    + retry;
+    + shut + retry;
 }
 const PET_MAP_TYPES = {  // os tipos de mapa (petdefense.map_type): o nome e o que muda
   passagem: ['Passagem', 'Os monstrinhos atravessam de um lado ao outro até o Primeiro Ovo; quem chega tira vidas dele. O poder em área (o arcano) limpa as levas.'],
@@ -17031,7 +17033,58 @@ function petTalentRoute(t) {
     gate(third, 3), gate(fourth, 4), final];
 }
 
-function petTalentDetailHtml(branch, talent, route, view, mine, milestones, offer) {
+// o valor de verdade de cada talento (a entrega 1 da revisão dos talentos, 15/12/2026): os números da Ficha sem os graus dele e
+// com eles, e com o próximo grau (`GET /api/pet/talentos/valor`). O texto diz o que o talento promete; o bloco "Na Ficha", o que
+// muda na luta depois das faixas e da potência da arena. Só o dono vê (é a Ficha dele)
+const PET_REAL = {  // o número da Ficha: o nome e o formato (% fração; n inteiro; s segundos; o número, as casas)
+  dps: ['Dano por segundo', 'n'], dmg: ['Golpe', 'n'], rate: ['Golpes por segundo', 2], crit: ['Crítico', '%'],
+  crit_k: ['O crítico multiplica por', 2], power: ['Poder', 'n'], power_s: ['O poder sai a cada', 's'], reach: ['Alcance', 1],
+  hit: ['Acerto no treinador', '%'], through: ['Golpe que passa da defesa', '%'], double: ['Golpe duplo', '%'], bleed: ['Sangria', '%'],
+  echo: ['Eco do poder', '%'], disrupt: ['Tira garra', '%'], hold: ['Segura do golpe', '%'], hold_power: ['Segura do poder', '%'],
+  dodge: ['Esquiva', '%'], hp: ['Vida', 'n'], thorns: ['Devolve', '%'], regen: ['Cura por segundo', 'n'], lifesteal: ['Rouba vida', '%'],
+};
+function petRealValue(k, v, fine) {
+  const f = PET_REAL[k][1];
+  if (f === '%') return fine ? `${petDec(v * 100)}%` : petShare(v);  // a mudança pequena mostra o décimo
+  if (f === 'n') return petBig(v, 0);
+  return f === 's' ? `${petDec(v)} s` : petDec(v, f);
+}
+function petRealRows(moved) {
+  const rows = Object.entries(moved || {}).filter(([k]) => PET_REAL[k]).map(([k, [a, b]]) => {
+    const fine = PET_REAL[k][1] === '%' && Math.abs(b - a) < .02;
+    return `<div><dt>${esc(PET_REAL[k][0])}</dt><dd class="num">${petRealValue(k, a, fine)} → ${petRealValue(k, b, fine)}</dd></div>`;
+  });
+  return rows.length ? `<dl class="petmeterkv">${rows.join('')}</dl>` : '';
+}
+function loadTalentValues(sig) {  // uma busca por vez; de novo só quando a Ficha mudar (um grau, um item, o nível)
+  if (PET.tvBusy || PET.tvSig === sig) return;
+  PET.tvBusy = true;
+  api('/api/pet/talentos/valor').then(r => { PET.tv = r; }, e => { PET.tv = { error: e.message }; })
+    .finally(() => { PET.tvSig = sig; PET.tvBusy = false; renderPet(); });
+}
+function petTalentRealHtml(p, talent, branch) {
+  const b = p.build;
+  if (!b) return '';
+  const learned = (p.talents.learned || []).map(t => `${t.key}:${t.rank}`).join(',');
+  const sig = JSON.stringify([p.id, p.level?.n, p.talents.tree?.spent, learned, b.defesa.hp, b.ataque.rate, b.ataque.raw_crit, b.ataque.reach]);
+  if (PET.tvSig !== sig) queueMicrotask(() => loadTalentValues(sig));
+  const head = '<p class="pettalentrealhead"><b>Na Ficha</b><small>O que muda nos números da luta</small></p>';
+  const tv = PET.tv?.pet === p.id ? PET.tv.talents?.[talent.key] : null;
+  if (!tv) return `<div class="pettalentreal">${head}<small class="muted">${PET.tv?.error ? esc(PET.tv.error) : 'Calculando…'}</small></div>`;
+  const now = talent.rank ? petRealRows(tv.now) : '', next = talent.rank < 5 ? petRealRows(tv.next) : '';
+  const crit = (tv.now?.crit || tv.next?.crit) && PET.tv.base.raw_crit > .5;
+  const quiet = branch.key === 'suporte' ? 'Não muda os números da Ficha: o efeito dele vai para os aliados, na luta.'
+    : 'Não muda os números da Ficha: o efeito dele aparece na luta (a área, os efeitos, quem vem nele).';
+  const nextName = `o grau ${talent.rank ? PET_ROMAN[talent.rank + 1] : 'I'}`;
+  if (!now && !next) return `<div class="pettalentreal">${head}<small class="muted">${quiet}</small></div>`;
+  // o grau que não mexe na Ficha também se diz: é a informação que pesa antes de gastar o ponto
+  return `<div class="pettalentreal">${head}
+    ${talent.rank ? now ? `<small>Hoje, no grau ${esc(talent.roman)}</small>${now}` : `<small class="muted">Hoje, no grau ${esc(talent.roman)}, os números da Ficha não mudam.</small>` : ''}
+    ${talent.rank < 5 ? next ? `<small>Com ${esc(nextName)}</small>${next}` : `<small class="muted">Com ${esc(nextName)}, os números da Ficha quase não mudam.</small>` : ''}
+    ${crit ? `<small class="muted">Acima de 50%, cada ponto de crítico custa mais pontos do bruto: o próximo custa ${nint(PET.tv.base.crit_cost)}.</small>` : ''}</div>`;
+}
+
+function petTalentDetailHtml(branch, talent, route, view, mine, milestones, offer, real = '') {
   const goal = route.find(s => !s.learned) || route.at(-1);
   const step = route.find(s => s.key === view?.step) || goal;
   const variants = talent.variants || [];
@@ -17097,6 +17150,7 @@ function petTalentDetailHtml(branch, talent, route, view, mine, milestones, offe
     <p>${esc(talent.text)}</p>
     ${talent.rank && !step.learned ? petEffectHtml(talent) : ''}
     ${talent.inherited ? `<small class="muted">${plural(talent.inherited, 'grau herdado', 'graus herdados')}</small>` : ''}
+    ${real}
     <div class="pettalentroute" role="group" aria-label="Caminho de ${esc(talent.label)}">
       <div class="pettalentsteps">${route.slice(0, 7).map(stepButton).join('')}</div>
       <div class="pettalentextension"><small>Após o grau V</small>
@@ -17150,7 +17204,7 @@ function petTalentTreeHtml(p, tree, mine) {
         <span><b>${esc(b.label)}</b><small>${plural(b.spent, 'ponto investido', 'pontos investidos')}</small></span></button>`).join('')}</div>
     <div class="pettalentwork" id="pet-talent-work">
       <section class="pettalentbranch" aria-label="${esc(branch.label)}"><ul>${branch.talents.map(card).join('')}</ul></section>
-      ${petTalentDetailHtml(branch, talent, route, view, mine, p.talents.path_milestones, p.talents.path_offer)}
+      ${petTalentDetailHtml(branch, talent, route, view, mine, p.talents.path_milestones, p.talents.path_offer, mine ? petTalentRealHtml(p, talent, branch) : '')}
     </div>
   </div>`;
 }
@@ -18172,6 +18226,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
   const beasts = d.bestiary.filter(b => !b.mod).map(b => `<li class="${b.seen ? '' : 'later'}">${petMonImg(b.key, PET_BOSS_ART[b.key] ? null : el)}<span class="petoptname"><b>${esc(b.label)}</b>
     <small>${esc(b.seen ? b.text : `Aparece no nível ${b.from}.`)}</small></span></li>`).join('');
   const mods = d.bestiary.filter(b => b.mod).map(b => `${esc(b.label.replace('Leva ', ''))} (${b.seen ? esc(b.text.toLowerCase().replace(/\.$/, '')) : `nível ${nint(b.from)}`})`);
+  const guarded = d.bestiary.find(b => b.key === 'protegido');  // o protegido que ele não fere, com o nome dele
   return `<section class="panel tradegroup petpane">${head}
     <dl class="petsheet">
       <div><dt>Tipo</dt><dd>${esc(PET_MAP_TYPES[d.map_type || 'passagem'][0])} ${infoBtn(PET_MAP_TYPES[d.map_type || 'passagem'][1], 'Sobre este tipo de defesa')}</dd></div>
@@ -18187,7 +18242,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
         ${infoBtn('Nos marcos de 2.000, 4.000 e 6.000, os monstrinhos ficam mais fortes de uma vez e cada chefão traz mais um desafio. O número do nível não muda. Com o equipamento do grau, dá para entrar nele. Para chegar ao próximo, é preciso melhorar os itens.', 'Sobre os graus')}</dd></div>` : ''}
       ${d.special ? `<div><dt>Desafio</dt><dd>${esc(d.special.label)}<small>${esc(d.special.text)}</small></dd></div>` : ''}
       ${d.next_special ? `<div><dt>Próximo desafio</dt><dd>Nível ${nint(d.next_special.level)} · ${esc(d.next_special.label)}<small>${esc(d.next_special.text)}</small></dd></div>` : ''}
-      ${d.wall && !d.siege ? `<div><dt>Muro</dt><dd>Parou no nível ${nint(d.wall.level)}<small>${esc(petWallWhy(d.wall))}</small></dd></div>` : ''}
+      ${d.wall && !d.siege ? `<div><dt>Muro</dt><dd>Parou no nível ${nint(d.wall.level)}<small>${esc(petWallWhy(d.wall, p.name))}</small></dd></div>` : ''}
       <div><dt>Recorde</dt><dd>${d.best ? `Nível ${nint(d.best)}` : 'Nenhum nível ainda'}${d.holding ? ' · segurando' : ''}
         ${infoBtn(d.holding ? 'A cada 50 minutos segurando o nível, o time recebe moedas e pode ganhar um item. Treino, equipamento e amigos ajudam a avançar.' : 'Cada rodada vencida abre o próximo nível.', 'Sobre o recorde')}</dd></div>
       <div><dt>Time ${infoBtn(`Todo bichinho acordado no lugar luta na sala, de todas as contas. Quem ajuda ganha uma moeda por nível de outra conta e pode fazer combos com o time.`, 'Quem ajuda na defesa')}</dt><dd><ul class="petteam">${team}</ul></dd></div>
@@ -18200,7 +18255,8 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
     ${d.reunion ? petCommandHtml(d.reunion) : ''}
     ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>
-    <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p></details>
+    <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p>
+    ${guarded?.seen && guarded.you ? `<p class="kvnote">${esc(guarded.you)}</p>` : ''}</details>
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">A rodada leva ${nint(d.round)} segundos e anda sozinha enquanto ele está aqui (até doze horas sem você olhar). A força dá o golpe, a velocidade o ritmo,
       a destreza o alcance, a inteligência a força do poder do elemento (que acerta todos em volta, com o efeito dele), a defesa a lentidão em volta dele (os monstrinhos perto andam mais devagar) e a vida, ${d.survival
         ? 'a vida dele (com a defesa, que segura a mordida)' : 'as vidas do Primeiro Ovo'}. O poder pede 8 golpes (6 para quem segue o arcano), os talentos adiantam ou atrasam, e cada golpe enche no ritmo do centro: quem treinou muita velocidade enche menos por golpe, e quem treinou pouca, mais. O elemento pesa como na luta, e o equipamento multiplica.</p></details></section>`;

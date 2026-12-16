@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.14.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.15.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -200,6 +200,10 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
 - **A trava do grau III:** para aprender o grau III de um talento, escolha antes o primeiro nó de atributo dele. Para
   os graus IV e V, o segundo nó.
 - **O grau V** de alguns talentos tem duas versões: escolha uma.
+- **O valor de verdade:** o texto do talento diz o que ele promete. No detalhe dele na árvore, o bloco **Na Ficha** mostra o
+  que muda nos números da luta (antes e depois), hoje e com o próximo grau, depois das faixas e da potência da arena. Acima de
+  50% de crítico, por exemplo, um talento de crítico rende bem menos que o texto. O talento que não muda a Ficha age na luta
+  (a área, os efeitos, quem vem nele, a ajuda aos aliados).
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: **O jeito de lutar** (Fúria, Guarda, Arcano e Dupla de Confiança); **O despertar do poder** (Estouro, Eco do elemento, Cadência e Cúpula de Emergência); **O instinto** (Caçador, Vidente, Colosso e Tomar a Frente); **A lenda** (Fênix, Ampulheta e Titã); **A ascensão** (Sol, Lua, Estrela-guia e Maré de Socorro); **O mito** (Dragão, Oráculo, Montanha, Último de Pé e Chamado de Volta).
 - **Refazer:** ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de
   novo. O boticário vende um por semana por conta (400.000 moedas).
@@ -219,7 +223,7 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   3 opções).
 
-**Pelo token:** `/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, `chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: `brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. A árvore em `pet.talents`.
+**Pelo token:** `/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, `chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: `brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. A árvore em `pet.talents`; o valor de verdade de cada talento em `GET /api/pet/talentos/valor`.
 
 ## Os lugares e a defesa
 
@@ -278,7 +282,10 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   dá o nível da sala arruma quem fica em cada posto do Forte.
 - **Alvo protegido:** nas levas a partir do nível 1000, alguns monstrinhos bloqueiam o próprio
   elemento. O humor da rede decide quantas vezes o bichinho insiste. Depois, se houver outro alvo ao alcance, pode
-  mudar o ataque. Um combo ou um poder que acerta outros inimigos na área ainda pode aproveitar o alvo original.
+  mudar o ataque. Um combo ou um poder que acerta outros inimigos na área ainda pode aproveitar o alvo original. O
+  protegido do elemento do seu bichinho não sente o golpe nem o poder dele: se ninguém de outro elemento o derrubar, ele
+  passa. "Os monstrinhos daqui", na defesa, diz qual é o seu, e o porquê do muro diz quantos passaram na última tentativa
+  (`wall.shut_out` em `GET /api/pet/defense`).
 - **O chefão no lugar:** enquanto um chefão luta lá, as levas param e voltam quando ele sai.
 - **Os marcos:** 2.000, 4.000 e 6.000 em cada lugar dão uma peça a resgatar.
 - **Os baús:** o prêmio da defesa e dos chefões já está no bolso; o baú no chão mostra o que veio. Abra de vez em

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.14.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.15.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -175,7 +175,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "`replay.survivor_limit` monstros vivos (`replay.leaks`). O limite aumenta com a maior Defesa equipada "
                                   "entre quem está de pé, por faixas, até metade da leva prevista. `replay.survivor_limits` registra "
                                   "[segundo, bichinhos de pé, limite] a cada mudança. `wall.survivor_limit` guarda o limite da tentativa "
-                                  "perdida, junto com os monstros que sobraram (`wall.leaks`)." + CHARGE_REPLAY + " `reinforcement` indica a meta, "
+                                  "perdida, junto com os monstros que sobraram (`wall.leaks`). `wall.shut_out` diz quantos protegidos "
+                                  "contra o elemento do seu bichinho passaram nessa tentativa (`wall.shut_label`, o elemento): o golpe e o "
+                                  "poder dele não os ferem, e um amigo de outro elemento ou um combo derruba. Em `bestiary`, a leva "
+                                  "protegida traz `you`, o texto com o nome e o elemento dele." + CHARGE_REPLAY + " `reinforcement` indica a meta, "
                                   "o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, "
                                   "e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: "
                                   "com a oferenda das doze relíquias (`reunion.offering`, `POST /api/pet/reuniao/oferenda`) e os três caídos dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou "
@@ -262,6 +265,13 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                    "`ranch: true` usa o Berrante do rancho, e `pets` são os moradores (até três)."),
     ("GET", "/api/pet/gear"): ("Cuidar", "O baú de equipamentos", "Os itens, o que cada um faz e quem veste. Vestir e forjar vão pelo `/api/pet/act`. "
                                "No lendário, a qualidade de cada atributo (`bonus[].quality`), a geral (`quality`) e as assimilações possíveis (`assimilate`)."),
+    ("GET", "/api/pet/talentos/valor"): ("Cuidar", "O valor de verdade de cada talento",
+                                         "Os números da Ficha do bichinho ativo (o ataque e a defesa contra o treinador do campo) sem os graus "
+                                         "de cada talento e com eles (`talents.CHAVE.now`) e com o próximo grau (`next`), cada número como "
+                                         "`[antes, depois]`. O texto do talento diz o que ele promete; isto diz o que muda na luta, depois das "
+                                         "faixas e da potência da arena. Sem `now` nem `next`, o talento não mexe na Ficha (age na luta: a área, "
+                                         "os efeitos, quem vem nele, a ajuda aos aliados). `base` traz o crítico bruto, o efetivo e quanto bruto "
+                                         "custa o próximo ponto. Use antes de gastar um ponto (`talento`). Só leitura; leva uns décimos de segundo."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
     ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),

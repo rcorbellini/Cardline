@@ -1311,6 +1311,57 @@ def build(row, state: dict, items, now: float, place: str = "campo") -> dict:
             "defesa": spar_sheet(me, them, "defesa") | {"lifesteal": me["lifesteal"]}}
 
 
+# o valor de verdade de cada talento (a entrega 1 da revisão dos talentos, 15/12/2026, o dono: "sim, publicar já"): o texto do
+# talento diz o que ele promete; a Ficha diz o que muda na luta, depois das faixas e da potência da arena. Os números que contam
+# são os da Ficha (`build`), a mesma conta da rodada com o treinador
+TALENT_SHEET = {"ataque": ("dps", "dmg", "rate", "crit", "crit_k", "power", "power_s", "reach", "hit", "through", "double", "bleed",
+                           "echo", "disrupt"),
+                "defesa": ("hold", "hold_power", "dodge", "hp", "thorns", "regen", "lifesteal")}
+TALENT_SHARES = {"crit", "hit", "through", "double", "bleed", "echo", "disrupt", "hold", "hold_power", "dodge", "thorns", "lifesteal"}  # de 0 a 1
+
+
+def _sheet_numbers(b: dict) -> dict:
+    return {k: b[part][k] for part, keys in TALENT_SHEET.items() for k in keys if b[part].get(k) is not None}
+
+
+def _moved(before: dict, after: dict) -> dict:
+    """O que mudou de uma Ficha para a outra, `[antes, depois]`: a fração que anda um décimo de ponto, o número que anda mais de
+    0,3%. O resto é arredondamento."""
+    out = {}
+    for k, a in before.items():
+        b = after.get(k, a)
+        if k in TALENT_SHARES:
+            if abs(b - a) >= .001:
+                out[k] = [a, b]
+        elif abs(b - a) > .003 * max(abs(a), abs(b), 1e-9):
+            out[k] = [a, b]
+    return out
+
+
+def talent_values(row, state: dict, items, now: float, nature: str | None, place: str = "campo") -> dict:
+    """O valor de verdade de cada talento da árvore do bichinho: a Ficha (`build`) sem os graus dele e com eles (`now`, o que
+    ele rende hoje) e com o próximo grau (`next`). O talento sem `now` nem `next` não mexe nos números da Ficha: ele age na
+    luta (a área, os efeitos, a Provocação, a ajuda aos aliados). `base` leva o crítico bruto e quanto o próximo ponto custa
+    (as faixas, `petpower.crit_cost`), para a página explicar por que um talento de crítico rende pouco."""
+    talents = list(state.get("talents") or [])
+    base = build(row, state, items, now, place)
+    numbers = _sheet_numbers(base)
+    out = {}
+    for key, spec in petpower.TALENTS.items():
+        if spec.get("build") not in pettalents.BRANCHES or spec.get("element", nature) != nature:
+            continue
+        rank = min(5, talents.count(key))
+        entry: dict = {"rank": rank}
+        if rank:
+            without = _sheet_numbers(build(row, state | {"talents": [k for k in talents if k != key]}, items, now, place))
+            entry["now"] = _moved(without, numbers)
+        if rank < 5:
+            entry["next"] = _moved(numbers, _sheet_numbers(build(row, state | {"talents": talents + [key]}, items, now, place)))
+        out[key] = entry
+    atk = base["ataque"]
+    return {"base": {"raw_crit": atk["raw_crit"], "crit": atk["crit"], "crit_cost": atk["crit_cost"]}, "talents": out}
+
+
 def spar(row, state: dict, items, now: float, mode: str, salt: int, place: str = "campo") -> dict:
     """A rodada com o treinador: a reprise, a medida de segundo em segundo (`meter`, para a página contar junto com a
     luta), a medida do fim e a ficha (o que cada força vira contra ele: o crítico, o ritmo, o quanto a defesa segura)."""

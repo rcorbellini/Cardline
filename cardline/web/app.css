@@ -4507,3 +4507,9 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 #boss-power-range { flex: 1; min-width: 120px; max-width: 260px; }
 /* o custo que falta, na forja do baú: em vermelho e com o quanto tem, para quem vê o botão apagado saber o que juntar */
 .petchestoptext small .petlack, .petchestoptext .petlack { color: var(--down); font-weight: 600; }
+/* o valor de verdade do talento (a entrega 1 da revisão dos talentos, 15/12/2026): os números da Ficha antes e depois, numa coluna */
+.pettalentreal { display: grid; gap: 4px; min-width: 0; }
+.pettalentrealhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.pettalentrealhead b { font-size: 13px; }
+.pettalentrealhead small, .pettalentreal > small { color: var(--muted); font-size: 12px; }
+.pettalentreal .petmeterkv { grid-template-columns: minmax(0, 1fr); gap: 4px; }
