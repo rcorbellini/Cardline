@@ -181,3 +181,214 @@ medida nesta rodada; as outras têm a direção e o número que a ficha já most
    o arcano ≤ 0,8 contra o imune, o tanque ≤ 0,85 contra o regenerando, e as outras duas ≥ 0,95 em cada um.
 
 Os números-alvo são a proposta para o dono validar; a régua de cada um é a da tabela acima (`scripts/bichinho_identidade.py`).
+
+## I12 · O modelo da garra na v2 (16/12, a segunda resposta do dono)
+
+> O dono: "o segundo poder era uma proposta de outro talento [...] como no talento v2 vamos ter mais coisa que gasta garra, temos
+> que desvincular cada vez mais golpe × garra; ele [o Foco] poderia encher mais rápido a garra ou aumentar a quantidade de garra
+> que o personagem pode ter, se ele já tá enchendo muito; precisa pensar nesse v2 como fica a garra e como ele vai influenciar nela".
+
+**O "segundo poder" da proposta** é o **Eco arcano** ("1 em 4 repete pela metade", §5.3 da proposta): o poder que sai de novo,
+mais fraco. O Selo arcano ("o segundo poder no mesmo alvo") e o Meteoro ("guarda dois poderes", §6.2) são os outros dois que
+falam de um segundo poder. O que eu propus na primeira resposta ("o Foco que passa do teto vira um segundo poder pela metade")
+era trazer o Eco para dentro do Foco: duplica um talento que existe e não resolve a garra. Saiu.
+
+### O inventário (lido no código: `petarena.brawl`, `petfighter`, `petpower.garra`, `petskills`)
+
+| | Hoje (a chave desligada) | Na v2 |
+|---|---|---|
+| **Enche: o golpe** | cada tentativa de golpe (acerto ou erro) enche `centro ÷ o ritmo dele` (o ritmo do centro, `GARRA_CENTRO`, 11/12): a garra por segundo é a mesma para o rápido e o lento, mas só corre enquanto ele bate | igual |
+| **Enche: a dor** | cada 12% da vida perdida (`PAIN_CHARGE`) dá um ponto, até o máximo (`full`) | igual |
+| **Enche: o fôlego** | guardando, um ponto a cada 1,5 s; recuando, a cada 2,5 s (`GUARD_CHARGE`, `BACK_CHARGE`), até o máximo | igual |
+| **Enche: a ajuda** | o suporte dá garra a quem ele ajuda (`gain_for`) | igual |
+| **O preço do poder** (`every`) | 8 golpes (o arcano 6, `GARRA_ARCANO`), menos o Foco (um a menos por grau), a Ampulheta e o Oráculo (as escolhas), mais o Ímpeto e a Cadência | o mesmo, e o Lançador acelera o golpe inteiro do arcano (×1,5: a garra por segundo sobe junto) |
+| **O teto** | `full` (o preço do poder) para a dor e o fôlego; **o golpe não tem teto**: a sobra fica para o próximo poder | o mesmo, mais o contrato (G3): quem segura o poder (a Fúria, o Avatar, juntando para o Meteoro) não passa do máximo da habilidade |
+| **O que passa de um poder por golpe** | vira força do poder (`GARRA_OVER` 1,1 por golpe), e cada golpe adiantado deixa o poder 15% mais fraco (`freq_k`): a conta líquida é uma perda (0,935 por golpe a mais) | igual: por isso o Foco no 400 não muda os poderes e tira 5% do poder (o I5) |
+| **Gasta: o poder** | o preço inteiro, a sobra fica | igual |
+| **Gasta: o combo** | quem solta junto com o amigo zera a garra | quem segura o poder não entra (G6) |
+| **Gasta: as habilidades** | — | o Tiro, o Leque, o Avatar, a Investida e a Carapaça, um poder; a Cambalhota e o Brado, meio; o Meteoro guarda dois; a Fúria entra de graça e gasta um ponto por golpe no modo |
+| **Tira de quem leva** | o Golpe firme (um ponto, às vezes) e o empurrão da maré (um ponto) | igual |
+
+**O que o inventário mostra:** a garra já é quase do relógio (a mesma por segundo para todos, desde 11/12), mas ela ainda corre
+pelo golpe (só enche enquanto ele bate) e **o poder só sai no lugar de um golpe** (um por golpe, no máximo). Por isso: o Lançador,
+para dar "mais magia", tem de acelerar o golpe do arcano (e apaga o ritmo do golpe, o I1); o Foco, quando o arcano já solta um por
+golpe, não tem o que fazer (o I5); e a sobra vira força com perda.
+
+## I11 e I10 · Uma regra só, e o lugar é que se ajusta (16/12)
+
+> O dono: "Não é pra ficar colocando regras diferentes pra lugares diferentes, o motor único foi construído pra isso, a forma de
+> balancear é alterando o lugar e não o talento".
+
+### A regra de hoje, lida no código (a defesa contra a arena)
+
+| | A arena (`petarena`) | A defesa (`petdefense`) | A mesma regra? |
+|---|---|---|---|
+| **A casca** | relativa ao tamanho do golpe (`through`: segura `a ÷ (a + 5 × golpe)`): o golpe pequeno sente mais, o grande fura; o poder sente menos (`POWER_ARMOR`) | uma fração fixa do golpe (`1 − casca`, até 0,8, mais a do tatu vizinho); **o poder não sente a casca** ("o estouro, sem casca nem esquiva") | **não** |
+| **A esquiva** | a chance de acertar pela destreza contra a velocidade (`aim`), no golpe; o poder não erra | uma chance fixa do monstrinho (`dodge`, até 0,5), só no golpe | **não** (a forma), sim (só no golpe) |
+| **A regeneração** | o Vigor e o roubo de vida dos bichinhos | a do monstrinho (o Iéti, o Devorador, o jeito "regenerando"), parada pelo fogo e pelo golpe forte | são coisas diferentes (os bichinhos contra os monstrinhos) |
+| **O imune** | não existe (só a resistência do mesmo elemento, `V2["resist"]`, em teste) | o protegido não sente **nada** de quem tem o elemento dele: o golpe, o poder, os efeitos e os espinhos; o combo passa | — |
+| **Os números do bichinho** | o lutador (`petfighter`, o perfil `arena`) | o mesmo lutador, com o perfil `defesa` (o item inteiro em vez do logaritmo, o crítico pelas faixas, a vida dos postos) | o motor é um só; o perfil é a dívida (`docs/bichinho-motor-unico.md`) |
+
+As diferenças da casca e da esquiva são do motor único (a etapa 3: a defesa com a casca da arena). O commit `b3e9666` ("o muro
+com a regra da arena na defesa", da outra sessão) já mede a defesa com os campos da arena; não mexi.
+
+### Por que o imune pune o tanque e o golpe, e não o arcano
+
+O protegido (`petdefense.shielded`) é imune ao bichinho do elemento dele, no golpe e no poder. Sozinho no muro, a diferença vem
+de como cada build mata, não da regra:
+
+1. **O arcano mata em área.** O estouro no protegido faz 0, mas pega os vizinhos (cada um é conferido à parte), e o arcano não
+   fica parado num alvo: a leva cai em volta do protegido.
+2. **O golpe e o tanque matam um por vez.** Eles escolhem o alvo e ficam nele; só trocam de alvo depois do nível 1.000 do que a
+   pessoa vê (`can_retarget`) e com as tentativas que o humor dá (`RETARGET_TRIES`). No 120 e no 220 o muro do golpe fica entre 760
+   e 1.330 (por isso 0,39: ele para no protegido); no 400 (2.345) ele já troca e passa.
+3. **O dano do tanque é o reflexo**, e o protegido também não sente os espinhos de quem é do elemento dele (o `hurt` confere o
+   escudo em todo tipo de dano menos o combo): o tanque sozinho não tem o que fazer contra ele e para no nível 1.
+
+### Por que o muro "não vê a build"
+
+O muro conta níveis, e a vida dos monstrinhos cresce **7,5% por nível** (`GROWTH` 1,075). Qualquer contra que seja uma fração fixa
+some na conta: perder 20% do dano (a casca do blindado no golpe) custa `log 1,25 ÷ log 1,075` ≈ **3 níveis** de um muro de 2.345;
+a esquiva de 15%, uns 2. O ruído da régua é de ±10 níveis. Medido (o 400, a v2, em níveis a menos que sem jeito): o golpe −5 no
+blindado e −3 no esquivo; o arcano −4 e −4; o tanque 0 e +14. **Nenhum jeito de leva separa as builds em níveis.**
+
+Isso muda o que o I10 pode pedir: no muro (o recorde em níveis), o contra de uma build só aparece se for **grande** (perder metade
+do dano são 10 níveis) ou se travar (o protegido para quem não tem outro jeito de matar). Onde o contra aparece de verdade é no
+tempo: quanto cada build leva para limpar uma leva do lugar, o que vira farm por hora.
+
+### O modelo proposto e as três opções medidas
+
+**O que fica igual em todas:** a garra corre no ritmo do centro (a mesma por segundo para o rápido e o lento), mais a dor, o fôlego
+e a ajuda; o poder e a habilidade dividem o mesmo pote; o contrato da garra (G1 a G8) vale.
+
+**O que muda (as opções, atrás da chave, `V2["garra"]`):**
+
+| | 0 · hoje na v2 | **1 · o poder sai pela garra** (a recomendada) | 2 · um poder por golpe, a sobra vira força |
+|---|---|---|---|
+| O Lançador | acelera o golpe do arcano (×1,5) | acelera a **garra** (×1,5), não o golpe | acelera a garra |
+| O que passa de um poder por golpe (o Foco, os itens) | vira força com perda (`GARRA_OVER` contra o `freq_k`) | **enche a garra** (o Foco enche mais depressa) | vira força (a regra de hoje), sem perda |
+| O teto | o golpe sem teto (a sobra guardada), a dor e o fôlego no preço de um poder | **dois poderes** para todos (a garra perdida acima disso a régua conta) | um poder |
+| Quantos poderes por golpe | um | **até dois**: com a garra cheia de dois, sai o segundo no mesmo golpe | um |
+| O papel do Foco | adiantar; no 400, nada (o teto já chegou) | adiantar e, passado o teto de um por golpe, encher a garra: **mais poderes, cada um com a força de hoje** | adiantar; passado o teto, força |
+
+**Medido** (o 400; a ficha e o ciclo, dois de cada build, 200 rodadas; o duelo, 6 lutas por par só com os pares do arcano):
+
+| | 0 · hoje na v2 | 1 · pela garra | 2 · a sobra vira força |
+|---|---|---|---|
+| O ritmo do arcano (golpes/s) · o do golpe | 2,60 · 2,67 (**1,03×**) | 1,74 · 2,67 (**1,53×**) | 1,74 · 2,67 (1,53×) |
+| A garra por golpe do arcano (em poderes) | 1,02 | 2,04 | 1,00 (a sobra vira força) |
+| A força de cada poder | 9.351 | 6.881 | 14.026 |
+| Os poderes por minuto do arcano (o ciclo) · do golpe | 97 · 8,4 | **135** · 8,5 | 78 · 8,1 |
+| O dano por segundo do arcano no ciclo | 45,8 mil | 47,0 mil (+3%) | 51,9 mil (+13%) |
+| O duelo: golpe > arcano · arcano > tanque | 74% · 78% | 63% · 81% | 58% · **90%** |
+| O contrato da garra | o golpe sem teto | teto de dois poderes; nada trava (o poder sai na garra cheia) | teto de um |
+
+**A recomendada é a 1.** É a única em que as duas identidades aparecem juntas: o golpe é o mais rápido (1,53 vez o arcano) e o
+arcano é o que mais solta magia (135 poderes por minuto, 16 vezes o golpe), com a mesma força de hoje (o dano por segundo +3%).
+O Foco passa a fazer o que o nome diz em toda faixa (mais poderes, não mais força), e a garra tem teto para todos (o G). O
+custo: no duelo o arcano sobe contra o golpe (63% para o golpe, abaixo da meta de 65) e a régua precisa medir o ciclo e as
+habilidades que guardam garra (o Meteoro) com o teto de dois. A 2 deixa o arcano soberano contra o tanque (90%) e com menos
+magia (78 por minuto). A 0 é a de hoje: o Lançador apaga o ritmo do golpe.
+
+**O que o dono decide:** o modelo (a 1, recomendada), e se o teto de dois poderes vale para todos ou só para quem tem o Foco no V
+("guardar mais", a outra leitura da ideia dele). Depois disso, a régua inteira (o triângulo, o ciclo, as habilidades) com o
+modelo ligado.
+
+## O recuo do Atirador, a Provocação e a Vastidão (16/12, a segunda resposta do dono)
+
+Cada um ligado sozinho por cima do anterior, medido pela identidade (o ciclo do 400, dois de cada build, 200 rodadas) e depois pelo
+equilíbrio (a matriz do triângulo com os três ligados, 8 lutas por par; a arena de seis no fim desta seção).
+
+| | O que mede | Antes | Depois | O alvo |
+|---|---|---|---|---|
+| **O recuo do Atirador** (`76a7a8b`) | a distância do golpe ÷ o alcance (a arena) | 0,78 | 0,77 | ≥ 0,8 ❌ |
+| | o dano por segundo do golpe na arena | 35,6 mil | 37,9 mil (+6%) | — |
+| | o duelo do 400: tanque > golpe · golpe > arcano | 77% · 68% | **70% · 74%** | 65–80 ✅ |
+| **A Provocação no grau V chama o Atirador** (`4ef7647`) | os golpes que o tanque atrai | 42% | **64%** | ≥ 50% ✅ |
+| | o dano por segundo do tanque (o reflexo) | 6,5 mil | 10,1 mil | — |
+| **A Vastidão soma um alvo** (`90dee57`) | os alvos por poder do arcano no grupo | 1,59 | **2,00** | ≥ 1,8 ✅ |
+| | o dano por segundo do arcano | 45,8 mil | 47,9 mil (+5%) | — |
+
+- **O recuo devolve o golpe ao duelo**, mas não o leva mais longe: na arena ele bate à mesma distância (0,77; com a posição na
+  ponta era 0,82). O alvo de 0,8 só volta com a posição, que o dono deixou fora. Fica a pergunta para ele: a distância é o número
+  certo do "de longe", ou o recuo (o golpe que não perde o ritmo quando o outro chega) já é a cara pedida?
+- **A Provocação** resolve o conflito do I3 do jeito do dono (o tanque investido puxa até o golpe que escolhe): o tanque volta a
+  atrair mais que no jogo de hoje (64% contra 62%), e o golpe perde 8% do dano na arena (ele bate no tanque). No I5, a Provocação no V
+  agora move os golpes atraídos em +22 pontos (42% → 64%) só pela regra nova, além do que ela já fazia.
+- **A Vastidão** passa de 1,59 para 2,00 alvos por poder, com o dano subindo só 5% (o alvo a mais leva metade do estouro). O tanque
+  híbrido, que leva a Vastidão no II, também pega mais (1,22 → 1,48).
+
+**A arena de seis com os três ligados mostrou um problema, e a Provocação foi ajustada** (`4ef7647` → o commit seguinte). Com a
+Provocação do V chamando o Atirador a até 1,5 do alcance dele, o golpe ficava preso nos espinhos do tanque e o arcano mandava no
+fim. Separado (800 a 1.000 rodadas do ciclo, o 400; o placar golpe · arcano · tanque, e o último em pé sem volta do arcano):
+
+| A Provocação do V chama o Atirador a até | Atrai (o tanque) | Placar | Último em pé sem volta: arcano · a célula maior |
+|---|---|---|---|
+| nunca (como era) | 42% | 0,96 · 1,05 · 0,98 | 1,30 · o tanque da sombra com a Carapaça 2,51 [1,83–3,19] |
+| 1,5 do alcance (a Provocação de sempre) | 64% | **0,84 · 1,16** · 0,99 | **1,88** · o arcano da maré com o Leque **2,97 [2,37–3,57]** (e 2,76 [2,17–3,35] no 600) |
+| 1,0 | 59% | 0,87 · 1,14 · 0,99 | 1,74 · 2,78 [2,13–3,43] |
+| **0,6 (fica)** | **49%** | **0,92 · 1,09 · 0,99** | **1,48** · 2,34 [1,70–2,98], na beira |
+| (a 1,5, mas sem a Vastidão) | — | 0,86 · 1,15 · 0,99 | 1,82 · o arcano da folha com o Leque 2,71 [2,07–3,36] |
+
+A causa é a Provocação, não a Vastidão (sem a Vastidão o placar fica igual). A 1,5 o arcano da maré com o Leque passa do dobro com
+o intervalo inteiro na semente 0 e no 600 (o domínio local confirmado, a regra do D2); a 0,6 nenhuma célula fica acima do dobro com
+o intervalo inteiro, o tanque atrai 49% (o alvo era 50%) e o golpe fica com 0,92 do placar. **Fica 0,6**: o tanque investido puxa o
+Atirador que chega perto dele, não o que está longe.
+
+**O triângulo com os três ligados** (8 lutas por par, semente 0; a Provocação ainda a 1,5, o duelo quase não muda com ela):
+
+| Nível | Antes do recuo (16/12, os três ajustes) | Com o recuo | Com o recuo, a Provocação e a Vastidão | Acima de 90% (de 441) |
+|---|---|---|---|---|
+| 310 | 92 · 60 · 73 | 90 · 66 · 73 | **90 · 67 · 73** | 204 · 66 · 93 |
+| 400 | 77 · 68 · 78 | 70 · 74 · 78 | **70 · 74 · 78** | 49 · 99 · 135 |
+| 600 | 74 · 66 · 76 | 67 · 73 · 77 | **67 · 73 · 77** | 37 · 92 · 127 |
+
+O 400 e o 600 na meta (65–80). O 310 segue o do tanque completo contra o golpe incompleto (90%), aberto desde a rodada 3. Lideram o
+um contra um, na beira (22 a 25 de 42), o golpe da folha e da maré com a Fúria e o arcano da rocha e da sombra com o Avatar no 400;
+nenhuma lidera dois campos.
+
+### As propostas no lugar, medidas (o muro por lugar e a régua C)
+
+Três propostas, cada uma só um número de lugar que já existe (`scripts/bichinho_lugar.py`, sem mexer no jogo), medidas no muro de
+cada build em seis lugares (a v2, o 400, `bichinho_talentos_v2.py muro`) e na régua C (`bichinho_geracoes.py casos`, as 9 contas da
+cópia do banco, a chave desligada; a média dos casos G0 a G5):
+
+| Proposta | O que muda | Régua C: passa · G1–G3 · no principal · níveis/dia sozinho · moedas |
+|---|---|---|
+| hoje | — | 70% · 67% · 22% · 864 · 100% |
+| `jeitos` | o blindado (casca 0,3) e o esquivo (0,2) desde o nível 1, em toda leva que pode ter jeito | 70% · 67% · 22% · 864 · 100% |
+| `casca` | a casca e a esquiva de todos os monstrinhos 1,5 vez | 70% · 67% · 22% · 864 · 100% |
+| `protegido` | o protegido do nível 300 em diante, um a cada três (hoje do 1.000, um a cada quatro) | 68% · **63%** · 21% · **813** · 100% |
+
+**O muro por lugar** (o 400, a média de três elementos; hoje → com o protegido do 300):
+
+| Lugar | Golpe | Arcano | Tanque |
+|---|---|---|---|
+| Praça | 2.069 → 2.070 | 2.069 → 2.076 | 2.022 → 2.063 |
+| Dunas | 1.681 → **1.073** | 1.689 → 1.084 | 1.665 → **675** |
+| **Abismo** | 2.000 → 2.000 | 2.018 → 2.020 | **1.280** → 1.992 |
+| Cidadela | 2.020 → 2.021 | 2.029 → 2.030 | 1.997 → 2.003 |
+| Geleira | 1.754 → 1.080 | 1.757 → 1.090 | 1.699 → 1.080 |
+| Pântano | 2.060 → 2.061 | 2.070 → 2.091 | 2.058 → 2.056 |
+
+**O que as medidas dizem:**
+
+1. **A casca e a esquiva maiores não aparecem em lugar nenhum** (o muro e a régua C iguais, ±1%). É a conta do `GROWTH`: um
+   fator fixo vira poucos níveis.
+2. **O lugar já mostra um contra, e é o do tanque:** no **Abismo** (o Devorador: vida 3 vezes e regenera; a Sombra-viva: esquiva
+   0,35), o tanque para em 1.280 e os outros em 2.000 (−36%). É o "sofre contra quem cura ou tem muita vida" do pedido, feito
+   só pela mistura do lugar (`WAVES`). O jeito do dono funciona onde o lugar é **feito** do contra, não onde ele leva um pouco dele.
+3. **O protegido mais cedo pune pelo elemento, não pela build:** ele derruba o muro das Dunas e da Geleira para as três (os lugares
+   em que 70% dos monstrinhos são do elemento da casa, e dois dos três elementos medidos batem com eles), e o tanque mais (675). Na
+   régua C, o sucessor passa menos cedo (G1 a G3, 67% → 63%) e sobe menos sozinho (864 → 813 níveis por dia); o farm não estaciona
+   (as moedas 100%), mas o começo fica mais duro.
+
+**A proposta (a decisão do dono):**
+
+- **O lugar do contra de cada build**, pela mistura que já existe (`WAVES`): o Abismo segue sendo o do tanque; um lugar "da casca"
+  para o golpe (as Dunas, com o Escaravelho e o Tatu em peso, que guardam os vizinhos); e o do arcano é o mais difícil, porque pela
+  regra única o imune é do elemento (pune quem é do elemento dele, de qualquer build), e o arcano passa por matar em volta. Medir a
+  mistura das Dunas com o golpe é o próximo passo, com a régua C conferindo que o sucessor do golpe não estaciona lá.
+- **O I10 medido em tempo, não em níveis:** o muro (o recorde) esconde todo contra que não trava. O farm vem do tempo de limpar a
+  leva no nível da conta: a régua do I10 deve ser o tempo por leva de cada build em cada lugar, no nível em que ela farma.
+- **O protegido do 300** não: pune o elemento, endurece o começo do sucessor e não dá a cara do arcano.
