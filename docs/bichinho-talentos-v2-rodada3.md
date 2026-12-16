@@ -507,3 +507,20 @@ sete elementos, contra três células sorteadas de cada lado do triângulo, e 80
 
 **O que isso pede (a decisão do dono):** ligar a trava do grau III (20 pontos no galho), que a proposta já recomendou e a régua não
 tem; depois, a ablação de novo. Sem a trava, o V1 tem alternativa coerente demais: o híbrido defensivo é a melhor build do duelo.
+
+## V5 · Os talentos de identidade sem a potência reduzida
+
+`--identidade` (código novo, só a régua): o golpe do Firme, o poder do Canalizar e a vida do Vigor multiplicam inteiros, fora da
+potência da arena (`SOFT` 0,7 e `SOFT_POWER` 0,65). No 400, a ficha: o golpe +16%, o poder do arcano **+54%**, a vida do tanque +6%
+(e o poder do tanque híbrido +54%, pelo Canalizar dele). O triângulo (6 lutas por par, semente 0):
+
+| | tanque > golpe | golpe > arcano | arcano > tanque | Acima de 90% | Lideram o um contra um |
+|---|---|---|---|---|---|
+| A v2 da rodada 3 | 67% | 75% | 78% | 77 · 169 · 189 | uma, na beira |
+| A identidade inteira | 73% | **61%** | **87%** | 100 · 81 · **224** | **quatro arcanos com o Avatar** (22 a 25 de 42) |
+
+**Não vale como regra geral.** O Canalizar tem cinco graus somando no mesmo número, e tirar a potência dele dá ao arcano o
+maior salto; a potência reduzida existe justamente para isso. Tirar só de um talento pede recalibrar o número dele (o grau I do
+Canalizar menor), o que é outra proposta. A faixa pessoal (o crítico e o alcance) já faz o papel de "o talento de identidade
+vale inteiro" para o golpe (o Ímpeto e a Águia multiplicam fora da potência desde a v2). O V5 fica respondido: **não**, com o
+número.
