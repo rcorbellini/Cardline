@@ -595,7 +595,8 @@ def roster(place: str, level: int) -> list[dict]:
     gap = max(.7, 1.6 - level / 250)
     base = hp_at(level + grade_hp(shown))
     out, t = [], 0.0
-    weights = WAVES.get(place)
+    from . import petskills  # a mistura da v2 (o contra de cada build pelo lugar; desligada no jogo)
+    weights = petskills.place_mix(place) or WAVES.get(place)
     guard = next((n for lv, n in PROTECTED if shown >= lv), 0) if place not in FORTS else 0
     for _ in range(waves):
         if weights:  # a mistura de cada lugar puxa para os tipos de lá

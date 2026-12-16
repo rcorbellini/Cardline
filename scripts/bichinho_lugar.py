@@ -32,6 +32,8 @@ PROPOSALS = {
     "jeitos": {"mods": {"blindado": {"label": "blindado", "from": 1, "armor": .3}, "esquivo": {"label": "esquivo", "from": 1, "dodge": .2}}},
     "casca": {"monstros": 1.5},
     "protegido": {"protected": ((300, 3),)},
+    # a mistura de cada lugar da v2 (`petskills.PLACE_MIX`: as Dunas para o golpe, o Abismo para o tanque, a Cidadela para o arcano)
+    "mistura": {"lugar": True},
 }
 
 
@@ -47,6 +49,9 @@ def install(name: str) -> None:
                     m[field] = min(top, m[field] * k)
     if "protected" in spec:
         petdefense.PROTECTED = spec["protected"]
+    if spec.get("lugar"):
+        from cardline import petskills
+        petskills.LIVE.add("lugar")
 
 
 def main() -> None:

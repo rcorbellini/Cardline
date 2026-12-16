@@ -215,6 +215,35 @@ def part_muro(pool, a, out) -> None:
                                         for b in BUILDS))
 
 
+# --- o tempo para limpar a leva, por lugar e por build (o I10 medido em tempo; o dono, 16/12/2026) -----------------------------
+PLACES = ("praca", "dunas", "abismo", "cidadela", "geleira", "pantano", "pico", "vulcao")
+
+
+def _clear(job):
+    import bichinho_muro as MU
+    from cardline import petdefense
+    b, el, place, level = job
+    r, st, it = AB.make(**dict(EQ.cell(b, el, 400), seed=7))
+    f = MU.fighter(r, st, it, AB.NOW, place)
+    out = petdefense.simulate(place, level, [f])
+    return b, el, place, out["time"], out["kills"] / max(1, out["monsters"]), out["passed"]
+
+
+def part_tempo(pool, a, out) -> None:
+    level = a.nivel_tempo
+    print(f"\n== o tempo para limpar a leva no nível {level} (o 400, a média da maré, da brasa e da rocha): segundos, e a parte morta")
+    jobs = [(b, el, p, level) for b in BUILDS for el in ("mare", "brasa", "rocha") for p in PLACES]
+    got = defaultdict(list)
+    for b, el, p, t, k, ok in pool.map(_clear, jobs, chunksize=1):
+        got[b, p].append((t, k, ok))
+    res = {}
+    for p in PLACES:
+        res[p] = {b: {"tempo": statistics.mean(x[0] for x in got[b, p]), "mortos": statistics.mean(x[1] for x in got[b, p]),
+                      "passa": statistics.mean(x[2] for x in got[b, p])} for b in BUILDS}
+        print(f"   {p:9} " + " | ".join(f"{b} {res[p][b]['tempo']:.0f} s ({res[p][b]['mortos']:.0%}{'' if res[p][b]['passa'] == 1 else ', passa ' + format(res[p][b]['passa'], '.0%')})" for b in BUILDS))
+    out.setdefault("tempo", {})[str(level)] = res
+
+
 # --- cada talento no número dele (I5) --------------------------------------------------------------------------------------
 # o número da identidade de cada talento, na ficha (e, para os que só valem no grupo, na arena)
 OWN = {
@@ -355,7 +384,8 @@ def part_tabela(a) -> None:
                 print(f"   {b:7} muro (÷ sem jeito): " + " · ".join(f"{lv} {mh[b][lv] / mh[b]['nenhum']:.2f}→{mv[b][lv] / mv[b]['nenhum']:.2f}" for lv in LEVAS[1:]))
 
 
-PARTS = {"ficha": part_ficha, "arena": part_arena, "muro": part_muro, "talentos": part_talentos, "caminhos": part_caminhos}
+PARTS = {"ficha": part_ficha, "arena": part_arena, "muro": part_muro, "talentos": part_talentos, "caminhos": part_caminhos,
+         "tempo": part_tempo}
 
 
 def main() -> None:
@@ -366,6 +396,7 @@ def main() -> None:
     p.add_argument("--rodadas", type=int, default=150, help="as rodadas do ciclo na parte arena")
     p.add_argument("--rodadas-grupo", type=int, default=80, help="as rodadas do ciclo nos talentos do grupo e nos caminhos")
     p.add_argument("--procs", type=int, default=15)
+    p.add_argument("--nivel-tempo", type=int, default=900, help="o nível da defesa da parte tempo")
     p.add_argument("--sem-grupo", action="store_true", help="nos talentos, só a ficha (sem a arena dos talentos do grupo)")
     p.add_argument("--ajuste", action="append", default=[], help="CHAVE=VALOR em `petpower.V2` (as variantes de teste)")
     p.add_argument("--saida")

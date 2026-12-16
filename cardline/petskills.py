@@ -153,6 +153,23 @@ def holds_power(f: dict, t: float) -> bool:
     return (f.get("sk_mode") in HOLD and t < f.get("sk_until", 0.0)) or saving(f, t)
 
 
+# o contra de cada build pelo lugar (o dono, 16/12/2026: "a forma de balancear é alterando o lugar e não o talento"): a mistura das
+# levas de cada lugar puxa para os monstrinhos que já são de lá (`petdefense.WAVES`, o peso de cada tipo). Peça "lugar" da v2 (o
+# jogo não liga); a régua compara com `V2["lugar"] = 0`
+PLACE_MIX = {
+    "dunas": {"escaravelho": 4, "mumia": 1},  # a casca grossa que guarda os vizinhos: o contra do golpe
+    "abismo": {"devorador": 4, "sombraviva": 1},  # a vida enorme que se cura: o contra do tanque
+    "cidadela": {"harpia": 4, "nuvenzinha": 1},  # os que voam rápido e espalhados: o estouro em área pega menos (o arcano)
+}
+
+
+def place_mix(place: str) -> dict | None:
+    """A mistura das levas do lugar na v2 (`PLACE_MIX`), ou None (a de hoje)."""
+    if "lugar" not in LIVE or not petpower.V2.get("lugar", 1.0):
+        return None
+    return PLACE_MIX.get(place)
+
+
 GARRA_TOP = 2  # o modelo da garra da v2 (o dono, 16/12/2026, a opção 1): todos guardam até tantos poderes
 
 
@@ -259,7 +276,7 @@ TAUNT_SHOOTER_REACH = .6
 # talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
 # ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade
 LOCK_RANK, LOCK_NEED = 3, 20
-PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava", "garra")
+PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava", "garra", "lugar")
 LIVE: set[str] = set()
 
 

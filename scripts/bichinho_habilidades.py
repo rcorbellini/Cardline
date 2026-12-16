@@ -220,7 +220,7 @@ def _fight(job):
     spans = [(m[0], m[1]) for m in rp["fx"] if m[2] == "avatar" and m[3] == 0]
     released = {p[0] for p in rp["powers"] if p[1] == 0 and p[0] not in falls and not any(a <= p[0] < b for a, b in spans)}
     rec = {"cell": specs[0][0], "mode": mode, "k": k, "res": result, "time": rp["time"], "alive": _alive_time(rp, 0),
-           "waste": fighters[0].get("_waste", 0.0) / every, "powers": len(released),
+           "waste": fighters[0].get("_waste", 0.0) / every + fighters[0].get("lost", 0.0),  # e a do teto de dois da garra da v2 "powers": len(released),
            "dealt": sum(s[3] for s in rp["shots"] if s[1] == 0 and s[2] != 0 and s[3] > 0 and s[4] not in (7, 10)),
            "taken": sum(s[3] for s in rp["shots"] if s[2] == 0 and s[1] != 0 and s[3] > 0 and s[4] not in (7,)),
            "cost": (sk.get("garra", 0) / every) if sk else 0.0, "last": float(winners[0] == 0)}
