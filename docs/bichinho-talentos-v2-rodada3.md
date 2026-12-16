@@ -453,3 +453,23 @@ regras; a semente troca os bichinhos, as redes e o sorteio das rodadas):
 - **A regra que proponho** para o detector: uma combinação só é "acima do dobro" se passar nas duas sementes **e** o intervalo
   da soma das duas ficar acima de 2; a amostra mínima é de 2 × 1.000 rodadas no ciclo. O placar entra como o critério principal
   da arena (o que paga), o último em pé como o secundário (o que ensina a rede e conta o objetivo).
+
+## H (fim) · As nove com as correções da rodada (o 400, 56 lutas e 56 rodadas por habilidade, pareadas)
+
+| Habilidade | Duelo: rede · nunca · impacto | Ciclo: placar · impacto | O que mudou desde o H de cima |
+|---|---|---|---|
+| Fúria (1,3 e +8% por grau do Letal) | 0,62 · 0,52 · **+0,107** (±0,082) | 0,99 · +0,029 (±0,031) | igual: a força no 400 quase não mudou (1,70 contra 1,75) |
+| Tiro certeiro | 0,46 · 0,41 · +0,054 (±0,092) | 1,00 · +0,012 | igual |
+| Cambalhota | 0,41 · 0,41 · 0 (sai em 11%) | 0,95 · −0,037 (±0,038) | igual (no ruído) |
+| Leque | 0,54 · 0,54 · 0 (não sai: um alvo) | **1,13 · +0,174** (±0,047) | igual: a mais forte da arena |
+| Meteoro | 0,39 · 0,39 · 0 | 1,02 · +0,005 | igual |
+| Avatar (o piso) | 0,48 · 0,43 · +0,054 (±0,060) | 0,98 · −0,032 (±0,044) | era −0,092 no ciclo: **corrigido** (no ruído) |
+| Investida | 0,41 · 0,39 · +0,018 | 0,94 · −0,017 | igual |
+| Brado | 0,55 · 0,55 · 0 | 1,01 · −0,008 | igual |
+| Carapaça (em volta, como estava) | 0,50 · 0,54 · −0,036 (±0,099) | 1,02 · +0,032 (±0,033) | o estouro pega 0,19 (ninguém em 84%): **o desenho segue sem o dano do que aguentou** (a decisão do dono) |
+
+**O G10 fechado:** as cinco métricas da revisão (o custo por uso, a frequência, a garra perdida no teto, os poderes sacrificados e
+o impacto líquido) saem do `scripts/bichinho_habilidades.py` para cada habilidade, nos dois campos. A garra perdida só existe no
+Avatar (95 poderes por minuto no ciclo: o teto enquanto ele segura o poder; com o piso, o estouro leva essa garra, então ela não
+se perde em dano) e quase nada na Fúria (0,1). **O que a rede deixa na mesa** (sempre menos a rede): no duelo, o Avatar (+0,16),
+o Tiro (+0,09) e a Fúria (+0,04); no ciclo, nada acima do ruído. É o N3 da rodada 4 (a rede não usa o Avatar no duelo quando devia).
