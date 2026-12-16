@@ -73,6 +73,18 @@ SKILLS = {
                          "com 70% do que segurou."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
+MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)
+
+# as candidatas (a revisão 2 dos talentos, §16: "o Ferrão deve ser uma das primeiras hipóteses de teste para o golpe"). Ficam fora do
+# cardápio: a régua põe uma nele só na rodada dela (`candidate`); o jogo nunca vê
+CANDIDATES = {
+    # o Ferrão: a resposta do golpe à vida grande (o tanque, quem se cura). O dano sai da vida máxima de quem leva, então cresce com
+    # ela; a guarda e a casca seguram, os espinhos não voltam (não é golpe). O risco: o chefão de vida enorme (a etapa P1)
+    "ferrao": {"build": "golpe", "label": "Ferrão", "cost": 1.0, "cd": 12.0, "dur": 6.0, "pct": .01,
+               "sense": "vida_grande", "ref": "Bio-Arcane Barrage (Kog'Maw, LoL)",
+               "text": "Por seis segundos, cada golpe que acerta tira também 1% da vida máxima do alvo."},
+}
+CANDIDATE_FEED = {"ferrao": (("sangria", "pct", .001),)}  # a Sangria, que já é a ferida do golpe, afia o Ferrão
 # os graus das habilidades: os talentos de hoje que viram o grau delas (o talento, o número, o quanto cada grau soma)
 FEED = {
     "furia": (("letal", "k", .05), ("duplo", "hits", -.2), ("impeto", "dur", .3)),
@@ -89,6 +101,15 @@ FEED = {
 
 def menu(build: str) -> tuple:
     return MENU.get(build, ())
+
+
+def candidate(key: str, replaces: str | None = None) -> None:
+    """Põe uma candidata (`CANDIDATES`) no cardápio da build dela, só neste processo (a régua): no lugar de `replaces`, ou como
+    mais uma opção."""
+    spec = CANDIDATES[key]
+    SKILLS[key] = dict(spec)
+    FEED[key] = CANDIDATE_FEED.get(key, ())
+    MENU[spec["build"]] = tuple(k for k in MENU[spec["build"]] if k not in (replaces, key)) + (key,)
 
 
 def chosen(state: dict, lean: str | None) -> str | None:
