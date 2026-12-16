@@ -153,10 +153,22 @@ def holds_power(f: dict, t: float) -> bool:
     return (f.get("sk_mode") in HOLD and t < f.get("sk_until", 0.0)) or saving(f, t)
 
 
+GARRA_TOP = 2  # o modelo da garra da v2 (o dono, 16/12/2026, a opção 1): todos guardam até tantos poderes
+
+
+def garra_model() -> float:
+    """O modelo da garra: 1, a v2 (o poder sai pela garra, sem esperar o golpe; o Lançador acelera a garra; o que passa de um poder
+    por golpe enche a garra; o teto de `GARRA_TOP` poderes para todos); 0, o de hoje. Liga com a peça "garra" da v2; a régua
+    compara com `V2["garra"]` (0, 1 ou 2, a variante do teto de um poder)."""
+    return petpower.V2.get("garra", 1.0 if "garra" in LIVE else 0.0)
+
+
 def ceiling(f: dict, every: int) -> float:
-    """O máximo de garra: o preço do poder, ou o da habilidade que guarda mais (o Meteoro guarda dois poderes)."""
+    """O máximo de garra: o preço do poder (no modelo da v2, `GARRA_TOP` poderes), ou o da habilidade que guarda mais (o Meteoro
+    guarda dois poderes)."""
     sk = f.get("skill")
-    return max(every, sk["garra"]) if sk else every
+    base = every * GARRA_TOP if garra_model() == 1 else every
+    return max(base, sk["garra"]) if sk else base
 
 
 def capped(f: dict, t: float, every: int) -> float:
@@ -247,7 +259,7 @@ TAUNT_SHOOTER_REACH = .6
 # talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
 # ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade
 LOCK_RANK, LOCK_NEED = 3, 20
-PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava")
+PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava", "garra")
 LIVE: set[str] = set()
 
 

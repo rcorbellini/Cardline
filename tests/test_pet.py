@@ -8606,11 +8606,14 @@ def _garra_seen(monkeypatch) -> list:
     return seen
 
 
-def test_the_garra_stays_between_zero_and_the_top_with_every_skill(skills_on, monkeypatch):
+@pytest.mark.parametrize("model", [1.0, 0.0])
+def test_the_garra_stays_between_zero_and_the_top_with_every_skill(skills_on, monkeypatch, model):
     """Com cada uma das nove habilidades (a rede sempre no especial), a habilidade sai e a garra nunca fica negativa nem passa do
-    máximo: o preço do poder, ou dois poderes para o Meteoro. Antes, os seis segundos do Avatar guardavam a garra sem teto, e os
-    poderes saíam um atrás do outro no fim do modo (G3)."""
+    máximo. No modelo da v2 (1, o dono, 16/12/2026) o máximo é de dois poderes para todos; no de antes (0), o preço do poder, ou
+    dois poderes para o Meteoro. Antes do contrato, os seis segundos do Avatar guardavam a garra sem teto, e os poderes saíam um
+    atrás do outro no fim do modo (G3)."""
     skills_on.petpower.V2["decide"] = "sempre"
+    skills_on.petpower.V2["garra"] = model
     seen = _garra_seen(monkeypatch)
     for key, spec in skills_on.SKILLS.items():
         seen.clear()
@@ -8620,7 +8623,7 @@ def test_the_garra_stays_between_zero_and_the_top_with_every_skill(skills_on, mo
         others = [_sturdy(petarena.fighter(ROW | {"id": 2 + k, "seed": 8 + k}, _skilled("golpe", 0), [], T0)) for k in range(foes)]
         _, rp = petarena.brawl([me] + others, [0] + [1] * foes, T0, 5)
         assert [s for s in rp.get("skills", []) if s[1] == 0], key
-        top = 2 if key == "meteoro" else 1
+        top = skills_on.GARRA_TOP if model == 1 or key == "meteoro" else 1
         assert seen and all(-1e-9 <= charge <= top * cost + 1e-9 for charge, cost in seen), key
 
 
@@ -8753,3 +8756,29 @@ def test_the_ruler_tree_stops_other_branch_talents_at_grade_two(skills_on, monke
     magic = [k for k in ranks if petpower.TALENTS[k]["build"] == "arcano"]
     assert magic and all(ranks[k] <= 2 for k in magic)
     assert ranks["vigor"] == 5 and ranks["casca"] == 5
+
+
+
+def test_the_v2_garra_releases_the_power_without_waiting_for_a_hit(skills_on):
+    """O modelo da garra da v2 (o dono, 16/12/2026): a garra cheia solta o poder sem esperar o golpe. Um bichinho que bate devagar
+    e enche três poderes por golpe solta mais poderes no modelo da v2 (até dois no golpe e o resto entre um golpe e outro) que no de
+    antes (um por golpe, e a sobra guardada)."""
+    def powers(model: float) -> int:
+        skills_on.petpower.V2["garra"] = model
+        me = _sturdy(petarena.fighter(ROW, _skilled("arcano", 0), [], T0))
+        foe = _sturdy(petarena.fighter(ROW | {"id": 2, "seed": 8}, _skilled("golpe", 0), [], T0))
+        me["rate"], me["gain"] = 0.3, 3.0 * me["every"]  # um golpe a cada três segundos, três poderes de garra em cada
+        _, rp = petarena.brawl([me, foe], [0, 1], T0, 5)
+        return sum(1 for p in rp["powers"] if p[1] == 0)
+    assert powers(1.0) > powers(0.0)
+
+
+def test_the_v2_launcher_speeds_the_garra_not_the_blow(skills_on):
+    """No modelo da v2 o Lançador (a pedra do arcano) acelera a garra, não o golpe: o golpe segue o mais rápido das builds."""
+    st = _skilled("arcano", 30)
+    st["talents"] = st["talents"] + ["lancador"]
+    skills_on.petpower.V2["garra"] = 0.0
+    old = petarena.fighter(ROW, st, [], T0)
+    skills_on.petpower.V2["garra"] = 1.0
+    new = petarena.fighter(ROW, st, [], T0)
+    assert new["rate"] < old["rate"] and new["gain"] > old["gain"]

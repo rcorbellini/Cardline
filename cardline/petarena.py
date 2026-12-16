@@ -1248,6 +1248,14 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 gift = gain_for(i, 1.0) if support.active else 1
                 f["charge"] = min(full(f), f["charge"] + gift)
                 keep_charge(i)
+        if petskills.garra_model() == 1:  # o poder sai pela garra, sem esperar o golpe: a garra cheia (a dor, o fôlego) solta o
+            for i in alive():  # poder no alvo ao alcance, a não ser quem segura o poder, quem junta para o Meteoro ou quem não luta
+                f = fighters[i]
+                j = f["target"]
+                if (f["charge"] >= every(f) and f["cd"] <= 0 and j is not None and fighters[j]["hp"] > 0 and f["stance"] != "hesita"
+                        and not on(f, "stun") and not petskills.holds_power(f, t) and not f.get("passive")
+                        and dist(f, fighters[j]) <= reach(f) and not (support.active and support.holding(i, t))):
+                    power(i, j)
         if meteors or any(f.get("skill") for f in fighters):
             skill_tick()
         for i in alive():
@@ -1300,16 +1308,16 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     break
                 gain = f.get("gain", 1.0)
                 f["charge"] += gain_for(i, gain) if support.active else gain  # no ritmo do centro (`petpower.GARRA_CENTRO`); o treinador, um por golpe
+                model = petskills.garra_model()  # o modelo da garra da v2 (o I12): o teto de todos, em poderes
+                if model:
+                    top = full(f) if model == 1 else max(float(every(f)), petskills.ceiling(f, every(f)) if petskills.holds_power(f, t) else 0.0)
+                    if f["charge"] > top:
+                        f["lost"] = f.get("lost", 0.0) + (f["charge"] - top) / every(f)  # a garra perdida no teto (a régua mede)
+                        f["charge"] = top
                 sk = f.get("skill")
                 if sk and skill_ready(i, j) and use_skill(i, j):  # a habilidade (`petskills`) toma o lugar do golpe
                     continue
                 f["charge"] = petskills.capped(f, t, every(f))  # enquanto o poder espera, a garra não passa do máximo (o contrato, G3)
-                model = V2.get("garra", 0.0)  # o modelo da garra da v2 em teste (o I12): um teto para todos, em poderes
-                if model and not petskills.holds_power(f, t):
-                    top = every(f) * (V2.get("garra_teto", 2.0) if model == 1 else 1.0)
-                    if f["charge"] > top:
-                        f["lost"] = f.get("lost", 0.0) + (f["charge"] - top) / every(f)  # a garra perdida no teto (a régua mede)
-                        f["charge"] = top
                 mode = f["sk_mode"] if sk and t < f["sk_until"] else None  # o modo vale desde o golpe que o abriu (G8)
                 if mode == "furia":  # a Fúria: cada golpe gasta a garra e o poder não sai
                     before = f["charge"]
@@ -1330,8 +1338,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                     strike(i, j)
                 elif f["charge"] >= every(f) or (not sk and f["stance"] == "especial" and f["charge"] >= every(f) - 1):
                     power(i, j)
-                    if V2.get("garra") == 1 and f["charge"] >= every(f) and fighters[j]["hp"] > 0:  # o poder sai pela garra: a
-                        power(i, j)  # garra que ainda tem um poder solta o segundo no mesmo golpe (o teto é de dois)
+                    if model == 1 and f["charge"] >= every(f) and fighters[j]["hp"] > 0:  # o poder sai pela garra: a garra que
+                        power(i, j)  # ainda tem um poder solta o segundo no mesmo golpe (o teto é de dois)
                 else:
                     keep_charge(i)
                     strike(i, j)
