@@ -591,6 +591,24 @@ def part_detector(path: str) -> None:
         grid = {tuple(k.split(">")): v for k, v in data.get("matriz", {}).get(level, {}).items()}
         recs = data.get("ciclo_rodadas", {}).get(level)
         last = data.get("seis_rodadas", {}).get(level)
+        # os confrontos quase certos (o A8): de quem deve vencer, acima de `NEAR`, por par de habilidades e pela relação do elemento
+        for x, y in SIDES:
+            rows = [(p_, q, v) for (p_, q), v in grid.items() if build_of(p_) == x and build_of(q) == y]
+            if not rows:
+                continue
+            near = [(p_, q, v) for p_, q, v in rows if v >= NEAR]
+            by_sk, by_rel = Counter(), Counter()
+            all_sk, all_rel = Counter(), Counter()
+            for p_, q, v in rows:
+                all_sk[skill_of(p_), skill_of(q)] += 1
+                all_rel[relation(element_of(p_), element_of(q))] += 1
+            for p_, q, v in near:
+                by_sk[skill_of(p_), skill_of(q)] += 1
+                by_rel[relation(element_of(p_), element_of(q))] += 1
+            upset = sum(v <= 1 - NEAR for _, _, v in rows)
+            print(f"   quase certos {x} > {y}: {len(near)} de {len(rows)} a favor de quem deve vencer, {upset} ao contrário; "
+                  "pela relação: " + " · ".join(f"{k} {by_rel[k] / all_rel[k]:.0%}" for k in sorted(all_rel)) + "; os pares de habilidade com mais: "
+                  + " · ".join(f"{a_}×{b_} {n / all_sk[a_, b_]:.0%}" for (a_, b_), n in by_sk.most_common(3)))
         # o domínio local, com o intervalo: no placar e no último em pé, a célula acima do dobro, confirmada ou na beira
         for label, rr, key in (("o placar da arena", recs, "p"), ("o último em pé (sem volta)", last, "w")):
             if not rr:
