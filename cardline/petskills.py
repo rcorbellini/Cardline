@@ -237,8 +237,8 @@ ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`)
 # fica como está. Só a régua liga (`enable(("identidade",))`), fora das peças da v2
 IDENTITY = {"firme": ("dmg", "dmg_id"), "canalizar": ("splash", "splash_id"), "vigor": ("hp", "hp_id")}
 # a Provocação que chama até o Atirador (o dono, 16/12/2026): a partir deste tanto de `taunt` (o Provocar no grau V soma 1,0). None:
-# o Atirador nunca cai na Provocação
-TAUNT_SHOOTER: float | None = None
+# o Atirador nunca cai na Provocação. Medido no 400 (o ciclo, dois de cada build): o tanque atrai 64% dos golpes (era 42%)
+TAUNT_SHOOTER: float | None = 1.0
 # a trava do grau III (a proposta, §5.1; o dono aprovou no pacote da árvore e pediu em 16/12/2026): o grau III em diante de um
 # talento de outro galho pede `LOCK_NEED` pontos no galho dele. Sem ela, o Vigor V era o melhor talento de qualquer build (a
 # ablação da rodada 3): o híbrido leva os graus I e II de fora, e o III só se investir no galho de verdade

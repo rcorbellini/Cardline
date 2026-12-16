@@ -982,6 +982,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if forced and forced[0] > t and forced[1] in foes:
             return forced[1]
         if shooter(me):  # o Atirador vai no mais frágil ao alcance (a vida, a guarda e os espinhos): o detector, 15/12/2026
+            called = [j for j in foes if fighters[j]["taunt"] and dist(me, fighters[j]) <= reach(me) * TAUNT_REACH
+                      and taunt_calls(me, fighters[j])]  # a Provocação do grau V chama até ele
+            if called:
+                return min(called, key=lambda j: (dist(me, fighters[j]), j))
             close = [j for j in foes if dist(me, fighters[j]) <= reach(me) * 1.5] or foes
             return min(close, key=lambda j: (fighters[j]["hp"] * (1 + fighters[j]["guard"] + fighters[j]["thorns"]), j))
         recent = {p[1]: p[5] for p in powers if p[0] >= t - 2.0}  # quem soltou o poder agora há pouco e em quem

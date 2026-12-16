@@ -117,7 +117,7 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     every, over = petpower.garra(arcane, m["every"], round(md("power")))
     ahead = max(0.0, -m["every"])  # os golpes que os talentos adiantam o poder (o `freq_k` de cada um deixa o poder mais fraco)
     model = petpower.V2.get("garra", 0.0)  # o modelo da garra da v2 em teste (o I12): 1, o poder sai pela garra; 2, o teto de um poder
-    if petpower.V2.get("foco_teto") or model:  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta
+    if petpower.V2.get("foco_teto"):  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta
         ahead = min(ahead, (petpower.GARRA_ARCANO if arcane else petpower.GARRA) - 1)  # de verdade; o que passa do teto vira força inteira
     if p.item == "log":
         rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
