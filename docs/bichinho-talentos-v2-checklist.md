@@ -218,7 +218,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | Prioridade | O quê | Estado |
 |---|---|---|---|
-| EB1 | P0 | O farm do sucessor e o teto dos drops e do elevar | ✅ Diagnóstico (`docs/bichinho-talentos-v2-regua-c.md` §6). Decidido pelo dono (15/12): elevar a melhor peça depois da troca **não é preocupação imediata**: os itens herdados já são fortes, e o que importa é subir o nível e os talentos do novo. A expansão do patrimônio desce para P2. As moedas do desmanche do sucessor: a esclarecer com o dono |
+| EB1 | P0 | O farm do sucessor e o teto dos drops e do elevar | ✅ Diagnóstico (`docs/bichinho-talentos-v2-regua-c.md` §6). Decidido pelo dono (15/12): elevar a melhor peça depois da troca **não é preocupação imediata**: os itens herdados já são fortes, e o que importa é subir o nível e os talentos do novo. A expansão do patrimônio desce para P2. As moedas do desmanche do sucessor ficam como estão (o dono, 15/12): a v2 só não pode piorar |
 | EB2 | P0 | O chefão de evento que cai em 0 min e não deixa ninguém participar | ⬜ |
 | EB3 | P1 | O prêmio de quem esteve presente e dos saltos de grau (a Bibi com 0% do dano levou o mesmo prêmio) | ⬜ |
 | EB4 | P1 | O valor do tanque e do suporte (a contribuição além do dano) | ⬜ |
