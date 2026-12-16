@@ -13,7 +13,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
-| **I · Identidade das builds (o eixo)** | 10 | 2 | 7 | 1 | |
+| **I · Identidade das builds (o eixo)** | 12 | 2 | 7 | 3 | |
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
 | H · Cada habilidade | 11 | 10 |  | 1 |  |
@@ -62,6 +62,8 @@ proposta inicial, para o dono validar depois da primeira medida.
 | I8 | A segunda habilidade, que gasta garra, e a rede decide quando alternar | As nove habilidades mudam o jeito de lutar (H) e a rede as usa nas ocasiões certas (N3) | 🔶 H quase fechado; o N3 é da rodada 4 |
 | I9 | A identidade é **perceptível** para quem joga | Na página (o bloco Na Ficha, L1, no ar), na reprise (o que a habilidade fez, L3) e no jogo de verdade: as contas sintéticas jogam a v2 e dizem se as builds parecem diferentes | 🔶 L1 no ar; o resto espera a v2 |
 | I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ❌ O muro não vê a build: a casca, a esquiva e a regeneração pesam igual nas três (1%). Espera a etapa 3 do motor único |
+| I11 | Decidido pelo dono (16/12): **uma regra só, o lugar é que se ajusta.** Quando o contra de uma build não aparece num contexto (a defesa, um chefão), não se cria regra do lugar nem se mexe no talento para aquele lugar: confere-se que o lugar usa a mesma regra do `petfighter` e ajusta-se o próprio lugar (as levas, a casca, a esquiva, a regeneração e o imune dos monstrinhos, a composição) | ⬜ Medir o I10 nessa linha |
+| I12 | Decidido pelo dono (16/12): **o modelo da garra na v2.** Com mais coisa gastando garra, o golpe e a garra precisam se desligar cada vez mais. O Foco pode encher a garra mais depressa ou aumentar quanto de garra o bichinho guarda (o "segundo poder" era a ideia de outro talento). Desenhar o modelo antes de mexer no Foco e no Lançador | ⬜ |
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
 
