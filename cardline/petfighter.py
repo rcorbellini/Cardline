@@ -113,7 +113,11 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     md = lambda key: mood.get(key, 0.0)  # noqa: E731
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
     # a garra do poder sai dos talentos e da trilha (`petpower.garra`): a inteligência deixa o poder mais forte, não mais frequente
-    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
+    arcane = pettalents.lean(state) == "arcano"
+    every, over = petpower.garra(arcane, m["every"], round(md("power")))
+    ahead = max(0.0, -m["every"])  # os golpes que os talentos adiantam o poder (o `freq_k` de cada um deixa o poder mais fraco)
+    if petpower.V2.get("foco_teto"):  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta de
+        ahead = min(ahead, (petpower.GARRA_ARCANO if arcane else petpower.GARRA) - 1)  # verdade; o que passa do teto vira força inteira
     if p.item == "log":
         rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
         item = 1 + petarena.GEAR_K * rating / 10
@@ -137,7 +141,7 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
            * (1 + md("dmg")) * m["dmg"] ** stack * m["dmg_id"] * push)
     # o poder: o que passa de um por golpe vira força (`over`); cada golpe adiantado pelos talentos o deixa mais fraco (`freq_k`)
     splash = ((p.splash[0] + p.splash[1] * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * item * scale ** p.spell_scale * heart
-              * m["splash"] ** stack_spell * m["splash_id"] * over * p.freq_k ** max(0.0, -m["every"]) * push * floor)
+              * m["splash"] ** stack_spell * m["splash_id"] * over * p.freq_k ** ahead * push * floor)
     crit = p.crit[0] + s["destreza"] / p.crit[1] + m["crit"] + md("crit") + (p.star if not petpower.basic(first)["fx"] else 0.0)
     crit = petpower.crit(crit, 100 * m["crit_band"]) if p.crit_rule == "faixas" else crit
     splash_k = 1.0
