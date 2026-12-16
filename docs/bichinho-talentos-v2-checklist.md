@@ -13,6 +13,7 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
+| **I · Identidade das builds (o eixo)** | 10 | 1 | 3 | 6 | |
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
 | H · Cada habilidade | 11 | 9 | 1 | 1 |  |
@@ -40,6 +41,27 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 6. **Rodada 6:** a migração (M), a legibilidade (L) e a ativação (X).
 7. ✅ **Fora da fila (no ar em 15/12, `9edc17c`):** a entrega 1 da revisão (só legibilidade do jogo de hoje, sem mexer na luta: o valor efetivo de cada
    talento, a explicação da imunidade) pode ir ao ar antes de tudo, se o dono quiser (L1, L2).
+
+## I · Identidade das builds (o eixo do pedido; o equilíbrio é a grade de proteção)
+
+O pedido do dono (15/12), que vem antes de tudo neste checklist: "o motor foi refeito mas os talentos estão apagados". O
+objetivo é cada build ter uma cara **perceptível** e as escolhas de talento serem **relevantes**. O equilíbrio (A, D) só garante
+que nenhuma identidade vire soberana nem inviável; ele não é o objetivo. Cada critério compara a v2 com o jogo de hoje, na
+mesma régua (`scripts/bichinho_talentos_v2.py ficha identidade peso muro`, com e sem a chave). Os números-alvo são uma
+proposta inicial, para o dono validar depois da primeira medida.
+
+| ID | O dono pediu | Como se vê (o critério proposto) | Estado |
+|---|---|---|---|
+| I1 | **Golpe:** ataca muito rápido, um alvo, crítico expressivo, de longe; sofre com muita defesa ou esquiva | Na ficha, o golpe tem o maior ritmo, o maior alcance e o maior crítico, com diferença visível (hoje são quase iguais: 2,58 contra 2,00 golpes/s; 65% contra 63% de crítico). A maior parte do dano é em um alvo. Contra a leva blindada e a esquiva, ele perde mais que as outras builds | ⬜ |
+| I2 | **Arcano:** muita magia em área, de longe; bom contra muita defesa; sofre com a imunidade e a resistência ao elemento | Muitos poderes, e cada um pega vários alvos no grupo (hoje 1,2 a 1,5). A casca pesa menos nele que no golpe. Contra o protegido e o imune, ele perde mais que as outras | ⬜ |
+| I3 | **Tanque:** resiste muito e puxa os bichos; o dano vem da defesa, do reflexo ou de umas magias (o híbrido); sofre contra quem cura ou tem muita vida | É quem mais aguenta e quem atrai a maior parte dos golpes no grupo (hoje 59–62%). A maior parte do dano vem dos espinhos, do reflexo ou da defesa convertida. Contra a cura e a vida grande, ele perde mais que as outras | ⬜ |
+| I4 | **Suporte:** nenhum no um contra um, potencializa os outros | Fica como está nesta revisão | ✅ Fora do escopo (o dono) |
+| I5 | Os talentos não podem ficar "apagados" | Cada talento move, no grau V, o número da identidade dele (o Certeiro o crítico, a Águia o alcance, a Vastidão os alvos por poder), no contexto em que ele vale. Nenhum talento sem efeito medido | ⬜ |
+| I6 | A escolha de talentos é relevante | Dentro de um galho, caminhos diferentes dão jeitos diferentes de lutar (o golpe veloz, crítico, anti-esquiva; o arcano de frequência, área, controle; o tanque de proteção, reflexo, defesa no ataque), e não só "mais forte" ou "mais fraco". Liga com o V1 | ⬜ |
+| I7 | Talento forte pede investimento mínimo no galho | As pedras de 20 e 40 pontos e a trava do grau III (o dono aprovou) | 🔶 As pedras estão no código; a trava está sendo posta |
+| I8 | A segunda habilidade, que gasta garra, e a rede decide quando alternar | As nove habilidades mudam o jeito de lutar (H) e a rede as usa nas ocasiões certas (N3) | 🔶 H quase fechado; o N3 é da rodada 4 |
+| I9 | A identidade é **perceptível** para quem joga | Na página (o bloco Na Ficha, L1, no ar), na reprise (o que a habilidade fez, L3) e no jogo de verdade: as contas sintéticas jogam a v2 e dizem se as builds parecem diferentes | 🔶 L1 no ar; o resto espera a v2 |
+| I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ⬜ |
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
 
