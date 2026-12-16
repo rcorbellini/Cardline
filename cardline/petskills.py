@@ -55,9 +55,12 @@ SKILLS = {
                 "sense": "juntos", "ref": "Meteor (Diablo II, Path of Exile)",
                 "text": "Guarda dois poderes e chama um meteoro no ponto do alvo: cai um segundo depois, num estouro 60% mais largo "
                         "e 2,4 vezes mais forte. Quem anda rápido sai de baixo."},
-    "avatar": {"build": "arcano", "label": "Avatar do elemento", "cost": 1.0, "cd": 15.0, "dur": 6.0, "k": .45, "radius": .6,
+    # o estouro leva ao menos o poder que o golpe encheria (`floor`, a rodada 3): com o Foco V a garra enche um poder por golpe, e o
+    # Avatar trocava esse poder por 45% dele (o impacto no ciclo era −0,09; com o piso, −0,02, e no 120 nada muda)
+    "avatar": {"build": "arcano", "label": "Avatar do elemento", "cost": 1.0, "cd": 15.0, "dur": 6.0, "k": .45, "floor": 1.0, "radius": .6,
                "sense": "no_alcance", "ref": "Avatar of Fire (Path of Exile), Combustion e Metamorphosis (WoW)",
-               "text": "Por seis segundos, todo golpe vira um pequeno estouro do elemento (45% do poder, em área), e o poder não sai."},
+               "text": "Por seis segundos, todo golpe vira um estouro do elemento em área (45% do poder, ou o poder inteiro de quem "
+                       "já solta um por golpe), e o poder não sai."},
     # o tanque: aguenta, puxa, controla
     "investida": {"build": "tanque", "label": "Investida de pedra", "cost": 1.0, "cd": 10.0, "stun": 1.0, "radius": 9.0, "guard": .4,
                   "guard_dur": 1.5, "k": 1.0,
@@ -66,11 +69,12 @@ SKILLS = {
     "brado": {"build": "tanque", "label": "Brado", "cost": .5, "cd": 12.0, "reach": 24.0, "taunt": 3.0, "guard": .15,
               "sense": "amigo_apanhando", "ref": "Challenging Shout (WoW), Frenzying Taunt (Rammus, LoL)",
               "text": "Puxa quem está perto, chama todos para ele por três segundos e segura 15% a mais nesse tempo."},
-    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12)
-    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "radius": 12.0,
+    # o estouro com 70% do que segurou (era 100%: o tanque sem elemento com a Carapaça liderava a arena de seis, o detector de 15/12),
+    # devolvido a cada um que bateu, na parte dele (`back`, a rodada 3: em volta, no raio 12, não pegava ninguém em 81% das vezes)
+    "carapaca": {"build": "tanque", "label": "Carapaça", "cost": 1.0, "cd": 14.0, "dur": 4.0, "cap": .25, "k": .7, "back": 1.0, "radius": 12.0,
                  "sense": "apanhando", "ref": "Molten Shell (Path of Exile), Holy Shield (Diablo II)",
-                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, estoura em volta "
-                         "com 70% do que segurou."},
+                 "text": "Uma casca que segura o dano por quatro segundos (até um quarto da vida) e, quando acaba, devolve a cada um "
+                         "que bateu 70% do que ele pôs nela."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
 MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)

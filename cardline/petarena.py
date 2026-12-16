@@ -166,6 +166,13 @@ def shooter(f: dict, part: str) -> bool:
     return bool(f.get("atirador")) and bool(V2.get("atirador_" + part, 1.0))
 
 
+def shell_back(f: dict) -> bool:
+    """A Carapaça devolve a cada um que bateu a parte dele (`back`, a rodada 3 dos talentos v2) ou estoura em volta, no raio (a
+    régua compara: `V2["casca_volta"] = 0`)."""
+    sk = f.get("skill") or {}
+    return bool(V2.get("casca_volta", sk.get("back", 0)))
+
+
 def _fresh_skill(f: dict) -> None:
     """O estado da habilidade de cada vida (`petskills`; sem ela, nada): a recarga, o modo, a sequência no alvo e a casca."""
     f.update(sk_ready=0.0, sk_mode=None, sk_until=0.0, sk_hits=0, sk_tgt=None, sk_sure=False, sk_crit=False, shell=None)
@@ -514,7 +521,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         if g.get("shell") and t < g["shell"][0] and g["shell"][2] < g["shell"][1]:  # a Carapaça segura até o teto dela
             held = min(dmg, g["shell"][1] - g["shell"][2])
             g["shell"][2] += held
-            if V2.get("casca_volta") and 0 <= i != j:  # a variante de teste do H9: o estouro volta em quem bateu, na parte de cada um
+            if shell_back(g) and 0 <= i != j:  # o estouro volta em quem bateu, na parte de cada um (o H9)
                 g["shell_by"][i] = g["shell_by"].get(i, 0.0) + held
             dmg -= held
             if dmg <= 0:
@@ -922,7 +929,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             sh = f.get("shell")
             if sh and (t >= sh[0] or sh[2] >= sh[1]):  # a Carapaça estoura com o que segurou
                 f["shell"] = None
-                if V2.get("casca_volta"):  # a variante de teste do H9: cada um que bateu leva de volta a parte dele, onde estiver
+                if shell_back(f):  # o H9 (a rodada 3): cada um que bateu leva de volta a parte dele, onde estiver (em volta, com o raio
+                    # 12, o estouro não pegava ninguém em 81% das vezes: quem bate fica a 18–24)
                     by = f.pop("shell_by", {})
                     hit = [j for j in foes_of(i) if by.get(j)]
                     for j in hit:
@@ -1281,7 +1289,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 elif mode == "avatar":  # o Avatar: o golpe vira um pequeno estouro, e o poder espera
                     keep_charge(i)
                     keep_s, keep_r = f["splash"], f["radius"]
-                    f["splash"], f["radius"] = keep_s * sk["k"], keep_r * sk["radius"]
+                    k, floor = sk["k"], V2.get("avatar_garra", sk.get("floor", 0.0))  # o H6 (a rodada 3): o estouro leva ao menos a garra
+                    if floor:  # que o golpe encheria (com o Foco V, um poder por golpe: sem isso o Avatar trocava um poder por 45%)
+                        k = max(k, floor * f.get("gain", 1.0) / every(f))
+                    f["splash"], f["radius"] = keep_s * k, keep_r * sk["radius"]
                     fire(i, j)
                     f["splash"], f["radius"] = keep_s, keep_r
                 elif petskills.saving(f, t) and f["charge"] >= every(f):

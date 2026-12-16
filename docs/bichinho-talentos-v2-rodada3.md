@@ -174,3 +174,100 @@ linha: "cada um dos três leva o poder a 60%, com a área, o Eco e o efeito; o c
 3. **Nenhuma habilidade nova para isso.** O Ferrão fica como candidata medida (o H11), boa para o golpe contra a vida grande
    e sem risco na arena, mas o risco dele é o chefão (1% da vida máxima por golpe num chefão escalado: a rodada 5, P1). Não
    entra sem a medida dos chefões.
+
+## H e G10 · Cada habilidade de perto (o 400)
+
+`scripts/bichinho_habilidades.py duelo ciclo --niveis 400 --lutas 10`: cada célula com habilidade (as 63) em 10 lutas, cada luta
+três vezes com as mesmas sementes (a rede decide; nunca; sempre que pronta). No duelo, 70 lutas por habilidade, contra células
+sorteadas das três builds; no ciclo, 70 rodadas de 160 s com cinco células sorteadas. O impacto é a rede menos o nunca, pareado,
+com o intervalo de 95%.
+
+**O G10, as métricas de custo e de uso:**
+
+| Habilidade | Duelo: impacto | Ciclo: impacto | Ciclo: usos/min · sai em | Garra por uso (poderes) | Garra perdida no teto (poderes/min) | Poderes sacrificados por rodada | Dano Δ no ciclo |
+|---|---|---|---|---|---|---|---|
+| Fúria | **+0,114** (±0,075) | +0,019 (±0,036) | 3,2 · 94% | 0 (a sequência) | 0,08 | +1,9 | +12% |
+| Tiro certeiro | +0,043 (±0,048) | +0,008 (±0,030) | 4,7 · 100% | 1 | 0 | +8,8 | +6% |
+| Cambalhota | 0 (sai em 13% dos duelos) | +0,021 (±0,035) | 5,5 · 100% | 0,5 | 0 | +3,2 | +9% |
+| Leque | 0 (sai em 4%: um alvo só) | **+0,170** (±0,061) | 5,4 · 100% | 1 | 0 | −2,1 | **+32%** |
+| Meteoro | 0 (sai em 6%) | +0,040 (±0,042) | 5,9 · 100% | 2 | 0 | +17,1 | +11% |
+| Avatar | +0,029 (±0,056) | **−0,092** (±0,036) | 5,6 · 100% | 1 | **98** | **+70** | **−25%** |
+| Investida | +0,043 (±0,062) | −0,011 (±0,026) | 1,3 · 84% | 1 | 0 | +3,5 | −9% |
+| Brado | +0,029 (±0,039) | −0,030 (±0,035) | 2,5 · 96% | 0,5 | 0 | +3,8 | −5% |
+| Carapaça | −0,043 (±0,093) | −0,030 (±0,035) | 2,4 · 99% | 1 | 0 | +5,3 | +8% |
+
+**Cada uma, o que faz de verdade (com a rede):**
+
+- **H1 Fúria.** No duelo ela sai em 73% das lutas (era 0 num duelo de 5,4 s na rodada 1: com o contrato, o modo vale desde o
+  golpe que o abre), dura 7,0 s (os 6 e o Ímpeto), dá 9,9 golpes no modo e é a habilidade que mais pesa no um contra um
+  (+0,114). No ciclo ela dura 2,7 s dos 6: troca de alvo e acaba. É o desenho (o golpe de um alvo; a Provocação é o contra
+  dela) e é o que a revisão previa (forte no alvo único, fraca na arena). O erro de 16–21% dos golpes quebra a sequência, como
+  o desenho quer. **Não é defeito.** Os chefões são a rodada 5.
+- **H2 Tiro certeiro.** Tira 9,9% (duelo) e 14,0% (ciclo) da vida máxima do alvo, o maior 41%. Abate de um tiro em 118 de 508
+  tiros no ciclo (o alvo já ferido), **nenhum da vida cheia de uma vez**: com a Execução e a fresta, no 400 e com o item da
+  faixa, não há morte de um golpe. Com o item herdado muito acima, a medida está no A1 (o item herdado).
+- **H3 Cambalhota.** No ciclo ele fica vivo 95,2 s em vez de 90,6 s (+5%) com o mesmo dano por segundo vivo (33,7 mil contra
+  33,2 mil): sobrevive sem perder dano. No duelo quase não sai (13%): no um contra um ninguém chega a meio alcance dele. É o
+  desenho (a fuga de quem chega perto).
+- **H4 Leque.** No ciclo, 2,26 alvos por poder (três em 39%) e cada poder do Leque tira **1,75 vez** o poder comum (o pior caso
+  do H10, três colados, é 3 vezes). É a habilidade de maior impacto (+0,170) e a do arcano que mais rende no placar (1,13–1,16,
+  contra 1,03 do Meteoro e 0,88 do Avatar). No duelo a rede quase não usa (4%), e usar sempre custa caro (0,36 contra 0,46):
+  a rede acerta. É domínio local da arena (o D1 abaixo), não soberania.
+- **H5 Meteoro.** No ciclo, 2,58 acertos por queda e nenhuma queda vazia; guarda dois poderes, então sacrifica 17 poderes por
+  rodada e devolve +11% de dano. No duelo quase não sai (6%) e a rede deixa um pouco na mesa (sempre 0,57 contra 0,53). Nenhuma
+  queda perdida por quem chamou ter caído antes (no duelo).
+- **H6 Avatar. Defeito.** O arcano do 400 tem o Foco V: a garra enche **um poder por golpe** (`every` 1). O Avatar troca esse
+  poder inteiro por um estouro de 45%: segura 98 poderes por minuto no teto, sacrifica 70 poderes por rodada e tira **25% a
+  menos** de dano. A rede usa sempre (a ocasião acende com inimigo no alcance), e o impacto é **−0,092** (±0,036). E o Foco
+  ainda é um dos graus dele (`FEED`: +0,3 s por grau), o que piora: o talento que o alimenta é o que o anula. No 120 (o Foco II,
+  `every` 3) a conta é outra; a medida e a correção estão abaixo.
+- **H7 Investida.** 1,21 atordoados por salto (nunca vazio), o maior atordoamento seguido de um alvo 3,8 s numa rodada (a média
+  do maior 1,8 s): a corrente existe com vários tanques, mas cada marca para em 2 s (`CAPS["stun"]`) e não passa de 4 s. O alvo
+  imune não existe na arena. Impacto neutro nos dois campos: é controle, não dano.
+- **H8 Brado.** Puxa 1,82 por grito (nunca vazio), e **os amigos apanham só 1% menos** com ele. O Brado puxa, mas não protege:
+  os 3 s de chamada a cada 12 s não mudam quem apanha. Ver o A5.
+- **H9 Carapaça. Defeito de geometria.** Ela segura 14,8% da vida (o teto é 25%), mas o estouro **não pega ninguém em 81%** das
+  vezes no ciclo (0,21 por estouro) e em 98% no duelo: quem bate nele está a 18–24 (a mediana), e o raio é 12 (dentro em 19%
+  no ciclo, 1% no duelo). O que a Carapaça faz hoje é a casca (sobreviver), não o "dano do que aguentou" do desenho. A correção
+  está abaixo.
+
+## A5 · O contrajogo do Brado e da Investida, e o Atirador contra quem protege
+
+**Lido no código** (`petarena.pick` e `use_skill`):
+
+- **O Atirador não anula o Brado.** O Brado marca quem ele puxou com a chamada (`aid_taunt`, 3 s), e a chamada é a primeira coisa
+  que a escolha do alvo lê, antes do Atirador. O Atirador ignora a Provocação de sempre (o talento, `taunt`, que chama quem está
+  perto), não o Brado. Quem protege os amigos de propósito (o Brado) segue protegendo; o que o Atirador vence é a proteção
+  passiva.
+- **O contrajogo do Brado** é a distância: ele puxa quem está a até 24, e o alcance do arcano no 400 é de 29 a 30. O arcano que
+  luta na ponta do alcance fica de fora. A chamada dura 3 s numa recarga de 12 s.
+- **O contrajogo da Investida** é a vida (ela não mata: 1 s de atordoado e o golpe dele) e a corrente tem teto: cada marca de
+  atordoado para em 2 s (`CAPS["stun"]`). Medido no ciclo: o maior atordoamento seguido de um alvo é 3,8 s numa rodada (com
+  dois tanques ou mais), a média do maior por rodada 1,8 s.
+
+**Medido** (o ciclo do H, o 400): o Brado puxa 1,82 por grito e os amigos apanham 1% menos com ele; a Investida atordoa 1,21 por
+salto. As duas têm impacto neutro no placar (−0,030 e −0,011, os dois dentro do ruído): mantêm o contrajogo e não mandam. O
+peso do Atirador sobre o tanque está no A4 (o efeito da escolha do alvo isolado).
+
+**As duas correções** (o degrau 1 da escada: ajustar a regra da habilidade que já existe; nada novo). Medidas com o mesmo
+script, 70 lutas e 70 rodadas por habilidade, pareadas:
+
+| Variante | Duelo: impacto | Ciclo: impacto | Ciclo: o placar da habilidade | O que muda |
+|---|---|---|---|---|
+| Avatar, antes (o estouro a 45%) | +0,029 (±0,056) | **−0,092** (±0,036) | 0,89 | o dano −25% |
+| **Avatar, o estouro leva ao menos o poder que o golpe encheria** (`floor` 1,0) | +0,114 (±0,075) | −0,020 (±0,047) | 0,99 | o dano +5% |
+| Avatar, o mesmo com 1,2 | +0,214 (±0,097) | −0,020 (±0,040) | 0,98 | forte demais no duelo |
+| Avatar no 120 (o Foco II, `every` 3), sem correção | +0,114 (±0,075) | +0,019 (±0,041) | 1,03 | nada a corrigir: lá 45% passa da garra do golpe |
+| Carapaça, antes (o estouro em volta, raio 12) | −0,043 (±0,093) | −0,030 (±0,035) | 1,03 | o estouro pega 0,21 |
+| **Carapaça, o estouro volta em quem bateu, na parte dele** (`back`) | +0,343 (±0,119) | +0,067 (±0,040) | 1,03 | pega 1,95 (ninguém em 6%); o dano +67% |
+| Carapaça, o raio 30 | +0,300 (±0,122) | +0,111 (±0,046) | 1,07 | pega 2,12; o dano +164% (pega quem não bateu) |
+
+- **O Avatar** passa a valer o que o desenho promete ("muita magia") também para quem já solta um poder por golpe: o estouro
+  leva `max(45%, a garra do golpe ÷ o preço do poder)` do poder. No 120 nada muda (45% já passa de 1/3). Com 1,0 ele fica neutro
+  no ciclo e bom no duelo, como a Fúria; 1,2 passa do ponto.
+- **A Carapaça** passa a devolver a cada um que bateu 70% do que ele pôs na casca, onde ele estiver. É o desenho ("o dano do
+  tanque vem do que ele aguentou") e tem contrajogo claro (parar de bater nele enquanto a casca dura; o arcano que estoura em
+  área devolve só a parte dele). O raio maior também resolve, mas pega quem não bateu e mais que dobra o dano: fica de fora.
+- **As duas viraram a regra da v2** (`petskills.SKILLS`: `floor` no Avatar, `back` na Carapaça; desligadas no jogo como tudo da
+  v2). A régua compara o antes com `V2["avatar_garra"] = 0` e `V2["casca_volta"] = 0`. A Carapaça no duelo sobe muito (+0,34):
+  o triângulo com ela está no A1 (o 400 e o 600 e o meio de novo, depois das correções).
