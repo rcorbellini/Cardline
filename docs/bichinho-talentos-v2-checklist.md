@@ -16,11 +16,11 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 | R · Reconciliação e fatos | 3 | 3 | | | |
 | G · Contrato da garra (P0) | 10 | 9 | | 1 | |
 | H · Cada habilidade | 11 | | | 11 | |
-| N · Rede neural (P0) | 7 | | | 7 | |
+| N · Rede neural (P0) | 8 | | | 8 | |
 | A · Arena e progressão (P0) | 8 | 1 | | 7 | |
 | D · Detector (P0) | 3 | | | 3 | |
 | P · Defesa e chefões (P0) | 5 | | | 5 | |
-| C · Continuidade entre gerações (P0) | 9 | 7 | 1 | | 1 |
+| C · Continuidade entre gerações (P0) | 10 | 8 | 1 | 1 | |
 | B · Jogo de verdade (régua B) | 3 | 2 | 1 | | |
 | V · Diversidade e escolhas | 5 | 1 | | 4 | |
 | L · Legibilidade e contrato | 5 | 2 | | 3 | |
@@ -112,6 +112,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | N4 | O registro: uso, ocasião, custo, alvos, resultado e o motivo de não ter saído, na reprise e na API | ⬜ |
 | N5 | Medir redes novas e treinadas, personalidades, idades e a troca de habilidade ou de build | ⬜ |
 | N6 | Manter o elogio, a bronca e o jeito de cada um | ⬜ |
+| N8 | Decidido pelo dono (15/12), **no jogo de hoje e na v2**: o aprendizado e os pontos da arena rendem menos a cada vez que o mesmo adversário derruba o mesmo bichinho (como o ouro de quem morre muito no LoL): ser derrubado uma vez ensina uma coisa, ser derrubado vinte vezes ensina outra. O aprendizado leva em conta a distância de nível (e de força) antes de atribuir. Hoje todo bichinho que não vence o ciclo aprende −0,03. Desenho pelo `bichinho-design`, junto com o N2 | ⬜ Rodada 4 |
 | N7 | A ocasião do Ímã e do Brado: na rodada 1 a rede puxou menos que o acaso (ela lia "amigo apanhando"; o certo é "inimigos perto de mim") | ⬜ |
 
 ## A · Arena e progressão (P0, §5)
@@ -152,11 +153,12 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | C1 | Os casos G0 a G8 (o adulto, o recém-chegado, o 50, o 120 e o 200, o fim da volta rápida, a maturidade, a troca de identidade, a troca pela reserva, três vidas seguidas), no motor de hoje e na v2 | ✅ G0–G5 nas 9 contas ativas, G6–G7 em 4, G8 nas 3 veteranas, no motor de hoje. O sucessor de nível 1 com os itens passa a defesa com 93% da chance do antecessor (82%–100%) e derruba 98%–100% dos chamados do covil (`docs/bichinho-talentos-v2-regua-c.md` §2; `scripts/bichinho_geracoes.py casos`). A régua mede a chance de passar logo acima do nível da conta, não o muro: o muro do mesmo bichinho foi de 1.015 a 4.129 só trocando a semente |
 | C2 | As métricas: o farm retido, o conteúdo retido, o tempo de recuperação, a expansão do patrimônio, o valor da especialização, a dependência de ajuda, a observabilidade | 🔶 Medidos o farm retido por recurso, o conteúdo, a recuperação, a expansão, a especialização e a ajuda (`docs/bichinho-talentos-v2-regua-c.md`). Falta a observabilidade das habilidades (espera o N4) |
 | C3 | Três transições ou mais, vidas curtas, frequências de 2, 6, 24 e 96 interações por dia | ✅ Três vidas seguidas a 400, 1.000 e 2.500 de experiência por dia, com uma vida curta no meio; 2, 6, 24 e 96 interações por dia (`docs/bichinho-talentos-v2-regua-c.md` §7) |
+| C10 | O caminho do rancho, que o dono lembrou (15/12): o que está morrendo vai para o rancho e para as expedições, e um do rancho, que já subiu de nível lá, vira o principal. Medir esse caminho como a sucessão típica: o nível com que ele chega, a herança e a lembrança (que ficam as do dia em que nasceu, achado da rodada 1) e o farm nos primeiros dias | ⬜ |
 | C4 | A troca de identidade: o mesmo galho com outro elemento, outro galho com o mesmo elemento, os dois, outra raridade, a promoção de quem mora no rancho | ✅ Trocar elemento ou raridade não muda o farm; trocar o galho custa 0 a 15 pontos (`docs/bichinho-talentos-v2-regua-c.md` §4) |
 | C5 | O primeiro bichinho de uma conta sem legado | ✅ O novato sem legado: muro 20 no nível 1, 610 no 50, 2.239 no 220 (ordem de grandeza; `docs/bichinho-talentos-v2-regua-c.md` §5) |
 | C6 | O teto do item novo: as cinco perguntas da §3.3 (quanto tempo até o combustível útil, quanto dos drops serve, se o resto compensa, se atrapalha mudar de build, se a volta rápida basta) | ✅ As cinco perguntas da §3.3 respondidas (`docs/bichinho-talentos-v2-regua-c.md` §6). O teto morde quem tem o patrimônio perto dele em qualquer geração: os veteranos já ganham 0,3 a 1,6 combustível por dia |
 | C7 | O sucessor comum com o patrimônio de um lendário | ✅ O sucessor comum do lendário #72 farma igual (85% contra 86%, a mesma beira do covil; `docs/bichinho-talentos-v2-regua-c.md` §12) |
-| C8 | O baseline vira uma proposta de metas para o dono (as faixas 70–85%, 80–90%… são só hipóteses de partida) | 🟦 A proposta de metas está em `docs/bichinho-talentos-v2-regua-c.md` §13: manutenção ≥ 90% da chance do antecessor na mediana, nenhuma conta abaixo de 80%, a beira do covil a no máximo 6 graus, ≥ 98% dos chamados |
+| C8 | O baseline vira uma proposta de metas para o dono (as faixas 70–85%, 80–90%… são só hipóteses de partida) | ✅ Decidido pelo dono (15/12): o critério **não** é o sucessor passar a defesa como o antecessor. É o farm **nunca estacionar**: desde o primeiro dia ele ganha experiência e recursos e consegue colaborar, inclusive entrando nos lugares dos outros e farmando em grupo. O que bloqueia a v2 é um sucessor travado por semanas, sem experiência nem nada. A régua C mede os dias quase sem ganho (sozinho e em grupo) e a participação em grupo desde o nível 1 |
 | C9 | O talento do começo não pode ser inútil por causa dos itens herdados, nem dar um salto de poder ao nascer | ✅ Os talentos do começo valem 0 a 7 pontos na defesa e 0 a 2 graus no covil, mas decidem os duelos da arena (`docs/bichinho-talentos-v2-regua-c.md` §3). Nenhum salto de poder ao nascer |
 
 ## B · Jogo de verdade (régua B, §12)
@@ -216,7 +218,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | Prioridade | O quê | Estado |
 |---|---|---|---|
-| EB1 | P0 | O farm do sucessor e o teto dos drops e do elevar | ✅ Diagnóstico (`docs/bichinho-talentos-v2-regua-c.md` §6): a perda do sucessor é das moedas do desmanche (27% no nível 1, 59% no 50, 92% no 120) e dura 1 a 29 dias; abaixo de ~1.000 de experiência por dia nenhuma geração volta a elevar a melhor peça (5 dos 9 ativos). Decisões em aberto: as moedas e a expansão |
+| EB1 | P0 | O farm do sucessor e o teto dos drops e do elevar | ✅ Diagnóstico (`docs/bichinho-talentos-v2-regua-c.md` §6). Decidido pelo dono (15/12): elevar a melhor peça depois da troca **não é preocupação imediata**: os itens herdados já são fortes, e o que importa é subir o nível e os talentos do novo. A expansão do patrimônio desce para P2. As moedas do desmanche do sucessor: a esclarecer com o dono |
 | EB2 | P0 | O chefão de evento que cai em 0 min e não deixa ninguém participar | ⬜ |
 | EB3 | P1 | O prêmio de quem esteve presente e dos saltos de grau (a Bibi com 0% do dano levou o mesmo prêmio) | ⬜ |
 | EB4 | P1 | O valor do tanque e do suporte (a contribuição além do dano) | ⬜ |
