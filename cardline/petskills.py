@@ -209,7 +209,9 @@ STONES = {  # a primeira pede 20 pontos no galho; a segunda, 40. O efeito inteir
     "muralha": {"build": "tanque", "need": 40, "label": "Muralha", "mod": {"reflect": .03 / W1, "haste": .9 ** (1 / W1)}},
 }
 ORDER = {  # a ordem da régua: o galho, as pedras quando o galho deixa (`need`), e, no tanque, o que sobra nas magias
-    "golpe": ("firme", "letal", "impeto", "certeiro", "ponta_lanca", "aguia", "duplo", "sangria", "atirador", "execucao"),
+    # o golpe leva a Ponta da Lança (o contra da guarda) antes do Ímpeto e do Certeiro: sem ela, no 200 o tanque o vencia em 97%; com
+    # ela, 79%, sem perder nada contra o arcano (a rodada 3, o item A2)
+    "golpe": ("firme", "letal", "ponta_lanca", "impeto", "certeiro", "aguia", "duplo", "sangria", "atirador", "execucao"),
     "arcano": ("canalizar", "eco_arcano", "foco", "fresta_arcana", "vastidao", "elemento", "selo_arcano", "transbordo", "lancador", "sobrecarga"),
     "tanque": ("casca", "vigor", "espinhos", "provocar", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco"),
 }
