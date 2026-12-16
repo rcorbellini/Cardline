@@ -830,10 +830,36 @@ def run_ruido(now: float, accs: list[dict], out: dict, n: int = 8) -> None:
     out["ruido"] = res
 
 
+def run_resumo(path: Path) -> None:
+    """O resumo dos casos (C2, C8): de cada estágio, a mediana, o menor e o maior entre as contas, do que o sucessor retém do
+    G0 (as moedas, o pó, os fragmentos, a chance de passar e a beira do covil). Lê a saída de `casos` (`--saida`)."""
+    d = json.loads(path.read_text())["contas"]
+    print(f"\n## O resumo dos casos ({len(d)} contas; mediana, menor e maior)\n")
+    print("| caso | contas | dias até ele (mediana) | moedas / G0 | pó / G0 | fragmentos / G0 | passa / G0 | beira, Δ níveis | chamados que derruba / G0 |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    keys = ("G1", "G2", "G3a", "G3b", "G4a", "G4b", "G5")
+    for k in keys:
+        rows = [(c["casos"]["G0"], c["casos"][k]) for c in d.values() if k in c["casos"]]
+        if not rows:
+            continue
+
+        def rng(xs: list[float], fmt=pct) -> str:
+            return f"{fmt(statistics.median(xs))} ({fmt(min(xs))}–{fmt(max(xs))})"
+
+        def ret(res: str) -> list[float]:
+            return [c["farm"][res][1] / g["farm"][res][1] for g, c in rows if g["farm"][res][1]]  # contra o G0 na mesma régua
+
+        passa = [c["passa"] / g["passa"] for g, c in rows if g["passa"]]
+        beira = [c["beira_med"] - g["beira_med"] for g, c in rows]
+        cov = [c["covil"] / g["covil"] for g, c in rows if g["covil"]]
+        print(f"| {k} | {len(rows)} | {statistics.median(c['dias'] for _, c in rows):.1f} | {rng(ret('moedas'))} | {rng(ret('po'))} |"
+              f" {rng(ret('fragmentos'))} | {rng(passa)} | {rng(beira, lambda x: f'{x:+.0f}')} | {rng(cov) if cov else '—'} |")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("partes", nargs="*", default=["contas", "casos"],
-                   help="contas, casos, muros, tempo, combustivel, geracoes, frequencia, talentos, novato, identidade, ruido")
+                   help="contas, casos, muros, tempo, combustivel, geracoes, frequencia, talentos, novato, identidade, ruido, resumo (com --de)")
     p.add_argument("--banco", type=Path, default=DB)
     p.add_argument("--nivel", type=int, default=80, help="o nível mínimo do G0")
     p.add_argument("--pet", type=int, nargs="*", default=[], help="só estes bichinhos (o ativo de cada conta)")
@@ -841,6 +867,7 @@ def main() -> None:
     p.add_argument("--v2", action="store_true", help="a v2 ligada (petskills.enable) e todo caso pelo kit dela")
     p.add_argument("--sem-beira", action="store_true", help="sem a beira do covil (mais rápido)")
     p.add_argument("--saida", type=Path)
+    p.add_argument("--de", type=Path, help="a saída de uma rodada de `casos`, para o `resumo`")
     a = p.parse_args()
     if a.v2:
         OPTS["v2"] = True
@@ -872,6 +899,8 @@ def main() -> None:
         run_muros(now, accs, out)
     if "ruido" in a.partes:
         run_ruido(now, accs, out)
+    if "resumo" in a.partes:
+        run_resumo(a.de)
     print(f"\n({time.time() - t0:.0f} s; banco {a.banco.name}, {len(accs)} contas, {'v2 ligada' if a.v2 else 'chave desligada'})")
     if a.saida:
         a.saida.write_text(json.dumps(out, default=str, ensure_ascii=False, indent=1))
