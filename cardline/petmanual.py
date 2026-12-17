@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.17.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.17.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -511,7 +511,7 @@ ele volta sozinho no fim (ou quando você o tira, no painel Bichinhos do Rancho)
 prévia dos dois berrantes não diz se o time vence.
 
 ### A Grande Ruptura
-Em **Lugares → Eventos**, a data da próxima Ruptura aparece antes da prévia. As cinco frentes sorteadas aparecem na agenda
+Em **Lugares → Eventos**, a próxima Ruptura aparece na lista de eventos por data antes da prévia. As cinco frentes sorteadas aparecem na agenda
 e no mapa 48 horas antes. O sino avisa na última hora.
 A edição semanal começa quarta-feira às 20h, no horário de Brasília, quando há espaço na agenda.
 

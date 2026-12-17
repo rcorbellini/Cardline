@@ -144,7 +144,7 @@ def upcoming(con: sqlite3.Connection, now: float) -> dict | None:
         start = _weekly(start + STAY)
     if start - now <= TEASE or _calendar_conflict(con, start, start + STAY):
         return None
-    return {"starts_at": _iso(start), "preview_at": _iso(start - TEASE)}
+    return {"starts_at": _iso(start), "ends_at": _iso(start + STAY), "preview_at": _iso(start - TEASE)}
 
 
 def _neighbors(con: sqlite3.Connection, start: float) -> set[frozenset[str]]:

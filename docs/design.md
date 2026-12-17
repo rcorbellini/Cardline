@@ -2567,4 +2567,5 @@ fenda e uma cor própria. A ficha do local informa a reação, o limiar e os doi
 o visor mantém o número à vista e abre a mesma ficha. O aviso leva à agenda e ao relatório, que reaproveita
 o pódio da Noite da Arena. Em telas estreitas, o visor entra na linha seguinte e os prêmios quebram em linhas.
 
-Antes da prévia, o cartão da Ruptura em Eventos mostra a data e quando as frentes aparecem no mapa.
+Em Eventos, a próxima Ruptura aparece na lista de sete dias, no horário dela. Antes da prévia, o toque abre
+a data em que as frentes aparecem no mapa. A partir da prévia, a linha leva aos detalhes da edição.

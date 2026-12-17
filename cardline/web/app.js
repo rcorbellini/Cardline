@@ -18072,20 +18072,16 @@ function petRuptureReportHtml(R) {
 
 function petRuptureAgendaHtml(R) {
   if (!R) return '';
-  const { active, announced, upcoming, last } = R;
-  const event = (E, live) => !E ? '' : `<section class="panel tradegroup petpane petruptureagenda"><div class="blockhead"><h3>A Grande Ruptura</h3>
+  const { active, announced, last } = R;
+  const event = (E, live) => !E ? '' : `<section class="panel tradegroup petpane petruptureagenda"><div class="blockhead">
+    <h3${live ? '' : ' id="pet-rupture-preview" tabindex="-1"'}>A Grande Ruptura</h3>
     <span class="kindchip">${live ? 'Acontecendo agora' : petRuptureDate(E.starts_at)}</span></div>
     <p class="kvnote">${live ? `Corrupção global <b>${nint(E.corruption)}</b> · ${nint(E.waves)}/${nint(E.waves_total)} levas · Restam` : 'Começa em'} ${petRuptureTimer(live ? E.ends_at : E.starts_at)}</p>
     <ul class="petagenda">${(E.fronts || []).map(f => `<li><button type="button" class="petagendarow${live && !f.purified ? ' live' : ''}" data-pet-event-map="${esc(f.place)}">
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
       <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
-  const scheduled = !active && !announced && upcoming
-    ? `<section class="panel tradegroup petpane petruptureagenda"><div class="blockhead"><h3>A Grande Ruptura</h3>
-      <time class="kindchip" datetime="${esc(upcoming.starts_at)}">${esc(petRuptureDate(upcoming.starts_at))}</time></div>
-      <p class="kvnote">As cinco frentes aparecem no mapa em ${esc(petRuptureDate(upcoming.preview_at))}. Horário de Brasília.</p></section>`
-    : '';
-  return event(active, true) + event(announced, false) + scheduled + petRuptureReportHtml(last);
+  return event(active, true) + event(announced, false) + petRuptureReportHtml(last);
 }
 
 async function petRuptureHold(button) {
@@ -18579,6 +18575,9 @@ function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
   return `${w[0].toUpperCase()}${w.slice(1)}, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
 }
 function petAgendaRow(x, live) {
+  if (x.kind === 'ruptura') return `<li><button type="button" class="petagendarow" data-pet-rupture-details${x.preview_at ? ' aria-haspopup="dialog"' : ''}>
+    ${petIcon('frag')}<span class="petoptname"><b>A Grande Ruptura</b><small>${petHour(x.starts_at)}–${petHour(x.ends_at)}</small></span>
+    <span class="chev" aria-hidden="true">›</span></button></li>`;
   const bosses = x.bosses || [];
   const name = x.kind === 'covil' ? `${bosses[0]?.label} · grau ${x.roman}` : x.kind === 'evento' || x.kind === 'trombeta' ? bosses[0]?.label
     : x.kind === 'rainha' ? 'Rainha das Doze' : x.kind_label;
@@ -18603,16 +18602,19 @@ function petAgendaRow(x, live) {
 function petAgendaHtml(p) {
   const A = S.agenda;
   if (!A || A.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Eventos</h3></div><p class="kvnote">${A?.error ? esc(A.error) : 'Carregando…'}</p></section>`;
-  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), e a Noite da Arena todo sábado às 20h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa.';
+  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), e a Noite da Arena todo sábado às 20h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa ou os detalhes da Ruptura.';
   const exp = [...A.now, ...A.next].some(x => x.experimental) ? `<p class="kvnote petagendanote"><span class="betatag">Experimental</span> ${esc(A.experimental_text)}</p>` : '';
+  const rupture = A.rupture || petRupture(p), nextRupture = rupture.announced || rupture.upcoming;
+  const upcoming = A.next.filter(x => x.kind !== 'ruptura');
+  if (nextRupture) upcoming.push({ ...nextRupture, kind: 'ruptura' });
+  upcoming.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
   const days = [];
-  for (const x of A.next) {
-    if (x.kind === 'ruptura') continue;
+  for (const x of upcoming) {
     const d = petAgendaDay(x.starts_at);
     if (days.at(-1)?.d !== d) days.push({ d, items: [] });
     days.at(-1).items.push(x);
   }
-  return petRuptureAgendaHtml(A.rupture || petRupture(p)) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
+  return petRuptureAgendaHtml(rupture) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
     ${A.now.some(x => x.kind !== 'ruptura') ? `<ul class="petagenda">${A.now.filter(x => x.kind !== 'ruptura').map(x => petAgendaRow(x, true)).join('')}</ul>` : '<p class="kvnote">Nenhum chefão no campo agora. O próximo está logo abaixo.</p>'}
     ${exp}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Próximos 7 dias</h3></div>
@@ -23827,6 +23829,17 @@ $('#home-bichinho').addEventListener('click', ev => {
   const rupture = hit('[data-pet-rupture-hold]'), ruptureReport = hit('[data-pet-rupture-report]');
   if (rupture) { petRuptureHold(rupture); return; }
   if (ruptureReport) { petGo('lugares', 'eventos'); renderPet(); loadAgenda(); return; }
+  if (hit('[data-pet-rupture-details]')) {
+    const preview = $('#pet-rupture-preview');
+    if (preview) {
+      preview.focus({ preventScroll: true });
+      preview.scrollIntoView({ block: 'center' });
+    } else if (S.agenda?.rupture?.upcoming) {
+      const { starts_at, preview_at } = S.agenda.rupture.upcoming;
+      notice('A Grande Ruptura', `Começa em ${petRuptureDate(starts_at)}. As cinco frentes aparecem no mapa em ${petRuptureDate(preview_at)}. Horário de Brasília.`);
+    }
+    return;
+  }
   const encounter = hit('[data-pet-event-map]');
   if (encounter) { petEncounterOpen(encounter.dataset.petEventMap); return; }
   const ranch = hit('[data-pet-ranch-panel]');

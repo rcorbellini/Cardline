@@ -25,7 +25,8 @@ def test_announcement_draws_five_and_keeps_the_same_frentes(tmp_path):
     agenda = petagenda.view(con, now - 2)["rupture"]
     assert agenda["announced"] is None
     assert agenda["upcoming"] == {
-        "starts_at": petrupture._iso(beginning), "preview_at": petrupture._iso(beginning - petrupture.TEASE),
+        "starts_at": petrupture._iso(beginning), "ends_at": petrupture._iso(beginning + petrupture.STAY),
+        "preview_at": petrupture._iso(beginning - petrupture.TEASE),
     }
     assert con.execute("SELECT COUNT(*) FROM pet_ruptures").fetchone()[0] == 0
     assert petagenda.view(con, now)["rupture"]["upcoming"] is None

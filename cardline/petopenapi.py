@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.17.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -89,7 +89,7 @@ itens com `experimental: true` são sessões do painel da equipe, para validar o
 aguenta e bate o dobro), e o prêmio sai igual.
 
 Na Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.
-Antes da prévia, `rupture.upcoming` traz `starts_at` e `preview_at` da edição semanal prevista.
+Antes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.
 Leia `fronts` para ver os defensores, os pulsos e a corrupção local. Se a frente liberar `can_hold`, um defensor
 presente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.
 
@@ -238,7 +238,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da "
                                   "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica. "
                                   "`rupture` traz `announced`, `active` e `last` com horários, frentes, levas, chefão final e relatório. "
-                                  "Antes da prévia, `upcoming` informa `starts_at` e `preview_at` da edição semanal prevista. "
+                                  "Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. "
                                   "O relatório inclui `order`, `pulses`, `podium`, `leaders`, `drawn` e `my`."),
     ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
                                          "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
