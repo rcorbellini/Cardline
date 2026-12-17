@@ -829,7 +829,7 @@ def hunt_limit(defense: float, wave_size: int) -> int:
 
 
 def simulate(place: str, level: int, fighters: list[dict], record: bool = False, seed: str | None = None, inputs: tuple | list = (),
-             shared: bool = False) -> dict:
+             shared: bool = False, *, corruption: tuple | list = (), reaction: str | None = None) -> dict:
     """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
     tira vidas. De tantos em tantos golpes sai o poder do elemento (`petpower`), e quem do time está com o poder pela
     metade e alcança o mesmo ponto às vezes solta junto (`petpower.COMBO_CHANCE`): o combo. O chefão do lugar ataca os
@@ -844,6 +844,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     if shared:
         fighters = [dict(f) for f in fighters]  # a entrada e a saída mexem no acordado: a sala de quem chamou fica como estava
     queue = roster(place, level)
+    if reaction:
+        from .petrupture import corrupt_roster
+        queue = corrupt_roster(queue, reaction)
     if place in FORTS:  # cada monstrinho do Forte passa por menos postos (só os do caminho dele): vem com menos vida
         queue = [dict(m, hp=m["hp"] * FORT_HP) for m in queue]
     surv = place in SURVIVAL
@@ -1182,6 +1185,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             dmg, kind, blocked = 0.0, 10, kind
         if dmg > 0 and kind in (0, 1, 2, 5, 6) and m.get("shield", 0):
             m["shield"] -= 1
+            if corruption and 0 <= i < len(posts):
+                pst[i]["escudo_quebrado"] += 1
             m.setdefault("shield_hits", []).append(round(t + (.25 if kind in (0, 1) else 0), 2))
             dmg, kind, blocked = 0.0, 10, kind
         vuln = on(m, "vuln")
@@ -1189,6 +1194,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if m.get("regen_break") and kind in (0, 1) and dmg >= .05 * m["max"]:
             m["recover_at"] = t + 2.0
         dmg = absorb(m, dmg)
+        if corruption and 0 <= i < len(posts):
+            pst[i]["efetivo"] += min(max(0, m["hp"]), dmg)
         m["hp"] -= dmg
         if 0 <= i < len(posts):
             if blocked is not None:
@@ -1294,6 +1301,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     if restore and pdown[j] is None:
                         healed_ = php[j]
                         php[j] = min(php_max[j], php[j] + min(before, dealt) * restore / (1 - restore))
+                        if corruption:
+                            pst[j]["cura"] += php[j] - healed_
                         gored[j] += php[j] - healed_  # o Alento: a cura do poder aparece na barra, como a do Vigor
                 else:
                     hurt(m, dmg, j, 2)
@@ -1343,7 +1352,19 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
+    changes = iter(corruption)
+    change = next(changes, None)
+    scale = 1.0
     while t < LEVEL_TIME:
+        while change is not None and change[0] <= t + 1e-6:
+            ratio = change[1] / scale
+            for m in [*active, *queue[nxt:], roster_gosma]:
+                m["hp"] *= ratio
+                for field in ("max", "minion"):
+                    if field in m:
+                        m[field] *= ratio
+            scale = change[1]
+            change = next(changes, None)
         if support.active:
             support.tick(t)
         while events_in and events_in[0][0] <= t + 1e-6:  # quem entra e quem sai neste segundo (a luta ao vivo)
@@ -1393,6 +1414,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if fire_ and m["hp"] > 0:
                 vuln = on(m, "vuln")
                 burn = absorb(m, fire_[1] * DT * (1 + (vuln[1] if vuln else 0.0)))
+                if corruption and len(fire_) > 2 and 0 <= fire_[2] < len(posts):
+                    pst[fire_[2]]["efetivo"] += min(m["hp"], burn)
                 m["hp"] -= burn
                 m["burned"] += burn
                 if len(fire_) > 2 and 0 <= fire_[2] < len(posts):
@@ -1402,6 +1425,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             blood = on(m, "bleed")  # a ferida da Sangria (o fogo não apaga, e a casca não segura)
             cut = absorb(m, blood[1] * DT) if blood and m["hp"] > 0 else 0.0
             if cut:
+                if corruption and len(blood) > 2 and 0 <= blood[2] < len(posts):
+                    pst[blood[2]]["efetivo"] += min(m["hp"], cut)
                 m["hp"] -= cut
                 m["burned"] += cut
                 if len(blood) > 2 and 0 <= blood[2] < len(posts):
@@ -1712,6 +1737,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         for j, amount in enumerate(support.credit):
             if amount:
                 out["post_stats"][j]["apoio"] = round(amount, 1)
+                if corruption:
+                    out["post_stats"][j]["cura_aliados"] = round(support.healing[j], 1)
+                    out["post_stats"][j]["protecao"] = round(support.protection[j], 1)
         if record:
             out["support"] = support.events
     if hunt:
@@ -2193,6 +2221,8 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                     frags = 3 + round(12 * share) if petlair.carries_frags(con, hit["slot"]) else 0
                     dust = petlair.help_po(hit["tier"], share) if frags else 0  # o pó de quem ajudou, no mesmo portão dos fragmentos
                     if frags:
+                        from . import petrupture
+                        dust = petrupture.farm(con, row["user_id"], hit["place"], hit["done"], dust, "covil", "po")
                         petgear.give(con, row["user_id"], f"frag:{BOSSES[hit['place']]['key']}", frags)
                         petgear.give(con, row["user_id"], "po", dust, "covil:ajuda")
                     pos, of = petchest.rank(con, hit["slot"], row["user_id"])
@@ -2415,7 +2445,8 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     place = state["place"]
     if place not in OF or state["dead"]:
         return None, False
-    from . import petlive
+    from . import petlive, petrupture_live
+    petrupture_live.advance(con, now)
     F = petlive.waves(place)
     with petmetrics.source("defesa"):
         petlive.ensure(con, F, now)  # fecha as rodadas que acabaram (o nível de cada conta anda lá), antes de ler o daqui
@@ -2432,6 +2463,9 @@ def _advance(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     cursor = d["since"]
     with petmetrics.source("defesa"):
         while cursor < now:
+            if rupture := petrupture_live.at(con, place, cursor):
+                cursor = min(now, rupture["end"])
+                continue
             live = petlive.at(con, place, cursor)  # a luta do chefão (a Reunião, o evento, o chamado, a Rainha): as levas param
             if live:
                 got = petlive.passed(con, live, cursor, now)
@@ -2512,6 +2546,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     away = _away(d)
     worth = level + REGIONS.get(place, {}).get("start", 0)  # na fronteira, o nível rende como o de tantos acima
     coins = 1 + min(worth, COIN_TOP) // 10  # a moeda por nível para de crescer no `COIN_TOP` (a fonte não cresce sem fim)
+    from . import petrupture
+    coins = petrupture.farm(con, row["user_id"], place, at, coins, "defesa", "moedas")
     state["coins"] += coins
     petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
     away["coins"] += coins
@@ -2586,6 +2622,8 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
         st["farm"] -= FARM_EVERY
         st["farmed"] = st.get("farmed", 0) + 1
         coins = round((1 + min(d["best"], COIN_TOP) // 20) * (1.2 if state.get("style") == "equilibrado" else 1))  # o sereno rende mais segurando
+        from . import petrupture
+        coins = petrupture.farm(con, row["user_id"], d["place"], at, coins, "defesa", "moedas")
         state["coins"] += coins
         petgear.flow(con, row["user_id"], "moedas", coins, "defesa")
         _away(d)["coins"] += coins
@@ -2740,19 +2778,25 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora
-    waves = bool(live) and F["kind"] == "levas"  # as levas da defesa (a sala de todos)
+    rupture = F if live and F["kind"] in ("ruptura", "ruptura_chefe") else None
+    waves = bool(live) and F["kind"] in ("levas", "ruptura")  # as levas da defesa (a sala de todos)
     room_level = (live["args"].get("level") if live["args"].get("level") is not None else live["args"].get("show")) if waves else None
     shown = room_level if room_level is not None else d["level"]  # o nível que a cena mostra: o da sala
     rv = F["rv"] if live and F["kind"] == "reuniao" else None
-    ev = event_for(con, d["place"], now) if live and F["kind"] == "chefao" else None
+    ev = (event_for(con, d["place"], now) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
     meter = None
+    rupture_boss = None
     if live:
         fighters = [dict(m, owner=m["pet"] == row["id"], awake=True, bro=live["aims"][i] if "aims" in live else None, slow=m.get("slow", 0.0),
                          power=m.get("power", 0.0)) for i, m in enumerate(live["members"])]
-        free = F["kind"] == "chefao"
+        free = F["kind"] in ("chefao", "ruptura_chefe")
         if rv or free:  # a luta solta: a sala contra os três (a Reunião) ou contra o chefão de evento, com o irmão de cada um agora
             if free:
                 replay, meter = petlive.free_view(F, live)
+                if rupture:
+                    boss = F["state"]["boss"]
+                    rupture_boss = {"place": F["place"], "hp": boss["hp"], "hp_max": boss["hp_max"],
+                                    "starts_at": meter["starts_at"], "rupture": True}
             else:
                 replay = dict(live["res"]["replay"])
             replay["pets"] = [{"pet": m["pet"], "bro": live["aims"][i], "auto": live["args"]["auto"][i]} for i, m in enumerate(live["members"])]
@@ -2773,7 +2817,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     from . import petintent
-    intent_blocked = bool((live and not waves) or "goal" in (state.get("called") or {}) or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
+    intent_blocked = bool((live and (not waves or F["kind"] == "ruptura")) or "goal" in (state.get("called") or {}) or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
     intent = petintent.offer(con, user.id, d, fighters, replay, intent_blocked, now)
     out = {"defense": {
         "intent_offer": intent,
@@ -2782,7 +2826,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "place": d["place"], "place_label": pet.PLACES[d["place"]]["label"], "level": d["level"], "best": d["best"],
         "room": {"level": room_level, "mine": d["level"], "walled": bool(live["args"].get("users", {}).get(str(user.id), {}).get("walled")),
                  "accounts": len(live["args"].get("users", {}))} if waves else None,
-        "special": None if ev or rv else special(shown), "next_special": next_special(shown, bool(ev or rv)), "grade": grade_view(shown),
+        "special": None if ev or rv or rupture else special(shown),
+        "next_special": None if rupture else next_special(shown, bool(ev or rv)), "grade": grade_view(shown),
         "since": d["since"], "now": now, "round": T, "pace": pace, "replay_since": replay_since, "replay_pace": replay_pace,
         "trophy": sorted({f["name"] for f in fighters if f["user"] in holders}), "holding": d["state"].get("fail", [None])[0] == d["level"], "siege": ev is not None or rv is not None,
         # o porquê do muro (11/12/2026, a sugestão #57): a última tentativa do nível da conta, guardada no fechamento da sala
@@ -2793,9 +2838,9 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         "boss_round": shown % 10 == 0, "boss_name": BOSSES.get(d["place"], BOSSES["praca"])["label"], "log": d["state"].get("log", []),
         "fort": d["place"] in FORTS, "survival": d["place"] in SURVIVAL, "map_type": map_type(d["place"]),
         # a arrumação (`set_post`): os postos do lugar, com quem está em cada um; só nas levas dos lugares com posto
-        "arrange": has_posts(d["place"]) and not ev and not rv,
+        "arrange": has_posts(d["place"]) and not ev and not rv and not rupture,
         "posts": [{"slot": k, "at": post_at(d["place"], k), "pet": next((f["pet"] for i, f in enumerate(fighters[:len(SLOTS)]) if f.get("post", i) == k), None)}
-                  for k in range(len(SLOTS))] if has_posts(d["place"]) and not ev and not rv else [],
+                  for k in range(len(SLOTS))] if has_posts(d["place"]) and not ev and not rv and not rupture else [],
         "team": [{"pet": f["pet"], "name": f["name"], "owner": feed._person(con, f["user"], people), "slot": f.get("post", i),
                   "at": list(survival_start(i)) if d["place"] in SURVIVAL else post_at(d["place"], f.get("post", i)) if d["place"] in FORTS
                   else siege_post(i)[0] if ev or rv else post_at(d["place"], f.get("post", i)),
@@ -2805,7 +2850,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                   "reach": f["reach"], "slow": f["slow"], "power": f["power"], "power_label": petpower.power(f["element"])["label"],
                   "mood": f.get("mood"), "trophy": f["user"] in holders}
                  for i, f in enumerate(fighters)],
-        "replay": replay, "path": PATH, "boss": boss_view(con, now, user.id, place=d["place"]),
+        "replay": replay, "path": PATH, "boss": rupture_boss or boss_view(con, now, user.id, place=d["place"]),
         "away": {"levels": away["levels"], "coins": away["coins"],
                  "items": [{"key": k, "label": pet.ITEMS[k]["label"], "n": n} for k, n in away["items"].items()],
                  "capsules": away.get("capsules", 0),

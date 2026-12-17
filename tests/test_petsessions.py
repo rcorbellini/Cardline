@@ -193,7 +193,7 @@ def test_the_admin_routes(settings, monkeypatch):
     monkeypatch.setattr("cardline.server.time.time", lambda: now)
     client = TestClient(create_app(settings))
     v = client.get("/api/admin/chefoes").json()
-    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha", "arena"] and v["items"] == []
+    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha", "arena", "ruptura"] and v["items"] == []
     r = client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao", "power": 1.5, "minutes": 45})
     assert r.status_code == 201
     item = r.json()["items"][0]

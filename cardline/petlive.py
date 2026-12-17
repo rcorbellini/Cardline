@@ -92,7 +92,8 @@ def waves(place: str) -> dict | None:
 
 def fight_at(con: sqlite3.Connection, place: str, ts: float) -> dict | None:
     """A luta do lugar em `ts`: a do chefão (a Reunião, o evento, o chamado, a Rainha) ou, sem ele, a das levas."""
-    return at(con, place, ts) or waves(place)
+    from . import petrupture_live
+    return petrupture_live.at(con, place, ts) or at(con, place, ts) or waves(place)
 
 
 def index(F: dict, ts: float) -> int:
@@ -143,6 +144,9 @@ def _started(con: sqlite3.Connection, F: dict) -> bool:
 def _member(con: sqlite3.Connection, F: dict, row: sqlite3.Row, state: dict, now: float) -> dict:
     """O bichinho como lutador desta luta: o da defesa nas levas e o da luta solta nos chefões (a Reunião, o de evento, o
     chamado do covil e a Rainha). Com o que a página mostra dele e, no chamado, quem o chamou (o time de cada conta)."""
+    from . import petrupture_live
+    if F["kind"] in petrupture_live.KINDS:
+        return petrupture_live.fighter(con, F, row, state, now)
     items = petgear.worn(con, row["id"])
     if F["kind"] == "levas":  # a defesa: o bichinho como defende, com a força de verdade
         return petdefense.fighter(row, state, items, now, False, F["place"])
@@ -165,7 +169,7 @@ def sheet(con: sqlite3.Connection, place: str, row: sqlite3.Row, state: dict, no
     """O bichinho como lutador da luta de chefão de agora no lugar, a mesma ficha da sala (`_member`): a prévia do Berrante
     ordena os amigos por ela. None sem chefão no lugar."""
     F = fight_at(con, place, now)
-    return _member(con, F, row, state, now) if F and F["kind"] != "levas" else None
+    return _member(con, F, row, state, now) if F and F["kind"] not in ("levas", "ruptura") else None
 
 
 def _in_waves(state: dict, place: str, ts: float) -> bool:
@@ -181,8 +185,9 @@ def _room_waves(con: sqlite3.Connection, F: dict, t0: float, now: float, extra: 
     segura sem lutar. O bichinho da conta que dá o nível vai na frente (no Forte, as vidas a mais do cristal são dele). O
     amigo chamado com o Berrante de reforço luta, mas a conta dele não anda aqui. `extra` traz quem está chegando agora (o
     banco ainda guarda o lugar de antes dele)."""
+    from . import petrupture_live
     place = F["place"]
-    if at(con, place, t0) or at(con, place, t0 + L - 1e-3):  # o chefão está no lugar: as levas param
+    if petrupture_live.overlap(con, place, t0, t0 + L) or at(con, place, t0) or at(con, place, t0 + L - 1e-3):  # o chefão está no lugar: as levas param
         return {"paused": True}
     when = now if now < t0 + L else t0
     found = []
@@ -252,6 +257,9 @@ def _room_waves(con: sqlite3.Connection, F: dict, t0: float, now: float, extra: 
 
 def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
     """Quem luta quando a rodada abre (todo bichinho acordado no lugar, na ordem do número dele) e o estado da luta."""
+    from . import petrupture_live
+    if F["kind"] in petrupture_live.KINDS:
+        return petrupture_live.room(con, F, t0)
     if F["kind"] == "levas":
         return _room_waves(con, F, t0, now)
     place, members = F["place"], []
@@ -316,7 +324,7 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
     """A sala e as ações da rodada como o motor quer: quem entrou vai no fim da lista, com o segundo dele."""
     room, inputs = json.loads(row["room"]), json.loads(row["inputs"])
     moves: list[tuple] = []
-    if F["kind"] == "levas":  # a defesa: quem chega entra acordado no segundo dele, quem sai sai
+    if F["kind"] in ("levas", "ruptura"):  # a defesa: quem chega entra acordado no segundo dele, quem sai sai
         if room.get("paused"):
             return {"paused": True, "members": [], "inputs": [], "fighters": []}
         fighters = [_thaw(f) for f in room["fighters"]]
@@ -328,8 +336,12 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
                 i = max((j for j, f in enumerate(fighters) if f["pet"] == e[2]), default=None)
                 if i is not None:
                     moves.append((e[0], "sai", i))
-        return {"fighters": fighters, "level": room["level"], "show": room.get("show", room["level"]), "users": room["users"],
-                "sig": room["sig"], "inputs": moves, "members": fighters, "waves": True}
+        out = {"fighters": fighters, "level": room["level"], "show": room.get("show", room["level"]), "users": room["users"],
+               "sig": room["sig"], "inputs": moves, "members": fighters, "waves": True}
+        if F["kind"] == "ruptura":
+            out.update(held=room.get("held"), reaction=room["reaction"],
+                       corruption=[(0, room["corruption"])] + [(e[0], e[2]) for e in inputs if e[1] == "corrupcao"])
+        return out
     if F["kind"] == "reuniao":
         pets = [_thaw(p) for p in room["pets"]]
         focus = {int(u): f for u, f in room["focus"].items()}
@@ -374,8 +386,8 @@ def _salt(F: dict, idx: int) -> str:
 def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
     """A rodada com todas as ações que ela tem até agora."""
     a = _args(F, row)
-    if F["kind"] == "levas":
-        if a.get("paused") or not a["fighters"]:  # o chefão no lugar, ou ninguém: sem luta
+    if F["kind"] in ("levas", "ruptura"):
+        if a.get("paused") or a.get("held") or not a["fighters"]:  # o chefão no lugar, ou ninguém: sem luta
             return {"held": True}
         if a["level"] is None:  # todos no muro: a sala segura sem lutar; a cena (só ela) repete a luta do muro mais alto
             if record and a.get("show") is not None:
@@ -383,6 +395,9 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
             return {"held": True}
         # o sorteio é o da sala (o nível e quem estava quando ela abriu): a mesma sala no mesmo nível dá sempre a mesma luta, e
         # a falha guardada vale até a sala mudar
+        if F["kind"] == "ruptura":
+            return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=_salt(F, row["idx"]),
+                                       inputs=a["inputs"], shared=True, corruption=a["corruption"], reaction=a["reaction"])
         return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=a["sig"], inputs=a["inputs"], shared=True)
     salt = _salt(F, row["idx"])
     if F["kind"] == "reuniao":
@@ -539,6 +554,8 @@ def ensure(con: sqlite3.Connection, F: dict, now: float) -> sqlite3.Row | None:
     """A rodada de agora, com as de antes fechadas; None se a luta acabou. Sem trava no processo: abrir é `INSERT OR IGNORE`
     e fechar é uma vez só (`_close`); quem chega junto espera a escrita do outro no banco. A rodada em que o chefão (ou o
     último irmão da Reunião) já caiu fecha agora, sem esperar o fim dela (`_fall`)."""
+    if F["kind"] in ("ruptura", "ruptura_chefe"):
+        return _get(con, F, index(F, now))  # a Ruptura fecha em ordem entre os mapas
     row = _upto(con, F, min(index(F, now), last(F)), now)
     if row is None or row["closed"] is not None or F["kind"] == "levas":
         return row
@@ -938,11 +955,20 @@ def _add(con: sqlite3.Connection, F: dict, now: float, entry: list) -> bool:
 
 def join(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, now: float) -> bool:
     """O bichinho chegou no lugar durante a luta (a do chefão ou a das levas): entra na rodada de agora, no segundo seguinte."""
+    from . import petrupture_live
+    petrupture_live.advance(con, now)
     F = fight_at(con, place, now)
-    if F is None or not (_in_waves(state, place, now) if F["kind"] == "levas" else _here(state, place, now)):
+    if F is None:
+        return False
+    if F["kind"] in petrupture_live.KINDS:
+        if not petrupture_live.eligible(state, place, now):
+            return False
+    elif not (_in_waves(state, place, now) if F["kind"] == "levas" else _here(state, place, now)):
         return False
     cur = ensure(con, F, now)
     if cur is None or _in(F, cur, row["id"]):
+        return False
+    if F["kind"] == "ruptura" and json.loads(cur["room"]).get("held"):
         return False
     if F["kind"] == "levas" and cur["inputs"] == "[]" and not json.loads(cur["room"]).get("fighters"):
         # o lugar estava vazio: a sala da rodada se refaz com quem chegou (a defesa começa agora, sem esperar a próxima)
@@ -975,6 +1001,8 @@ def refresh(con: sqlite3.Connection, place: str, now: float) -> bool:
 
 def leave(con: sqlite3.Connection, row: sqlite3.Row, place: str, now: float) -> bool:
     """O bichinho foi embora (viajou, foi para a reserva): sai da luta no segundo seguinte."""
+    from . import petrupture_live
+    petrupture_live.advance(con, now)
     F = fight_at(con, place, now)
     if F is None:
         return False
@@ -1082,7 +1110,7 @@ def scene(con: sqlite3.Connection, F: dict, now: float) -> dict | None:
             aims = [petreunion.ORDER.index(command["role"])] * len(aims)
         out["command"] = command
         out["aims"] = aims
-    elif F["kind"] == "chefao":
+    elif F["kind"] in ("chefao", "ruptura_chefe"):
         out["aims"] = [0] * len(a["members"])
     return out
 

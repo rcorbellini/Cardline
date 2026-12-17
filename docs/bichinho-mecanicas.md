@@ -698,3 +698,10 @@ Lidas em 18/11/2026, para montar este mapa e o agente.
   a fase, a morte) ([notas](https://mechanicsofmagic.com/2022/05/04/sketchnote-loops-and-arcs-2/)).
 
 A Reunião chamada pelo painel pode incluir a Rainha depois dos três, por opção da sessão: lá, a escolha marcada vale como a oferenda (sem relíquia e sem o prêmio de quem ofereceu). Sem ela, a janela termina com os irmãos e o ovo segue o prêmio normal.
+
+### A Grande Ruptura
+
+A [Grande Ruptura](bichinho-grande-ruptura.md) cruza a Defesa compartilhada com o nivelamento e a luta solta
+dos chefões de evento. O relógio é comum às cinco frentes. A ordem de purificação muda o destino dos pulsos,
+e o último mapa guarda o chefão corrompido. A agenda anuncia as frentes e o baú da Praça usa o pódio e o sorteio
+já conhecidos da Noite da Arena.

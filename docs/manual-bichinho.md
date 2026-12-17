@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.16.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.17.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -452,6 +452,28 @@ rancho para o chefão onde o seu está: o de evento, o chamado do covil, a Rainh
 chamado, com a parte dele, e conta na regra da multidão. O prêmio é o da sua conta, um só. O ofício dele para enquanto luta, e
 ele volta sozinho no fim (ou quando você o tira, no painel Bichinhos do Rancho). Na Reunião dos Filhos e na Rainha das Doze, a
 prévia dos dois berrantes não diz se o time vence.
+
+### A Grande Ruptura
+O mapa e **Lugares → Eventos** anunciam as cinco frentes sorteadas até 48 horas antes. O sino avisa na última hora.
+A edição semanal começa quarta-feira às 20h, no horário de Brasília, quando há espaço na agenda.
+
+Há 40 minutos para vencer 15 levas em cada frente e derrubar o chefão corrompido do último lugar. Os bichinhos
+acordados no mapa lutam com a força nivelada, como no chefão de evento. Divida o grupo entre as frentes e conte
+cada leva completa de 100 segundos. As vitórias aumentam a corrupção global. Cada frente purificada envia mais
+20 pontos ao lugar ligado a ela se ele ainda estiver em pé. O mapa mostra os vínculos, os limiares e como cada frente
+reage. Nas frentes com pelo menos 13 vitórias, a maioria dos defensores pode votar para adiar a última leva em ciclos
+de 100 segundos, até três vezes. O relógio da edição segue correndo.
+
+O relatório mostra a ordem, os pulsos, os destaques, o pódio e o seu baú. Para se classificar, contribua em pelo
+menos três levas inteiras. Cada leva vencida com contribuição vale um ponto, e cada terço do chefão com contribuição
+vale mais um. Na vitória, cada classificado ganha 30 comidas raras ligadas ao chefão final, dez de cada outra,
+dois remédios e dois açaís. O primeiro recebe seis de cada consumível e o segundo e o terceiro recebem quatro.
+Se a Praça for a última, a rara em destaque é sorteada na prévia. Um equipamento lendário é sorteado entre todos
+os classificados. Se o tempo acabar, o baú dá dois remédios e, com pelo menos 45 levas vencidas pelo grupo, duas
+comidas raras. Os baús ficam na Praça.
+
+Por 24 horas, a última frente de uma vitória rende mais 10% de moedas e pó na Defesa e no Covil. As frentes que
+permanecerem corrompidas após o prazo rendem 5% a menos nesse período.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica

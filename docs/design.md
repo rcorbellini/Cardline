@@ -2559,3 +2559,10 @@ aqui fica a história de cada tela.
     do Tirar.
 
 O retrato modular da Ficha usa o atlas da idade em alta resolução. Na cena, o encaixe dos pés continua na caixa lógica de 24 unidades. Miniaturas e retratos carregam ao entrar na área visível. O tamanho do PNG e o recorte do efeito ficam no manifesto de cada espécie. [Personagens modulares](bichinho-personagens.md)
+
+### A Grande Ruptura no mapa
+
+Os marcadores mostram a corrupção local em números. O marcador da última frente usa o mesmo ícone da
+fenda e uma cor própria. A ficha do local informa a reação, o limiar e os dois vínculos de pulso. Na cena,
+o visor mantém o número à vista e abre a mesma ficha. O aviso leva à agenda e ao relatório, que reaproveita
+o pódio da Noite da Arena. Em telas estreitas, o visor entra na linha seguinte e os prêmios quebram em linhas.

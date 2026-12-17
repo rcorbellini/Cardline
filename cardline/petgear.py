@@ -1012,7 +1012,14 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
 
     def scrap(src: str | None, thing, new: bool) -> None:
         coins = scrap_value(thing) if state is not None else 0
-        scrapped(con, user_id, src, coins, scrap_po(thing))
+        dust = scrap_po(thing)
+        origin_, _, tail = source.partition(":")
+        if origin_ == "defesa" and tail:
+            from . import petrupture
+            place = tail.partition(":")[0]
+            coins = petrupture.farm(con, user_id, place, now, coins, "defesa", "moedas")
+            dust = petrupture.farm(con, user_id, place, now, dust, "defesa", "po")
+        scrapped(con, user_id, src, coins, dust)
         if state is not None:
             state["coins"] += coins
         if lost is not None:

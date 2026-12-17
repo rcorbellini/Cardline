@@ -163,5 +163,6 @@ def next_items(now: float, horizon: float = HORIZON, con: sqlite3.Connection | N
 
 def view(con: sqlite3.Connection, now: float, viewer: auth.User | None = None) -> dict:
     """A agenda inteira: `now` (acontecendo), `next` (os próximos sete dias) e o texto das sessões experimentais."""
-    return {"now": now_items(con, now, viewer), "next": next_items(now, con=con), "until": petdefense._iso(now + HORIZON),
+    from . import petrupture
+    return {"rupture": petrupture.view(con, viewer.id if viewer else None, now), "now": now_items(con, now, viewer), "next": next_items(now, con=con), "until": petdefense._iso(now + HORIZON),
             "experimental_text": EXPERIMENTAL, "kinds": KINDS}

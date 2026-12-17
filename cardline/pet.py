@@ -2104,7 +2104,10 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     """A varredura do servidor: enterra quem morreu e avisa o dono, uma vez por episódio, da fome, da doença e da
     velhice. Devolve quantos avisos saíram (para o servidor acordar o envio ao celular)."""
     now, sent = _ts(now), 0
-    from . import petsessions
+    from . import petrupture, petrupture_live, petsessions
+    with con:
+        petrupture.reserve(con, now)
+        petrupture_live.advance(con, now)
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
@@ -2148,6 +2151,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
                 petdefense.collect_boss(con, row, state, now)
+                petrupture.settle(con, row, state, now)
                 _grow(con, row, state, before, now)
                 # o lugar vai junto: quem sai sozinho na varredura muda de lugar, e a lista de quem está em cada lugar lê a coluna
                 if not con.execute("UPDATE pets SET state = ?, updated_at = ?, place = ? WHERE id = ? AND state = ?",
@@ -2158,6 +2162,8 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                     sent += 1
         except _Raced:
             continue
+    sent += petrupture.warn(con, now)
+    sent += petrupture.settle_missing(con, now)
     sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
     sent += petnoite.warn(con, now)  # e a Noite da Arena
     petnoite.drive(con, now)  # a ida e a volta dos escalados (a rodada da Arena também chama, a cada 30 s)
@@ -2166,7 +2172,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         petmetrics.summarize_bosses(con, now)
         petmetrics.flush(con)
         petmetrics.prune(con, now)
-        con.execute("DELETE FROM pet_live WHERE fight LIKE 'levas:%' AND t0 < ?", (now - 2 * DAY,))  # as rodadas das levas (a luta não acaba)
+        con.execute("DELETE FROM pet_live WHERE (fight LIKE 'levas:%' OR fight LIKE 'ruptura:%') AND t0 < ?", (now - 2 * DAY,))  # as rodadas das levas (a luta não acaba)
         if datetime.fromtimestamp(now).hour >= SNAPSHOT_HOUR:
             petmetrics.snapshot(con, now)
     return sent
@@ -3510,7 +3516,11 @@ def _talent(value: float) -> str:
 def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float | None = None) -> dict:
     """A tela do bichinho de `owner_id`, para quem olha. O dono vê tudo e a leitura dele absorve as pipelines novas (e
     enterra quem morreu); outra pessoa vê o bichinho, as forças e a rede, sem o diário, e a leitura dela não grava nada."""
+    from . import petrupture, petrupture_live
     now, mine = _ts(now), viewer.id == owner_id
+    if mine:
+        with con:
+            petrupture_live.advance(con, now)
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:
@@ -3539,6 +3549,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
             moved |= petranch.work(con, row, state, now)  # os moradores do rancho trabalham
             moved |= _trips_back(con, row, state, now)  # a volta do morador que estava na expedição, se já deu a hora
+            moved |= petrupture.settle(con, row, state, now)
             moved |= petdex.settle(con, row, state, now)  # os marcos do Monstrodex
             moved |= petgoals.check(con, row, state, now)  # os marcos da vida dele
             moved |= _look_refund(con, row, state, now)  # a tinta e o chapéu que saíram do ateliê voltam em moedas
@@ -3717,6 +3728,16 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         live = petdefense.on_map(con, now)  # a miniatura do chefão no lugar onde ele está (o de evento e os chamados)
         reunion = petreunion.view(con, viewer.id if viewer else None, now)  # a Reunião dos Filhos: o selo com a contagem e, durante, as vidas
         pet["reunion"] = reunion
+        rupture = petrupture.view(con, viewer.id, now)
+        pet["rupture"] = rupture
+        if final := (rupture["active"] or {}).get("boss"):
+            boss = dict(final, rupture=True, hp_frac=final["hp"] / final["hp_max"],
+                        phase=min(3, 1 + int(3 * (1 - final["hp"] / final["hp_max"]))),
+                        starts_at=petdefense._iso(datetime.fromisoformat(final["starts_at"]).timestamp()),
+                        ends_at=rupture["active"]["ends_at"], element=petdefense.BOSSES[final["place"]].get("element"))
+            live[final["place"]] = boss
+            if final["place"] == place:
+                pet["scene"]["boss"] = boss
         champs: dict = {}  # onde está o troféu da Arena: o bichinho de cada campeão de ontem, no lugar dele (25/11/2026, o dono)
         if holders := arena_holders(con, now):
             for r in con.execute(f"SELECT name, place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(holders))}) ORDER BY id",
@@ -4871,6 +4892,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         if not asleep(state, now):
             raise ValueError(f"{name} já está acordado.")
         state["sleep_until"] = 0.0
+        from . import petlive
+        petlive.join(con, row, state, state["place"], now)
         out.update(text=f"{name} acordou.", fx={"kind": "acordar"})
     elif asleep(state, now):
         raise ValueError(f"{name} está dormindo. Acorde-o ou espere ele acordar sozinho.")
@@ -4896,6 +4919,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     elif action == "descansar":
         if petnoite.holding(state, now):
             raise ValueError(petnoite.held_text(name, state))
+        from . import petlive
+        petlive.leave(con, row, state["place"], now)
         state["sleep_until"] = now + NAP
         out.update(pose="sleep", text=f"{name} foi dormir.", fx={"kind": "dormir"})
     elif action == "ir":
@@ -6280,6 +6305,9 @@ def battle_json(con: sqlite3.Connection, battle_id: int, user: auth.User) -> dic
 def forget(con: sqlite3.Connection, user_id: int) -> None:
     """Apaga os bichinhos de uma conta que está sendo excluída. As lutas com outras pessoas ficam no diário delas, sem
     a reprise."""
+    from . import petrupture
+
+    petrupture.forget(con, user_id)
     petgear.forget(con, user_id)
     petlair.forget(con, user_id)
     petdefense.forget(con, user_id)
