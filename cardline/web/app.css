@@ -4528,11 +4528,7 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .petruptureline small { color: var(--muted); }
 .pethud .petrupturehud { grid-column: 1 / -1; grid-row: 2; justify-self: start; display: inline-flex; align-items: center; gap: 4px; background: #542875; }
 .petrupturehud .petico { width: 12px; height: 12px; }
-.petrupturestepprize { display: grid; justify-items: center; gap: 3px; padding-block: 4px 7px; }
-.petrupturestepprize .petnightchip { padding-inline: 4px; font-size: 10px; }
-.petrupturereport details { margin-block: 9px; }
+.petrupturemeter { display: grid; gap: 8px; min-width: 0; }
 .petrupturereport summary { cursor: pointer; }
-.petruptureleaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
-.petruptureleaders h4 { margin-bottom: 4px; }
-.petruptureleaders ol, .petrupturepulses { margin-block: 4px; padding-inline-start: 20px; }
+.petrupturepulses { margin-block: 6px; padding-inline-start: 20px; }
 .pethud .petrupturehud.withboss { margin-top: 30px; justify-self: end; }

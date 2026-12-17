@@ -339,7 +339,7 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
         out = {"fighters": fighters, "level": room["level"], "show": room.get("show", room["level"]), "users": room["users"],
                "sig": room["sig"], "inputs": moves, "members": fighters, "waves": True}
         if F["kind"] == "ruptura":
-            out.update(held=room.get("held"), reaction=room["reaction"],
+            out.update(held=room.get("held"), reaction=room["reaction"], reinforcements=room.get("reinforcements", 0.0),
                        corruption=[(0, room["corruption"])] + [(e[0], e[2]) for e in inputs if e[1] == "corrupcao"])
         return out
     if F["kind"] == "reuniao":
@@ -397,7 +397,8 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
         # a falha guardada vale até a sala mudar
         if F["kind"] == "ruptura":
             return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=_salt(F, row["idx"]),
-                                       inputs=a["inputs"], shared=True, corruption=a["corruption"], reaction=a["reaction"])
+                                       inputs=a["inputs"], shared=True, corruption=a["corruption"], reaction=a["reaction"],
+                                       reinforcements=a["reinforcements"])
         return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=a["sig"], inputs=a["inputs"], shared=True)
     salt = _salt(F, row["idx"])
     if F["kind"] == "reuniao":
@@ -554,6 +555,9 @@ def ensure(con: sqlite3.Connection, F: dict, now: float) -> sqlite3.Row | None:
     """A rodada de agora, com as de antes fechadas; None se a luta acabou. Sem trava no processo: abrir é `INSERT OR IGNORE`
     e fechar é uma vez só (`_close`); quem chega junto espera a escrita do outro no banco. A rodada em que o chefão (ou o
     último irmão da Reunião) já caiu fecha agora, sem esperar o fim dela (`_fall`)."""
+    if F["kind"] == "ruptura" and F["state"].get("pace"):
+        from . import petrupture_live
+        return petrupture_live.current(con, F)
     if F["kind"] in ("ruptura", "ruptura_chefe"):
         return _get(con, F, index(F, now))  # a Ruptura fecha em ordem entre os mapas
     row = _upto(con, F, min(index(F, now), last(F)), now)
@@ -968,8 +972,12 @@ def join(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, now
     cur = ensure(con, F, now)
     if cur is None or _in(F, cur, row["id"]):
         return False
-    if F["kind"] == "ruptura" and json.loads(cur["room"]).get("held"):
-        return False
+    if F["kind"] == "ruptura":
+        room = json.loads(cur["room"])
+        if room.get("held"):
+            return False
+        if room.get("waiting"):
+            return petrupture_live.wake(con, F, cur, now, fighter=_member(con, F, row, state, now))
     if F["kind"] == "levas" and cur["inputs"] == "[]" and not json.loads(cur["room"]).get("fighters"):
         # o lugar estava vazio: a sala da rodada se refaz com quem chegou (a defesa começa agora, sem esperar a próxima)
         room = _room_waves(con, F, cur["t0"], now, ((row, state),))

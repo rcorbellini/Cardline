@@ -12,10 +12,10 @@ def get(con, event):
     return con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()
 
 
-def setup_event(con, start):
+def setup_event(con, start, *, pace=False):
     with con:
         fronts = petrupture._draw(con, start, start + petrupture.STAY, 52)
-        return petrupture._create(con, start, fronts, 52), fronts
+        return petrupture._create(con, start, fronts, 52, pace=pace), fronts
 
 
 def test_announcement_draws_five_and_keeps_the_same_frentes(tmp_path):
@@ -39,7 +39,7 @@ def test_announcement_draws_five_and_keeps_the_same_frentes(tmp_path):
 
 def test_runtime_runs_five_fronts_in_order_and_pays_once(tmp_path, monkeypatch):
     con, start = db.connect(tmp_path / "db.sqlite"), quiet_time()
-    event, fronts = setup_event(con, start)
+    event, fronts = setup_event(con, start, pace=True)
     users = [crowd(con, f["place"], [f"Ana{i}"], start - 1)[0][0] for i, f in enumerate(fronts)]
     ran = []
 
@@ -49,16 +49,18 @@ def test_runtime_runs_five_fronts_in_order_and_pays_once(tmp_path, monkeypatch):
             return {"net": [1], "pets": [{"dealt": [42]} for _ in fighters]}
         a = petlive._args(F, row)
         ran.append((F["place"], row["idx"], a["corruption"]))
-        return {"passed": True, "post_stats": [{"efetivo": 42} for _ in a["fighters"]]}
+        return {"passed": True, "time": 21.0, "post_stats": [{"efetivo": 42} for _ in a["fighters"]]}
 
     monkeypatch.setattr(petlive, "_run", run)
     monkeypatch.setattr(petlive, "_fall", lambda F, row: row["t0"] + 50)
     monkeypatch.setattr(petlive, "free_points", lambda a, r, length: {
         f["user"]: a["hp_max"] for f in a["pets"]
     })
+    levas_end = start + 21 + (petrupture.WAVES - 1) * (21 + petrupture.BREATH) + fronts[-1]["offset"]
+    finished = levas_end + 50
     with con:
-        petrupture_live.advance(con, start + 1580)
-    underway = petrupture.view(con, users[-1].id, start + 1580)["active"]
+        petrupture_live.advance(con, levas_end)
+    underway = petrupture.view(con, users[-1].id, levas_end)["active"]
     assert underway["waves"] == 75
     assert underway["last_front"] == underway["boss"]["place"] == fronts[-1]["place"]
     assert underway["order"] == [f["place"] for f in fronts[:-1]]
@@ -66,23 +68,25 @@ def test_runtime_runs_five_fronts_in_order_and_pays_once(tmp_path, monkeypatch):
     assert any(len(changes) > 1 for _, _, changes in ran)
     assert any(changes[-1][1] >= petrupture.health_scale(20) for _, _, changes in ran)
     with con:
-        petrupture_live.advance(con, start + 1630)
-    assert petrupture.settle_ready(con, start + 1630) == len(users)
-    assert petrupture.settle_ready(con, start + 1631) == 0
-    owned = petrupture.view(con, users[-1].id, start + 1631)["last"]
+        petrupture_live.advance(con, finished)
+    assert petrupture.settle_ready(con, finished) == len(users)
+    assert petrupture.settle_ready(con, finished + 1) == 0
+    owned = petrupture.view(con, users[-1].id, finished + 1)["last"]
     assert owned["won"] and owned["boss"]["down"] and owned["my"]["rank"] == 1
     assert owned["my"]["valid"] == 15 and owned["my"]["points"] == 18
+    assert owned["my"]["sprite"] and owned["players"][0]["me"]
+    assert all(p["rank"] == i for i, p in enumerate(owned["players"], 1))
     assert owned["my"]["prize"] == dict.fromkeys(pet.RARE_OF.values(), 10) | {
         fronts[-1]["rare"]: 30, "acai": 6, "remedio": 6,
     }
     assert owned["drawn"]["gear"]["rarity"] == "lendario"
     chest_id = owned["my"]["chest_id"]
-    assert petchest.open_place(con, users[0].id, "praca", start + 1631, chest_id) == []
-    chests = petchest.open_place(con, users[-1].id, "praca", start + 1631, chest_id)
+    assert petchest.open_place(con, users[0].id, "praca", finished + 1, chest_id) == []
+    chests = petchest.open_place(con, users[-1].id, "praca", finished + 1, chest_id)
     assert len(chests) == 1 and chests[0]["ruptura"]["rank"] == 1
-    assert petchest.open_place(con, users[-1].id, "praca", start + 1632, chest_id) == []
-    assert get(con, event)["finished_at"] == start + 1630
-    assert sum(petrupture.farm(con, users[-1].id, fronts[-1]["place"], start + 1631, 1, "defesa", "po")
+    assert petchest.open_place(con, users[-1].id, "praca", finished + 2, chest_id) == []
+    assert get(con, event)["finished_at"] == finished
+    assert sum(petrupture.farm(con, users[-1].id, fronts[-1]["place"], finished + 1, 1, "defesa", "po")
                for _ in range(10)) == 11
 
 
@@ -156,3 +160,87 @@ def test_agenda_and_hold_with_bearer_token(settings):
     assert agenda.json()["rupture"].keys() == {"active", "announced", "last", "upcoming"}
     failed = client.post("/api/pet/ruptura/segurar", headers=headers, json={"place": "praia"})
     assert failed.status_code == 400 and "frente" in failed.json()["detail"]
+
+
+def clock_result(F, row, record=False):
+    fighters = petlive._args(F, row)["fighters"]
+    return {"passed": True, "time": 21.0, "post_stats": [{"efetivo": 42} for _ in fighters]}
+
+
+def test_new_front_wakes_on_arrival_and_releases_defender_when_fight_ends(tmp_path, monkeypatch):
+    con, start = db.connect(tmp_path / "db.sqlite"), quiet_time()
+    event, fronts = setup_event(con, start, pace=True)
+    first, second = (f["place"] for f in fronts[:2])
+    user, pid = crowd(con, first, ["Ana"], start - 1)[0]
+    monkeypatch.setattr(petlive, "_run", clock_result)
+    with con:
+        petrupture_live.advance(con, start + 20)
+        F = petrupture_live.at(con, second, start + 20)
+        waiting = petrupture_live.current(con, F)
+        assert json.loads(waiting["room"])["waiting"]
+        assert petrupture.load(get(con, event))["waves"][first] == 0
+        petrupture_live.advance(con, start + 21)
+        assert petrupture.load(get(con, event))["players"][str(user.id)]["valid"] == 1
+        row = con.execute("SELECT * FROM pets WHERE id = ?", (pid,)).fetchone()
+        petlive.leave(con, row, first, start + 22)
+        state = pet._stored(row, start + 22) | {"place": second}
+        assert petlive.join(con, row, state, second, start + 22)
+        con.execute("UPDATE pets SET state = ?, place = ? WHERE id = ?", (json.dumps(state), second, pid))
+        F = petrupture_live.at(con, second, start + 22)
+        resumed = petrupture_live.current(con, F)
+        assert resumed["t0"] == start + 22 and resumed["idx"] == waiting["idx"]
+        assert json.loads(resumed["room"])["fighters"][0]["user"] == user.id
+        petrupture_live.advance(con, start + 43)
+        sheet = petrupture.load(get(con, event))
+        assert sheet["players"][str(user.id)]["places"] == {first: 1, second: 1}
+        assert sheet["pace"][second] == start + 43 + petrupture.BREATH
+
+
+def test_purification_changes_global_pressure_and_reinforces_the_last_front(tmp_path, monkeypatch):
+    con, start = db.connect(tmp_path / "db.sqlite"), quiet_time()
+    event, fronts = setup_event(con, start, pace=True)
+    first, last = (f["place"] for f in fronts[:2])
+    for i, place in enumerate((first, last)):
+        crowd(con, place, [f"Def{i}"], start - 1)
+    state = petrupture.load(event)
+    state["cleared"] = {f["place"]: start - 1 for f in fronts[2:]}
+    state["waves"][first] = 14
+    monkeypatch.setattr(petlive, "_run", clock_result)
+    with con:
+        con.execute("UPDATE pet_ruptures SET state = ? WHERE id = ?", (json.dumps(state), event["id"]))
+        petrupture_live.advance(con, start + 20)
+        F = petrupture_live.at(con, last, start + 20)
+        row = petrupture_live.current(con, F)
+        assert json.loads(row["room"])["reinforcements"] == pytest.approx(.30)
+        petrupture_live.advance(con, start + 21)
+        updated = petrupture.load(get(con, event))
+        assert petrupture.global_pressure(updated) == 1 + petrupture.PURIFY_PRESSURE
+        F = petrupture_live.at(con, last, start + 21)
+        pressure = petrupture_live._pressure(updated, F["front"])
+        assert petlive._args(F, petrupture_live.current(con, F))["corruption"][-1] == (
+            1.0, petrupture.health_scale(pressure) * petrupture.FINAL_HEALTH,
+        )
+        petrupture_live.advance(con, start + 44)
+        F = petrupture_live.at(con, last, start + 44)
+        room = json.loads(petrupture_live.current(con, F)["room"])
+        assert room["reinforcements"] == .5 and room["reaction"] == F["front"]["reaction"]
+
+
+def test_late_wave_can_finish_before_deadline_but_never_after(tmp_path, monkeypatch):
+    con, start = db.connect(tmp_path / "db.sqlite"), quiet_time()
+    event, fronts = setup_event(con, start, pace=True)
+    place = fronts[0]["place"]
+    end = event["ends_at"]
+    crowd(con, place, ["Ana"], end - 90)
+    state = petrupture.load(event)
+    state["pace"][place] = end - 35
+    monkeypatch.setattr(petlive, "_run", clock_result)
+    with con:
+        con.execute("UPDATE pet_ruptures SET state = ? WHERE id = ?", (json.dumps(state), event["id"]))
+        petrupture_live.advance(con, end)
+    closed = get(con, event)
+    assert closed["finished_at"] == end
+    assert petrupture.load(closed)["waves"][place] == 1
+    rows = con.execute("SELECT closed, result FROM pet_live WHERE fight = ? ORDER BY idx", (f"ruptura:{event['id']}:{place}",)).fetchall()
+    assert rows[0]["closed"] == end - 14 and json.loads(rows[0]["result"])["passed"]
+    assert rows[1]["closed"] == end and rows[1]["result"] is None

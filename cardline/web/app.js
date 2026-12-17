@@ -18012,12 +18012,18 @@ function petRuptureFrontHtml(p, place) {
   const name = R === announced ? 'Frente anunciada' : f.purified ? 'Purificada' : final ? 'Última frente' : petRuptureValue(f);
   const reaction = f.reaction_label || f.reaction;
   const placeStat = R === active ? [`${nint(f.wins)}/${nint(f.total)} levas`, f.defenders == null ? '' : plural(f.defenders, 'defensor', 'defensores')].filter(Boolean).join(' · ') : '';
-  const effect = f.corruption >= f.threshold ? `Reação ativa: ${reaction}.` : `${reaction} quando a corrupção chegar a ${nint(f.threshold)}.`;
+  const effect = final ? `A última frente ativa a reação ${reaction} na próxima leva.`
+    : f.corruption >= f.threshold ? `Reação ativa: ${reaction}.` : `${reaction} quando a corrupção chegar a ${nint(f.threshold)}.`;
+  const waiting = { defensores: 'Aguardando defensores para iniciar a próxima leva.', proxima: 'Aguardando o início da próxima leva.',
+    segurando: 'O grupo segurou esta frente. A próxima leva está em espera.' }[f.waiting];
   const pulse = source?.purified && !f.purified && R === active ? `Pulso de ${source.label} recebido.` : `Pulso de ${source?.label || f.source}.`;
   const hasBoss = R.boss?.place === place;
   const hold = f.can_hold && !f.purified && R === active && !hasBoss && p.scene.place === place && S.pet?.mine;
   return `<div class="petrupturefront"><div class="petruptureline"><b>${petIcon('frag')} ${esc(name)}</b><small>${esc(placeStat)}</small></div>
     ${!f.purified ? `<p class="kvnote">${esc(effect)} ${esc(pulse)} ${target ? `Envia um pulso ao purificar: ${esc(target)}.` : ''}</p>` : ''}
+    ${!f.purified && waiting ? `<p class="kvnote">${esc(waiting)}</p>` : ''}
+    ${!f.purified && (f.extra_enemies_pct > 0 || f.health_pct > 0) ? `<p class="kvnote">${f.extra_enemies_pct > 0 ? `+${nint(f.extra_enemies_pct)}% de inimigos nas novas levas.` : ''}
+      ${f.health_pct > 0 ? `Inimigos com +${nint(f.health_pct)}% de vida pela corrupção.` : ''}</p>` : ''}
     ${!f.purified ? `<p class="kvnote">${esc(hasBoss ? `${R.boss.label}: ${nint(R.boss.hp_pct)}% de vida` : `Chefão ${final ? 'final' : 'se for a última frente'}: ${f.boss_label}`)}${f.rare_label ? ` · ${esc(f.rare_label)} no baú de vitória` : ''}.</p>` : ''}
     ${f.held ? `<p class="kvnote">${plural(Number(f.held), 'ciclo de espera solicitado', 'ciclos de espera solicitados')}.</p>` : ''}
     ${hold ? `<div class="actions"><button type="button" class="btn ghost small" data-pet-rupture-hold="${esc(place)}" data-write>Segurar por 100 s</button></div>` : ''}
@@ -18029,45 +18035,125 @@ function petRupturePrizeHtml(prize) {
     `<span class="petnightchip">${PET_RUPTURE_ITEMS[key] ? petFoodImg(key, 16) : ''}${nint(n)} × ${esc(PET_RUPTURE_ITEMS[key] || key.replaceAll('_', ' '))}</span>`).join('');
 }
 
-function petRuptureStep(p) {
-  const name = p.pet || p.owner?.name || (p.me ? 'Você' : 'Conta privada'), prize = p.prize || {};
-  const rare = Object.keys(PET_RUPTURE_ITEMS).filter(k => !['remedio','acai'].includes(k)).reduce((sum, k) => sum + (prize[k] || 0), 0);
-  return `<div class="petnightstep s${p.rank}${p.me ? ' me' : ''}">
-    ${p.sprite ? petImg(p.sprite, 'petnightpodimg') : `<span class="petnightpodimg petnightnoface">${petIcon('perfil')}</span>`}
-    <span class="petnightplace">${p.rank}º</span><b title="${esc(name)}">${esc(name)}</b><small>${plural(p.points, 'ponto', 'pontos')}</small>
-    ${Object.keys(prize).length ? `<div class="petrupturestepprize">${petRupturePrizeHtml({remedio: prize.remedio, acai: prize.acai})}${rare ? `<small>${nint(rare)} raras</small>` : ''}</div>` : ''}</div>`;
+const PET_RUPTURE_RANKS = [
+  ['damage', 'Mais dano', 'desafiar', 'Dano'],
+  ['protection', 'Mais proteção', 'imune', 'Proteção'],
+  ['healing', 'Mais cura', 'curandeiro', 'Cura'],
+];
+const petRuptureName = p => p.pet || (p.owner ? petOwner(p.owner) : p.me ? 'Você' : 'Outra conta');
+const petRuptureAccount = p => [p.pet && p.owner ? petOwner(p.owner) : '', p.me ? 'você' : ''].filter(Boolean).join(' · ');
+const petRuptureOutcome = R => R.won ? 'Vitória completa' : R.waves ? 'Vitória parcial' : 'Derrota';
+
+function petRuptureResultCard(R) {
+  if (!R?.finished_at) return '';
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Resultado da Grande Ruptura</h3></div>
+    <button type="button" class="petagendarow" data-pet-rupture-result aria-haspopup="dialog">
+      ${petIcon(R.won ? 'taca' : 'frag')}<span class="petoptname"><b>Ver resultado</b>
+      <small>${esc(petRuptureOutcome(R))} · ${esc(petRuptureDate(R.finished_at))}</small></span>
+      <span class="chev" aria-hidden="true">›</span></button></section>`;
 }
 
-function petRuptureReportHtml(R) {
-  if (!R?.finished_at) return '';
-  const M = R.my, D = R.drawn;
-  const podium = (R.podium || []).slice().sort((a,b) => [2,1,3].indexOf(a.rank) - [2,1,3].indexOf(b.rank));
+function petRuptureResultPrize(R, participated) {
+  const M = R.my, place = R.chest_place && R.chest_place !== 'praca' ? petRuptureRoom(R, R.chest_place) : 'Praça';
+  if (!M?.eligible) {
+    const say = participated ? `Você completou ${nint(M?.valid || 0)} das ${R.minimum_presence} levas necessárias para receber o baú.` : 'Sua conta não participou desta edição.';
+    return `<section class="petnightprize"><span><h3>Seu prêmio</h3><p class="kvnote">${esc(say)}</p></span></section>`;
+  }
+  const ready = M.chest_id && !M.chest_opened;
+  const rank = M.rank ? ` · ${nint(M.rank)}º lugar` : '';
+  return `<section class="petnightprize${ready ? ' new' : ''}"><span><h3>Seu baú na ${esc(place)}${rank}</h3>
+    <span class="petnightchips">${petRupturePrizeHtml(M.prize)}</span>
+    ${R.drawn?.me ? `<small class="muted">${petIcon('item')} ${esc(R.drawn.gear?.name || 'Equipamento lendário do sorteio')}</small>` : ''}
+    ${ready ? '<div class="actions"><button type="button" class="btn small" data-rupture-loot data-write>Abrir o baú</button></div>'
+      : `<small class="muted">${M.chest_opened ? 'Baú aberto.' : 'O baú ainda está a caminho.'}</small>`}</span></section>`;
+}
+
+function petRupturePlayerPanel(p, R) {
+  const position = p.rank ? `${nint(p.rank)}º lugar` : 'Sem classificação';
+  const prize = petRupturePrizeHtml(p.prize);
+  return `<div class="petmeterhead"><b>${esc(petRuptureName(p))} <small class="petnacct">${esc(petRuptureAccount(p))}</small></b><small>${position}</small></div>
+    ${prize ? `<div class="petnightwon"><small>Prêmio</small><span class="petnightchips">${prize}</span></div>` : ''}
+    <div class="petmetertiles">${PET_RUPTURE_RANKS.map(([key, , , label]) => `<div class="petmetertile"><small>${label}</small>
+      <b class="num">${nint(Math.round(p[key] || 0))}</b></div>`).join('')}</div>
+    <dl class="petmeterkv">${[
+      ['Levas válidas', `${nint(p.valid || 0)} · ${p.eligible ? 'com baú' : `mínimo ${R.minimum_presence}`}`],
+      ['Pontos nas levas', nint(p.wins || 0)], ['Pontos no chefão', nint(p.boss || 0)], ['Total de pontos', nint(p.points || 0)],
+    ].map(([label, value]) => `<div><dt>${label}</dt><dd class="num">${value}</dd></div>`).join('')}</dl>`;
+}
+
+function openRuptureReport(R) {
+  if (!R?.finished_at) return;
+  const P = R.players || R.podium || [], M = R.my, D = R.drawn;
+  const own = P.findIndex(p => p.me);
+  let pick = Math.max(0, own);
+  const podium = [2, 1, 3].map(rank => {
+    const i = P.findIndex(p => p.rank === rank);
+    if (i < 0) return '<span></span>';
+    const p = P[i];
+    return `<button type="button" class="petnightstep s${rank}${p.me ? ' me' : ''}" data-rupture-player="${i}">
+      <i class="petnightcrown">${rank === 1 ? petIcon('coroa') : ''}</i>${petNightFace(p, 'petnightpodimg')}
+      <b>${esc(petRuptureName(p))}</b><small class="petnacct">${esc(petRuptureAccount(p))}</small>
+      <small class="num">${nint(p.points)} pts</small><span class="petnightplace">${rank}º</span></button>`;
+  }).join('');
+  const rows = P.map((p, i) => `<li><button type="button" class="petnightrow${p.me ? ' me' : ''}" data-rupture-player="${i}">
+    <span class="num petnpos">${p.rank ? `${nint(p.rank)}º` : '–'}</span>${petNightFace(p, 'petmini petnface')}
+    <b>${esc(petRuptureName(p))} <small class="petnacct">${esc(petRuptureAccount(p))}</small></b>
+    <span class="num petnpts">${nint(p.points)} pts</span><small class="num petnsub">${plural(p.valid, 'leva válida', 'levas válidas')} · ${p.eligible ? 'baú' : 'sem baú'}</small></button></li>`).join('');
+  const ranks = PET_RUPTURE_RANKS.map(([key, title, icon]) => {
+    const i = P.reduce((best, p, index) => p[key] > (P[best]?.[key] || 0) ? index : best, -1);
+    const top = P[i];
+    return `<button type="button" class="petnighthi" ${top ? `data-rupture-player="${i}"` : 'disabled'}>${petIcon(icon)}<small>${title}</small>
+      <b>${top ? esc(petRuptureName(top)) : '—'}</b>${top ? `<small class="num">${nint(Math.round(top[key]))}</small>` : ''}</button>`;
+  }).join('');
   const placeOf = key => typeof key === 'string' ? petRuptureRoom(R, key) : key.label || petRuptureRoom(R, key.place);
-  const order = (R.order || []).map(placeOf);
-  const head = R.won ? 'Vitória completa' : R.waves ? 'Vitória parcial' : 'Derrota';
-  const leaders = [['damage', 'Dano'], ['protection', 'Proteção'], ['healing', 'Cura']];
+  const order = (R.order || []).map(placeOf), effects = (R.fronts || []).filter(f => f.effect);
   const elapsed = (Date.parse(R.finished_at) - Date.parse(R.starts_at)) / 1000;
-  return `<section class="panel tradegroup petpane petrupturereport petnight" id="pet-rupture-result">
-    <div class="blockhead"><h3>Resultado da Grande Ruptura</h3><time datetime="${esc(R.finished_at)}">${esc(petRuptureDate(R.finished_at))}</time></div>
-    <div class="petnightresult">${petIcon(R.won ? 'taca' : 'frag')}<span><b>${head}</b><small>${nint(R.waves)}/${nint(R.waves_total)} levas · ${petRuptureDuration(elapsed)}
-    ${R.boss ? ` · ${esc(R.boss.label)} ${R.won ? 'derrotado' : `com ${nint(R.boss.hp_pct)}% de vida`}` : ''}</small></span></div>
-    <details><summary>Resultado das frentes</summary><ul class="petrupturepulses">${R.fronts.map(f =>
-      `<li>${esc(f.label)} · ${nint(f.wins)}/${nint(f.total)} levas · ${esc(petRuptureValue(f))}</li>`).join('')}</ul></details>
-    ${order.length ? `<p class="kvnote"><b>Ordem de purificação</b> · ${order.map(esc).join(' → ')}</p>` : ''}
-    ${R.fronts?.some(f => f.effect) ? `<p class="kvnote"><b>Defesa e Covil</b> · ${R.fronts.filter(f => f.effect).map(f => `${esc(f.label)} ${f.effect > 0 ? '+' : '−'}${nint(Math.abs(f.effect))}%`).join(' · ')}</p>` : ''}
-    ${podium.length ? `<h4 class="petnighth">Pódio</h4><div class="petnightpodium">${podium.map(petRuptureStep).join('')}</div>` : ''}
-    ${R.pulses?.length ? `<details><summary>Pulsos de corrupção</summary><ol class="petrupturepulses">${R.pulses.map(p =>
-      `<li>${esc(placeOf(p.source))} → ${esc(placeOf(p.target))} · +${nint(p.points)}</li>`).join('')}</ol></details>` : ''}
-    ${leaders.some(([k]) => R.leaders?.[k]?.length) ? `<details><summary>Destaques da luta</summary><div class="petruptureleaders">${leaders.map(([k, title]) =>
-      R.leaders?.[k]?.length ? `<div><h4>${title}</h4><ol>${R.leaders[k].map(p => `<li>${esc(p.me ? 'Você' : p.pet || p.owner?.name || 'Conta privada')} <b>${nint(Math.round(p[k]))}</b></li>`).join('')}</ol></div>` : '').join('')}</div></details>` : ''}
-    ${D ? `<div class="petnightresult">${petIcon('presente')}<span><b>${esc(D.gear?.name || 'Equipamento lendário')}</b>
-      <small>Sorteado para ${esc(D.me ? 'você' : D.pet || D.owner?.name || 'uma conta privada')}${D.rank ? `, ${nint(D.rank)}º lugar` : ''}.</small></span></div>` : ''}
-    ${M ? `<div class="petnightprize"><span><h3>Minha participação</h3><p class="kvnote">
-      ${M.rank ? `${nint(M.rank)}º lugar · ` : ''}${plural(M.points || 0, 'ponto', 'pontos')} · ${M.eligible ? plural(M.valid, 'leva válida', 'levas válidas') : `${nint(M.valid || 0)} de 3 levas válidas para o baú`}</p>
-      <div class="petmetertiles">${[[M.damage,'Dano'], [M.protection,'Proteção'], [M.healing,'Cura']].map(([v, label]) => `<div class="petmetertile"><small>${label}</small><b class="num">${nint(Math.round(v || 0))}</b></div>`).join('')}</div>
-      ${M.eligible ? `<h3>Seu baú na Praça</h3><div class="petnightchips">${petRupturePrizeHtml(M.prize)}</div>` : ''}
-      ${M.chest_id && !M.chest_opened ? `<div class="actions"><button type="button" class="btn" data-pet-loot="praca" data-chest-id="${Number(M.chest_id)}" data-write>Ver meu baú</button></div>` : ''}</span></div>` : ''}
-  </section>`;
+  const info = `O pódio soma um ponto por leva vencida e um por terço da vida do chefão em que a conta contribuiu. Com ${R.minimum_presence} levas válidas, a conta recebe o baú da Praça. Na vitória completa, há um equipamento lendário sorteado entre as contas que ganharam baú.`;
+  const dlg = $('#dlg'), body = $('#dlgbody');
+  body.innerHTML = `<div class="editcard petnight petrupturereport" id="pet-rupture-result">
+    <button class="iconbtn close" type="button" data-close aria-label="Fechar">✕</button>
+    <h2>Resultado da Grande Ruptura ${infoBtn(info, 'Como funciona o resultado')}</h2>
+    <div class="petnightresult">${petIcon(R.won ? 'taca' : 'frag')}<span><b>${petRuptureOutcome(R)}</b>
+      <small>${nint(R.waves)}/${nint(R.waves_total)} levas · ${petRuptureDuration(elapsed)}
+        ${R.boss ? ` · ${esc(R.boss.label)} ${R.won ? 'derrotado' : `com ${nint(R.boss.hp_pct)}% de vida`}` : ''}</small>
+      <small><time datetime="${esc(R.finished_at)}">${esc(petRuptureDate(R.finished_at))}</time></small></span></div>
+    ${P.some(p => p.rank > 0 && p.rank <= 3) ? `<div class="petnightpodium" role="group" aria-label="O pódio">${podium}</div>` : ''}
+    ${petRuptureResultPrize(R, own >= 0 || M?.valid > 0)}
+    ${D ? `<p class="kvnote petnightitem">${petIcon('item')}<span><b>${esc(D.gear?.name || 'Equipamento lendário')}</b>
+      · Sorteado para ${esc(D.me ? 'você' : petRuptureName(D))}${D.rank ? `, ${nint(D.rank)}º lugar` : ''}.</span></p>` : ''}
+    <h3 class="petnighth">Participantes <small>${plural(P.length, 'conta', 'contas')}</small></h3>
+    ${rows ? `<ol class="petnightlist">${rows}</ol>
+      <h3 class="petnighth">Destaques</h3><div class="petnighthis">${ranks}</div>
+      <div id="pet-rupture-meter" class="petrupturemeter" role="region" aria-label="Ficha do participante" aria-live="polite"></div>`
+      : '<p class="kvnote">Nenhuma participação registrada.</p>'}
+    <details><summary>Resultado das frentes</summary>
+      <ul class="petrupturepulses">${(R.fronts || []).map(f => `<li>${esc(f.label)} · ${nint(f.wins)}/${nint(f.total)} levas · ${esc(petRuptureValue(f))}</li>`).join('')}</ul>
+      ${order.length ? `<p class="kvnote"><b>Ordem de purificação</b> · ${order.map(esc).join(' → ')}</p>` : ''}
+      ${effects.length ? `<p class="kvnote"><b>Defesa e Covil</b> · ${effects.map(f => `${esc(f.label)} ${f.effect > 0 ? '+' : '−'}${nint(Math.abs(f.effect))}%`).join(' · ')}</p>` : ''}
+      ${R.pulses?.length ? `<h3 class="petnighth">Pulsos de corrupção</h3><ol class="petrupturepulses">${R.pulses.map(p =>
+        `<li>${esc(placeOf(p.source))} → ${esc(placeOf(p.target))} · +${nint(p.points)}</li>`).join('')}</ol>` : ''}
+    </details></div>`;
+  const meter = $('#pet-rupture-meter');
+  const show = () => {
+    if (!meter) return;
+    patch(meter, petRupturePlayerPanel(P[pick], R));
+    body.querySelectorAll('[data-rupture-player]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.rupturePlayer === pick)));
+  };
+  dlg.className = 'dlg';
+  body.onclick = ev => {
+    if (ev.target.closest('[data-rupture-loot]') && M?.chest_id && !M.chest_opened) {
+      dlg.close();
+      petLootOpen(R.chest_place || 'praca', M.chest_id);
+      return;
+    }
+    const button = ev.target.closest('[data-rupture-player]');
+    if (!button) return;
+    pick = +button.dataset.rupturePlayer;
+    show();
+    meter.scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' });
+  };
+  show();
+  if (!dlg.open) dlg.showModal();
 }
 
 function petRuptureAgendaHtml(R) {
@@ -18081,7 +18167,7 @@ function petRuptureAgendaHtml(R) {
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
       <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
-  return event(active, true) + event(announced, false) + petRuptureReportHtml(last);
+  return event(active, true) + event(announced, false) + petRuptureResultCard(last);
 }
 
 async function petRuptureHold(button) {
@@ -23558,19 +23644,19 @@ function petNightPrizeHtml(R) {  // o seu prêmio: a colocação, o que o baú t
     <span class="petnightchips">${chips.map(c => `<span class="petnightchip">${c}</span>`).join('')}</span></span>
     ${Z.state === 'fechado' ? '<button type="button" class="btn small" data-night-loot>Abrir o baú</button>' : '<small class="muted">baú aberto</small>'}</section>`;
 }
+const petNightFace = (p, cls) => p.sprite ? petImg(p.sprite, cls) : `<span class="${cls} petnightnoface">${petIcon('perfil')}</span>`;
 function openNightReport(R) {
   const P = R.players, me = P.findIndex(p => p.me);
   let pick = Math.max(0, me);
-  const face = (p, cls = 'petmini') => p.sprite ? petImg(p.sprite, cls) : `<span class="${cls} petnightnoface">${petIcon('perfil')}</span>`;
   const podium = [1, 0, 2].map(i => P[i] ? `<button type="button" class="petnightstep s${i + 1}${P[i].me ? ' me' : ''}" data-night-player="${i}">
-      <i class="petnightcrown">${P[i].champion ? petIcon('coroa') : ''}</i>${face(P[i], 'petnightpodimg')}<b>${esc(petNightPet(P[i]))}</b><small class="petnacct">${esc(petNightAcct(P[i]))}</small>
+      <i class="petnightcrown">${P[i].champion ? petIcon('coroa') : ''}</i>${petNightFace(P[i], 'petnightpodimg')}<b>${esc(petNightPet(P[i]))}</b><small class="petnacct">${esc(petNightAcct(P[i]))}</small>
       <small class="num">${nint(P[i].pontos)} pts</small><span class="petnightplace">${i + 1}º</span></button>` : '<span></span>').join('');
   const I = R.item, won = I.owner && P.find(p => p.owner?.id === I.owner.id);  // o item vai para a conta: o bichinho dela e a conta ao lado
   const who = I.mine ? 'para você!' : I.owner ? `para ${won?.pets?.[0]?.name ? `${won.pets[0].name} (${petOwner(I.owner)})` : petOwner(I.owner)}.` : I.hidden ? 'para outra conta.' : '';
   const item = `<p class="kvnote petnightitem">${petIcon('item')}<span>${esc(I.sure ? `Noite cheia (${nint(I.points)} pontos): o item sorteado foi lendário${who ? `, ${who}` : '.'}`
     : `A Noite somou ${nint(I.points)} de ${nint(I.min)} pontos: o item saiu com as chances normais${who ? `, ${who}` : '.'}`)}</span></p>`;
   const rows = P.map((p, i) => `<li><button type="button" class="petnightrow${p.me ? ' me' : ''}" data-night-player="${i}">
-      <span class="num petnpos">${i + 1}º</span>${face(p, 'petmini petnface')}<b>${esc(petNightPet(p))}${p.champion ? ` ${petIcon('coroa')}` : ''} <small class="petnacct">${esc(petNightAcct(p))}</small></b>
+      <span class="num petnpos">${i + 1}º</span>${petNightFace(p, 'petmini petnface')}<b>${esc(petNightPet(p))}${p.champion ? ` ${petIcon('coroa')}` : ''} <small class="petnacct">${esc(petNightAcct(p))}</small></b>
       <span class="num petnpts">${nint(p.pontos)} pts</span><small class="num petnsub">${nint(p.ciclos)} ciclos${p.ok ? ' · baú' : ' · sem baú'}</small></button></li>`).join('');
   const ranks = PET_NIGHT_RANKS.map(([key, label, icon]) => {
     const top = (R.ranks[key] || [])[0];
@@ -23828,7 +23914,13 @@ $('#home-bichinho').addEventListener('click', ev => {
   const sub = hit('[data-petsub]');
   const rupture = hit('[data-pet-rupture-hold]'), ruptureReport = hit('[data-pet-rupture-report]');
   if (rupture) { petRuptureHold(rupture); return; }
-  if (ruptureReport) { petGo('lugares', 'eventos'); renderPet(); loadAgenda(); return; }
+  if (hit('[data-pet-rupture-result]')) { openRuptureReport(S.agenda?.rupture?.last || petRupture(S.pet?.pet).last); return; }
+  if (ruptureReport) {
+    const R = petRupture(S.pet?.pet);
+    if (!R.active && !R.announced && R.last) openRuptureReport(R.last);
+    else { petGo('lugares', 'eventos'); renderPet(); loadAgenda(); }
+    return;
+  }
   if (hit('[data-pet-rupture-details]')) {
     const preview = $('#pet-rupture-preview');
     if (preview) {

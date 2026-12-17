@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.17.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.17.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -516,13 +516,19 @@ e no mapa 48 horas antes. O sino avisa na última hora.
 A edição semanal começa quarta-feira às 20h, no horário de Brasília, quando há espaço na agenda.
 
 Há 40 minutos para vencer 15 levas em cada frente e derrubar o chefão corrompido do último lugar. Os bichinhos
-acordados no mapa lutam com a força nivelada, como no chefão de evento. Divida o grupo entre as frentes e conte
-cada leva completa de 100 segundos. As vitórias aumentam a corrupção global. Cada frente purificada envia mais
-20 pontos ao lugar ligado a ela se ele ainda estiver em pé. O mapa mostra os vínculos, os limiares e como cada frente
-reage. Nas frentes com pelo menos 13 vitórias, a maioria dos defensores pode votar para adiar a última leva em ciclos
-de 100 segundos, até três vezes. O relógio da edição segue correndo.
+acordados no mapa lutam com a força nivelada, como no chefão de evento. A leva fecha ao resolver o combate, com teto
+de 100 segundos. O resultado já conta, e a próxima leva começa três segundos depois. Se a frente estiver vazia, o
+primeiro defensor abre a leva inteira quando chegar. Quem chega durante um combate já em curso ajuda, e conta para
+o baú a partir da primeira leva em que contribui do início ao fim.
 
-O relatório mostra a ordem, os pulsos, os destaques, o pódio e o seu baú. Para se classificar, contribua em pelo
+Cada vitória soma um ponto global de corrupção. Purificar uma frente soma mais oito pontos globais e manda um pulso
+de 20 ao lugar ligado, se ainda estiver em pé. As próximas levas das frentes abertas recebem 10% mais inimigos por frente
+purificada, até 30%. A última tem 50% mais inimigos, recebe-os mais juntos e ativa a reação local. Ela também multiplica
+por 2,4 a vida que os inimigos teriam com a corrupção corrente. O mapa mostra os vínculos e os limiares. Com pelo menos
+13 vitórias, a maioria dos defensores pode votar para adiar a última leva em ciclos de 100 segundos, até três vezes.
+
+Abra o relatório em **Eventos** para ver o pódio, tocar nos participantes e consultar destaques, ordem, pulsos e o seu
+baú. Para se classificar, contribua em pelo
 menos três levas inteiras. Cada leva vencida com contribuição vale um ponto, e cada terço do chefão com contribuição
 vale mais um. Na vitória, cada classificado ganha 30 comidas raras ligadas ao chefão final, dez de cada outra,
 dois remédios e dois açaís. O primeiro recebe seis de cada consumível e o segundo e o terceiro recebem quatro.

@@ -22,6 +22,9 @@ WARN = 3600
 WAVES = 15
 ROUND = 100
 PULSE = 20
+PURIFY_PRESSURE = 8
+FINAL_HEALTH = 2.4
+BREATH = 3
 PRESENCE = 3
 EFFECT_TIME = 24 * 3600
 BASE_HP = 1.15
@@ -38,6 +41,7 @@ REACTIONS = {
 REACTION_LABELS = {key: label for _, key, label in REACTIONS.values()}
 BOSS_HP = {"praca": 17.5, "bosque": 24.2, "pico": 35.8, "gruta": 23.6, "vulcao": 31.6, "praia": 16.1, "pedreira": 25.2}
 THRESHOLDS = (75, 78, 81, 84, 87)
+REACTION_OFFSET = 20
 
 
 def _iso(ts: float) -> str:
@@ -50,6 +54,35 @@ def load(event: sqlite3.Row) -> dict:
 
 def health_scale(corruption: int) -> float:
     return BASE_HP * (1 + PER_POINT * corruption)
+
+
+def global_pressure(state: dict, through: float = math.inf) -> int:
+    extra = PURIFY_PRESSURE if state.get("pace") else 0
+    return sum(1 + extra * purified for at, _, purified in state["marks"] if at <= through)
+
+
+def final_front(state: dict, place: str) -> bool:
+    return len(state["cleared"]) == len(state["fronts"]) - 1 and place not in state["cleared"]
+
+
+def front_health(state: dict, place: str, pressure: int) -> float:
+    return health_scale(pressure) * (FINAL_HEALTH if state.get("pace") and final_front(state, place) else 1)
+
+
+def wave_reinforcements(state: dict, place: str) -> float:
+    if not state.get("pace"):
+        return 0.0
+    return .5 if final_front(state, place) else .1 * min(3, len(state["cleared"]))
+
+
+def reinforce_roster(queue: list[dict], fraction: float) -> list[dict]:
+    """Espalha os reforços pela fila e concentra as chegadas na última frente."""
+    if fraction >= .5:
+        queue = [m | {"t": round(m["t"] * .85, 2)} for m in queue]
+    ordinary = [m for m in queue if not m.get("boss")]
+    count = round(len(ordinary) * fraction)
+    extras = [ordinary[i * len(ordinary) // count] for i in range(count)]
+    return sorted(queue + [m | {"t": round(m["t"] + .12, 2)} for m in extras], key=lambda m: m["t"])
 
 
 def corrupt_roster(queue: list[dict], reaction: str) -> list[dict]:
@@ -183,9 +216,13 @@ def _draw(con: sqlite3.Connection, start: float, end: float, seed: int) -> list[
 
 
 def _create(con: sqlite3.Connection, start: float, fronts: list[dict], seed: int,
-            session_id: int | None = None) -> sqlite3.Row:
+            session_id: int | None = None, *, pace: bool = True) -> sqlite3.Row:
+    if pace:
+        fronts = [f | {"threshold": f["threshold"] + REACTION_OFFSET} for f in fronts]
     state = {"fronts": fronts, "waves": dict.fromkeys((f["place"] for f in fronts), 0), "cleared": {},
              "marks": [], "next": dict.fromkeys((f["place"] for f in fronts), 0), "boss": None, "players": {}, "holds": {}}
+    if pace:
+        state["pace"] = {f["place"]: start + f["offset"] for f in fronts}
     con.execute(
         "INSERT INTO pet_ruptures(starts_at, ends_at, session_id, seed, state) VALUES (?, ?, ?, ?, ?)",
         (start, start + STAY, session_id, seed, json.dumps(state)),
@@ -514,7 +551,7 @@ def _labels(f: dict) -> dict:
 
 
 def _sheet(con: sqlite3.Connection, event: sqlite3.Row, state: dict, uid: int, viewer: int | None, seen: set[int]) -> dict:
-    from . import feed
+    from . import feed, pet, petlive
 
     raw = state["players"].get(str(uid), {})
     valid, waves, boss = (raw.get(k, 0) for k in ("valid", "wins", "boss"))
@@ -523,13 +560,23 @@ def _sheet(con: sqlite3.Connection, event: sqlite3.Row, state: dict, uid: int, v
         "SELECT p.chest_id, c.opened FROM pet_rupture_paid p LEFT JOIN pet_chests c ON c.id = p.chest_id"
         " WHERE p.rupture_id = ? AND p.user_id = ?", (event["id"], uid),
     ).fetchone() if uid == viewer and event["finished_at"] is not None else None
+    name = raw.get("name") or raw.get("pet_name")
+    card = {}
+    if uid == viewer or uid in seen:
+        card = {"owner": feed._person(con, uid, {}), "pet": name}
+        if name and event["finished_at"] is not None:
+            row = (con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ?", (raw["pet_id"], uid)).fetchone()
+                   if raw.get("pet_id") else pet.active(con, uid))
+            if row and (raw.get("pet_id") or row["name"] == name):
+                if look := petlive.look(con, row["id"], event["finished_at"]):
+                    card["sprite"] = look["sprite"]
     return {"rank": rank.index(uid) + 1 if uid in rank else None, "points": waves + boss, "valid": valid,
             "wins": waves, "boss": boss, "eligible": valid >= PRESENCE, "me": uid == viewer,
             "damage": round(raw.get("damage", 0), 1), "healing": round(raw.get("healing", 0), 1),
             "protection": round(raw.get("protection", 0), 1), "prize": state.get("prizes", {}).get(str(uid), {}),
             "paid": pay is not None, "chest_id": pay["chest_id"] if pay else None,
             "chest_opened": bool(pay and pay["opened"]),
-            **({"owner": feed._person(con, uid, {}), "pet": raw.get("name") or raw.get("pet_name")} if uid in seen else {})}
+            **card}
 
 
 def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | None, seen: set[int], now: float) -> dict | None:
@@ -538,7 +585,7 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
     from . import petgear
 
     state = load(event)
-    marks, cleared = state["marks"], state["cleared"]
+    cleared = state["cleared"]
     ended = event["finished_at"]
     active = event["starts_at"] <= now and ended is None
     status = "finished" if ended is not None else "active" if active else "announced"
@@ -550,7 +597,9 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
         purifies = cleared.get(place)
         pulse_at = cleared.get(source, math.inf)
         pulsed = pulse_at < (math.inf if purifies is None else purifies)
-        corruption = (sum(t <= purifies for t, _, _ in marks) if purifies is not None else len(marks)) + (PULSE if pulsed else 0)
+        corruption = global_pressure(state, purifies if purifies is not None else math.inf) + (PULSE if pulsed else 0)
+        reinforcements = bool(state.get("pace")) and final_front(state, place)
+        waiting = None
         held = state["holds"].get(place, 0)
         holding = False
         defenders = 0
@@ -560,9 +609,15 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
                 "SELECT room, inputs FROM pet_live WHERE fight IN (?, ?) AND closed IS NULL ORDER BY t0 DESC LIMIT 1",
                 (key, key + ":chefe"),
             ).fetchone()
+            if not current and place in state.get("pace", {}):
+                waiting = "proxima"
             if current:
                 room = json.loads(current["room"])
                 holding = room.get("held", False)
+                if room.get("waiting"):
+                    waiting = "defensores"
+                elif holding:
+                    waiting = "segurando"
                 members = {m["pet"] for m in room.get("fighters", room.get("pets", []))}
                 for _, action, value in json.loads(current["inputs"]):
                     if action == "entra":
@@ -573,7 +628,10 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
         can_hold = (active and purifies is None and (wins == WAVES - 2 or (wins == WAVES - 1 and holding))
                     and state.get("holds_used", {}).get(place, 0) < 3)
         fronts.append(f | _labels(f) | {"target": targets[place], "wins": wins, "total": WAVES,
-            "corruption": corruption, "pulsed": pulsed, "reacting": corruption >= f["threshold"],
+            "corruption": corruption, "pulsed": pulsed, "reacting": reinforcements or corruption >= f["threshold"],
+            "waiting": waiting, "reinforcements": reinforcements,
+            "extra_enemies_pct": round(100 * wave_reinforcements(state, place)),
+            "health_pct": round(100 * (front_health(state, place, corruption) / BASE_HP - 1)),
             "purified": purifies is not None, "purified_at": _iso(purifies) if purifies is not None else None,
             "held": held, "can_hold": can_hold, "defenders": defenders,
             "effect": _effect(state, bool(event["won"]), place) if ended is not None and now < ended + EFFECT_TIME else 0})
@@ -585,16 +643,19 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
                 "hp": hp, "hp_max": hp_max, "hp_pct": max(1, round(100 * hp / hp_max)) if hp > 0 and hp_max else 0, "down": hp <= 0}
     last_front = next((f["place"] for f in fronts if not f["purified"]), None) if len(cleared) == len(fronts) - 1 else None
     rank = state.get("ranking", [])
-    podium = [_sheet(con, event, state, uid, user_id, seen) for uid in rank[:3] if uid is not None]
+    scores = {}
     leaders = {}
     if ended is not None:
-        players = [_sheet(con, event, state, int(uid), user_id, seen) for uid in state["players"]
-                   if con.execute("SELECT 1 FROM users WHERE id = ?", (uid,)).fetchone()]
+        scores = {int(uid): _sheet(con, event, state, int(uid), user_id, seen) for uid in state["players"]
+                  if con.execute("SELECT 1 FROM users WHERE id = ?", (uid,)).fetchone()}
         for k in ("damage", "healing", "protection"):
-            leaders[k] = sorted((p for p in players if p[k] > 0), key=lambda p: -p[k])[:5]
-    drawn = state.get("drawn")
+            leaders[k] = sorted((p for p in scores.values() if p[k] > 0), key=lambda p: -p[k])[:5]
+    podium = [scores[uid] for uid in rank[:3] if uid in scores]
+    players = sorted(scores.values(), key=lambda p: (p["rank"] is None, p["rank"] or 0, -p["points"], -p["valid"]))
+    mine = scores.get(user_id) or (_sheet(con, event, state, user_id, user_id, seen) if user_id is not None else None)
+    drawn = scores.get(state.get("drawn"))
     if drawn:
-        drawn = _sheet(con, event, state, drawn, user_id, seen)
+        drawn = dict(drawn)
         gear = state["gear"]
         drawn["gear"] = {"name": petgear.name(gear), **{k: gear[k] for k in ("kind", "shape", "rarity", "level")}}
     pulses = [{"source": f["source"], "target": f["place"], "at": _iso(cleared[f["source"]]), "points": PULSE}
@@ -604,9 +665,9 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
             "effect_until": _iso(ended + EFFECT_TIME) if ended is not None else None,
             "seconds_left": max(0, math.ceil((event["starts_at"] if status == "announced" else event["ends_at"]) - now)) if ended is None else 0,
             "experimental": event["session_id"] is not None, "won": bool(event["won"]) if ended is not None else None,
-            "corruption": len(marks), "waves": sum(state["waves"].values()), "waves_total": WAVES * len(fronts),
+            "corruption": global_pressure(state), "waves": sum(state["waves"].values()), "waves_total": WAVES * len(fronts),
             "fronts": fronts, "last_front": last_front, "boss": boss, "podium": podium, "drawn": drawn, "leaders": leaders,
-            "my": _sheet(con, event, state, user_id, user_id, seen) if user_id is not None else None,
+            "my": mine, "players": players,
             "order": list(cleared), "pulses": sorted(pulses, key=lambda p: p["at"]), "participants": len(state["players"]),
             "minimum_presence": PRESENCE, "chest_place": CHEST_PLACE}
 

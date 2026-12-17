@@ -2569,3 +2569,6 @@ o pódio da Noite da Arena. Em telas estreitas, o visor entra na linha seguinte 
 
 Em Eventos, a próxima Ruptura aparece na lista de sete dias, no horário dela. Antes da prévia, o toque abre
 a data em que as frentes aparecem no mapa. A partir da prévia, a linha leva aos detalhes da edição.
+
+O resultado abre em diálogo no padrão da Noite da Arena. Pódio, participantes e destaques selecionam a ficha de luta.
+O resultado coletivo e o baú ficam acima, e o percurso das frentes vem depois das contribuições.

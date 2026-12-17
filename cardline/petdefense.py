@@ -829,7 +829,8 @@ def hunt_limit(defense: float, wave_size: int) -> int:
 
 
 def simulate(place: str, level: int, fighters: list[dict], record: bool = False, seed: str | None = None, inputs: tuple | list = (),
-             shared: bool = False, *, corruption: tuple | list = (), reaction: str | None = None) -> dict:
+             shared: bool = False, *, corruption: tuple | list = (), reaction: str | None = None,
+             reinforcements: float = 0.0) -> dict:
     """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
     tira vidas. De tantos em tantos golpes sai o poder do elemento (`petpower`), e quem do time está com o poder pela
     metade e alcança o mesmo ponto às vezes solta junto (`petpower.COMBO_CHANCE`): o combo. O chefão do lugar ataca os
@@ -844,9 +845,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     if shared:
         fighters = [dict(f) for f in fighters]  # a entrada e a saída mexem no acordado: a sala de quem chamou fica como estava
     queue = roster(place, level)
-    if reaction:
-        from .petrupture import corrupt_roster
-        queue = corrupt_roster(queue, reaction)
+    if reaction or reinforcements:
+        from . import petrupture
+        if reinforcements:
+            queue = petrupture.reinforce_roster(queue, reinforcements)
+        if reaction:
+            queue = petrupture.corrupt_roster(queue, reaction)
     if place in FORTS:  # cada monstrinho do Forte passa por menos postos (só os do caminho dele): vem com menos vida
         queue = [dict(m, hp=m["hp"] * FORT_HP) for m in queue]
     surv = place in SURVIVAL
@@ -2778,7 +2782,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora
-    rupture = F if live and F["kind"] in ("ruptura", "ruptura_chefe") else None
+    rupture = F if F and F["kind"] in ("ruptura", "ruptura_chefe") else None
     waves = bool(live) and F["kind"] in ("levas", "ruptura")  # as levas da defesa (a sala de todos)
     room_level = (live["args"].get("level") if live["args"].get("level") is not None else live["args"].get("show")) if waves else None
     shown = room_level if room_level is not None else d["level"]  # o nível que a cena mostra: o da sala
@@ -2805,7 +2809,16 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
             if live["res"].get("held") and "tracks" not in live["res"]:  # o lugar vazio (ou o chefão chegando): a cena fica parada até a próxima rodada
                 replay = {"held": True, "level": room_level, "tracks": [], "time": 0.0, "passed": False, "lives": 0, "lives_max": 0}
         T, pace = live["length"], 1.0
+        if rupture and F["kind"] == "ruptura" and F["state"].get("pace"):
+            T = max(DT, min(T, replay.get("time") or T, F["end"] - live["t0"]))
         replay_since, replay_pace = live["t0"], 1.0
+    elif rupture:
+        fighters = []
+        replay = {"held": True, "level": rupture["front"]["level"], "tracks": [], "time": 0.0, "passed": False,
+                  "lives": 0, "lives_max": 0}
+        from . import petrupture
+        T, pace = petrupture.BREATH, 1.0
+        replay_since, replay_pace = now, pace
     else:
         replay = simulate(d["place"], d["level"], fighters, record=True)
         if trophy(con, fighters, now):  # com o troféu, a próxima leva vem logo depois que esta acaba
@@ -2817,7 +2830,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     gear = [petgear.describe(r) for r in con.execute(f"SELECT * FROM pet_gear WHERE id IN ({','.join('?' * len(away['gear']))})",
                                                       away["gear"]).fetchall()] if away and away["gear"] else []
     from . import petintent
-    intent_blocked = bool((live and (not waves or F["kind"] == "ruptura")) or "goal" in (state.get("called") or {}) or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
+    intent_blocked = bool(rupture or (live and not waves) or "goal" in (state.get("called") or {}) or state.get("trip") or pet.asleep(state, now) or any(f["user"] in holders for f in fighters))
     intent = petintent.offer(con, user.id, d, fighters, replay, intent_blocked, now)
     out = {"defense": {
         "intent_offer": intent,

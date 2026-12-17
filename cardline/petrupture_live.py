@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 
 from . import pet, petdefense, petfighter, petgear, petlive, petreunion, petrupture
 
@@ -74,17 +75,23 @@ def overlap(con, place, t0, t1):
 
 
 def _pressure(state, front):
-    return len(state["marks"]) + petrupture.PULSE * (front["source"] in state["cleared"])
+    return petrupture.global_pressure(state) + petrupture.PULSE * (front["source"] in state["cleared"])
 
 
-def room(con, F, t0):
+def room(con, F, t0, extra=None):
     state, front = F["state"], F["front"]
     if F["kind"] == WAVE:
         pressure = _pressure(state, front)
         held = bool(state["waves"][F["place"]] == petrupture.WAVES - 1 and state["holds"].get(F["place"]))
-        return {"fighters": [] if held else _fighters(con, F, t0), "level": front["level"], "users": {},
-                "sig": F["key"], "held": held, "corruption": petrupture.health_scale(pressure),
-                "reaction": front["reaction"] if pressure >= front["threshold"] else None}
+        members = [] if held else _fighters(con, F, t0)
+        if not held and extra and not any(m["pet"] == extra["pet"] for m in members):
+            members.append(extra)
+        last = bool(state.get("pace")) and petrupture.final_front(state, F["place"])
+        return {"fighters": members, "level": front["level"], "users": {}, "sig": F["key"], "held": held,
+                "waiting": bool(state.get("pace")) and not members and not held,
+                "corruption": petrupture.front_health(state, F["place"], pressure),
+                "reinforcements": petrupture.wave_reinforcements(state, F["place"]),
+                "reaction": front["reaction"] if last or pressure >= front["threshold"] else None}
     boss = state["boss"]
     spec = petdefense.BOSSES[F["place"]]
     bro = {"k": 0, "place": F["place"], "key": spec["key"], "element": spec.get("element"),
@@ -96,18 +103,48 @@ def room(con, F, t0):
             "life": boss["hp"], "hp_max": boss["hp_max"]}
 
 
+def current(con, F):
+    return con.execute("SELECT * FROM pet_live WHERE fight = ? AND closed IS NULL ORDER BY idx DESC LIMIT 1",
+                       (F["key"],)).fetchone()
+
+
+def wake(con, F, row, now, fighter=None):
+    """Quem chega a uma frente vazia começa a leva inteira, na hora da chegada."""
+    fresh = room(con, F, now, extra=fighter)
+    if not fresh["fighters"] and not fresh["held"]:
+        return False
+    changed = con.execute("UPDATE pet_live SET t0 = ?, room = ?, inputs = '[]' WHERE fight = ? AND idx = ?"
+                          " AND closed IS NULL AND json_extract(room, '$.waiting')",
+                          (now, json.dumps(fresh), F["key"], row["idx"])).rowcount
+    if changed:
+        petlive.bump(F["place"])
+        petlive.bump(WAVE)
+    return bool(changed)
+
+
+@lru_cache(maxsize=48)
+def _wave_result(place, key, row):
+    return petlive._run({"place": place, "key": key, "kind": WAVE}, row)
+
+
+def _open_wave(con, F, idx, at_):
+    con.execute("INSERT OR IGNORE INTO pet_live(fight, idx, place, t0, length, room) VALUES (?, ?, ?, ?, ?, ?)",
+                (F["key"], idx, F["place"], at_, petlive.L, json.dumps(room(con, F, at_))))
+
+
 def _player(state, user):
     return state["players"].setdefault(str(user), {"valid": 0, "wins": 0, "boss": 0, "damage": 0.0,
                                                    "healing": 0.0, "protection": 0.0, "places": {}})
 
 
 def _notify_pressure(con, event, state, at_):
-    opened = con.execute("SELECT * FROM pet_live WHERE fight LIKE ? AND closed IS NULL AND t0 < ? AND t0 + length > ?",
+    opened = con.execute("SELECT * FROM pet_live WHERE fight LIKE ? AND closed IS NULL AND t0 < ? AND t0 + length > ?"
+                         " AND COALESCE(json_extract(room, '$.waiting'), 0) = 0",
                          (f"ruptura:{event['id']}:%", at_, at_)).fetchall()
     for row in opened:
         front = next(f for f in state["fronts"] if f["place"] == row["place"])
         pressure = _pressure(state, front)
-        change = [round(at_ - row["t0"], 6), "corrupcao", petrupture.health_scale(pressure)]
+        change = [round(at_ - row["t0"], 6), "corrupcao", petrupture.front_health(state, row["place"], pressure)]
         con.execute("UPDATE pet_live SET inputs = json_insert(inputs, '$[#]', json(?)) WHERE fight = ? AND idx = ?",
                     (json.dumps(change), row["fight"], row["idx"]))
         petlive.bump(row["place"])
@@ -115,7 +152,7 @@ def _notify_pressure(con, event, state, at_):
 
 def _close_waves(con, event, F, state, row, when):
     a = petlive._args(F, row)
-    res = petlive._run(F, row)
+    res = _wave_result(F["place"], F["key"], row) if state.get("pace") else petlive._run(F, row)
     place = F["place"]
     original = len(json.loads(row["room"])["fighters"])
     survivors = set(range(original)) - petlive.left_at(a).keys()
@@ -133,7 +170,7 @@ def _close_waves(con, event, F, state, row, when):
             continue
         member = a["fighters"][i]
         p = _player(state, member["user"])
-        p.update(name=member.get("name"), element=member.get("element"))
+        p.update(name=member.get("name"), element=member.get("element"), pet_id=member["pet"])
         p["valid"] += 1
         p["wins"] += passed
         p["damage"] += damage
@@ -141,6 +178,8 @@ def _close_waves(con, event, F, state, row, when):
         p["protection"] += protection
         p["places"][place] = p["places"].get(place, 0) + 1
     state["next"][place] = row["idx"] + 1
+    if state.get("pace"):
+        state["pace"][place] = when + (0 if a.get("held") else petrupture.BREATH)
     if a.get("held"):
         state["holds"][place] -= 1
     if not passed:
@@ -154,8 +193,6 @@ def _close_waves(con, event, F, state, row, when):
         hp = petrupture.BOSS_HP[place]
         state["boss"] = {"place": place, "start": when, "hp": hp, "hp_max": hp}
     state["marks"].append([when, place, purified])
-    _notify_pressure(con, event, state, when)
-    petlive.bump(WAVE)
     return {"passed": True, "purified": purified}
 
 
@@ -174,7 +211,7 @@ def _close_boss(con, event, F, state, row, when):
         if damage > 0 or healing > 0 or protection > 0 or result.get("support", 0) > 0:
             user = fighter_["user"]
             p = _player(state, user)
-            p.update(name=fighter_.get("name"), element=fighter_.get("element"))
+            p.update(name=fighter_.get("name"), element=fighter_.get("element"), pet_id=fighter_["pet"])
             p["damage"] += damage
             p["healing"] += healing
             p["protection"] += protection
@@ -194,7 +231,7 @@ def _close_boss(con, event, F, state, row, when):
     return {"hp": boss["hp"], "ended": when}
 
 
-def _edge(con, event, state):
+def _edge(con, event, state, now):
     candidates = []
     for front in state["fronts"]:
         place = front["place"]
@@ -210,16 +247,28 @@ def _edge(con, event, state):
                 continue
             idx = state["next"][place]
             F = _spec(event, front, state)
-        t0 = F["start"] + idx * petlive.L
-        if t0 >= F["end"] or (F["kind"] == WAVE and t0 + petlive.L > F["end"] + EPS):
+        fast = F["kind"] == WAVE and bool(state.get("pace"))
+        t0 = state["pace"][place] if fast else F["start"] + idx * petlive.L
+        if t0 >= F["end"] or (not fast and F["kind"] == WAVE and t0 + petlive.L > F["end"] + EPS):
             continue
         row = petlive._get(con, F, idx)
-        edge = t0
+        edge, action = t0, "open"
         if row:
-            edge = row["t0"] + row["length"]
-            if F["kind"] == BOSS and (fall := petlive._fall(F, row)) is not None:
+            edge, action = row["t0"] + row["length"], "close"
+            if fast:
+                saved = json.loads(row["room"])
+                if saved.get("waiting"):
+                    if now >= F["end"] or not _fighters(con, F, now):
+                        continue
+                    edge, action = now, "wake"
+                elif not saved.get("held"):
+                    elapsed = _wave_result(place, F["key"], row).get("time", row["length"])
+                    edge = row["t0"] + max(petlive.STEP, min(row["length"], elapsed))
+                if edge > F["end"] + EPS:
+                    continue
+            elif F["kind"] == BOSS and (fall := petlive._fall(F, row)) is not None:
                 edge = min(edge, fall)
-        candidates.append((edge, 0 if row else 1, place, F, idx, row))
+        candidates.append((edge, 0 if action == "close" else 1, place, F, idx, row, action))
     return min(candidates, default=None, key=lambda e: e[:3])
 
 
@@ -229,7 +278,7 @@ def advance(con, now):
     if event is None:
         return
     state = petrupture.load(event)
-    next_edge = _edge(con, event, state)
+    next_edge = _edge(con, event, state, now)
     if now < event["ends_at"] and (next_edge is None or next_edge[0] > now):
         return
     # A agenda, o SSE e uma viagem podem chegar à mesma hora. Só o escritor fecha a leva.
@@ -237,10 +286,16 @@ def advance(con, now):
         return
     event = con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()
     state = petrupture.load(event)
-    while (edge := _edge(con, event, state)) and edge[0] <= now:
-        when, _, place, F, idx, row = edge
-        if row is None:
-            petlive._open(con, F, idx, when)
+    while (edge := _edge(con, event, state, now)) and edge[0] <= now:
+        when, _, place, F, idx, row, action = edge
+        if action == "wake":
+            wake(con, F, row, when)
+            continue
+        if action == "open":
+            if F["kind"] == WAVE and state.get("pace"):
+                _open_wave(con, F, idx, when)
+            else:
+                petlive._open(con, F, idx, when)
             if idx == 0:
                 petlive.bump(WAVE)
             petlive.bump(place)
@@ -252,12 +307,18 @@ def advance(con, now):
         con.execute("UPDATE pet_live SET closed = ?, result = ? WHERE fight = ? AND idx = ?",
                     (when, json.dumps(result), F["key"], idx))
         petlive.bump(place)
+        if F["kind"] == WAVE and result["passed"]:
+            _notify_pressure(con, event, state, when)
+            petlive.bump(WAVE)
         if state["boss"] and state["boss"]["hp"] == 0:
             for front in state["fronts"]:
                 petlive.bump(front["place"])
             return
     if now >= event["ends_at"]:
         petrupture.complete(con, event, state, event["ends_at"], False)
+        if state.get("pace"):
+            con.execute("UPDATE pet_live SET closed = ? WHERE fight LIKE ? AND closed IS NULL",
+                        (event["ends_at"], f"ruptura:{event['id']}:%"))
         petlive.bump(WAVE)
         for front in state["fronts"]:
             petlive.bump(front["place"])
@@ -275,8 +336,8 @@ def hold(con, user_id, place, now):
     state = F["state"]
     if state["waves"][place] < petrupture.WAVES - 2:
         raise ValueError("Espere a frente vencer pelo menos 13 levas.")
-    row = petlive._get(con, F, petlive.index(F, now))
-    if state["waves"][place] == petrupture.WAVES - 1 and row and not json.loads(row["room"]).get("held"):
+    row = petlive.ensure(con, F, now)
+    if state["waves"][place] == petrupture.WAVES - 1 and row and not any(json.loads(row["room"]).get(k) for k in ("held", "waiting")):
         raise ValueError("A última leva já começou.")
     present = {m["user"] for m in _fighters(con, F, now)}
     if user_id not in present:

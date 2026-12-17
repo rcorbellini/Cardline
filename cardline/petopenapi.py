@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -90,7 +90,9 @@ aguenta e bate o dobro), e o prêmio sai igual.
 
 Na Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.
 Antes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.
-Leia `fronts` para ver os defensores, os pulsos e a corrupção local. Se a frente liberar `can_hold`, um defensor
+Leia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços
+(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).
+Uma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor
 presente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.
 
 ## Sugestões
@@ -239,7 +241,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica. "
                                   "`rupture` traz `announced`, `active` e `last` com horários, frentes, levas, chefão final e relatório. "
                                   "Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. "
-                                  "O relatório inclui `order`, `pulses`, `podium`, `leaders`, `drawn` e `my`."),
+                                  "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
+                                  "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
+                                  "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
     ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
                                          "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
                                          "e antes de a última leva iniciar, a maioria presente pode adiá-la em 100 s. Até três "

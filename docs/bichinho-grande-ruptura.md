@@ -189,3 +189,23 @@ uv run python scripts/bichinho_grande_ruptura.py --cinco terceiro
 uv run python scripts/bichinho_grande_ruptura.py --cinco nivelado
 uv run python scripts/bichinho_grande_ruptura.py --cinco nivelado --corrupcao 0.008
 ```
+
+## Ajustes depois da primeira edição
+
+O teste de 17/12 fechou 66 das 75 levas. Quatro frentes foram purificadas. As 23 tentativas perdidas começaram
+sem defensor, e a Pedreira venceu todas as seis em que começou ocupada. O combate terminava em mediana de
+71 s, mas as levas esperavam até 100 s para contar. Nos cenários reexecutados com as mesmas fichas, retirar
+a corrupção e as reações preservou os 89 resultados.
+
+Nas edições novas, a leva encerra quando se resolve, em até 100 s. Os defensores ficam livres para viajar
+assim que ela conta. A frente abre a próxima três segundos depois. Frente vazia espera a primeira chegada
+e abre uma leva inteira. A edição ainda tem 40 min e 15 levas por frente. O adiamento deliberado mantém os
+ciclos de 100 s.
+
+A purificação traz mais 8 pontos globais, além do ponto por vitória e do pulso direcionado de 20. Entram
+10% mais inimigos na próxima leva por frente purificada, até 30%. Os limiares da reação passam para
+95, 98, 101, 104 e 107 para preservar o peso do destino do pulso. A última frente ativa a reação local,
+multiplica a vida dos inimigos por 2,4 sobre a corrupção corrente e, a partir da próxima leva, concentra
+a fila em 85% do tempo de entrada e traz 50% mais monstros comuns. O primeiro evento continua no histórico
+com a régua que estava em vigor nele. O relatório usa o mesmo tipo de diálogo da Arena, com pódio
+selecionável, lista de participantes e destaques visíveis.
