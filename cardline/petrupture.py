@@ -137,6 +137,16 @@ def _calendar_conflict(con: sqlite3.Connection, start: float, end: float) -> str
     return None
 
 
+def upcoming(con: sqlite3.Connection, now: float) -> dict | None:
+    """A data semanal antes da prévia, sem reservar a edição nem sortear os mapas."""
+    start = _weekly(now)
+    if start <= now:
+        start = _weekly(start + STAY)
+    if start - now <= TEASE or _calendar_conflict(con, start, start + STAY):
+        return None
+    return {"starts_at": _iso(start), "preview_at": _iso(start - TEASE)}
+
+
 def _neighbors(con: sqlite3.Connection, start: float) -> set[frozenset[str]]:
     out = set()
     for op, ordering in (("<", "DESC"), (">", "ASC")):

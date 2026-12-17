@@ -2566,3 +2566,5 @@ Os marcadores mostram a corrupção local em números. O marcador da última fre
 fenda e uma cor própria. A ficha do local informa a reação, o limiar e os dois vínculos de pulso. Na cena,
 o visor mantém o número à vista e abre a mesma ficha. O aviso leva à agenda e ao relatório, que reaproveita
 o pódio da Noite da Arena. Em telas estreitas, o visor entra na linha seguinte e os prêmios quebram em linhas.
+
+Antes da prévia, o cartão da Ruptura em Eventos mostra a data e quando as frentes aparecem no mapa.

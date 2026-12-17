@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from cardline import db, pet, petchest, petlive, petrupture, petrupture_live, petsessions
+from cardline import db, pet, petagenda, petchest, petlive, petrupture, petrupture_live, petsessions
 from test_petsessions import boss_admin, crowd, quiet_time, settings  # noqa: F401
 
 
@@ -22,7 +22,13 @@ def test_announcement_draws_five_and_keeps_the_same_frentes(tmp_path):
     con = db.connect(tmp_path / "db.sqlite")
     beginning = datetime(2027, 1, 6, 20, tzinfo=petrupture.TZ).timestamp()
     now = beginning - petrupture.TEASE + 1
-    assert petrupture.view(con, None, now - 2)["announced"] is None
+    agenda = petagenda.view(con, now - 2)["rupture"]
+    assert agenda["announced"] is None
+    assert agenda["upcoming"] == {
+        "starts_at": petrupture._iso(beginning), "preview_at": petrupture._iso(beginning - petrupture.TEASE),
+    }
+    assert con.execute("SELECT COUNT(*) FROM pet_ruptures").fetchone()[0] == 0
+    assert petagenda.view(con, now)["rupture"]["upcoming"] is None
     first = petrupture.view(con, None, now)["announced"]
     assert first and len({f["place"] for f in first["fronts"]}) == 5
     assert petrupture.view(con, None, now + 1)["announced"]["fronts"] == first["fronts"]
@@ -146,6 +152,6 @@ def test_agenda_and_hold_with_bearer_token(settings):
     assert client.get("/api/pet/eventos", headers={"Authorization": "Bearer invalido"}).status_code == 401
     agenda = client.get("/api/pet/eventos", headers=headers)
     assert agenda.status_code == 200
-    assert agenda.json()["rupture"].keys() == {"active", "announced", "last"}
+    assert agenda.json()["rupture"].keys() == {"active", "announced", "last", "upcoming"}
     failed = client.post("/api/pet/ruptura/segurar", headers=headers, json={"place": "praia"})
     assert failed.status_code == 400 and "frente" in failed.json()["detail"]

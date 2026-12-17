@@ -18070,9 +18070,9 @@ function petRuptureReportHtml(R) {
   </section>`;
 }
 
-function petRuptureAgendaHtml(p, R) {
+function petRuptureAgendaHtml(R) {
   if (!R) return '';
-  const { active, announced, last } = R;
+  const { active, announced, upcoming, last } = R;
   const event = (E, live) => !E ? '' : `<section class="panel tradegroup petpane petruptureagenda"><div class="blockhead"><h3>A Grande Ruptura</h3>
     <span class="kindchip">${live ? 'Acontecendo agora' : petRuptureDate(E.starts_at)}</span></div>
     <p class="kvnote">${live ? `Corrupção global <b>${nint(E.corruption)}</b> · ${nint(E.waves)}/${nint(E.waves_total)} levas · Restam` : 'Começa em'} ${petRuptureTimer(live ? E.ends_at : E.starts_at)}</p>
@@ -18080,7 +18080,12 @@ function petRuptureAgendaHtml(p, R) {
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
       <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
-  return event(active, true) + (announced?.starts_at !== active?.starts_at ? event(announced, false) : '') + petRuptureReportHtml(last);
+  const scheduled = !active && !announced && upcoming
+    ? `<section class="panel tradegroup petpane petruptureagenda"><div class="blockhead"><h3>A Grande Ruptura</h3>
+      <time class="kindchip" datetime="${esc(upcoming.starts_at)}">${esc(petRuptureDate(upcoming.starts_at))}</time></div>
+      <p class="kvnote">As cinco frentes aparecem no mapa em ${esc(petRuptureDate(upcoming.preview_at))}. Horário de Brasília.</p></section>`
+    : '';
+  return event(active, true) + event(announced, false) + scheduled + petRuptureReportHtml(last);
 }
 
 async function petRuptureHold(button) {
@@ -18607,7 +18612,7 @@ function petAgendaHtml(p) {
     if (days.at(-1)?.d !== d) days.push({ d, items: [] });
     days.at(-1).items.push(x);
   }
-  return petRuptureAgendaHtml(p, A.rupture || petRupture(p)) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
+  return petRuptureAgendaHtml(A.rupture || petRupture(p)) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
     ${A.now.some(x => x.kind !== 'ruptura') ? `<ul class="petagenda">${A.now.filter(x => x.kind !== 'ruptura').map(x => petAgendaRow(x, true)).join('')}</ul>` : '<p class="kvnote">Nenhum chefão no campo agora. O próximo está logo abaixo.</p>'}
     ${exp}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Próximos 7 dias</h3></div>
