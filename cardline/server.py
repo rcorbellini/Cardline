@@ -85,7 +85,7 @@ UPLOAD_CHUNK = 32 * 1024 * 1024
 # a luta ao vivo por SSE (`/api/pet/ao-vivo`): quanto uma conexão dura (o navegador volta sozinho), o comentário que a
 # mantém viva no Cloudflare (que corta em 100 s parada), de quanto em quanto tempo ela olha a versão e o lugar
 LIVE_STREAM, LIVE_BEAT, LIVE_TICK, LIVE_PLACE = 600.0, 25.0, .5, 15.0
-ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
+ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petbundles.js", "petscenery.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
 ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
          "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
 

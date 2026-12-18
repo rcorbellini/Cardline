@@ -288,6 +288,8 @@ booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
 ### Início: feed, rankings, bichinho e seus números
 
+No Bosque, a cachoeira e a vegetação se movem na clareira. As copas deixam ver quem passa atrás delas. Consulte [como importar cenários do Asset Factory](docs/cenas-modulares.md).
+
 O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Rankings**, **Bichinho** e **Seus números**
 (`#/inicio`, `#/inicio/rankings`, `#/inicio/bichinho`, `#/inicio/numeros`).
 

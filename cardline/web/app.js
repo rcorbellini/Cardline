@@ -5907,12 +5907,17 @@ function petStep(a, W, free) {  // um quadro da vida à toa: anda até onde o pl
   if (P.phase === 'wait') return P.pair ? { pose: 'watch', flip: P.partner.x < a.x } : null;
   if (P.phase === 'go') {
     if (P.pair && P.partner.plan?.partner !== a) { a.plan = null; return null; }  // o outro desistiu
-    if (petMove(a, P.x, P.y, (P.speed || 1) * (a.habits?.rhythm?.pace || 1))) {
-      P.phase = 'do'; P.t0 = PET.tick;
-      if (P.face != null) a.flip = !P.face;
-      if (P.pair && P.partner.plan) { P.partner.plan.phase = 'do'; P.partner.plan.t0 = PET.tick; }
-      if (!P.dur) { a.plan = null; a.wait = 10 + Math.floor(Math.random() * 40); }
-    }
+    const speed = (P.speed || 1) * (a.habits?.rhythm?.pace || 1);
+    const scene = PET.layout?.scene;
+    if (scene && !P.pair && P.act && !['voar', 'flutuar', 'escalar', 'sentar'].includes(P.act)) {
+      const path = P.path ??= scene.path(a, P);
+      if (path.length && petMove(a, ...path.at(-1), speed)) path.pop();
+      if (path.length) return null;
+    } else if (!petMove(a, P.x, P.y, speed)) return null;
+    P.phase = 'do'; P.t0 = PET.tick;
+    if (P.face != null) a.flip = !P.face;
+    if (P.pair && P.partner.plan) { P.partner.plan.phase = 'do'; P.partner.plan.t0 = PET.tick; }
+    if (!P.dur) { a.plan = null; a.wait = 10 + Math.floor(Math.random() * 40); }
     return null;
   }
   const k = PET.tick - P.t0;
@@ -5951,6 +5956,7 @@ const PET_ACTS = {  // cada atividade: a pose e o que aparece em volta, quadro a
              front: (c, x, y, W, top) => { for (let i = 0; i < 3; i++) petPx(c, '#fff3a0', x + (a.flip ? 2 : 20) - ((k + i * 5) % 7), top + 8 - ((k * 2 + i * 7) % 10)); } };
   },
   forragear(a, k, P) {
+    if (P.prop?.obj && P.found && k === 24) P.prop.pickedUntil = PET.tick + 48;  // só o desenho da fruta
     if (k < 24) return { pose: k % 4 < 2 ? 'attack' : 'idle', dy: 1, front: (c, x, y) => { for (let i = 0; i < 4; i++) petPx(c, '#6b4a2c', x + 8 + ((k * 3 + i * 5) % 9), y + 22 - ((k + i * 3) % 6)); } };
     return { pose: P.found ? 'happy' : 'idle', over: (c, x, y, W, top) => { if (P.found) petBalloon(c, 'star', x + 12, top, W, '#e8b020'); } };
   },
@@ -13248,12 +13254,14 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   if (shake) { c.fillStyle = s.ground[0]; c.fillRect(0, 0, W, PET_H); c.save(); c.translate(Math.round((Math.random() * 2 - 1) * shake), Math.round((Math.random() * 2 - 1) * shake)); }
   const decor = key === 'rancho' ? p?.scene?.decor || [] : [], decorKey = decor.map(x => `${x.slot}:${x.key}`).join();
   const square = !!tallH && key === 'praca' && petSquare.ready();
+  const scene = tallH && !square ? petScenery.get(key) : null;
   if (!square) petIntent.cancel();
-  if (PET.layout?.key !== key || PET.layout.W !== W || PET.layout.grave !== grave || PET.layout.decor !== decorKey || PET.layout.square !== square) {
-    PET.layout = { key, W, grave, decor: decorKey, square, props: square ? petSquare.layout(W) : petLayout(key, W, grave, decor) };
+  if (PET.layout?.key !== key || PET.layout.W !== W || PET.layout.grave !== grave || PET.layout.decor !== decorKey || PET.layout.square !== square || PET.layout.scene !== scene) {
+    PET.layout = { key, W, grave, decor: decorKey, square, scene, props: scene ? scene.props : square ? petSquare.layout(W) : petLayout(key, W, grave, decor) };
   }
   const moving = !calmMotion();
-  if (square) petSquare.ground(c, W, t, moving);
+  if (scene) scene.ground(c, t, moving);
+  else if (square) petSquare.ground(c, W, t, moving);
   else c.drawImage(petGround(key, W), 0, 0);
   if (tallH && !square && key === 'praca') { petPracaWallRow(c, W, PET_PRACA_WALL.top, 10, [Math.round(PET_PRACA_ROAD[0][0] * W) - 7, 14], [Math.round(W * .2), Math.round(PET_PRACA_ROAD[0][0] * W) - 19, Math.round(PET_PRACA_ROAD[0][0] * W) + 13, Math.round(W * .86)], t); petPracaGrassLive(c, W, t); }  // o muro de cima, com os estandartes, e o capim que balança
   if (s.water) {  // a espuma que vai e volta na beira, com os respingos correndo
@@ -13267,7 +13275,9 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   petRuptureClocks();
   if (p?.reunion && !p.reunion.now && p.reunion.place === key) petReunionOmen(c, W, t, p.reunion);  // o presságio da Reunião dos Filhos, no céu do lugar
   // as coisas do lugar pintam na tela que receberem (`k`): a que passa na frente do seu é pintada à parte, translúcida
-  const things = square ? PET.layout.props.map(o => ({
+  const things = scene ? scene.props.filter(o => o.obj).map(o => ({
+    y: o.y, prop: o, draw: k => scene.draw(k, o, t, moving),
+  })) : square ? PET.layout.props.map(o => ({
     y: o.square.foot ? o.y : 0, prop: o, draw: k => petSquare.draw(k, o, W, t, moving),
   })) : PET.layout.props.map(o => ({ y: o.y, prop: o, draw: o.decor ? k => PET_DECOR_ART[o.kind](k, o.x, o.y, calmMotion() ? null : t)
     : PET_LIVE.has(o.kind) ? k => PET_PROPS[o.kind](k, o.x, o.y, s, o.r, t) : k => k.drawImage(petPropCanvas(o.kind, key, s, o.r), o.x - 32, o.y - 60) }));
@@ -13481,10 +13491,19 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
     }
   }
   for (const o of things) if (o.prop && visibleActors.some(a => o.y > a.foot &&
-    (o.prop.square ? petSquare.covers(o.prop, W, a) : petCovers(o.prop, key, s, a)) > PET_SEE_THROUGH)) o.fade = true;
+    (scene ? petMaskCovers(o.prop.mask, o.prop.left, o.prop.top, a) : o.prop.square ? petSquare.covers(o.prop, W, a) : petCovers(o.prop, key, s, a)) > PET_SEE_THROUGH)) o.fade = true;
+  if (scene) for (const item of things) {
+    const prop = item.prop;
+    if (!prop) continue;
+    if (PET.walkNext.some(([x, y]) => y < prop.y && y > prop.top && x >= prop.left && x < prop.left + prop.mask.width &&
+      petMask(prop.mask)[Math.max(0, Math.floor(y - prop.top - 5)) * prop.mask.width + Math.floor(x - prop.left)])) {
+      // Os pés do monstrinho vêm da trajetória da defesa, inclusive quando ele passa atrás de uma árvore.
+      item.fade = true;
+    }
+  }
   things.sort((a, b) => a.y - b.y).forEach(o => {
     if (!o.fade) { o.draw(c); return; }
-    if (o.prop.square) {
+    if (scene || o.prop.square) {
       c.save(); c.globalAlpha = PET_SEE_ALPHA; o.draw(c); c.restore(); return;
     }
     const k = petScratch(W);  // a coisa na frente do bichinho fica translúcida para ele continuar à vista
@@ -13494,7 +13513,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   if (!square && s.life && moving) PET_LIFE[s.life](c, W, t, petRng(petHash(key)));
   if (square) petSquare.air(c, W, t, petNight(), moving);
   else if (tallH && !square && key === 'praca') petPracaPetals(c, W, t);  // as pétalas da cerejeira, por cima de tudo
-  if (!square) {
+  if (!square && !scene) {
     const front = petFront(key, W);  // a moldura da frente (v2): translúcida quando cobre o seu (o pé na lava, na água rasa)
     if (visibleActors.some(a => petMaskCovers(front, 0, 0, a) > PET_SEE_THROUGH)) { c.globalAlpha = PET_SEE_ALPHA; c.drawImage(front, 0, 0); c.globalAlpha = 1; }
     else c.drawImage(front, 0, 0);

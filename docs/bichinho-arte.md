@@ -7,6 +7,12 @@ com o pedido do dono e o porquê, continua em `docs/design.md` ("O bichinho"). A
 Quando a regra muda, mude aqui no mesmo commit, com a data e o motivo. Proposta que o dono ainda não aprovou fica
 marcada como **proposta**.
 
+## Paisagem modular do Bosque, 18/12/2026
+
+A Clareira do Ent abre a nova família de cenários naturalistas. O carvalho de raízes abertas domina o alto à esquerda, a cascata corre pela direita até o poço e a clareira mantém contraste baixo para a luta. Agulhas azul-petróleo, copas âmbar, relva de musgo e pedras ocre recebem luz quebrada de cima à esquerda. A referência artística da fábrica está em art/bosque/clareira.png, fora deste repositório. A interface fica fora das referências de geração.
+
+Desenhe o terreno completo sob cada objeto. Separe base, volumes de folhagem e cachos. As flores têm grupos próprios, a água tem quadros e as pedras têm contato e sombra. Planeje a parte escondida e confira o que aparece no afastamento máximo. As peças da fábrica continuam individuais dentro do atlas. Consulte [o contrato e a conferência](cenas-modulares.md).
+
 ## 1. Direção de arte
 
 - **O estilo:** pixel art de 16 bits, com luz e volume. Os corpos são lidos de longe, e os detalhes ficam para perto.
