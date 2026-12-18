@@ -102,6 +102,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
 - Para trazer cenários do Asset Factory, use a skill `receber-cena` e [docs/cenas-modulares.md](docs/cenas-modulares.md).
   A arte segue a Clareira do Ent. O layout da página orienta só o encaixe e a conferência no navegador.
+- Para preparar movimentos, poses e efeitos de atores da fábrica, use a skill `receber-ator` e os scripts `qa_actor.mjs` e `qa_actor.py`.
 - O bichinho (a aba Bichinho do Início): `pet.py` (as regras e o banco: nascer de uma pipeline, os tipos de cada cuidado, o
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
