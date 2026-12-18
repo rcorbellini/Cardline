@@ -5845,7 +5845,7 @@ function petPlan(a, W) {  // escolhe o que fazer agora
   }
   if (spots) {
     const near = props.filter(o => spots.includes(o.kind));
-    if (act === 'agua' && s.water && (!near.length || Math.random() < .6)) { x = 8 + Math.random() * (W - PET_S - 16); y = s.water - 10; plan.swim = true; }
+    if (act === 'agua' && s.water && !PET.layout?.scene && (!near.length || Math.random() < .6)) { x = 8 + Math.random() * (W - PET_S - 16); y = s.water - 10; plan.swim = true; }
     else if (near.length) {
       const o = near[Math.floor(Math.random() * near.length)];
       const at = { esconder: [o.x - 12, o.y - 26], sentar: [o.x - 12, o.y - 26 - (o.kind === 'bench' ? 2 : 4)], escalar: [o.x - 12, o.y - 24], cochilar: [o.x - 6, o.y - 20],
@@ -5853,6 +5853,10 @@ function petPlan(a, W) {  // escolhe o que fazer agora
       [x, y] = at;
       if (o.contact && (act === 'agua' || o.kind === 'fruittree')) {
         x = o.contact[0] - 5; y = o.contact[1] - PET_S + 2;
+        // A rota termina na areia. Para nadar, dê o último passo no raso.
+        if (act === 'agua' && s.water && Math.random() < .6) {
+          plan.swim = true; x = o.contact[0] - 12; y = o.contact[1] - 24;
+        }
       }
       plan.prop = o;
       plan.height = PET_HEIGHT[o.kind] || 4;
@@ -5913,6 +5917,7 @@ function petStep(a, W, free) {  // um quadro da vida à toa: anda até onde o pl
       const path = P.path ??= scene.path(a, P);
       if (path.length && petMove(a, ...path.at(-1), speed)) path.pop();
       if (path.length) return null;
+      if (P.swim && !petMove(a, P.x, P.y, speed)) return null;
     } else if (!petMove(a, P.x, P.y, speed)) return null;
     P.phase = 'do'; P.t0 = PET.tick;
     if (P.face != null) a.flip = !P.face;
@@ -8681,15 +8686,15 @@ function petKrakenLive(c, x, y, z, f, ph, atk, dir, tick) {  // o que anda nele 
     if (t < 10) { petPx(c, '#140a1e', x + sx, y + sy + Math.round(t * t * .08 * k), k, k + (t > 4 ? 1 : 0)); petPx(c, '#3a2460', x + sx, y + sy + Math.round(t * t * .08 * k), 1, 1); }
   }
 }
-function petKrakenInk(c, sx, sy, tx, ty, q, tick, n) {  // a tinta (q de -0,35 a 1, e 0 é quando pega): o manto enche, as bolas saem do sifão em arco e estouram no bichinho, e a mancha escorre
+function petKrakenInk(c, sx, sy, tx, ty, q, tick, n) {  // a tinta (q relativo ao impacto, e 0 é quando pega): o manto enche, as bolas saem do sifão em arco e estouram no bichinho, e a mancha escorre
   if (calmMotion()) { if (q >= 0 && q < .8) { petDisc(c, '#140a1e', tx, ty, 4, 2); petPx(c, '#3a2460', tx - 2, ty - 1, 2, 1); } return; }
   const ink = '#140a1e', hi = '#3a2460';
-  if (q < 0) {  // a antecipação: a tinta junta na boca do sifão
-    const k = 1 + q / .35;
+  if (q < -.3) {  // a antecipação: a tinta junta na boca do sifão
+    const k = 1 + (q + .3) / .35;
     if (k > .3) { petDisc(c, ink, sx, sy, 1 + Math.round(k), 1 + Math.round(k)); petPx(c, hi, sx - 1, sy - 1); }
     return;
   }
-  if (q < .3) {  // as bolas em arco, uma atrás da outra
+  if (q < .07 * (n - 1)) {  // as bolas em arco, uma atrás da outra
     for (let i = 0; i < n; i++) {
       const p = Math.min(1, (q + .3 - i * .07) / .3);
       if (p <= 0 || p >= 1) continue;
@@ -8697,13 +8702,13 @@ function petKrakenInk(c, sx, sy, tx, ty, q, tick, n) {  // a tinta (q de -0,35 a
       petDisc(c, ink, bx, by, 2, 2); petPx(c, hi, bx - 1, by - 1);
     }
   }
-  if (q >= .12 && q < .95) {  // o estouro e a mancha, que escorre e some
-    const a = q < .7 ? 1 : (.95 - q) / .25, r = q < .25 ? 2 + Math.round((q - .12) * 24) : 5;
+  if (q >= 0 && q < .95) {  // o estouro e a mancha, que escorre e some
+    const a = q < .7 ? 1 : (.95 - q) / .25, r = Math.min(5, 2 + Math.round(q * 24));
     c.globalAlpha = a;
     petDisc(c, ink, tx, ty, r, Math.max(2, r >> 1));
     for (let i = 0; i < 5; i++) { const ang = i / 5 * Math.PI * 2 + 1; petPx(c, ink, Math.round(tx + Math.cos(ang) * (r + 2)), Math.round(ty + Math.sin(ang) * (r * .5 + 1)), 2, 2); }  // os respingos
     petPx(c, hi, tx - 2, ty - 1, 2, 1);
-    for (let i = 0; i < 2; i++) petPx(c, ink, tx - 3 + i * 5, ty + 2 + Math.round((q - .12) * 10), 1, 2);  // o que escorre
+    for (let i = 0; i < 2; i++) petPx(c, ink, tx - 3 + i * 5, ty + 2 + Math.round(q * 10), 1, 2);  // o que escorre
     c.globalAlpha = 1;
   }
 }
@@ -11544,7 +11549,7 @@ const PET_BOSS_MOVES = {  // o golpe da lore de cada chefão: `kind`, o golpe da
   kraken: { kind: 'tinta', area: true, early: .65, lead: .3, len: 1.1, draw(c, o, T, q, tk, layer) {  // a tinta: o manto enche, o sifão cospe as bolas de tinta em arco em cada um (a mancha escorre), e a onda de água escura passa por todos (desde 08/12, ela não empurra: quem a tinta pega fica preso nos braços, o `grab` da luta solta)
     if (o.R) petBossWave(c, o, T, q, tk, layer);
     if (layer !== 'air') return;
-    for (const t of T) petKrakenInk(c, o.src[0], o.src[1], t.m[0], t.m[1], q - (t.at || 0) + .3, tk, 2);
+    for (const t of T) petKrakenInk(c, o.src[0], o.src[1], t.m[0], t.m[1], q - (t.at || 0), tk, 2);
   } },
   ent: { kind: 'raiz', early: .62, lead: .42, len: 1.1, draw(c, o, T, q, tk, layer) {  // as raízes: a bengala crava e a seiva acende, a raiz corre por baixo do chão até cada um, levantando a terra, e as raízes furam o chão em volta dos pés, apertam com um estalo e se esfarelam
     const main = T.find(x => x.main) || T[0], to = o.one ? [main] : T;
@@ -13264,7 +13269,7 @@ function petDraw() {  // um quadro da cena: o chão, as coisas e os bichinhos, d
   else if (square) petSquare.ground(c, W, t, moving);
   else c.drawImage(petGround(key, W), 0, 0);
   if (tallH && !square && key === 'praca') { petPracaWallRow(c, W, PET_PRACA_WALL.top, 10, [Math.round(PET_PRACA_ROAD[0][0] * W) - 7, 14], [Math.round(W * .2), Math.round(PET_PRACA_ROAD[0][0] * W) - 19, Math.round(PET_PRACA_ROAD[0][0] * W) + 13, Math.round(W * .86)], t); petPracaGrassLive(c, W, t); }  // o muro de cima, com os estandartes, e o capim que balança
-  if (s.water) {  // a espuma que vai e volta na beira, com os respingos correndo
+  if (!scene && s.water) {  // a espuma que vai e volta na beira, com os respingos correndo
     const lap = calmMotion() ? 0 : Math.round(Math.sin(t / 14) * 1.5);
     for (let x = 0; x < W; x++) {
       const y = s.water - 3 + Math.round(Math.sin(x / 5) + Math.sin(x / 13) * 1.5) + lap;

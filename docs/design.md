@@ -1839,6 +1839,7 @@ alvo do grupo enquanto o comando vale. O Ferreiro usa o chifre da família ao la
   nada fica por cima da cena: ela fica na coluna da esquerda, e o resto vai para o cartão do lado, em cima dos cuidados.
   Os outros lugares seguem na faixa larga até virarem em pé, um de cada vez. A regra visual está na bíblia
   (`docs/bichinho-arte.md`, seções 4 e 7).
+- **Praia modular** (18/12/2026). A arrebentação animada ocupa o alto, com dois contatos no raso. Coqueiro, barco, pedra, estrela e concha ficam fora do miolo de sobrevivência. O cenário anterior cobre a carga. Com movimento reduzido, fixe a maré e as folhas no primeiro quadro.
 - **Bosque modular** (18/12/2026). O canvas mantém o espaço da luta e os controles do Bichinho. A pintura usa 376 × 600 pixels para 188 × 300 unidades, com o centro livre. As copas ficam translúcidas na frente dos personagens. Reduzir movimento congela água e vento. A direção artística é a da Clareira do Ent, independente do vidro da página. Veja [a importação](cenas-modulares.md).
 - **O largo da Praça** (02/12/2026). As duas entradas interrompem a borda de pedra no eixo da rosa dos ventos.
   Os quatro cantos chanfrados e o caminho da defesa devem caber no mesmo enquadramento em 320 px e no computador.

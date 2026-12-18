@@ -2705,3 +2705,11 @@ A miniatura do Jougofix é conferida ao lado de Taku, Bibi e Dante em 48 px. O d
 Os lugares mantêm os marcos do cenário. A corrupção cresce com veios no chão, cor na atmosfera e partículas.
 A fenda, o número e o estado de purificação têm a mesma leitura no mapa, na ficha e no visor. O último mapa
 recebe tratamento mais intenso e conserva a silhueta do chefão local na versão corrompida.
+
+## Enseada do Kraken e atores da fábrica • 18/12/2026
+
+A [Praia](bichinho-lore/lugares/praia.md) segue a pixel art naturalista da Clareira do Ent. Na grade 376 × 600, o coqueiro tem tronco fixo e cinco grupos de folhas. A arrebentação corre em 16 quadros a 8 Hz. A simulação continua dona dos pés na luta. No passeio, os contatos na margem guiam o banho. Consulte [o fluxo de importação](cenas-modulares.md).
+
+Para trabalhar poses, use a skill receber-ator. O compositor de bichinhos lê peças com âncoras por quadro. A pinça ou a boca determina a saída de um projétil. Monstros e chefões têm relógios e planos próprios. Confira a antecipação, a saída, o contato e a recuperação contra os tempos da luta. A prova do caranguejo fica na fábrica, fora do catálogo de espécies.
+
+A tinta do Kraken usa o tempo relativo ao impacto de cada alvo. A primeira bola parte 300 ms antes do contato. As seguintes saem a intervalos de 70 ms. A mancha começa no instante zero. Em scripts/qa_scene.py, confira o meio do arco e a chegada ao alvo.

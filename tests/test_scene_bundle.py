@@ -1,4 +1,4 @@
-"""O Bosque mantém peças paradas e móveis separadas depois de empacotado."""
+"""O Bosque e a Praia mantêm peças fixas e móveis depois de empacotados."""
 
 import hashlib
 import importlib.util
@@ -12,19 +12,24 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "cardline/web"
 
 
-def test_forest_bundle():
-    folder = WEB / "scenes/bosque"
+@pytest.mark.parametrize("place", ["bosque", "praia"])
+def test_scene_bundle(place):
+    folder = WEB / "scenes" / place
     registry = json.loads(
         (WEB / "petbundles.js").read_text().split(" = ")[1].strip(";\n")
     )
-    manifest = folder / registry["bosque"]
+    manifest = folder / registry[place]
     plan = json.loads(manifest.read_text())
     atlas = folder / plan["atlas"]
     for path in (atlas, manifest):
         assert hashlib.sha256(path.read_bytes()).hexdigest()[:16] in path.name
     assert plan["size"] == [376, 600]
     assert len(plan["stream"]["frames"]) == 16
-    assert len(plan["assets"]) == 7
+    if place == "praia":
+        assert set(plan["assets"]) == {"palm", "boat", "shell", "star", "rock"}
+        assert len([p for p in plan["contacts"] if p["role"] == "pond"]) == 2
+    else:
+        assert len(plan["assets"]) == 7
     with Image.open(atlas) as im:
         for x, y, w, h in plan["rects"].values():
             assert 0 <= x < x + w <= im.width and 0 <= y < y + h <= im.height
@@ -32,11 +37,12 @@ def test_forest_bundle():
             obj = plan["assets"][name]
             assert all(p["file"] in plan["rects"] for p in obj["parts"])
             roles = [p["role"] for p in obj["parts"]]
-            if obj["role"] in ("tree", "pine"):
+            if obj["role"] in ("tree", "pine", "palm"):
                 assert roles.count("leaf") >= 3 and "fixed" in roles
             if obj["role"] == "berrybush":
                 assert roles.count("fruit") == 4
-        assert sum(p["role"] == "grass" for p in plan["layers"]) >= 4
+        if place == "bosque":
+            assert sum(p["role"] == "grass" for p in plan["layers"]) >= 4
         x, y, w, h = plan["rects"][plan["collision"]]
         assert im.getpixel((x + w // 2, y + h // 2))[0] == 255
 
