@@ -113,7 +113,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   das inclinações: os traços e as Marcas mudam a decisão na arena, no desafio, na defesa, nos chefões e na expedição, nunca
   o dano; a régua em
   `scripts/bichinho_jeitos.py`), `petbond.py` (o Vínculo: a Confiança, o Afeto, o Respeito e a Autonomia dos últimos
-  dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
+  dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petmind.py` (a Mente: a luta ensina pelo
+  crédito de cada jogada e pelos Instintos dele, com o resultado pesando pouco e o esquecimento lento; a régua D compara com
+  `--mente velha`), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
   `pet.personality` leem dela), `petbehavior.py` (o comportamento à vista, a etapa 1 da Rede Neural v2: o mapa do que pesa nas decisões em cada lugar, a sonda da
   rede em três camadas e as decisões de luta e o ensino dos últimos dias, em `GET /api/pet/comportamento`; a régua D em
   `scripts/bichinho_regua_d.py`, `docs/bichinho-rede-v2.md`), `petmanual.py`

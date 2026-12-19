@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.8"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.10"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -137,7 +137,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`pet.moments`: o aberto (`open`, com o que aconteceu em `what`, o conflito em `ask`, as respostas em "
                           "`choices`, cada uma com os eixos que move em `moves` e a Marca que deixa, e as horas que faltam em "
                           "`hours_left`), a história (`log`, com `by` = `dono` ou `ele`), as Marcas (`marks`, cada uma com o lado "
-                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`) e as Paixões (`passions`). O Vínculo fica em "
+                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`), as Paixões (`passions`, de 0 a 20, `famous` a "
+                          "partir de 16), o nome que a vida deu (`epithet`) e o Juramento (`oath`: o feito em `sworn`, e `open` "
+                          "quando ele já pode jurar). O Vínculo fica em "
                           "`pet.vinculo`: as quatro barras de 0 a 100 (`bars`: a Confiança, o Afeto, o Respeito e a Autonomia, dos "
                           "últimos `window_days` dias), a Lealdade (`loyalty`, o valor e a palavra), os Costumes que já têm nome "
                           "(`habits`) e o quanto o Vínculo mexe na teimosia agora (`stubborn_shift`, de −0,25 a +0,35)."),
@@ -310,6 +312,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Vale uma vez e não tem volta: move os eixos de `pet.identity` e deixa uma Marca. Sem resposta até o "
                                   "prazo, ele decide sozinho, pelo jeito dele. Com `pet`, o de outro bichinho vivo da conta. A resposta "
                                   "é a tela de novo, com o que ficou em `result`."),
+    ("POST", "/api/pet/juramento"): ("Cuidar", "Fazer o Juramento do adulto",
+                                    "Quando `pet.moments.oath.open` é verdadeiro (do adulto em diante, uma vez só): `oath` é uma "
+                                    "das chaves de `oath.choices`. Não tem volta e não dá força: muda o que ele valoriza e, com "
+                                    "isso, o jeito dele (`changes`). Com `pet`, o de outro bichinho vivo da conta. A resposta é a "
+                                    "tela de novo, com o que ficou em `result`."),
     ("GET", "/api/pet/comportamento"): ("Ler", "O comportamento: o que pesa nas decisões, as tendências e o ensino",
                                         "Do bichinho ativo ou, com `pet`, de outro da conta (o rancho, a reserva, o salão). `influence` é o mapa "
                                         "de hoje: em cada lugar, se a rede decide jogadas (`brain`) e o que a natureza, o aprendido e o ensino "
@@ -481,7 +488,7 @@ SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("PO
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
           ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado"),
-          ("POST", "/api/pet/momento")}  # as que devolvem a tela
+          ("POST", "/api/pet/momento"), ("POST", "/api/pet/juramento")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

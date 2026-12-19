@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.10"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -166,15 +166,29 @@ cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a co
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
 detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
-**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
-as **derrotas seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele; as derrotas para
-quem é muito mais forte não contam), a **primeira grande vitória** (vencer alguém muito mais forte, uma vez na vida) e o
-**aliado salvo** (o socorro dele segurou de pé um aliado que ia cair). A resposta vale uma vez e não tem volta: ela move
-os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
-tem um lado bom e um custo, nunca um bônus. Se você não responder em {petmoments.OPEN_DAYS} dias, ele decide sozinho, pelo
-jeito dele, e o diário diz que foi ele. Há no mínimo {petmoments.GAP_DAYS} dias entre um momento e outro. A Coragem, o
-Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
-desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta: as **derrotas
+seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
+(vencer alguém muito mais forte, uma vez na vida), **por um fio** (vencer com quase nada de vida), **vencer fácil demais**
+({petmoments.EASY_RUN} vitórias seguidas contra quem é bem mais fraco), **o rival** (perder {petmoments.RIVAL_DEBT} vezes a
+mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena). A resposta vale uma
+vez e não tem volta: ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
+mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. Se você não responder em
+{petmoments.OPEN_DAYS} dias, ele decide sozinho, pelo jeito dele, e o diário diz que foi ele. Há no mínimo
+{petmoments.GAP_DAYS} dias entre um momento e outro.
+
+Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** ({petmoments.HARD_FIGHTS} desafios contra quem é mais
+forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** ({petmoments.LOSS_RUN} derrotas seguidas: recua
+cedo; sara com a Confiança alta) e o **Explorador** ({petmoments.EXPLORER} expedições longas). As feridas se curam e param
+de pesar: o Desacreditado com uma vitória difícil, o Arrogante perdendo para alguém mais fraco. A Marca mais nova com
+nome vira o **epíteto** dele ("o que não desiste", "o vingador").
+
+**As Paixões:** o que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de
+{petmoments.FAMOUS}, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.
+
+**O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
+ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o
+Duelista encara o rival e aprende mais com cada luta, o Andarilho fica mais tempo fora e acha mais, o Livre decide
+sozinho e obedece um pouco menos).
 
 **O Vínculo** (no mesmo painel): como você cria ele, nos últimos {petbond.WINDOW} dias, em quatro barras. A **Confiança**
 sobe com cada dia de cuidado ({_n(petbond.TRUST_DAY)} por dia, e mais {_n(petbond.TRUST_ON_TIME)} por cuidado na hora certa:
@@ -193,6 +207,13 @@ Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no 
 parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
 hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
 e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
+
+**Como a luta ensina:** cada jogada que a rede escolheu vale pelo que ela causou até a próxima: o dano que ele deu, o que
+levou, se ficou de pé (mais ainda quando já estava ferido) e se o parceiro estava junto. O que conta como bom depende dele
+(os Instintos): o ousado liga mais para o dano que dá, o cauteloso para o que leva, o protetor para o parceiro junto, o
+competitivo para o resultado, e o intenso sente tudo mais. O recuo que salvou fica mesmo numa luta perdida, e o avanço que
+custou caro enfraquece mesmo numa vitória. O resultado da luta inteira pesa pouco, e o que ele aprende na luta volta
+devagar para o jeito de nascença.
 
 **O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
 dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o
@@ -969,7 +990,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments", "petlean", "petbond")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments", "petlean", "petbond", "petmind")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

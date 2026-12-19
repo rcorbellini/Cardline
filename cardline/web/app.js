@@ -17376,9 +17376,16 @@ function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto 
     <p class="kvnote">${esc(o.what)} <b>"${esc(o.ask)}"</b></p>
     <div class="petmomentchoices">${o.choices.map(c => `<button type="button" class="btn ghost small" data-pet-moment="${esc(c.key)}"><span>${esc(c.label)}</span><small class="muted">${esc(c.says)} ${esc(moves(c))} · Marca: ${esc(c.mark)}</small></button>`).join('')}</div>
     <p class="kvnote muted">${o.hours_left > 24 ? `Faltam ${nint(Math.round(o.hours_left / 24))} dias` : `Faltam ${nint(o.hours_left)} horas`} para ele decidir sozinho.</p></div>` : '';
-  const marks = m.marks.length ? `${kvHead('As Marcas')}<ul class="petlearned">${m.marks.map(k => `<li><span>${esc(k.label)} <small class="muted">${esc(k.good)} ${esc(k.cost)}${k.cure && !k.healed ? ` Cura: ${esc(k.cure)}.` : ''}</small></span><b class="${k.healed ? 'up' : k.kind === 'ferida' ? 'down' : 'up'}">${k.healed ? 'curada' : k.kind}</b></li>`).join('')}${m.passions.map(x => `<li><span>${esc(x.label)}</span><b class="num">${nint(x.value)}/${nint(x.max)}</b></li>`).join('')}</ul>` : '';
+  const marks = m.marks.length ? `${kvHead(m.epithet ? `As Marcas: ${esc(p.name)}, ${esc(m.epithet)}` : 'As Marcas')}<ul class="petlearned">${m.marks.map(k => `<li><span>${esc(k.label)} <small class="muted">${esc(k.good)} ${esc(k.cost)}${k.cure && !k.healed ? ` Cura: ${esc(k.cure)}.` : ''}</small></span><b class="${k.healed ? 'up' : k.kind === 'ferida' ? 'down' : 'up'}">${k.healed ? 'curada' : k.kind}</b></li>`).join('')}</ul>` : '';
+  const passions = m.passions.length ? `${kvHead('As Paixões', infoBtn('O que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de 16, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.', 'Sobre as Paixões'))}<ul class="petlearned">${m.passions.map(x => `<li><span>${esc(x.label)}${x.famous ? ' <small class="muted">famosa</small>' : ''}</span><b class="num">${nint(x.value)}/${nint(x.max)}</b></li>`).join('')}</ul>` : '';
+  const o2 = m.oath;
+  const oath = !o2 ? '' : o2.sworn
+    ? `${kvHead(`O Juramento: ${esc(o2.sworn.label)}`)}<p class="kvnote">${esc(o2.sworn.values)} ${esc(o2.sworn.changes)}</p>`
+    : o2.open ? `<div class="petmoment">${kvHead('O Juramento', infoBtn('Uma vez na vida, do adulto em diante, e sem volta. Não dá força: muda o que ele valoriza e, com isso, o jeito dele.', 'Sobre o Juramento'))}
+      <p class="kvnote">${esc(p.name)} cresceu. O que ele vai valorizar daqui para frente?</p>
+      <div class="petmomentchoices">${o2.choices.map(c => `<button type="button" class="btn ghost small" data-pet-oath="${esc(c.key)}"><span>${esc(c.label)}</span><small class="muted">${esc(c.values)} ${esc(c.changes)}</small></button>`).join('')}</div></div>` : '';
   const log = m.log.length ? `<details class="petmore"><summary>O que ele viveu (${nint(m.log.length)})</summary><ul class="petlearned">${m.log.map(e => `<li><span>${esc(e.label)} <small class="muted">${esc(e.what)} ${e.by === 'ele' ? 'Ele decidiu sozinho' : 'Você respondeu'}: "${esc(e.choice)}". Marca: ${esc(e.mark)}.</small></span></li>`).join('')}</ul></details>` : '';
-  return open + marks + log;
+  return open + oath + marks + passions + log;
 }
 function petBondHtml(p) {  // o Vínculo (`petbond`): as quatro barras, a Lealdade e os Costumes do dia a dia
   const v = p.vinculo;
@@ -20378,6 +20385,23 @@ async function petMoment(choice, btn) {  // a resposta ao Momento Formador: vale
   if (btn) btn.disabled = true;
   try {
     const d = await api('/api/pet/momento', json({ choice }));
+    S.pet = d;
+    petSay(d.result);
+  } catch (e) {
+    Object.assign(PET, { say: e.message, sayAt: Date.now() });
+  }
+  PET.busy = false;
+  renderPet();
+}
+async function petOath(key, btn) {  // o Juramento: uma vez na vida e sem volta, então pergunta antes
+  const c = S.pet?.pet?.moments?.oath?.choices.find(x => x.key === key);
+  if (!c || PET.busy) return;
+  const ok = await ask(`Jurar ser ${c.label}?`, { text: `O Juramento não tem volta. ${c.changes}`, ok: 'Jurar' });
+  if (!ok) return;
+  PET.busy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api('/api/pet/juramento', json({ oath: key }));
     S.pet = d;
     petSay(d.result);
   } catch (e) {
@@ -24132,6 +24156,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (spar) { petSpar(spar.dataset.petSpar, spar); return; }
   const moment = hit('[data-pet-moment]');
   if (moment) { petMoment(moment.dataset.petMoment, moment); return; }
+  const oathBtn = hit('[data-pet-oath]');
+  if (oathBtn) { petOath(oathBtn.dataset.petOath, oathBtn); return; }
   const night = hit('[data-pet-night]');
   if (night) { petNightReport(night); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }

@@ -55,7 +55,7 @@ import math
 import random
 from collections import Counter
 
-from . import pet, petbehavior, petbrain, petdefense, petlean, petmetrics, petpower, petsupport, pettalents
+from . import pet, petbehavior, petbrain, petdefense, petlean, petmetrics, petmind, petmoments, petpower, petsupport, pettalents
 
 ARENA = "arena"
 MAX = 6  # quantos lutam juntos
@@ -302,6 +302,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         x, y = f.get("spot") or spots[i % len(spots)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
                  guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, hit_by=None, lean=petlean.knobs(f["state"]),
+                 friends=petmoments.friends(f["state"]),
+                 dealt_sum=0.0, taken_sum=0.0, seg=None, acct={}, acct_e={}, instinct=petmind.instinct(f["state"], f["row"]["seed"]),
                  trace={}, seen={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
                  breath=0.0, pain=0.0, combos={}, down=None, out=False)
         if f.get("join"):  # ainda não chegou: fora da luta, sem contar como queda
@@ -490,6 +492,9 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             if dmg <= 0:
                 return 0.0
         g["hp"] = g["hp_max"] if g.get("endless") else max(0.0, g["hp"] - dmg)  # o treinador (`endless`) não cai: a vida volta cheia
+        g["taken_sum"] = g.get("taken_sum", 0.0) + dmg  # a conta do trecho de cada decisão (`petmind`: o crédito por jogada)
+        if 0 <= i != j:
+            fighters[i]["dealt_sum"] = fighters[i].get("dealt_sum", 0.0) + dmg
         if kind in (0, 1, 2, 6, 8) and g["hp"] > 0:
             pettalents.ready_riposte(talent_memory[j], g, dmg, g["hp_max"])
         g["pain"] += dmg / g["hp_max"]
@@ -737,6 +742,12 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         lean = me["lean"]["target"]  # o jeito dele (`petlean`): em quem ele vai antes da regra de sempre
         if "attacker" in lean and me["hit_by"] in foes and t - me["hit_at"] <= 2 * STUNG:  # o Esquentado corre atrás de quem o acertou
             return me["hit_by"]
+        friends = me["friends"]  # as Paixões de Amizade (`petmoments.friends`): o amigo apanhando o chama, perto ou longe
+        if friends:
+            pals = [j for j in alive() if j != i and fighters[j]["row"]["name"] in friends]
+            threat = [j for j in foes if fighters[j].get("target") in pals]
+            if threat:
+                return min(threat, key=lambda j: (dist(me, fighters[j]), j))
         if "cover" in lean:  # cobre o parceiro: vai em quem está batendo nele
             near = [j for j in alive() if j != i and side[j] == side[i] and dist(me, fighters[j]) <= MATE_NEAR]
             threat = [j for j in foes if fighters[j].get("target") in near]
@@ -785,7 +796,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         activity = pet._brain(me["row"], me["state"], felt, (salt * 4096 + decision * 8 + i) & 0x7FFFFFFF, ms=BRAIN_MS, where=context, group=petbrain.FIGHT)
         net = activity.winner(petbrain.FIGHT)
         move = net or "hesita"
-        me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
+        chosen_trace = petbrain.trace(activity, move)
+        me["trace"] = petbrain.merge(me["trace"], chosen_trace)
         me["mood"] = petbrain.drive(activity)["mods"]
         keep_charge(i)
         why = "rede"  # o porquê de o jeito que vale não ser o da rede (`petbehavior.REASONS`)
@@ -810,6 +822,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             move, why = "defende", "jeito"
         if move == "defende" and me["guards"] >= GUARD_TIRES:  # a guarda cansa: ninguém passa a luta atrás do escudo
             move, why = "ataca", "guarda_cansou"
+        if why == "rede":  # o crédito por jogada (`petmind`): o trecho desta decisão vale pelo que ela causou
+            petmind.segment(me, t, move, chosen_trace, mate)
+        else:
+            petmind.drop(me, t)
         key = petbehavior.seen_key(context, net, move, why, mate)  # a decisão, contada (a leitura do comportamento)
         me["seen"][key] = me["seen"].get(key, 0) + 1
         me["guards"] = me["guards"] + 1 if move == "defende" else 0
@@ -1103,6 +1119,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     for f in fighters:
         if f["down"] is None:
             f["keys"].append([round(t, 1), round(f["x"], 1), round(f["y"], 1)])
+        petmind.close(f, t)  # o último trecho de cada um
     left = alive()
     replay = {"time": round(t, 1), "field": list(FIELD), "tracks": [f["keys"] for f in fighters], "stances": stance_log, "shots": shots,
               "powers": powers, "combos": combos, "fx": marks, "downs": downs, "ups": ups, "breaks": breaks, "close": limit if last else None,

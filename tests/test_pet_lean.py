@@ -31,7 +31,7 @@ def duels(lean: str | None, n: int = 25) -> dict[str, int]:
 
 def test_every_lean_belongs_to_a_trait_or_a_mark_and_none_touches_strength():
     for key, lean in petlean.LEANS.items():
-        assert key in petbirth.TRAITS or key in petmoments.MARKS, key
+        assert key in petbirth.TRAITS or key in petmoments.MARKS or key.removeprefix("juramento:") in petmoments.OATHS, key
         assert set(lean) <= ALLOWED, key
     assert "jeito" in petbehavior.REASONS
 
@@ -63,7 +63,7 @@ def test_the_other_places_take_his_way_through_their_own_rules_never_strength():
         return {"birth": {"traits": [key]}} if key in petbirth.TRAITS else {"moments": {"marks": {key: {"at": 0}}}}
     for table in (petlean.DEFENSE, petlean.BOSS, petlean.TRIP):
         for key, knobs in table.items():
-            assert key in petbirth.TRAITS or key in petmoments.MARKS, key
+            assert key in petbirth.TRAITS or key in petmoments.MARKS or key.removeprefix("juramento:") in petmoments.OATHS, key
             assert set(knobs) <= {"retarget", "roam", "pref", "escape", "wounded", "hours", "luck", "avoid"}, key
     assert petlean.defense(of("teimoso"))["retarget"] > 0 > petlean.defense(of("inquieto"))["retarget"]
     assert petlean.defense(of("leal"))["roam"] < 1 < petlean.defense(of("inquieto"))["roam"]

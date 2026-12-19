@@ -618,6 +618,11 @@ class PetMoment(BaseModel):
     pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
 
 
+class PetOath(BaseModel):
+    oath: str  # o Juramento (as chaves vêm em `pet.moments.oath.choices`)
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
 class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
 
@@ -2083,6 +2088,14 @@ def create_app(settings: Settings) -> FastAPI:
         uma Marca. Sem resposta em três dias, ele decide sozinho. Devolve a tela de novo, com o que ficou em `result`."""
         c = con()
         result = pet_call(pet_mod.moment, c, me(), body.choice, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/juramento")
+    def pet_oath(body: PetOath):
+        """O Juramento do adulto: uma vez e sem volta. Muda o que ele valoriza e, com isso, o jeito dele na luta e fora dela.
+        Devolve a tela de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.oath, c, me(), body.oath, body.pet)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/looks")

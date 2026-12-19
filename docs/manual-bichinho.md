@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.8. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -104,15 +104,29 @@ cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a co
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
 detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
-**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
-as **derrotas seguidas** (3 desafios perdidos em seguida para quem tem a força dele; as derrotas para
-quem é muito mais forte não contam), a **primeira grande vitória** (vencer alguém muito mais forte, uma vez na vida) e o
-**aliado salvo** (o socorro dele segurou de pé um aliado que ia cair). A resposta vale uma vez e não tem volta: ela move
-os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
-tem um lado bom e um custo, nunca um bônus. Se você não responder em 3 dias, ele decide sozinho, pelo
-jeito dele, e o diário diz que foi ele. Há no mínimo 2 dias entre um momento e outro. A Coragem, o
-Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
-desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta: as **derrotas
+seguidas** (3 desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
+(vencer alguém muito mais forte, uma vez na vida), **por um fio** (vencer com quase nada de vida), **vencer fácil demais**
+(5 vitórias seguidas contra quem é bem mais fraco), **o rival** (perder 3 vezes a
+mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena). A resposta vale uma
+vez e não tem volta: ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
+mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. Se você não responder em
+3 dias, ele decide sozinho, pelo jeito dele, e o diário diz que foi ele. Há no mínimo
+2 dias entre um momento e outro.
+
+Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** (10 desafios contra quem é mais
+forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** (5 derrotas seguidas: recua
+cedo; sara com a Confiança alta) e o **Explorador** (8 expedições longas). As feridas se curam e param
+de pesar: o Desacreditado com uma vitória difícil, o Arrogante perdendo para alguém mais fraco. A Marca mais nova com
+nome vira o **epíteto** dele ("o que não desiste", "o vingador").
+
+**As Paixões:** o que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de
+16, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.
+
+**O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
+ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o
+Duelista encara o rival e aprende mais com cada luta, o Andarilho fica mais tempo fora e acha mais, o Livre decide
+sozinho e obedece um pouco menos).
 
 **O Vínculo** (no mesmo painel): como você cria ele, nos últimos 14 dias, em quatro barras. A **Confiança**
 sobe com cada dia de cuidado (4 por dia, e mais 1 por cuidado na hora certa:
@@ -131,6 +145,13 @@ Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no 
 parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
 hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
 e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
+
+**Como a luta ensina:** cada jogada que a rede escolheu vale pelo que ela causou até a próxima: o dano que ele deu, o que
+levou, se ficou de pé (mais ainda quando já estava ferido) e se o parceiro estava junto. O que conta como bom depende dele
+(os Instintos): o ousado liga mais para o dano que dá, o cauteloso para o que leva, o protetor para o parceiro junto, o
+competitivo para o resultado, e o intenso sente tudo mais. O recuo que salvou fica mesmo numa luta perdida, e o avanço que
+custou caro enfraquece mesmo numa vitória. O resultado da luta inteira pesa pouco, e o que ele aprende na luta volta
+devagar para o jeito de nascença.
 
 **O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
 dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o

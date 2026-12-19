@@ -37,12 +37,13 @@ sys.path.insert(0, str(HERE.parent))
 
 import arena_balance as AB  # noqa: E402
 
-from cardline import pet, petarena, petbehavior, petbrain  # noqa: E402
+from cardline import pet, petarena, petbehavior, petbrain, petmind  # noqa: E402
 
 ELEMENT = "mare"
 TUNE = pet.ELEMENTS[ELEMENT]["tune"]
 BUILD = "golpe"
 REWARD = .3  # o que o desafio ensina hoje (`pet.battle`)
+MIND = "nova"  # a lição: "nova" (a Mente, `petmind`: o crédito por jogada e os Instintos) ou "velha" (o resultado da luta inteira)
 GEAR = dict(AB.TREE_LEVELS)  # os itens de cada faixa
 KEYS = [t[0] for t in petbehavior.TENDENCIES]
 
@@ -125,8 +126,11 @@ def _career(args) -> dict:
         wins += won
         for key, v in fs[0]["seen"].items():
             seen[key] = seen.get(key, 0) + v
-        reward = REWARD if (won if mode == "real" else mode == "vence") else -REWARD
-        learned = petbrain.learn(learned, fs[0]["trace"], reward)
+        good = won if mode == "real" else mode == "vence"
+        if MIND == "velha":
+            learned = petbrain.learn(learned, fs[0]["trace"], REWARD if good else -REWARD)
+        else:
+            learned = petmind.apply(learned, petmind.lesson(fs[0], good, REWARD))
     return {"seed": seed, "mode": mode, "wins": wins, "n": n, "points": points, "learned": learned, "seen": seen}
 
 
@@ -151,6 +155,11 @@ def part_d2(pool, n_pets: int, fights: int, level: int, out: dict) -> None:
     rows = {"sempre vence": _summary(by["vence"], fights), "sempre perde": _summary(by["perde"], fights),
             f"de verdade ({statistics.fmean(r['wins'] / r['n'] for r in by['real']):.0%} vit.)": _summary(by["real"], fights)}
     _print_shift("história", rows, base)
+    spread0 = {k: statistics.pstdev(r["points"][0]["share"][k] for r in by["real"]) for k in KEYS}
+    spread1 = {k: statistics.pstdev(r["points"][fights]["share"][k] for r in by["real"]) for k in KEYS}
+    print("\no quanto eles diferem entre si (o desvio entre as sementes, de verdade), antes e depois: "
+          + ", ".join(f"{k} {spread0[k]:.0%}→{spread1[k]:.0%}" for k in KEYS))
+    out.setdefault("d2_spread", {"antes": spread0, "depois": spread1})
     links = {m: round(statistics.fmean(r["points"][fights]["links"] for r in by[m]), 2) for m in by}
     print(f"\na soma das ligações aprendidas no fim: vence {links['vence']:+.2f}, perde {links['perde']:+.2f}, de verdade "
           f"{links['real']:+.2f}. A direção sai do placar: a mesma jogada é reforçada numa história e enfraquecida na outra.")
@@ -192,7 +201,11 @@ def main() -> None:
     p.add_argument("--marcas", type=int, default=20, help="de quantas em quantas lutas a sonda roda no d7")
     p.add_argument("--procs", type=int, default=4)
     p.add_argument("--saida", help="o JSON com todos os números")
+    p.add_argument("--mente", choices=("nova", "velha"), default="nova", help="a lição: a Mente (nova) ou o resultado inteiro (velha)")
     a = p.parse_args()
+    global MIND
+    MIND = a.mente
+    print(f"a lição: {'a Mente (o crédito por jogada e os Instintos)' if MIND == 'nova' else 'o resultado da luta inteira (a de antes)'}")
     out: dict = {"quando": time.strftime("%Y-%m-%d %H:%M"), "build": BUILD, "elemento": ELEMENT}
     with ProcessPoolExecutor(a.procs) as pool:
         if "d1" in a.parts:

@@ -147,3 +147,86 @@ def test_the_owner_answers_on_the_page_and_the_api(settings):
         assert any(s["from"].startswith("momento:derrotas") for s in body["pet"]["identity"]["shifts"])
     diary = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'moment'", (row["id"],))]
     assert any("Você respondeu" in t for t in diary)
+
+
+def test_the_second_wave_close_calls_easy_runs_and_the_rival():
+    st = fresh()
+    assert petmoments.after_duel(st, 30, 30, True, "Breu", T0, left=.1)["kind"] == "por_um_fio"
+    st = fresh()
+    for t in range(petmoments.EASY_RUN - 1):
+        assert petmoments.after_duel(st, 30, 20, True, "Fraco", T0 + t) is None
+    assert petmoments.after_duel(st, 30, 20, True, "Fraco", T0 + 10)["kind"] == "facil_demais"
+    petmoments.answer(st, 11, "filhote", "ninguem_para", T0 + 20)
+    assert "arrogante" in st["moments"]["marks"] and petmoments.epithet(st) == "o arrogante"
+    petmoments.after_duel(st, 30, 20, False, "Fraco", T0 + 30)  # perder para quem é mais fraco cura
+    assert st["moments"]["marks"]["arrogante"]["healed"] and petmoments.epithet(st) is None
+    st = fresh()
+    st["rivals"] = {"77": {"name": "Breu", "lost": 3, "won": 0}}
+    opened = petmoments.after_duel(st, 30, 30, False, "Breu", T0, rival_id="77")
+    assert opened["kind"] == "rival"
+    petmoments.answer(st, 11, "filhote", "revanche", T0 + 60)
+    assert petmoments.passions(st)["Breu"]["kind"] == "rivalidade"
+
+
+def test_patterns_leave_marks_without_asking():
+    st = fresh()
+    for t in range(petmoments.HARD_FIGHTS):
+        petmoments.after_duel(st, 30, 30 + petmoments.EQUAL + 1, True, "Forte", T0 + t * 3 * DAY)
+    assert "calejado" in st["moments"]["marks"]
+    st = fresh()
+    for t in range(petmoments.LOSS_RUN):
+        petmoments.after_duel(st, 30, 45, False, "Forte", T0 + t)
+    assert "traumatizado" in st["moments"]["marks"] and st["moments"]["diary"]
+    petmoments.heal_by_care(st, petmoments.TRAUMA_HEAL, T0 + DAY)
+    assert st["moments"]["marks"]["traumatizado"]["healed"]
+    st = fresh()
+    for t in range(petmoments.EXPLORER):
+        petmoments.after_trip(st, petmoments.LONG_TRIP, T0 + t)
+    assert "explorador" in st["moments"]["marks"]
+
+
+def test_fell_covering_an_ally():
+    replay = {"support": [[10.0, 0, 1, "cover", 30, 0]], "downs": [[11.5, 0]], "shots": [], "hp_max": [100, 100]}
+    assert petmoments.fell_covering(replay, 0) == 1
+    assert petmoments.fell_covering(replay | {"downs": [[20.0, 0]]}, 0) is None
+
+
+def test_passions_come_from_bonds_and_rivals_and_strong_friends_are_covered():
+    st = fresh()
+    st["bonds"] = {"5": {"name": "Musgo", "combos": 12}}
+    st["rivals"] = {"6": {"name": "Breu", "lost": 2, "won": 0}}
+    p = petmoments.passions(st)
+    assert p["Musgo"] == {"kind": "amizade", "v": 12} and p["Breu"] == {"kind": "rivalidade", "v": 8}
+    assert petmoments.friends(st) == {"Musgo"}
+
+
+def test_the_oath_is_once_for_adults_and_changes_his_way_not_his_strength():
+    from cardline import petlean
+    st = fresh()
+    with pytest.raises(ValueError):
+        petmoments.swear(st, "duelista", "jovem", T0)
+    petmoments.swear(st, "duelista", "adulto", T0)
+    with pytest.raises(ValueError):
+        petmoments.swear(st, "guardiao", "adulto", T0)
+    assert "juramento:duelista" in petlean.sources(st)
+    assert petlean.learn_scale(st, .3) == pytest.approx(1.3) and petlean.learn_scale(st, -.3) == pytest.approx(1.3)
+    assert petmoments.oath_view(st, "adulto")["sworn"]["key"] == "duelista"
+    assert petmoments.epithet(st) == "o duelista"
+
+
+def test_the_owner_swears_on_the_api(settings):
+    con = db.connect(settings.db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pet.hatch(con, boss.id, None, "Gota", now=T0)
+    row = con.execute("SELECT * FROM pets WHERE user_id = ?", (boss.id,)).fetchone()
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
+        assert client.post("/api/pet/juramento", json={"oath": "andarilho"}).status_code == 400  # o filhote ainda não jura
+        st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (row["id"],)).fetchone()[0])
+        st["xp"] = pet.xp_for(pet.STAGE_LEVELS[2])
+        with con:
+            con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), row["id"]))
+        assert client.get("/api/pet").json()["pet"]["moments"]["oath"]["open"]
+        done = client.post("/api/pet/juramento", json={"oath": "andarilho"})
+        assert done.status_code == 200 and done.json()["pet"]["moments"]["oath"]["sworn"]["key"] == "andarilho"
+        assert client.post("/api/pet/juramento", json={"oath": "livre"}).status_code == 400

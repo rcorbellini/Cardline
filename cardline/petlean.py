@@ -71,6 +71,17 @@ LEANS = {
                 "nudge": [("mate", ("defende",), "ataca", .35), ("alone", ("ataca",), "defende", .15)]},
     "guardiao": {"target": "cover"},
     "primeiro_eu": {"sense": {"mate": {"vinculo": -.2}}, "nudge": [("hurt", ("ataca",), "hesita", .25)]},
+    "ousado": {"pain": .8, "nudge": [("hurt", ("hesita",), "ataca", .35)]},
+    "prudente": {"nudge": [("hurt", ("ataca",), "hesita", .3)]},
+    "arrogante": {"sense": {"any": {"vantagem": .1}}, "nudge": [("foe_weak", ("defende", "hesita"), "ataca", .5)]},
+    "jurou_revanche": {"sense": {"rival": {"rival": .3}}, "nudge": [("rival", ("defende", "hesita"), "ataca", .6)]},
+    "abnegado": {"target": "cover"},
+    "calejado": {"nudge": [("stronger", ("hesita",), "defende", .4)]},
+    "traumatizado": {"pain": 1.4, "nudge": [("hurt", ("ataca",), "hesita", .35)]},
+    # o Juramento (`petmoments.OATHS`)
+    "juramento:guardiao": {"target": "cover"},
+    "juramento:duelista": {"nudge": [("rival", ("defende", "hesita"), "ataca", .3)]},
+    "juramento:companheiro": {"sense": {"mate": {"vinculo": .15}}, "target": "cover"},
 }
 # a defesa (o posto): quantas vezes a mais (ou a menos) ele insiste no alvo antes de trocar (`petdefense.RETARGET_TRIES`)
 # e o quanto ele larga o posto à toa (sai do lugar ou volta para casa quando a defesa vai mal: `pet.autonomy`)
@@ -88,6 +99,8 @@ DEFENSE = {
     "esquentado": {"retarget": -1, "roam": 1.3},
     "leal": {"roam": .5},
     "casca_grossa": {"roam": .8},
+    "juramento:guardiao": {"retarget": 1, "roam": .6},
+    "juramento:livre": {"roam": 1.2},
 }
 # os chefões (a luta solta, `petreunion`): a distância que ele guarda do chefão (`pref`, somada; o valente cola), a chance
 # de sair do combo avisado (`escape`, vezes) e, no Automático, se ele larga o papel para ir no irmão mais ferido
@@ -107,6 +120,10 @@ BOSS = {
     "confiante": {"pref": -.1, "escape": .85},
     "desacreditado": {"pref": .1},
     "primeiro_eu": {"escape": 1.15},
+    "prudente": {"pref": .05, "escape": 1.1},
+    "ousado": {"pref": -.05},
+    "juramento:guardiao": {"escape": 1.1},
+    "juramento:cacador": {"pref": -.05, "escape": 1.15},
 }
 # a expedição: quanto tempo ele fica fora (`hours`, vezes), o quanto ele acha (`luck`, vezes) e se ele dá meia-volta no
 # guardião (`avoid`)
@@ -121,16 +138,21 @@ TRIP = {
     "brincalhao": {"hours": 1.1},
     "exibido": {"hours": .8},
     "leal": {"hours": .8},
+    "explorador": {"hours": 1.1, "luck": 1.15},
+    "juramento:andarilho": {"hours": 1.15, "luck": 1.15},
 }
 LEARN = {"resiliente": .5, "aprendeu_a_mudar": 1.3}  # o quanto da lição de uma derrota fica
+LEARN_ALL = {"juramento:duelista": 1.3}  # o quanto de toda lição de luta fica (a vitória e a derrota)  # o quanto da lição de uma derrota fica
 EQUAL = 3.0  # a mesma régua dos Momentos (`petmoments.EQUAL`): a diferença de Poder até onde o rival tem a força dele
 
 
 def sources(state: dict) -> list[str]:
     """Os traços de nascença e as Marcas que valem (as curadas não)."""
     birth = state.get("birth") or {}
-    marks = (state.get("moments") or {}).get("marks") or {}
-    return list(birth.get("traits") or ()) + [k for k, m in marks.items() if not m.get("healed")]
+    moments = state.get("moments") or {}
+    marks = moments.get("marks") or {}
+    oath = [f"juramento:{moments['oath']['key']}"] if moments.get("oath") else []
+    return list(birth.get("traits") or ()) + [k for k, m in marks.items() if not m.get("healed")] + oath
 
 
 def knobs(state: dict) -> dict:
@@ -160,7 +182,7 @@ def situation(t: float, crowd: int, mate: bool, rival: bool, gap: float, hurt: f
     vantagem (0,5 é empate) e `stung` se ele apanhou agora há pouco."""
     return {"any": True, "open": t <= OPENING, "crowd": crowd >= CROWD, "mate": mate, "alone": not mate, "rival": rival,
             "stronger": gap >= EQUAL, "equal": abs(gap) <= EQUAL, "hurt": hurt < HURT, "foe_hurt": foe_hurt < FOE_HURT,
-            "ahead": ahead > AHEAD, "stung": stung}
+            "ahead": ahead > AHEAD, "stung": stung, "foe_weak": gap <= -EQUAL}
 
 
 def nudge(k: dict, move: str, on: dict[str, bool], roll) -> str | None:
@@ -188,11 +210,9 @@ def felt(k: dict, senses: dict[str, float], on: dict[str, bool]) -> dict[str, fl
 
 def learn_scale(state: dict, reward: float) -> float:
     """O quanto da lição fica: as Marcas mexem só no que a derrota ensina."""
-    if reward >= 0:
-        return 1.0
     scale = 1.0
     for key in sources(state):
-        scale *= LEARN.get(key, 1.0)
+        scale *= LEARN_ALL.get(key, 1.0) * (LEARN.get(key, 1.0) if reward < 0 else 1.0)
     return scale
 
 

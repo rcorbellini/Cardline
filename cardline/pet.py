@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petbirth, petbond, petfighter, petidentity, petlean, petmoments, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petbond, petfighter, petidentity, petlean, petmind, petmoments, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -642,6 +642,9 @@ AGE_WILL = {"filhote": 0.0, "jovem": .5, "adulto": 1.0, "veterano": .8}  # o qua
 PERSONA_MIN = .3  # a força a partir da qual o traço aparece na ficha e começa a agir
 
 
+OATH_FREE = .05  # a teimosia que o Juramento Livre põe
+
+
 def stubborn(state: dict, now: float | None = None) -> float:
     """O quanto ele é teimoso, de 0 a 1: o pouco respeito, a criação (o mimado e o arisco) e o que a rede aprendeu a
     favor de teimar."""
@@ -650,6 +653,8 @@ def stubborn(state: dict, now: float | None = None) -> float:
     value = _clamp((60 - state["respect"]) / 60, 0, 1) * .6 + (.3 if state.get("style") in ("selvagem", "mimado") else 0) + max(0.0, leaning) * .4
     if state.get("vinculo"):  # o Vínculo (`petbond`): a Confiança tira ou põe teimosia, e a Autonomia alta põe um pouco
         value += petbond.stubborn_shift(state, state["vinculo"].get("at", 0.0) if now is None else now)
+    if ((state.get("moments") or {}).get("oath") or {}).get("key") == "livre":  # o Juramento Livre decide sozinho
+        value += OATH_FREE
     return round(_clamp(value, 0, 1), 2)
 
 
@@ -901,6 +906,8 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if not state.get("dead") and ("retired_at" not in row.keys() or row["retired_at"] is None):
             # o momento que esperou demais: ele decide sozinho, pelo jeito dele (a linha do diário sai no `_save`)
             petmoments.settle(state, row["seed"], stage_of(state["xp"])[0], row["name"], now)
+            if (state.get("moments") or {}).get("marks", {}).get("traumatizado"):  # o Traumatizado sara com o cuidado
+                petmoments.heal_by_care(state, petbond.trust(state, now), now)
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -1931,6 +1938,7 @@ def _trips_back(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         if now < trip["end"]:
             continue
         st.pop("trip")
+        petmoments.after_trip(st, trip["end"] - trip["start"], now)  # as expedições longas fazem o Explorador
         if st.get("job"):
             st["job"]["at"] = max(st["job"].get("at", 0), trip["end"])  # o tempo longe não conta no ofício
         top = xp_for(max(1, level_of(state["xp"]) - petranch.RES_GAP))
@@ -3077,11 +3085,22 @@ def _learn(row: sqlite3.Row, state: dict, where: str, trace: dict[str, float], r
     """O aprendizado da rede (o elogio, a bronca, o mini jogo, a luta), com a conta nas métricas e no caderno do comportamento
     (`petbehavior.note_learning`: de onde veio, quanto valeu, o que mudou e, no ensino deliberado, a decisão `did`)."""
     before = state["learned"]
-    if where in ("desafio", "arena"):  # a lição da luta passa pelas Marcas (`petlean.learn_scale`: o Resiliente guarda o que funcionava)
-        reward *= petlean.learn_scale(state, reward)
     state["learned"] = petbrain.learn(before, trace, reward)
     petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
     petbehavior.note_learning(state, where, before, state["learned"], reward, _ts(now), did)
+
+
+def _learn_fight(row: sqlite3.Row, state: dict, where: str, fighter: dict, won: bool, scale: float, now: float) -> None:
+    """A lição de uma luta (a Mente, `petmind`): o crédito de cada jogada pelos Instintos dele, mais um pouco do resultado,
+    com o esquecimento lento. As Marcas mexem no tamanho (`petlean.learn_scale`: o Resiliente guarda o que funcionava, o
+    Duelista aprende mais)."""
+    negative = petlean.learn_scale(state, -1.0) / petlean.learn_scale(state, 1.0)
+    delta = petmind.lesson(fighter, won, scale * petlean.learn_scale(state, 1.0), negative)
+    before = state["learned"]
+    state["learned"] = petmind.apply(before, delta)
+    reward = scale if won else -scale
+    petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
+    petbehavior.note_learning(state, where, before, state["learned"], reward, _ts(now), None)
 
 
 def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
@@ -3664,7 +3683,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petidentity.temper(state, row["seed"]).items()],
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
         "birth": petbirth.view(state, PLACES, WEATHERS),
-        "moments": petmoments.view(state, row["name"], now),
+        "moments": petmoments.view(state, row["name"], now) | {"oath": petmoments.oath_view(state, stage_of(state["xp"])[0])},
         "vinculo": petbond.view(state, now, {k: v["label"] for k, v in ITEMS.items()}, {k: v["label"] for k, v in PETTING.items()}),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
@@ -5624,7 +5643,7 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     winners = winners[:1]  # o último em pé
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
-        _learn(f["row"], f["state"], "desafio", f["trace"], .3 if i in winners else -.3, now)
+        _learn_fight(f["row"], f["state"], "desafio", f, i in winners, .3, now)
         petbehavior.note_fight(f["state"], f["seen"], now, "desafio")
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
@@ -5665,8 +5684,9 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         _after_fight(con, fighters, side, link, now)
         for i, (r, st) in enumerate(people):  # os Momentos Formadores: as derrotas seguidas e a grande vitória
             other = people[1 - i][0]
+            left = replay["hp"][i] / max(1.0, replay["hp_max"][i]) if replay.get("hp") else 1.0
             _moment_opened(con, r, petmoments.after_duel(st, fighters[i]["rating"], fighters[1 - i]["rating"], i in winners,
-                                                         other["name"], now), st, now)
+                                                         other["name"], now, left, str(other["id"])), st, now)
         if revenge:
             _event(con, me if won else rival, "rival", revenge, now, link=link)
         _grow(con, me, mine, stages[0], now)
@@ -5704,6 +5724,26 @@ def moment(con: sqlite3.Connection, user_id: int, choice: str, pet_id: int | Non
         _event(con, row, "moment", text, now)
         _save(con, row, state, now)
     return {"text": text, "moment": petmoments.view(state, row["name"], now)}
+
+
+def oath(con: sqlite3.Connection, user_id: int, key: str, pet_id: int | None = None, now: float | None = None) -> dict:
+    """O Juramento (`petmoments.OATHS`): uma vez, do adulto em diante, e não tem volta. Do ativo ou, com `pet_id`, de outro
+    bichinho vivo da conta."""
+    now = _ts(now)
+    if pet_id is None:
+        row, state = _mine(con, user_id, now)
+    else:
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL", (pet_id, user_id)).fetchone()
+        if row is None:
+            raise LookupError("Esse bichinho não é da sua conta.")
+        state = _stored(row, now)
+    sworn = petmoments.swear(state, key, stage_of(state["xp"])[0], now)
+    label, values, _, changes = petmoments.OATHS[sworn["key"]]
+    text = f"{row['name']} jurou ser {label}: {values[0].lower()}{values[1:]}"
+    with con:
+        _event(con, row, "moment", text, now)
+        _save(con, row, state, now)
+    return {"text": text, "pose": "happy", "oath": petmoments.oath_view(state, stage_of(state["xp"])[0])}
 
 
 def _snaps(fighters: list[dict], stages: list[str], side: list[int]) -> list[dict]:
@@ -6114,7 +6154,7 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
     if live and len(live["fighters"]) == n:  # o que deu certo fica, o que deu errado enfraquece
         for i, f in enumerate(live["fighters"]):
             if people[i][0] is not None:
-                _learn(people[i][0], people[i][1], "arena", f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN, now)
+                _learn_fight(people[i][0], people[i][1], "arena", f, i == champ, ROUND_LEARN, now)
                 petbehavior.note_fight(people[i][1], f.get("seen") or {}, now, "arena")
     (crow, cst, _), (srow, _, _) = people[champ], people[second]
     if crow is None or srow is None:  # uma das contas foi excluída no meio: o ciclo fecha sem placar

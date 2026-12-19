@@ -36,6 +36,17 @@ STREAK = 3  # quantas derrotas seguidas contra iguais abrem o momento
 SAVE_WINDOW = (3.0, 6.0)  # o aliado apanhava nos segundos antes do socorro e não caiu nos segundos depois
 SAVE_SHARE = .15  # a cura, o ombro e a bolha contam a partir de tanto da vida do aliado
 PASSION_MAX = 20
+BOND_STEPS = (3, 12, 40)  # os combos juntos de cada nível de laço (`pet.BONDS`)
+FAMOUS = 16  # a Paixão famosa: ele age por ela mesmo quando não devia
+CLOSE_CALL = .15  # vencer com até tanto da vida é por um fio
+EASY_RUN = 5  # vitórias seguidas contra quem é bem mais fraco (`EQUAL` abaixo) que abrem o Vencer fácil demais
+RIVAL_DEBT = 3  # as derrotas a mais que as vitórias contra o mesmo rival que abrem O rival
+COVER_FALL = 3.0  # caiu até tantos segundos depois de cobrir o aliado
+HARD_FIGHTS = 10  # desafios contra quem é mais forte que fazem o Calejado
+LOSS_RUN = 5  # derrotas seguidas (contra qualquer um) que deixam o Traumatizado
+TRAUMA_HEAL = 70.0  # a Confiança (`petbond`) que cura o Traumatizado
+LONG_TRIP = 4 * 3600  # a expedição longa
+EXPLORER = 8  # expedições longas que fazem o Explorador
 
 # (o nome, virtude ou ferida, o lado bom, o custo, como se cura (a ferida))
 MARKS = {
@@ -55,6 +66,42 @@ MARKS = {
                  "Às vezes esquece de cuidar de si.", None),
     "primeiro_eu": ("Primeiro eu", "virtude", "Não se arrisca à toa pelos outros.",
                     "Os aliados contam menos com ele.", None),
+    # os Momentos de 19/12/2026 (a segunda leva)
+    "ousado": ("Ousado", "virtude", "Vai até o fim mesmo quase caindo.", "Às vezes cai por não saber parar.", None),
+    "prudente": ("Prudente", "virtude", "Sabe a hora de recuar.", "Às vezes larga a luta que ia ganhar.", None),
+    "arrogante": ("Arrogante", "ferida", "Entra em toda luta sem medo.", "Subestima quem parece fraco.",
+                  "perder para alguém mais fraco"),
+    "jurou_revanche": ("Jurou revanche", "virtude", "Contra o rival, não recua.", "Contra o rival, esquece o resto.", None),
+    "desapegado": ("Desapegado", "virtude", "Não carrega derrota de ninguém.", "Não guarda o que aprendeu com o rival.", None),
+    "abnegado": ("Abnegado", "virtude", "Cobre o aliado mesmo caindo junto.", "Cai mais vezes.", None),
+    # as que vêm de um padrão, sem pergunta (`patterns`)
+    "calejado": ("Calejado", "virtude", "Contra o mais forte, cansa de longe em vez de fugir.",
+                 "Contra o mais forte, demora a partir para cima.", None),
+    "traumatizado": ("Traumatizado", "ferida", "Escapa de luta perdida.", "Recua cedo, ferido.",
+                     "tempo e cuidado (a Confiança alta)"),
+    "explorador": ("Explorador", "virtude", "Acha mais nas expedições longas.", "Fica fora mais tempo.", None),
+}
+# o Juramento (seção 5.5 da ficha): uma escolha sem volta, uma vez, do adulto em diante. Não dá força: muda o que ele
+# valoriza, e o jeito dele na luta e fora dela segue isso (`petlean`, a chave `juramento:<nome>`).
+# (o nome, o que ele passa a valorizar, o epíteto, o que muda)
+OATHS = {
+    "guardiao": ("Guardião", "Proteger a casa e os aliados.", "o guardião da casa",
+                 "Fica no posto, cobre o parceiro na arena e sai mais do combo do chefão."),
+    "duelista": ("Duelista", "Vencer de frente.", "o duelista",
+                 "Encara o rival na arena e aprende mais com cada luta, a vitória e a derrota."),
+    "cacador": ("Caçador", "Derrubar chefões.", "o caçador", "Chega mais perto do chefão e sai mais do combo dele."),
+    "andarilho": ("Andarilho", "Conhecer o mundo.", "o andarilho", "Fica mais tempo fora e acha mais nas expedições."),
+    "companheiro": ("Companheiro", "Estar com os outros.", "o companheiro", "Sente mais o parceiro perto e o cobre na arena."),
+    "livre": ("Livre", "Nada de juramento: decide sozinho.", "o livre", "Larga o lugar à toa mais vezes e obedece um pouco menos."),
+}
+OATH_STAGES = ("adulto", "veterano")
+
+
+# o nome que a vida dá (`epithet`): a Marca mais nova que tem nome e não foi curada
+EPITHETS = {
+    "resiliente": "o que não desiste", "confiante": "o destemido", "guardiao": "o guardião", "do_time": "o do time",
+    "ousado": "o ousado", "prudente": "o prudente", "arrogante": "o arrogante", "jurou_revanche": "o vingador",
+    "abnegado": "o abnegado", "calejado": "o calejado", "explorador": "o explorador", "aprendeu_a_mudar": "o que se reinventa",
 }
 
 # o catálogo: o nome, o conflito (nas palavras dele), o que aconteceu e as respostas, cada uma com o que ela diz, os eixos
@@ -80,6 +127,42 @@ MOMENTS = {
             "juntos": ("Foi a gente junto", "Ninguém vence sozinho.", {"laco": .15, "orgulho": -.05}, "do_time"),
         },
     },
+    "por_um_fio": {
+        "label": "Por um fio",
+        "ask": "Vale arriscar assim?",
+        "what": "{name} venceu {rival} com quase nada de vida.",
+        "choices": {
+            "arriscar": ("Valeu cada segundo", "Até o fim.", {"coragem": .15, "emocao": .05}, "ousado"),
+            "cuidado": ("Foi por pouco demais", "Da próxima, recua antes.", {"coragem": -.1, "disciplina": .1}, "prudente"),
+        },
+    },
+    "facil_demais": {
+        "label": "Vencer fácil demais",
+        "ask": "Alguém aqui me para?",
+        "what": "{name} venceu {n} seguidas, sem dificuldade.",
+        "choices": {
+            "ninguem_para": ("Ninguém te para", "Você é o melhor daqui.", {"orgulho": .2, "coragem": .05}, "arrogante"),
+            "respeito": ("Respeite todo mundo", "Amanhã é outro dia.", {"orgulho": -.1, "disciplina": .05}, "pe_no_chao"),
+        },
+    },
+    "rival": {
+        "label": "O rival",
+        "ask": "Revanche ou deixar para lá?",
+        "what": "{name} perdeu {n} vezes a mais do que venceu para {rival}.",
+        "choices": {
+            "revanche": ("Revanche", "Até vencer.", {"coragem": .1, "orgulho": .1}, "jurou_revanche"),
+            "deixa": ("Deixa para lá", "Ele não define você.", {"emocao": -.1, "orgulho": -.05}, "desapegado"),
+        },
+    },
+    "caiu_protegendo": {
+        "label": "Caiu protegendo",
+        "ask": "Faria de novo?",
+        "what": "{name} caiu cobrindo {ally}.",
+        "choices": {
+            "faria": ("Faria de novo", "Valeu a queda.", {"laco": .15, "coragem": .05}, "abnegado"),
+            "primeiro_eu": ("Primeiro você", "Não precisa cair por ninguém.", {"laco": -.1}, "primeiro_eu"),
+        },
+    },
     "salvou": {
         "label": "Salvou um aliado",
         "ask": "Valeu a pena se arriscar pelo outro?",
@@ -98,6 +181,8 @@ def book(state: dict) -> dict:
     if not m or m.get("v") != VERSION:
         m = state["moments"] = {"v": VERSION, "open": None, "log": [], "marks": {}, "passions": {}, "streak": 0,
                                 "diary": [], "last": None, "n": 0}
+    for key, v in (("easy", 0), ("hard", 0), ("losses", 0), ("trips", 0)):  # as contagens que chegaram depois
+        m.setdefault(key, v)
     return m
 
 
@@ -121,26 +206,61 @@ def _offer(state: dict, kind: str, now: float, **ctx) -> dict | None:
     return m["open"]
 
 
-def _heal(m: dict, now: float, why: str) -> None:
+def _heal(m: dict, now: float, why: str, keys: tuple[str, ...]) -> None:
     for key, mark in m["marks"].items():
-        if MARKS[key][4] and not mark.get("healed"):
+        if key in keys and not mark.get("healed"):
             mark["healed"] = round(now)
             mark["healed_by"] = why
 
 
-def after_duel(state: dict, mine: float, theirs: float, won: bool, rival: str, now: float) -> dict | None:
-    """O desafio, um contra um: `mine` e `theirs` são o Poder (`rating`) dele e do rival. Conta as derrotas seguidas
-    contra iguais, cura a ferida com uma vitória difícil e abre o momento quando for a hora."""
+def _earn(state: dict, key: str, now: float, why: str) -> bool:
+    """Uma Marca que vem de um padrão, sem pergunta. Fica na história e no diário. Devolve se é nova."""
+    m = book(state)
+    if key in m["marks"]:
+        return False
+    m["marks"][key] = {"at": round(now), "from": why}
+    m["diary"].append(f"Ficou a marca {MARKS[key][0]}: {why}.")
+    return True
+
+
+def after_duel(state: dict, mine: float, theirs: float, won: bool, rival: str, now: float, left: float = 1.0,
+               rival_id: str | None = None) -> dict | None:
+    """O desafio, um contra um: `mine` e `theirs` são o Poder (`rating`) dele e do rival, `left` a vida que sobrou (de 0 a
+    1) e `rival_id` o bichinho do rival. Conta as derrotas seguidas contra iguais, as vitórias fáceis, as lutas contra
+    quem é mais forte e a dívida com o rival; cura as feridas e abre o momento quando for a hora."""
     m = book(state)
     gap = theirs - mine
+    if gap >= EQUAL:
+        m["hard"] += 1
+        if m["hard"] >= HARD_FIGHTS:
+            _earn(state, "calejado", now, f"lutou {HARD_FIGHTS} vezes contra quem era mais forte")
     if won:
-        m["streak"] = 0
+        m["streak"] = m["losses"] = 0
+        m["easy"] = m["easy"] + 1 if gap <= -EQUAL else 0
         if gap >= 0:
-            _heal(m, now, f"venceu {rival}")
+            _heal(m, now, f"venceu {rival}", ("desacreditado",))
         if gap >= STRONGER:
             return _offer(state, "grande_vitoria", now, rival=rival)
+        if left <= CLOSE_CALL:
+            return _offer(state, "por_um_fio", now, rival=rival)
+        if m["easy"] >= EASY_RUN:
+            opened = _offer(state, "facil_demais", now, n=m["easy"])
+            if opened:
+                m["easy"] = 0
+            return opened
         return None
-    if abs(gap) > EQUAL:  # a derrota pelo gap (ou contra quem é muito mais fraco) não conta e não zera
+    m["easy"] = 0
+    m["losses"] += 1
+    if gap <= -EQUAL:
+        _heal(m, now, f"perdeu para {rival}", ("arrogante",))
+    if m["losses"] >= LOSS_RUN:
+        _earn(state, "traumatizado", now, f"perdeu {LOSS_RUN} seguidas")
+    debt = ((state.get("rivals") or {}).get(rival_id or "") or {})
+    if debt and debt.get("lost", 0) - debt.get("won", 0) >= RIVAL_DEBT:
+        opened = _offer(state, "rival", now, rival=rival, n=debt["lost"] - debt.get("won", 0))
+        if opened:
+            return opened
+    if abs(gap) > EQUAL:  # a derrota pelo gap (ou contra quem é muito mais fraco) não conta nas seguidas e não zera
         return None
     m["streak"] += 1
     if m["streak"] >= STREAK:
@@ -151,6 +271,24 @@ def after_duel(state: dict, mine: float, theirs: float, won: bool, rival: str, n
     return None
 
 
+def after_trip(state: dict, length: float, now: float) -> None:
+    """A volta de uma expedição: as longas contam para o Explorador."""
+    m = book(state)
+    if length >= LONG_TRIP:
+        m["trips"] += 1
+        if m["trips"] >= EXPLORER:
+            _earn(state, "explorador", now, f"fez {EXPLORER} expedições longas")
+
+
+def heal_by_care(state: dict, trust: float, now: float) -> None:
+    """O Traumatizado sara com tempo e cuidado: a Confiança alta (`petbond.trust`)."""
+    m = state.get("moments") or {}
+    mark = (m.get("marks") or {}).get("traumatizado")
+    if mark and not mark.get("healed") and trust >= TRAUMA_HEAL:
+        mark["healed"], mark["healed_by"] = round(now), "o cuidado de todo dia"
+        m.setdefault("diary", []).append("A marca Traumatizado sarou: o cuidado de todo dia.")
+
+
 def after_cycle(state: dict, i: int, replay: dict, ratings: list[float], names: list[str], champ: int, now: float) -> dict | None:
     """O ciclo da Arena, do lado de `i`: o campeão que venceu alguém muito mais forte na areia e o socorro que segurou um
     aliado de pé."""
@@ -159,9 +297,23 @@ def after_cycle(state: dict, i: int, replay: dict, ratings: list[float], names: 
         opened = _offer(state, "grande_vitoria", now, rival=names[j])
         if opened:
             return opened
+    fell = fell_covering(replay, i)
+    if fell is not None:
+        opened = _offer(state, "caiu_protegendo", now, ally=names[fell])
+        if opened:
+            return opened
     ally = saved(replay, i)
     if ally is not None:
         return _offer(state, "salvou", now, ally=names[ally], ally_index=ally)
+    return None
+
+
+def fell_covering(replay: dict, i: int) -> int | None:
+    """O aliado que `i` cobria quando caiu: o ombro (`cover`) ou a reserva para ele, e a queda dele logo depois."""
+    downs = [d[0] for d in replay.get("downs", ()) if d[1] == i]
+    for t, src, j, kind, *_ in replay.get("support") or ():
+        if src == i and j != i and kind in ("cover", "reserve") and any(t <= d <= t + COVER_FALL for d in downs):
+            return j
     return None
 
 
@@ -202,6 +354,9 @@ def answer(state: dict, seed: int, stage: str, choice: str, now: float, by: str 
     if o["kind"] == "salvou" and choice == "ninguem_fica":
         p = m["passions"].setdefault(o["ctx"]["ally"], {"kind": "amizade", "v": 0, "since": round(now)})
         p["v"] = min(PASSION_MAX, p["v"] + 4)
+    if o["kind"] == "rival" and choice == "revanche":
+        p = m["passions"].setdefault(o["ctx"]["rival"], {"kind": "rivalidade", "v": 0, "since": round(now)})
+        p["v"] = min(PASSION_MAX, p["v"] + 6)
     entry = {"id": o["id"], "kind": o["kind"], "at": o["at"], "chosen_at": round(now), "choice": choice, "by": by,
              "ctx": o["ctx"], "moved": moved, "mark": mark}
     m["log"].append(entry)
@@ -265,6 +420,70 @@ def view(state: dict, name: str, now: float) -> dict:
         label, kind, good, cost, cure = MARKS[key]
         out["marks"].append({"key": key, "label": label, "kind": kind, "good": good, "cost": cost, "cure": cure,
                              "healed": bool(mk.get("healed")), "at": mk["at"]})
-    for who, p in (m.get("passions") or {}).items():
-        out["passions"].append({"kind": p["kind"], "label": f"Amizade por {who}", "who": who, "value": p["v"], "max": PASSION_MAX})
+    for who, p in sorted(passions(state).items(), key=lambda kv: -kv[1]["v"]):
+        word = "Rivalidade com" if p["kind"] == "rivalidade" else "Amizade por"
+        out["passions"].append({"kind": p["kind"], "label": f"{word} {who}", "who": who, "value": p["v"], "max": PASSION_MAX,
+                                "famous": p["v"] >= FAMOUS})
+    out["epithet"] = epithet(state)
     return out
+
+
+def passions(state: dict) -> dict[str, dict]:
+    """As Paixões por quem ele conhece: as guardadas pelos Momentos e as que já vinham dos laços (os combos juntos: 6 por
+    nível) e dos rivais (4 por derrota a mais que vitória). Pelo nome, com o maior valor."""
+    out = {who: dict(p) for who, p in ((state.get("moments") or {}).get("passions") or {}).items()}
+    for tie in (state.get("bonds") or {}).values():
+        level = sum(tie.get("combos", 0) >= n for n in BOND_STEPS)
+        if level and tie.get("name"):
+            p = out.setdefault(tie["name"], {"kind": "amizade", "v": 0})
+            if p["kind"] == "amizade":
+                p["v"] = max(p["v"], min(PASSION_MAX, 6 * level))
+    for g in (state.get("rivals") or {}).values():
+        debt = g.get("lost", 0) - g.get("won", 0)
+        if debt > 0 and g.get("name"):
+            p = out.setdefault(g["name"], {"kind": "rivalidade", "v": 0})
+            if p["kind"] == "rivalidade":
+                p["v"] = max(p["v"], min(PASSION_MAX, 4 * debt))
+    return out
+
+
+def friends(state: dict, at_least: float = 8) -> set[str]:
+    """Os nomes dos bichinhos por quem ele tem Amizade forte: na arena, ele cobre quem está batendo neles."""
+    return {who for who, p in passions(state).items() if p["kind"] == "amizade" and p["v"] >= at_least}
+
+
+def epithet(state: dict) -> str | None:
+    """O nome que a vida deu: a Marca mais nova com nome e não curada; o Juramento, quando não há nenhuma."""
+    marks = (state.get("moments") or {}).get("marks") or {}
+    named = sorted(((mk["at"], k) for k, mk in marks.items() if k in EPITHETS and not mk.get("healed")), reverse=True)
+    if named:
+        return EPITHETS[named[0][1]]
+    oath = (state.get("moments") or {}).get("oath")
+    return OATHS[oath["key"]][2] if oath else None
+
+
+def can_swear(state: dict, stage: str) -> bool:
+    return stage in OATH_STAGES and not (state.get("moments") or {}).get("oath")
+
+
+def swear(state: dict, key: str, stage: str, now: float) -> dict:
+    """O Juramento: uma vez, do adulto em diante, e não tem volta."""
+    if key not in OATHS:
+        raise ValueError("Esse juramento não existe.")
+    if stage not in OATH_STAGES:
+        raise ValueError("O Juramento é do adulto em diante.")
+    m = book(state)
+    if m.get("oath"):
+        raise ValueError(f"Ele já jurou ser {OATHS[m['oath']['key']][0]}. O Juramento não tem volta.")
+    m["oath"] = {"key": key, "at": round(now)}
+    return m["oath"]
+
+
+def oath_view(state: dict, stage: str) -> dict:
+    oath = (state.get("moments") or {}).get("oath")
+    choices = [{"key": k, "label": o[0], "values": o[1], "changes": o[3]} for k, o in OATHS.items()]
+    if oath:
+        o = OATHS[oath["key"]]
+        return {"sworn": {"key": oath["key"], "label": o[0], "values": o[1], "changes": o[3], "at": oath["at"]}, "open": False,
+                "choices": choices}
+    return {"sworn": None, "open": stage in OATH_STAGES, "choices": choices}
