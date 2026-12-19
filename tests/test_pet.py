@@ -4637,7 +4637,9 @@ def test_a_lair_jump_eats_the_food_of_every_tier_on_the_way_and_pays_each_prize(
     assert arca["mats"]["po"] == sum(petlair.prize(g, petlair.NEW_PART)["po"] for g in range(11, 16))
     r = petlair._row(con, boss.id, "dragao")
     assert r["best"] == 15 and sorted(r["won"]) == [11, 12, 13, 14, 15]
-    assert "salto do 11" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC", (pid,)).fetchone()[0]
+    assert "salto do 11" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'boss' ORDER BY id DESC", (pid,)).fetchone()[0]
+    # o primeiro grau novo vencido do Dragão abre o chefão maior (a ficha v2; o estado é gravado por quem paga, `collect_boss`)
+    assert con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'moment' AND text LIKE '%Dragão%'", (pid,)).fetchone()
 
 
 def test_the_lair_step_migration_keeps_each_tier_at_its_level(settings, people):
