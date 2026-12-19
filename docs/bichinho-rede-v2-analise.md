@@ -4,6 +4,8 @@
 > [...] não se apegue ao que existe hoje, é uma proposta de v2, não de v1.5 [...] Primeira coisa que pensaria é a ficha do
 > bichinho: ela já tem a profundidade necessária de dinamismo pra suportar isso?"
 
+> **A ficha completa (19/12/2026, depois desta análise):** `docs/bichinho-ficha.md`, a espinha dorsal pedida pelo dono.
+
 ## Resumo
 
 **Não, a ficha de hoje não sustenta um personagem único.** Ela guarda números (as forças, a raridade, o elemento) e seis
