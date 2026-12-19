@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petbirth, petfighter, petidentity, petmoments, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petfighter, petidentity, petlean, petmoments, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -3069,6 +3069,8 @@ def _learn(row: sqlite3.Row, state: dict, where: str, trace: dict[str, float], r
     """O aprendizado da rede (o elogio, a bronca, o mini jogo, a luta), com a conta nas métricas e no caderno do comportamento
     (`petbehavior.note_learning`: de onde veio, quanto valeu, o que mudou e, no ensino deliberado, a decisão `did`)."""
     before = state["learned"]
+    if where in ("desafio", "arena"):  # a lição da luta passa pelas Marcas (`petlean.learn_scale`: o Resiliente guarda o que funcionava)
+        reward *= petlean.learn_scale(state, reward)
     state["learned"] = petbrain.learn(before, trace, reward)
     petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
     petbehavior.note_learning(state, where, before, state["learned"], reward, _ts(now), did)

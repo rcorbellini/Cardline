@@ -44,6 +44,7 @@ REASONS = {  # por que o jeito que valeu não é o que a rede escolheu (`petaren
     "revida": "Quis recuar, mas tinha apanhado agora há pouco e revidou.",
     "sem_garra": "Quis cercar, mas ainda não tinha garra para o poder e avançou.",
     "guarda_cansou": "Quis guardar de novo, mas a guarda cansa e ele avançou.",
+    "jeito": "O jeito dele (um traço de nascença ou uma Marca) mudou a jogada.",
 }
 ORIGINS = {"elogio": "Elogio", "bronca": "Bronca", "minijogo": "Mini jogo", "desafio": "Desafio", "arena": "Rodada da arena"}
 
@@ -75,8 +76,11 @@ INFLUENCE = (
     {"key": "arena", "label": "Arena, desafio e treino de luta", "brain": True,
      "decides": "O jeito de lutar a cada 1,6 s: avançar, guardar, cercar ou recuar.",
      "nature": "O temperamento muda o que a rede sente (o valente sente mais o rival, o dorminhoco o sono); o Valente bate mais "
-               "forte e o Dorminhoco mais devagar, vezes a fase.",
-     "learned": "As ligações que levam a cada jeito, aprendidas nas lutas.",
+               "forte e o Dorminhoco mais devagar, vezes a fase. Os traços de nascença e as Marcas dos Momentos (`petlean`) "
+               "mudam o que ele sente, em quem ele vai, a chance de seguir a escolha da rede em situações certas e as regras "
+               "que ele dobra; nunca o dano.",
+     "learned": "As ligações que levam a cada jeito, aprendidas nas lutas. O Resiliente desaprende menos depois de perder, e o "
+                "Aprendeu a mudar, mais.",
      "teach": "Só o resultado da luta inteira: no desafio, quem vence reforça tudo o que fez e quem perde enfraquece; na "
               "arena, só o campeão reforça, e os outros enfraquecem tudo o que fizeram.",
      "fixed": "O alvo (quem desafiou, o rival, o mais perto e mais ferido), o revide depois de apanhar, a guarda que cansa e o "

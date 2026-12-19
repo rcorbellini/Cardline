@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -164,7 +164,7 @@ ele muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha noutro (o T
 de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele vive um lugar em que pesam. As estrelas de
 cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
-detesta. Os traços ainda não mudam a luta.
+detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
 **Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
 as **derrotas seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele; as derrotas para
@@ -173,7 +173,16 @@ quem é muito mais forte não contam), a **primeira grande vitória** (vencer al
 os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
 tem um lado bom e um custo, nunca um bônus. Se você não responder em {petmoments.OPEN_DAYS} dias, ele decide sozinho, pelo
 jeito dele, e o diário diz que foi ele. Há no mínimo {petmoments.GAP_DAYS} dias entre um momento e outro. A Coragem, o
-Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz; as Marcas entram nas decisões depois.
+Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
+desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+
+**O jeito na luta** (na arena e no desafio): a rede escolhe a jogada, e o jeito dele (os traços e as Marcas) muda o que
+ela sente, em quem ele vai, a chance de ele seguir a escolha dela numa situação certa e as regras que ele dobra. O
+Impulsivo larga a guarda na abertura, o Paciente espera a garra cheia para cercar, o Cauteloso recua ferido, o
+Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no mais ferido, o Grudento e o Protetor cobrem o
+parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
+hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
+e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
@@ -941,7 +950,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments", "petlean")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -102,7 +102,7 @@ ele muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha noutro (o T
 de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele vive um lugar em que pesam. As estrelas de
 cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
-detesta. Os traços ainda não mudam a luta.
+detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
 **Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
 as **derrotas seguidas** (3 desafios perdidos em seguida para quem tem a força dele; as derrotas para
@@ -111,7 +111,16 @@ quem é muito mais forte não contam), a **primeira grande vitória** (vencer al
 os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
 tem um lado bom e um custo, nunca um bônus. Se você não responder em 3 dias, ele decide sozinho, pelo
 jeito dele, e o diário diz que foi ele. Há no mínimo 2 dias entre um momento e outro. A Coragem, o
-Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz; as Marcas entram nas decisões depois.
+Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
+desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+
+**O jeito na luta** (na arena e no desafio): a rede escolhe a jogada, e o jeito dele (os traços e as Marcas) muda o que
+ela sente, em quem ele vai, a chance de ele seguir a escolha dela numa situação certa e as regras que ele dobra. O
+Impulsivo larga a guarda na abertura, o Paciente espera a garra cheia para cercar, o Cauteloso recua ferido, o
+Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no mais ferido, o Grudento e o Protetor cobrem o
+parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
+hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
+e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -318,7 +318,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                         "ruído (`clear`, `nature_clear`, `learned_clear`). A sonda é determinística: compare dois bichinhos por "
                                         "ela. `decisions` traz as decisões de luta dos últimos `window.days` dias, por lugar: o que a rede escolheu "
                                         "(`chose`, `quieta` quando nada passou do mínimo), o que valeu (`applied`), as trocas pela regra "
-                                        "(`overrides`), a parte que foi escolha dele (`own`) e a guarda com o parceiro perto (`with_mate`); "
+                                        "(`overrides`; `jeito` é a troca que um traço de nascença ou uma Marca fez), a parte que foi escolha dele (`own`) e a guarda com o parceiro perto (`with_mate`); "
                                         "abaixo de `window.min_sample` (`enough` falso), a amostra é pequena para falar em tendência. `teaching` "
                                         "traz o ensino por origem (`by_origin`: quantas vezes, a recompensa somada e as ligações que mais "
                                         "mudaram, `fight` quando a ligação leva a uma jogada de luta) e os últimos elogios, broncas e mini jogos "
