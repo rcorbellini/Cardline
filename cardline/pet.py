@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petfighter, petidentity, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petfighter, petidentity, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -893,6 +893,9 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if "retired_at" in row.keys() and row["retired_at"] is None:
             pettalents.migrate(state)
         petidentity.ensure(state, row["seed"])  # a ficha v2 (19/12/2026): a do nascimento, igual ao que ele era
+        petbirth.ensure(state, row["seed"], row["element"], aptitude(row["seed"], state.get("rarity", "comum")),
+                        state["identity"]["base"])  # o Nascimento (os Dons, os Defeitos, a Vocação), uma vez
+        petbirth.discover(state, now)  # o Dom escondido aparece quando o contexto dele acontece na vida
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -3637,6 +3640,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "mind": {k: v for k, v in mind(row, state, now).items() if k in ("label", "text", "top")},
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petidentity.temper(state, row["seed"]).items()],
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
+        "birth": petbirth.view(state, PLACES, WEATHERS),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
         "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),

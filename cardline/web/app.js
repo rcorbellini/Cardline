@@ -17350,12 +17350,27 @@ function petAxisHtml(a) {
     <span class="petsegs">${segs}</span>
     <div class="petaxisends"><small>${esc(a.low)}</small><small>${esc(a.high)}</small></div></div>`;
 }
+function petBirthHtml(p) {  // o Nascimento (`petbirth`): a Vocação em estrelas, os Dons e os Defeitos, a terra natal e os tempos
+  const b = p.birth;
+  if (!b || !b.vocation) return '';
+  const stars = n => `<span class="petstars" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+  const tag = x => x.hidden
+    ? `<span class="kindchip petgift hidden">${x.kind === 'dom' ? 'Dom' : 'Defeito'} escondido · aparece em ${esc(x.context_label.toLowerCase())}</span>`
+    : `<span class="kindchip petgift ${x.kind}" title="${esc(x.text)}">${x.kind === 'dom' ? 'Dom' : 'Defeito'}: ${esc(x.label)}</span>`;
+  const shown = [...b.gifts, ...b.flaws].filter(x => !x.hidden);
+  return `${kvHead(`Nasceu para ${esc(b.born_for.toLowerCase())}`, infoBtn('Travado no ovo: o talento em cada força, os eixos de nascença, a raridade, os Dons e os Defeitos dizem para que ele nasceu. Viver contra a vocação também é um caminho. Os Dons escondidos aparecem quando o contexto deles acontece na vida dele.', 'Como lemos a vocação'))}
+    <div class="petvocation">${b.vocation.map(v => `<div><span>${esc(v.label)}</span>${stars(v.stars)}</div>`).join('')}</div>
+    <div class="petgifts">${[...b.gifts, ...b.flaws].map(tag).join('')}</div>
+    ${shown.length ? `<ul class="petlearned">${shown.map(x => `<li><span>${esc(x.label)}</span><small class="muted">${esc(x.text)}</small></li>`).join('')}</ul>` : ''}
+    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os Dons e os Defeitos ainda não mudam a luta: entram quando ele passar a decidir pela ficha.</p>`;
+}
 function petWhoHtml(p) {
   const id = p.identity;
   if (!id) return '';
   const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
   const raising = id.axes.find(a => a.raising);
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
+      ${petBirthHtml(p)}
       <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
       <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>

@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -128,7 +128,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho. Quem ele é fica em "
                           "`pet.identity`: os seis eixos (`axes`, de −1 a +1, com os dois lados em `low` e `high`, a palavra em `word`, "
                           "o nascimento em `born`, o que a criação e a vida mexeram em `raising` e `life` e o quanto ainda muda nesta "
-                          "fase em `plastic`) e o corpo (`body`, o Apetite e o Sono). `pet.temper` é a mesma ficha no formato de antes."),
+                          "fase em `plastic`) e o corpo (`body`, o Apetite e o Sono). `pet.temper` é a mesma ficha no formato de antes. O que nasceu travado no ovo fica em "
+                          "`pet.birth`: a Vocação (`vocation`, de 0 a 5 estrelas na arena, na defesa, nos chefões, na expedição, "
+                          "na companhia e na coleção, e o resumo em `born_for`), os Dons (`gifts`) e os Defeitos (`flaws`), cada um "
+                          "com o contexto em que pesa (os escondidos vêm com `hidden` e sem nome, até o contexto acontecer na vida "
+                          "dele), a terra natal (`home`) e os tempos (`likes`, `hates`)."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
     ("GET", "/api/pet/manual"): ("Ler", "O manual do jogador",
                                  "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "

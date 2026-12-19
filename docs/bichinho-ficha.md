@@ -349,7 +349,7 @@ muro.
 
 | Etapa | O que entrega | Muda a luta? |
 |---|---|---|
-| F1 | O Nascimento: os Dons e os Defeitos (parte escondida, descoberta jogando), a terra natal, os tempos e a Vocação na ficha | Não (só leitura, até os Dons entrarem no motor) |
+| F1 (**feito em 19/12/2026**, `petbirth`) | O Nascimento: os Dons e os Defeitos (parte escondida, descoberta jogando), a terra natal, os tempos e a Vocação na ficha | Não (só leitura, até os Dons entrarem no motor) |
 | F2 | Os Momentos Formadores: a tabela, o detector, os três primeiros (derrotas seguidas, salvou um aliado, a primeira grande vitória), as Ideias na Cabeça e o efeito nos eixos | Pelos eixos, dentro da plasticidade |
 | F3 | O Vínculo: as quatro barras e os Costumes, a partir do que o jogo já conta | Pouco (a obediência) |
 | F4 | A Mente: os Instintos, o rascunho do dia e a consolidação no sono, o crédito por ação, no lugar do aprendizado pelo resultado | Sim: a régua D deve parar de convergir |

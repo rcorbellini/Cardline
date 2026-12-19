@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -95,6 +95,13 @@ ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao q
 **Disciplina** (impulsivo ou metódico) e o **Orgulho** (humilde ou competitivo) ainda não mudam nada no jogo; a criação
 puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
 (o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
+
+**Nasceu para** (no mesmo painel): o que vem travado no ovo. A **Vocação** dá de zero a cinco estrelas em cada contexto
+(a arena, a defesa, os chefões, a expedição, a companhia e a coleção), pelo talento em cada força, pelos eixos de nascença,
+pelos Dons e pelos Defeitos; a raridade só pesa na coleção. Quem nasce sem estrela nos contextos de jogo nasceu para a
+coleção, e isso vale. Cada ovo traz de um a três **Dons** e até dois **Defeitos** (o raro traz mais Dons e menos
+Defeitos). O primeiro Dom vem à vista; os outros aparecem quando o contexto deles acontece na vida dele. Ele também tem a
+**terra natal** e o tempo que adora e o que detesta. Os Dons e os Defeitos ainda não mudam a luta.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

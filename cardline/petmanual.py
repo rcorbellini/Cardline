@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -157,6 +157,13 @@ ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao q
 **Disciplina** (impulsivo ou metódico) e o **Orgulho** (humilde ou competitivo) ainda não mudam nada no jogo; a criação
 puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
 (o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
+
+**Nasceu para** (no mesmo painel): o que vem travado no ovo. A **Vocação** dá de zero a cinco estrelas em cada contexto
+(a arena, a defesa, os chefões, a expedição, a companhia e a coleção), pelo talento em cada força, pelos eixos de nascença,
+pelos Dons e pelos Defeitos; a raridade só pesa na coleção. Quem nasce sem estrela nos contextos de jogo nasceu para a
+coleção, e isso vale. Cada ovo traz de um a três **Dons** e até dois **Defeitos** (o raro traz mais Dons e menos
+Defeitos). O primeiro Dom vem à vista; os outros aparecem quando o contexto deles acontece na vida dele. Ele também tem a
+**terra natal** e o tempo que adora e o que detesta. Os Dons e os Defeitos ainda não mudam a luta.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
@@ -924,7 +931,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior", "petidentity")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,
