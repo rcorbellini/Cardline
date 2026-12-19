@@ -16,6 +16,8 @@ critérios de aceite, não uma arquitetura fechada, e a ordem de entrega é dela
 
 Fora do escopo, como a proposta pede: as expedições, o conteúdo dos aposentados, o chat social e a economia.
 
+**A análise crítica da ficha, do código e da proposta** (o que a v2 precisa ser, além destas etapas): `docs/bichinho-rede-v2-analise.md`.
+
 ## 1. A auditoria: o que hoje muda as decisões (19/12/2026)
 
 A proposta pergunta primeiro se a personalidade, o treino e os elogios mudam decisões de combate. A resposta, lugar por

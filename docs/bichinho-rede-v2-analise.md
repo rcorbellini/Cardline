@@ -65,8 +65,8 @@ o contrário: "a diferença deve emergir principalmente das decisões, não de b
 
 ## 3. Precisamos de mais neurônios?
 
-Não. A rede tem 354 neurônios e roda 100 ms a cada escolha para decidir entre quatro saídas, com dezesseis sentidos dos
-quais só cinco existem na luta (o rival, a vantagem, a dor, o vínculo e o resto das barras). Mais neurônios dariam mais
+Não. A rede tem 354 neurônios e roda 100 ms a cada escolha para decidir entre quatro saídas, com dezesseis sentidos, dos
+quais só quatro mudam de uma jogada para outra na luta (o rival, a vantagem, a dor e o vínculo). Mais neurônios dariam mais
 custo e mais opacidade, não mais personagem. O que falta:
 
 - **Mais comportamentos:** um vocabulário de ações por contexto (a seção 5), não quatro jogadas para tudo.
