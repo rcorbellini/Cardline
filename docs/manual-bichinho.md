@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -113,6 +113,16 @@ tem um lado bom e um custo, nunca um bônus. Se você não responder em 3 dias, 
 jeito dele, e o diário diz que foi ele. Há no mínimo 2 dias entre um momento e outro. A Coragem, o
 Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
 desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+
+**O Vínculo** (no mesmo painel): como você cria ele, nos últimos 14 dias, em quatro barras. A **Confiança**
+sobe com cada dia de cuidado (4 por dia, e mais 1 por cuidado na hora certa:
+comer com fome, remédio doente, dormir cansado) e cai 6 por dia sem ninguém e 4
+por dia doente. O **Afeto** é o mimo (o carinho, o petisco, a brincadeira) e o **Respeito**, o treino e a bronca justa.
+A **Autonomia** é o que ele faz sozinho entre tudo o que acontece com ele: é a barra de quem joga pouco. A **Lealdade** é a
+leitura das quatro. A Confiança alta deixa ele mais obediente e a baixa, mais teimoso; a Autonomia alta põe um pouco de
+teimosia (ele está acostumado a decidir). Os **Costumes** são o padrão que se repete, com nome: o Enjoado (quase sempre
+a mesma comida) e o Paladar aberto, o carinho que ele ama, o Madrugador e o Notívago (a hora em que é cuidado), o
+Esforçado (o mini jogo) e o Autodidata (o treino sozinho), e o Sente sua falta. Por enquanto, os Costumes só aparecem.
 
 **O jeito na luta** (na arena e no desafio): a rede escolhe a jogada, e o jeito dele (os traços e as Marcas) muda o que
 ela sente, em quem ele vai, a chance de ele seguir a escolha dela numa situação certa e as regras que ele dobra. O

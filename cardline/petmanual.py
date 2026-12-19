@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petbehavior, petmoments, petranch, petreunion, petshop, pettalents
+from . import petbehavior, petbond, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.6"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -175,6 +175,16 @@ tem um lado bom e um custo, nunca um bônus. Se você não responder em {petmome
 jeito dele, e o diário diz que foi ele. Há no mínimo {petmoments.GAP_DAYS} dias entre um momento e outro. A Coragem, o
 Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz, e as Marcas pesam nas decisões da arena e do
 desafio. As feridas se curam (o Desacreditado, com uma vitória difícil) e param de pesar.
+
+**O Vínculo** (no mesmo painel): como você cria ele, nos últimos {petbond.WINDOW} dias, em quatro barras. A **Confiança**
+sobe com cada dia de cuidado ({_n(petbond.TRUST_DAY)} por dia, e mais {_n(petbond.TRUST_ON_TIME)} por cuidado na hora certa:
+comer com fome, remédio doente, dormir cansado) e cai {_n(petbond.TRUST_MISS)} por dia sem ninguém e {_n(petbond.TRUST_SICK)}
+por dia doente. O **Afeto** é o mimo (o carinho, o petisco, a brincadeira) e o **Respeito**, o treino e a bronca justa.
+A **Autonomia** é o que ele faz sozinho entre tudo o que acontece com ele: é a barra de quem joga pouco. A **Lealdade** é a
+leitura das quatro. A Confiança alta deixa ele mais obediente e a baixa, mais teimoso; a Autonomia alta põe um pouco de
+teimosia (ele está acostumado a decidir). Os **Costumes** são o padrão que se repete, com nome: o Enjoado (quase sempre
+a mesma comida) e o Paladar aberto, o carinho que ele ama, o Madrugador e o Notívago (a hora em que é cuidado), o
+Esforçado (o mini jogo) e o Autodidata (o treino sozinho), e o Sente sua falta. Por enquanto, os Costumes só aparecem.
 
 **O jeito na luta** (na arena e no desafio): a rede escolhe a jogada, e o jeito dele (os traços e as Marcas) muda o que
 ela sente, em quem ele vai, a chance de ele seguir a escolha dela numa situação certa e as regras que ele dobra. O
@@ -950,7 +960,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments", "petlean")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments", "petlean", "petbond")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

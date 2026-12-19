@@ -111,7 +111,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   régua em `scripts/bichinho_vocacao.py`), `petmoments.py` (os Momentos Formadores: o detector no desafio e no ciclo da
   Arena, a escolha sem volta que move os eixos e deixa uma Marca de dois lados, e ele decidindo sozinho quando o prazo acaba), `petlean.py` (o motor
   das inclinações: os traços e as Marcas mudam a decisão na arena e no desafio, nunca o dano; a régua em
-  `scripts/bichinho_jeitos.py`), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
+  `scripts/bichinho_jeitos.py`), `petbond.py` (o Vínculo: a Confiança, o Afeto, o Respeito e a Autonomia dos últimos
+  dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
   `pet.personality` leem dela), `petbehavior.py` (o comportamento à vista, a etapa 1 da Rede Neural v2: o mapa do que pesa nas decisões em cada lugar, a sonda da
   rede em três camadas e as decisões de luta e o ensino dos últimos dias, em `GET /api/pet/comportamento`; a régua D em
   `scripts/bichinho_regua_d.py`, `docs/bichinho-rede-v2.md`), `petmanual.py`

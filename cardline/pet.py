@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petbirth, petfighter, petidentity, petlean, petmoments, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petbond, petfighter, petidentity, petlean, petmoments, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -642,12 +642,14 @@ AGE_WILL = {"filhote": 0.0, "jovem": .5, "adulto": 1.0, "veterano": .8}  # o qua
 PERSONA_MIN = .3  # a força a partir da qual o traço aparece na ficha e começa a agir
 
 
-def stubborn(state: dict) -> float:
+def stubborn(state: dict, now: float | None = None) -> float:
     """O quanto ele é teimoso, de 0 a 1: o pouco respeito, a criação (o mimado e o arisco) e o que a rede aprendeu a
     favor de teimar."""
     learned = state.get("learned", {})
     leaning = sum(v for k, v in learned.items() if k.endswith(">teima")) - sum(v for k, v in learned.items() if k.endswith(">obedece"))
     value = _clamp((60 - state["respect"]) / 60, 0, 1) * .6 + (.3 if state.get("style") in ("selvagem", "mimado") else 0) + max(0.0, leaning) * .4
+    if state.get("vinculo"):  # o Vínculo (`petbond`): a Confiança tira ou põe teimosia, e a Autonomia alta põe um pouco
+        value += petbond.stubborn_shift(state, state["vinculo"].get("at", 0.0) if now is None else now)
     return round(_clamp(value, 0, 1), 2)
 
 
@@ -3657,6 +3659,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
         "birth": petbirth.view(state, PLACES, WEATHERS),
         "moments": petmoments.view(state, row["name"], now),
+        "vinculo": petbond.view(state, now, {k: v["label"] for k, v in ITEMS.items()}, {k: v["label"] for k, v in PETTING.items()}),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
         "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),
@@ -4647,6 +4650,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     before = stage_of(state["xp"])[0]
     out: dict = {"pose": "idle", "brain": None}
     learned0 = dict(state["learned"])
+    need = {"comer": state["food"] < 40 or (arg in MEDS and state["health"] < 50), "descansar": state["energy"] < 30}.get(action, False)
     if action == "treinar":  # o treino sem o mini jogo (quem não pode ou não quer jogar)
         return train(con, user_id, arg, solo=True, now=now)
     if action == "expedicao":  # mandar um morador numa expedição (o ativo fica onde está, dormindo ou longe também)
@@ -4984,6 +4988,8 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         raise ValueError("Esse cuidado não existe.")
     out["learned"] = _changed(learned0, state["learned"])
     shown = _shown(state, out, now)
+    petbond.note_care(state, action, arg or {"comer": "racao", "carinho": "cafune"}.get(action), now, on_time=need,
+                      sick=state["health"] < 30)  # o Vínculo: o cuidado do dia, e se foi na hora
     with con:
         if action in ("comer", "carinho", "bronca", "brincar"):
             petgoals.tick(con, row, state, "cuidado", now)
@@ -5051,12 +5057,14 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
                 out: dict = {}
                 _eat(row, state, pick, t, out)
                 _event(con, row, "will", f"{name} comeu sozinho: {out['text'][len(name) + 1:]} Ele é guloso.", t)
+                petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
                 changed = True
                 continue
         roll = rng.random()
         if state["energy"] < 30 and roll < .6 * p["dorminhoco"] * w:  # o dorminhoco cansado cochila onde estiver
             state["sleep_until"] = t + NAP / 2
             _event(con, row, "will", f"{name} cochilou sozinho: ele é dorminhoco.", t)
+            petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
             changed = True
             continue
         roll = rng.random()
@@ -5066,6 +5074,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             text = f"{name} voltou sozinho para o rancho: ele é sensível e {'estava triste' if state['joy'] < 30 else 'a defesa ia mal'}."
             _event(con, row, "will", text, t)
             notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+            petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
             changed = True
             continue
         roll = rng.random()
@@ -5081,11 +5090,13 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             text = f"{name} saiu sozinho {_from(was)} e foi para {_to(dest)}: ele {why}."
             _event(con, row, "will", text, t)
             notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
+            petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
             changed = True
             continue
         roll = rng.random()
         if place != "rancho" and roll < .3 * p["carinhoso"] * w:  # o carinhoso faz carinho em quem está no lugar
             if _auto_cheer(con, row, state, t, rng):
+                petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
                 changed = True
                 continue
         roll = rng.random()
@@ -5097,6 +5108,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             state["trained"][stat] = round(state["trained"][stat] + (.4 if camp else .2), 2)
             _event(con, row, "will", f"{name} treinou {STAT_LABELS[stat].lower()} sozinho{' no campo' if camp else ''}: ele é disciplinado.", t,
                    ref=f"pratica:{_day(t)}")
+            petbond.note_alone(state, t)  # o Vínculo: a Autonomia conta o que ele fez sozinho
             changed = True
     return changed
 
@@ -5181,6 +5193,7 @@ def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = 
         state["food"] = _clamp(state["food"] - 8)
         state["game"] = {"token": secrets.token_hex(8), "stat": stat, "at": now, "trace": trace, "focus": round(focus, 3),
                          "ease": _ease(state, stat, focus, now)}
+        petbond.note_care(state, "treino", "sozinho" if solo else "jogo", now)  # o Vínculo: o treino do dia, e de que jeito
         if solo:
             with con:
                 _save(con, row, state, now)

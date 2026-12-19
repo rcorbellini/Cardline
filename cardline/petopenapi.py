@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.6"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.7"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -137,7 +137,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`pet.moments`: o aberto (`open`, com o que aconteceu em `what`, o conflito em `ask`, as respostas em "
                           "`choices`, cada uma com os eixos que move em `moves` e a Marca que deixa, e as horas que faltam em "
                           "`hours_left`), a história (`log`, com `by` = `dono` ou `ele`), as Marcas (`marks`, cada uma com o lado "
-                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`) e as Paixões (`passions`)."),
+                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`) e as Paixões (`passions`). O Vínculo fica em "
+                          "`pet.vinculo`: as quatro barras de 0 a 100 (`bars`: a Confiança, o Afeto, o Respeito e a Autonomia, dos "
+                          "últimos `window_days` dias), a Lealdade (`loyalty`, o valor e a palavra), os Costumes que já têm nome "
+                          "(`habits`) e o quanto o Vínculo mexe na teimosia agora (`stubborn_shift`, de −0,25 a +0,35)."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
     ("GET", "/api/pet/manual"): ("Ler", "O manual do jogador",
                                  "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "

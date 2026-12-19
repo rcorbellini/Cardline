@@ -17380,13 +17380,21 @@ function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto 
   const log = m.log.length ? `<details class="petmore"><summary>O que ele viveu (${nint(m.log.length)})</summary><ul class="petlearned">${m.log.map(e => `<li><span>${esc(e.label)} <small class="muted">${esc(e.what)} ${e.by === 'ele' ? 'Ele decidiu sozinho' : 'Você respondeu'}: "${esc(e.choice)}". Marca: ${esc(e.mark)}.</small></span></li>`).join('')}</ul></details>` : '';
   return open + marks + log;
 }
+function petBondHtml(p) {  // o Vínculo (`petbond`): as quatro barras, a Lealdade e os Costumes do dia a dia
+  const v = p.vinculo;
+  if (!v) return '';
+  const habits = v.habits.length ? `<div class="petgifts">${v.habits.map(h => `<span class="kindchip pettrait" title="${esc(h.text)}">${esc(h.label)}</span>`).join('')}</div>
+    <ul class="petlearned">${v.habits.map(h => `<li><span>${esc(h.label)} <small class="muted">${esc(h.text)}</small></span></li>`).join('')}</ul>` : '';
+  return `${kvHead(`O Vínculo: ${esc(v.loyalty.word)}`, infoBtn(`Como você cria ele, nos últimos ${nint(v.window_days)} dias. A Confiança sobe com o cuidado de todo dia, e mais com o cuidado na hora certa; cai com os dias sem ninguém. A Autonomia é o que ele faz sozinho. A Confiança alta deixa ele mais obediente, e a Autonomia alta, um pouco mais teimoso. Os Costumes ainda só aparecem aqui.`, 'Como lemos o vínculo'))}
+    <div class="pettemper petbond">${v.bars.map(b => petMeter(b.label, b.value, 5, false)).join('')}</div>${habits}`;
+}
 function petWhoHtml(p) {
   const id = p.identity;
   if (!id) return '';
   const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
   const raising = id.axes.find(a => a.raising);
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
-      ${petMomentHtml(p)}${petBirthHtml(p)}
+      ${petMomentHtml(p)}${petBirthHtml(p)}${petBondHtml(p)}
       <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
       <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>

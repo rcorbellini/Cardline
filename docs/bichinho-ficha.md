@@ -352,7 +352,7 @@ muro.
 |---|---|---|
 | F1 (**feito em 19/12/2026**, `petbirth`) | O Nascimento: os traços de dois lados (parte escondida, descoberta jogando), a terra natal, os tempos e onde o jeito rende na ficha (refeito no mesmo dia: sem bônus por contexto) | Não (só leitura, até os traços entrarem no motor) |
 | F2 (**os três primeiros feitos em 19/12/2026**, `petmoments`) | Os Momentos Formadores: o detector, os três primeiros (derrotas seguidas, salvou um aliado, a primeira grande vitória), o efeito nos eixos e as Marcas de dois lados. Ficaram em `state.moments`, sem a tabela. As Ideias na Cabeça ficam para depois | Pelos eixos, dentro da plasticidade; as Marcas ainda não |
-| F3 | O Vínculo: as quatro barras e os Costumes, a partir do que o jogo já conta | Pouco (a obediência) |
+| F3 (**feito em 19/12/2026**, `petbond`) | O Vínculo: as quatro barras e os Costumes, a partir do que o jogo já conta. A Confiança e a Autonomia pesam na obediência; os Costumes só aparecem por enquanto. O estilo de criação (seção 4.3) segue o de hoje | Pouco (a obediência) |
 | F4 | A Mente: os Instintos, o rascunho do dia e a consolidação no sono, o crédito por ação, no lugar do aprendizado pelo resultado | Sim: a régua D deve parar de convergir |
 | F5 (**arena e desafio feitos em 19/12/2026**, `petlean`) | O motor de comportamento, contexto por contexto: arena, defesa, chefões, aliados, expedição. Na arena e no desafio, os traços e as Marcas mudam o que ele sente, o alvo, a chance de seguir a rede numa situação certa e as regras que dobra, nunca o dano; a régua em `scripts/bichinho_jeitos.py` | Sim, medido por contexto |
 | F6 | As Virtudes, as Feridas, as Paixões, o Juramento, os Epítetos e mais Momentos | Sim, pelos contextos |
