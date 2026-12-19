@@ -83,7 +83,8 @@ INFLUENCE = (
                 "Aprendeu a mudar, mais.",
      "teach": "Cada jogada que a rede escolheu vale pelo que ela causou até a próxima (o dano dado e levado, o ficar de pé, o "
               "parceiro junto), pesado pelo que é recompensa para ele (os Instintos: o ousado liga para o dano que dá, o "
-              "cauteloso para o que leva). O resultado da luta inteira pesa pouco (pelo Orgulho), e o aprendido esquece devagar.",
+              "cauteloso para o que leva), pelo quanto rendeu acima do Hábito da situação. O resultado da luta inteira pesa pouco "
+              "(pelo Orgulho e pela surpresa), as lições do dia esperam o sono para firmar, e o aprendido esquece devagar.",
      "fixed": "O alvo (quem desafiou, o rival, o mais perto e mais ferido), o revide depois de apanhar, a guarda que cansa e o "
               "cercar sem garra, que viram avançar."},
     {"key": "defesa", "label": "Defesa dos lugares", "brain": False,

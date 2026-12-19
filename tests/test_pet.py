@@ -1657,7 +1657,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert winner["energy"] >= 40  # a luta não gasta energia (18/11/2026): o limite é o das lutas do dia
     assert winner["coins"] == pet.START_COINS + 2 + 5
     assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], before["health"], before["coins"])
-    assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
+    # os dois aprendem com a luta: a lição espera o sono no rascunho do dia (`petmind`) e firma quando ele dorme
+    assert winner["mind"]["draft"]["n"] == loser["mind"]["draft"]["n"] == 1 and winner["mind"]["draft"]["links"]
     with pytest.raises(LookupError):  # a luta é das duas contas
         pet.battle_json(con, battle_id, friend)
     last = con.execute("SELECT text, link FROM notifications WHERE user_id = ? ORDER BY id DESC", (third.id,)).fetchone()
@@ -2620,8 +2621,8 @@ def test_the_challenge_is_one_on_one_and_the_arena_is_everyone_against_everyone_
     winners = fight["winners"]
     assert len(winners) == 1 and sum(h > 0 for h in rp["hp"]) <= 1  # o campeão: o último em pé
     # os dois aprendem; quem estava na arena fica de fora da luta e da reprise
-    assert state_of(con, ids[0])["learned"] and state_of(con, ids[1])["learned"]
-    assert not state_of(con, ids[2]).get("learned") and state_of(con, ids[2])["bonds"][str(ids[3])]["combos"] == 40
+    assert state_of(con, ids[0])["mind"]["draft"]["n"] and state_of(con, ids[1])["mind"]["draft"]["n"]  # no rascunho, até o sono
+    assert not (state_of(con, ids[2]).get("mind") or {}).get("draft") and state_of(con, ids[2])["bonds"][str(ids[3])]["combos"] == 40
     for who in (fourth, friend):
         with pytest.raises(LookupError):
             pet.battle_json(con, fid, who)

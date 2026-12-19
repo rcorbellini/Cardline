@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.11"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -143,7 +143,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "(`motto`, a frase em `text` e de onde veio em `from`), a Constelação (`constellation`, pontos de 0 a "
                           "1: os seis eixos de nascença em `born` e os de agora em `now`, as Marcas em `stars`, as Paixões em "
                           "`passions` e a cor do Juramento em `color`) e a biografia (`biography`, as frases da vida dele em "
-                          "ordem, cada uma com `at` e `kind`). É só leitura: nada nela muda o que ele faz. O Vínculo fica em "
+                          "ordem, cada uma com `at` e `kind`). É só leitura: nada nela muda o que ele faz. O dia da Mente fica em "
+                          "`pet.mind_day`: as lições de luta esperando o sono (`draft`, com quantas em `n`), a última noite "
+                          "(`night`, as ligações que mais mudaram em `moved`; `why` = `sono` ou `cansaco`, quando firmou sem "
+                          "dormir) e os Hábitos (`habits`, o valor que ele espera de cada situação; `resultado` vai de −1, "
+                          "espera perder, a +1). O Vínculo fica em "
                           "`pet.vinculo`: as quatro barras de 0 a 100 (`bars`: a Confiança, o Afeto, o Respeito e a Autonomia, dos "
                           "últimos `window_days` dias), a Lealdade (`loyalty`, o valor e a palavra), os Costumes que já têm nome "
                           "(`habits`) e o quanto o Vínculo mexe na teimosia agora (`stubborn_shift`, de −0,25 a +0,35)."),

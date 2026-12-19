@@ -17,6 +17,13 @@ pelo nascimento, pelo crescimento e pelos momentos.
 - **O esquecimento lento** (`FORGET`): a cada lição, o que ele aprendeu na luta volta um pouco para o meio, então o jeito
   de nascença sempre puxa de volta (o piso que a ficha pede).
 
+- **Os Hábitos** (`habits`, 19/12/2026): o valor que ele espera de cada situação (sozinho, com o parceiro, muito ferido)
+  e do resultado. A jogada ensina pela vantagem sobre o Hábito, então o que acontece com qualquer escolha (cair estando
+  ferido) não culpa a jogada, e o resultado ensina pelo quanto surpreendeu. Na régua D (16 sementes, 60 desafios), o
+  recuar ferido contra iguais passou de 92% → 15% para 92% → 68%, e quem sempre perde parou de desaprender tudo.
+- **O sono** (`draft`, `consolidate`): as lições do dia esperam num rascunho e firmam quando ele dorme (o diário conta
+  o que mudou). Sem sono por `DRAFT_MAX`, firmam assim mesmo.
+
 Nada disso mexe em força: muda o que a rede reforça.
 """
 
@@ -30,6 +37,10 @@ CREDIT_MAX = 1.0
 FORGET = .03  # a cada lição de luta, o aprendido de luta volta tanto para o meio
 ALIVE = .15  # o trecho em que ele terminou de pé vale tanto a mais (e o que terminou caído, tanto a menos)
 SAVED = 3.0  # e tanto mais, vezes o quanto ele estava ferido no começo do trecho
+HURT_AT = .35  # com até tanto da vida, a situação é "ferido"
+HABIT_RATE = .2  # o quanto cada luta move o Hábito (o valor que ele espera de cada situação)
+SITUATIONS = {"solto": "Sozinho na briga", "parceiro": "Com o parceiro perto", "ferido": "Muito ferido", "resultado": "O resultado"}
+DRAFT_MAX = 36 * 3600  # o rascunho que passa tanto tempo sem sono firma assim mesmo (o cansaço também consolida)
 
 
 def instinct(state: dict, seed: int) -> dict[str, float]:
@@ -46,11 +57,23 @@ def instinct(state: dict, seed: int) -> dict[str, float]:
     return {k: round(v, 3) for k, v in out.items()}
 
 
+def situation(hp: float, mate: bool) -> str:
+    """A situação do Hábito: muito ferido, com o parceiro perto ou solto."""
+    return "ferido" if hp <= HURT_AT else "parceiro" if mate else "solto"
+
+
+def habits(state: dict) -> dict[str, float]:
+    """Os Hábitos dele: o valor que ele espera de cada situação, aprendido luta a luta. O crédito de uma jogada é o quanto
+    ela rendeu acima disso (a vantagem): o que acontece com qualquer escolha (cair estando ferido) não ensina nada."""
+    return dict(((state.get("mind") or {}).get("habits")) or {})
+
+
 def segment(f: dict, t: float, chosen: str, trace: dict[str, float], mate: bool) -> None:
     """Abre o trecho de uma decisão da rede (fecha o anterior). `trace` é o rastro da escolha dela."""
     close(f, t)
+    hp = f.get("hp", 0.0) / max(1.0, f.get("hp_max", 1.0))
     f["seg"] = {"t": t, "dealt": f.get("dealt_sum", 0.0), "taken": f.get("taken_sum", 0.0), "trace": trace, "mate": mate,
-                "move": chosen, "hp": f.get("hp", 0.0) / max(1.0, f.get("hp_max", 1.0))}
+                "move": chosen, "hp": hp, "sit": situation(hp, mate)}
 
 
 def drop(f: dict, t: float) -> None:
@@ -74,7 +97,12 @@ def close(f: dict, t: float) -> None:
     value = want["dealt"] * dealt - want["taken"] * taken + (ALIVE if f.get("hp", 0) > 0 else -ALIVE) * (1 + SAVED * hurt * want["taken"])
     if seg["mate"]:
         value += .1 * want["mate"]
-    credit = max(-CREDIT_MAX, min(CREDIT_MAX, CREDIT_K * value * want["feel"]))
+    value *= want["feel"]
+    sit = seg.get("sit") or situation(seg.get("hp", 1.0), seg["mate"])
+    seen = f.setdefault("sit_v", {}).setdefault(sit, [0.0, 0])
+    seen[0] += value
+    seen[1] += 1
+    credit = max(-CREDIT_MAX, min(CREDIT_MAX, CREDIT_K * (value - (f.get("habits") or {}).get(sit, 0.0))))
     acct, mass = f.setdefault("acct", {}), f.setdefault("acct_e", {})
     for key, e in seg["trace"].items():
         acct[key] = acct.get(key, 0.0) + credit * e
@@ -94,10 +122,24 @@ def lesson(f: dict, won: bool, scale: float, negative: float = 1.0) -> dict[str,
         m = mass.get(key, 0.0)
         if m > 0:
             out[key] = out.get(key, 0.0) + v / m * min(1.0, m)
-    sign = 1.0 if won else -1.0
+    # o resultado pesa pelo quanto surpreendeu: perder quando ele já esperava perder (o Hábito `resultado`) ensina pouco
+    sign = (1.0 if won else -1.0) - (f.get("habits") or {}).get("resultado", 0.0)
     for key, e in (f.get("trace") or {}).items():
         out[key] = out.get(key, 0.0) + OUTCOME * want["outcome"] * want["feel"] * sign * e
     return {k: round(scale * (v if v >= 0 else v * negative), 4) for k, v in out.items() if abs(v) > 1e-4}
+
+
+def habits_after(old: dict[str, float], f: dict, won: bool, rate: float = HABIT_RATE) -> dict[str, float]:
+    """Os Hábitos depois da luta: cada situação anda `rate` na direção do que ela rendeu em média nesta luta, e o
+    `resultado` (de −1, sempre perde, a +1, sempre vence) na direção desta."""
+    out = dict(old)
+    cur = out.get("resultado", 0.0)
+    out["resultado"] = round(cur + rate * ((1.0 if won else -1.0) - cur), 4)
+    for sit, (total, n) in (f.get("sit_v") or {}).items():
+        if n:
+            cur = out.get(sit, 0.0)
+            out[sit] = round(cur + rate * (total / n - cur), 4)
+    return out
 
 
 def apply(learned: dict[str, float], delta: dict[str, float], forget: float = FORGET) -> dict[str, float]:
@@ -106,3 +148,78 @@ def apply(learned: dict[str, float], delta: dict[str, float], forget: float = FO
     out = {k: (round(v * (1 - forget), 3) if k.split(">")[-1] in petbrain.FIGHT else v) for k, v in learned.items()}
     out = {k: v for k, v in out.items() if abs(v) >= .005}
     return petbrain.learn(out, delta, 1.0, rate=1.0)
+
+
+# --- o rascunho do dia e o sono -------------------------------------------------------------------
+# Durante o dia, cada lição de luta fica num rascunho (`draft`). Quando ele dorme, o rascunho vira o que ele aprendeu
+# (`consolidate`), com o esquecimento lento de todas as lições da noite de uma vez. Sem sono por `DRAFT_MAX`, firma
+# assim mesmo. A leitura bonita: ele dormiu e acordou diferente, e o diário conta em quê.
+
+
+def book(state: dict) -> dict:
+    return state.setdefault("mind", {})
+
+
+def draft(state: dict, delta: dict[str, float], where: str, now: float) -> dict:
+    """Guarda a lição no rascunho do dia (soma ligação a ligação)."""
+    m = book(state)
+    d = m.get("draft") or {"links": {}, "n": 0, "since": round(now), "where": {}}
+    for k, v in delta.items():
+        d["links"][k] = round(d["links"].get(k, 0.0) + v, 4)
+    d["links"] = {k: v for k, v in d["links"].items() if abs(v) >= 1e-4}
+    d["n"] += 1
+    d["where"][where] = d["where"].get(where, 0) + 1
+    m["draft"] = d
+    return d
+
+
+def pending(state: dict) -> bool:
+    return bool(((state.get("mind") or {}).get("draft") or {}).get("n"))
+
+
+def consolidate(state: dict, now: float, why: str = "sono") -> dict | None:
+    """O sono firma o rascunho: aplica as lições do dia, com o esquecimento de todas elas, e guarda a noite (`night`):
+    quantas lições, de onde e as ligações que mais mudaram. Devolve o antes e o depois, ou nada sem rascunho."""
+    m = book(state)
+    d = m.get("draft")
+    if not d or not d.get("n"):
+        return None
+    before = state.get("learned") or {}
+    after = apply(before, d["links"], 1 - (1 - FORGET) ** d["n"])
+    state["learned"] = after
+    moved = {k: round(after.get(k, 0.0) - before.get(k, 0.0), 3) for k in set(before) | set(after)}
+    top = sorted(((k, v) for k, v in moved.items() if abs(v) >= .01), key=lambda kv: -abs(kv[1]))[:4]
+    m["night"] = {"at": round(now), "n": d["n"], "where": d["where"], "why": why, "moved": dict(top)}
+    m["draft"] = None
+    return {"before": before, "after": after, "night": m["night"]}
+
+
+def due(state: dict, now: float) -> bool:
+    """O rascunho velho demais: firma sem sono."""
+    d = (state.get("mind") or {}).get("draft") or {}
+    return bool(d.get("n")) and now - d.get("since", now) >= DRAFT_MAX
+
+
+def night_line(name: str, night: dict) -> str | None:
+    """A frase do diário: o que mudou nele na noite (a ligação que mais mudou)."""
+    if not night.get("moved"):
+        return None
+    key, v = next(iter(night["moved"].items()))
+    a, b = key.split(">")
+    word = "mais" if v > 0 else "menos"
+    head = "Dormiu e acordou diferente" if night.get("why") == "sono" else "O dia firmou mesmo sem sono"
+    return (f"{head}: {name} firmou {night['n']} {'lição' if night['n'] == 1 else 'lições'} de luta, e agora "
+            f"{petbrain.LABELS[a].lower()} leva {word} a {petbrain.LABELS[b].lower()}.")
+
+
+def view(state: dict) -> dict:
+    """O rascunho de hoje, a última noite e os Hábitos, para a página e a API."""
+    m = state.get("mind") or {}
+    d = m.get("draft") or {}
+    night = m.get("night")
+    return {
+        "draft": {"n": d.get("n", 0), "since": d.get("since"), "where": d.get("where", {})} if d.get("n") else None,
+        "night": ({**night, "moved": [{"from": petbrain.LABELS[k.split('>')[0]], "to": petbrain.LABELS[k.split('>')[1]], "delta": v}
+                                      for k, v in night["moved"].items()]} if night else None),
+        "habits": [{"key": k, "label": SITUATIONS[k], "value": v} for k, v in habits(state).items() if k in SITUATIONS],
+    }

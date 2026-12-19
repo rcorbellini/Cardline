@@ -303,7 +303,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
                  guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, hit_by=None, lean=petlean.knobs(f["state"]),
                  friends=petmoments.friends(f["state"]),
-                 dealt_sum=0.0, taken_sum=0.0, seg=None, acct={}, acct_e={}, instinct=petmind.instinct(f["state"], f["row"]["seed"]),
+                 dealt_sum=0.0, taken_sum=0.0, seg=None, acct={}, acct_e={}, instinct=petmind.instinct(f["state"], f["row"]["seed"]), habits=petmind.habits(f["state"]), sit_v={},
                  trace={}, seen={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
                  breath=0.0, pain=0.0, combos={}, down=None, out=False)
         if f.get("join"):  # ainda não chegou: fora da luta, sem contar como queda

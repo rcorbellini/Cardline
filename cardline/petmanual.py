@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petbehavior, petbond, petmoments, petranch, petreunion, petshop, pettalents
+from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.11"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -218,8 +218,13 @@ e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a
 levou, se ficou de pé (mais ainda quando já estava ferido) e se o parceiro estava junto. O que conta como bom depende dele
 (os Instintos): o ousado liga mais para o dano que dá, o cauteloso para o que leva, o protetor para o parceiro junto, o
 competitivo para o resultado, e o intenso sente tudo mais. O recuo que salvou fica mesmo numa luta perdida, e o avanço que
-custou caro enfraquece mesmo numa vitória. O resultado da luta inteira pesa pouco, e o que ele aprende na luta volta
-devagar para o jeito de nascença.
+custou caro enfraquece mesmo numa vitória. A jogada ensina pelo quanto rendeu acima do que ele espera daquela situação
+(os **Hábitos**: sozinho na briga, com o parceiro perto, muito ferido): cair estando ferido acontece com qualquer escolha
+e não culpa o recuo. O resultado da luta inteira pesa pouco, pelo quanto surpreendeu (quem já esperava perder aprende
+pouco com mais uma derrota), e o que ele aprende na luta volta devagar para o jeito de nascença.
+
+**O dia e o sono:** as lições de luta do dia ficam num rascunho, e ele aprende quando dorme: acorda diferente, e o diário
+conta em quê. Sem sono por {_n(petmind.DRAFT_MAX // 3600)} horas, o rascunho firma assim mesmo.
 
 **O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
 dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o

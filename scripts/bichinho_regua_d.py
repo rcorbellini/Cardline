@@ -43,6 +43,7 @@ ELEMENT = "mare"
 TUNE = pet.ELEMENTS[ELEMENT]["tune"]
 BUILD = "golpe"
 REWARD = .3  # o que o desafio ensina hoje (`pet.battle`)
+HABITS = True  # o crédito pela vantagem sobre o Hábito da situação (`--sem-habitos` volta ao crédito cru)
 MIND = "nova"  # a lição: "nova" (a Mente, `petmind`: o crédito por jogada e os Instintos) ou "velha" (o resultado da luta inteira)
 GEAR = dict(AB.TREE_LEVELS)  # os itens de cada faixa
 KEYS = [t[0] for t in petbehavior.TENDENCIES]
@@ -108,6 +109,7 @@ def _career(args) -> dict:
     o resultado `mode` (`real`, `vence`, `perde`). A sonda nas `marks` lutas."""
     seed, level, foe, n, mode, marks = args
     learned: dict = {}
+    habits: dict = {}  # os Hábitos (o valor esperado de cada situação, `petmind.habits`), de luta em luta
     wins, points = 0, {}
     seen: dict[str, int] = {}
     for k in range(n + 1):
@@ -120,6 +122,8 @@ def _career(args) -> dict:
         rival = 900_000 + seed * 1000 + k
         fs = [petarena.fighter(*AB.make(**spec(seed, level, learned)), now),
               petarena.fighter(*AB.make(**spec(rival, foe, {})), now)]
+        if HABITS:
+            fs[0]["state"].setdefault("mind", {})["habits"] = habits
         side = petarena.pacts(fs, k, (0, 1))
         winners, _ = petarena.brawl(fs, side, now, k, petarena.TIME, last=True, hunt=True)
         won = 0 in winners[:1]
@@ -131,6 +135,8 @@ def _career(args) -> dict:
             learned = petbrain.learn(learned, fs[0]["trace"], REWARD if good else -REWARD)
         else:
             learned = petmind.apply(learned, petmind.lesson(fs[0], good, REWARD))
+            if HABITS:
+                habits = petmind.habits_after(habits, fs[0], good)
     return {"seed": seed, "mode": mode, "wins": wins, "n": n, "points": points, "learned": learned, "seen": seen}
 
 
@@ -202,9 +208,11 @@ def main() -> None:
     p.add_argument("--procs", type=int, default=4)
     p.add_argument("--saida", help="o JSON com todos os números")
     p.add_argument("--mente", choices=("nova", "velha"), default="nova", help="a lição: a Mente (nova) ou o resultado inteiro (velha)")
+    p.add_argument("--sem-habitos", action="store_true", help="o crédito cru, sem a vantagem sobre o Hábito da situação")
     a = p.parse_args()
-    global MIND
+    global MIND, HABITS
     MIND = a.mente
+    HABITS = not a.sem_habitos
     print(f"a lição: {'a Mente (o crédito por jogada e os Instintos)' if MIND == 'nova' else 'o resultado da luta inteira (a de antes)'}")
     out: dict = {"quando": time.strftime("%Y-%m-%d %H:%M"), "build": BUILD, "elemento": ELEMENT}
     with ProcessPoolExecutor(a.procs) as pool:

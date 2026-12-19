@@ -967,6 +967,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         if t + dt > state["born"] + state["span"]:
             dt = max(0.0, state["born"] + state["span"] - t)
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
+        if asleep > 0 and petmind.pending(state):  # o sono firma as lições de luta do dia (`petmind`)
+            petmind.consolidate(state, t)
         if asleep > 0:  # dormindo, ele acorda quando a energia para de subir: encheu (100) ou bateu no teto (ritmo zero)
             rate = 100 * rest_k * (1.2 if like > 0 else .85 if like < 0 else 1.0) / ENERGY_ASLEEP
             if state["energy"] >= 100 or rate <= 0:
@@ -1015,6 +1017,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
                 state["trained"][stat] = round(state["trained"][stat] + .2, 2)
                 state["xp"] += 1
             stay["drills"] = stay.get("drills", 0) + drills
+    if petmind.due(state, now):  # um dia e meio sem sono: o rascunho firma assim mesmo
+        petmind.consolidate(state, now, "cansaco")
     state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
 
@@ -1326,6 +1330,12 @@ def _moment_diary(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: f
         _event(con, row, "moment", text, now)
     if m.get("diary"):
         m["diary"] = []
+    night = (state.get("mind") or {}).get("night")
+    if night and not night.get("told"):  # a noite que firmou o dia (`petmind.consolidate`), uma linha por noite
+        line = petmind.night_line(row["name"], night)
+        if line:
+            _event(con, row, "mind", line, night["at"], ref=f"noite:{night['at']}")
+        night["told"] = True
 
 
 def _event(con: sqlite3.Connection, row: sqlite3.Row, kind: str, text: str, now: float, ref: str | None = None,
@@ -3096,11 +3106,14 @@ def _learn_fight(row: sqlite3.Row, state: dict, where: str, fighter: dict, won: 
     Duelista aprende mais)."""
     negative = petlean.learn_scale(state, -1.0) / petlean.learn_scale(state, 1.0)
     delta = petmind.lesson(fighter, won, scale * petlean.learn_scale(state, 1.0), negative)
+    mind = petmind.book(state)
+    mind["habits"] = petmind.habits_after(petmind.habits(state), fighter, won)  # os Hábitos andam na hora
     before = state["learned"]
-    state["learned"] = petmind.apply(before, delta)
+    preview = petmind.apply(before, delta)  # o que a lição faria: a conta e o caderno do dia contam já
+    petmind.draft(state, delta, where, now)  # a lição espera o sono no rascunho do dia
     reward = scale if won else -scale
-    petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
-    petbehavior.note_learning(state, where, before, state["learned"], reward, _ts(now), None)
+    petmetrics.learned(row["user_id"], where, before, preview, reward)
+    petbehavior.note_learning(state, where, before, preview, reward, _ts(now), None)
 
 
 def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
@@ -3685,6 +3698,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "birth": petbirth.view(state, PLACES, WEATHERS),
         "moments": petmoments.view(state, row["name"], now) | {"oath": petmoments.oath_view(state, stage_of(state["xp"])[0])},
         "signature": petsignature.view(state, row["seed"], row["name"], PLACES),
+        "mind_day": petmind.view(state),
         "vinculo": petbond.view(state, now, {k: v["label"] for k, v in ITEMS.items()}, {k: v["label"] for k, v in PETTING.items()}),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,

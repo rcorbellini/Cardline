@@ -17464,9 +17464,15 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
   }).join('');
   const learned = p.learned.length ? `${kvHead('O que aprendeu')}<ul class="petlearned">${p.learned.map(l => `<li><span>${esc(l.from)} → ${esc(l.to)}</span>
     <b class="${l.delta > 0 ? 'up' : 'down'}">${l.delta > 0 ? 'mais forte' : 'mais fraco'}</b></li>`).join('')}</ul>` : '';
+  const md = p.mind_day;  // o rascunho do dia e a noite (`petmind`): a luta ensina de dia e firma no sono
+  const sit = { solto: 'sozinho na briga', parceiro: 'com o parceiro perto', ferido: 'muito ferido', resultado: 'o resultado' };
+  const night = md?.night?.moved?.length ? `<p class="kvnote">Na última noite ${md.night.why === 'sono' ? 'ele dormiu e acordou diferente' : 'o dia firmou mesmo sem sono'}: ${md.night.moved.slice(0, 2).map(m => `${esc(m.from.toLowerCase())} leva ${m.delta > 0 ? 'mais' : 'menos'} a ${esc(m.to.toLowerCase())}`).join('; ')}.</p>` : '';
+  const sleep = md ? `${kvHead('O dia e o sono', infoBtn('As lutas do dia ficam num rascunho. Quando ele dorme, o rascunho vira o que ele aprendeu: ele acorda diferente. Sem sono por um dia e meio, firma assim mesmo. Os Hábitos são o quanto ele espera de cada situação; uma jogada só ensina pelo quanto rendeu acima disso, então o que acontece com qualquer escolha (cair estando ferido) não ensina nada.', 'Como a luta ensina'))}
+    ${md.draft ? `<p class="kvnote">Hoje: ${plural(md.draft.n, 'lição de luta', 'lições de luta')} esperando o sono.</p>` : '<p class="kvnote muted">Nenhuma lição de luta esperando o sono.</p>'}${night}
+    ${md.habits.length ? `<ul class="petlearned">${md.habits.map(h => `<li><span>${esc(sit[h.key] ? sit[h.key][0].toUpperCase() + sit[h.key].slice(1) : h.label)}</span><b class="${h.value > .02 ? 'up' : h.value < -.02 ? 'down' : ''}">${h.key === 'resultado' ? (h.value > .2 ? 'espera vencer' : h.value < -.2 ? 'espera perder' : 'meio a meio') : h.value > .02 ? 'costuma render' : h.value < -.02 ? 'costuma custar' : 'tanto faz'}</b></li>`).join('')}</ul>` : ''}` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3><span class="kindchip">${fresh ? 'no último treino' : 'agora'}</span>
       <button type="button" class="linkbtn petall" data-pet-brain aria-expanded="${!!PET.brainOpen}">${PET.brainOpen ? 'Recolher' : 'Ver atividade'}</button></div>
-    ${petMindHtml(p)}
+    ${petMindHtml(p)}${sleep}
     ${PET.brainOpen ? `<button type="button" class="linkbtn" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button>
     <div class="petgroups">${groups}</div>${learned}${petConductHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
