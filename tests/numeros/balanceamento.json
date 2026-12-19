@@ -623,6 +623,7 @@
  "pet.NAME_MAX": 16,
  "pet.NAP": 14400.0,
  "pet.NEIGHBORS": 6,
+ "pet.OATH_FREE": 0.05,
  "pet.ORIGIN_V": 2,
  "pet.PERSONA_MIN": 0.3,
  "pet.PETTING": {
