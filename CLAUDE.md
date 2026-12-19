@@ -35,10 +35,12 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê). Termine a
    mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra (veja Segurança).
    **A main só recebe PR** (desde 19/12/2026, pedido do dono): crie um branch, faça o push dele e abra o PR para a `main`.
-   A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, uma por passo, e o merge só sai com o check "Testes"
+   A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
    verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
    esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
-   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega.
+   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
+   a defesa, o covil, os chefões e a Grande Ruptura, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
+   só informam, mas leia a tabela antes de entregar uma mudança no bichinho.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`

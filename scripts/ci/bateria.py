@@ -1,4 +1,4 @@
-"""Roda uma bateria de testes (`tests/baterias.py`) e escreve o resultado dela no resumo do GitHub Actions.
+"""Roda uma bateria de testes (`tests/baterias.py`) e escreve o resultado dela no resumo do GitHub Actions (um check por bateria).
 
     uv run python scripts/ci/bateria.py arena
     uv run python scripts/ci/bateria.py cartas -- -x        # o que vem depois do `--` vai para o pytest

@@ -1,6 +1,8 @@
-# A esteira da main: todo PR para a main roda a suíte inteira, uma bateria por passo, e só entra com tudo verde (a
-# proteção da main pede o check "Testes"). Cada passo escreve o resultado dele no resumo do PR (a aba Summary da execução).
-# As baterias são as de `tests/baterias.py`; na máquina, `uv run -q pytest -q --bateria arena` roda uma só.
+# A esteira da main: todo PR para a main roda a suíte inteira, uma bateria por check, e só entra com tudo verde (a proteção
+# da main pede o check "Testes", que só fica verde com todas as baterias verdes). Cada check escreve o resultado dele no
+# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões e a Grande Ruptura) também são checks,
+# com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
+# `uv run -q pytest -q --bateria arena` roda uma só.
 name: Testes
 
 on:
@@ -17,88 +19,81 @@ concurrency:  # um PR que recebe outro push cancela a rodada velha
 permissions:
   contents: read
 
+env:
+  PYTHONUNBUFFERED: "1"
+
 jobs:
-  testes:
-    name: Testes
+  areas:
+    name: "Áreas do dono: o que o PR toca nos testes do balanceamento e da economia e na esteira"
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      PYTHONUNBUFFERED: "1"
+    timeout-minutes: 15
     steps:
-      # no PR, o GitHub entrega o merge do PR com a main: o primeiro pai (HEAD^1) é a main de antes, o "antes" das réguas
-      - name: Baixar o código (o PR juntado com a main, e a main de antes)
-        uses: actions/checkout@v4
+      # no PR, o GitHub entrega o merge do PR com a main: o primeiro pai (HEAD^1) é a main de antes
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-
-      - name: Instalar o uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-
-      # os extras como no CLAUDE.md: sem eles a narração, a foil e o OCR do rodapé ficam sem teste
-      - name: Instalar o Python 3.12 e as dependências (com a narração, a foil e o OCR)
-        id: instalar
-        run: uv sync --locked --extra narracao --extra foil --extra ocr
-
-      - name: "Áreas do dono: o que o PR toca nos testes do balanceamento e da economia e na esteira"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+      - uses: ./.github/actions/preparar
+      - name: O que o PR toca e o que muda na fotografia dos números
         run: uv run python scripts/ci/areas.py --base HEAD^1
 
-      # cada bateria roda mesmo que a anterior falhe: o resumo mostra todas, e o job fica vermelho se alguma falhou
-      - name: "Bateria 1 de 13 · Números do jogo: a fotografia do balanceamento, da economia e da ficha do lutador (pede o dono se mudar)"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py numeros
+  bateria:
+    name: "Bateria · ${{ matrix.titulo }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false  # cada bateria vai até o fim: o PR mostra todas as que falharam, não só a primeira
+      matrix:
+        include:
+          - { chave: numeros,  titulo: "Números do jogo: a fotografia do balanceamento, da economia e da ficha do lutador" }
+          - { chave: covil,    titulo: "Covil: o grau, o chamado, a comida, o salto e o prêmio" }
+          - { chave: evento,   titulo: "Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura" }
+          - { chave: arena,    titulo: "Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite" }
+          - { chave: defesa,   titulo: "Defesa: o muro, as levas, o forte, a sobrevivência e a caça" }
+          - { chave: economia, titulo: "Economia: a entrada e a saída de moedas, pó, itens e prêmios" }
+          - { chave: arte,     titulo: "Bichinho, arte e corpo: os sprites, as camadas, as espécies e o visual" }
+          - { chave: contrato, titulo: "Bichinho, contrato: o token, o OpenAPI, o manual, o chat, o boletim e as migrações" }
+          - { chave: cuidado,  titulo: "Bichinho, cuidado e vida: a comida, a rede, a personalidade, a doença e o legado" }
+          - { chave: forca,    titulo: "Bichinho, força: o treino, os talentos, os itens e a ficha do lutador" }
+          - { chave: lugares,  titulo: "Bichinho, lugares e rotina: a praça, o rancho, as expedições, a reserva e as metas" }
+          - { chave: bichinho, titulo: "Bichinho, o resto: o que não coube nas baterias acima" }
+          - { chave: cartas,   titulo: "Cartas e site: o reconhecimento, as pipelines, o overlay, a coleção e as contas" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - name: "Rodar a bateria: ${{ matrix.titulo }}"
+        run: uv run python scripts/ci/bateria.py ${{ matrix.chave }}
 
-      - name: "Bateria 2 de 13 · Covil: o grau, o chamado, a comida, o salto e o prêmio"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py covil
+  regua:
+    name: "Régua · ${{ matrix.titulo }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { titulo: "O triângulo das builds na arena", comando: "scripts/ci/triangulo.py --base HEAD^1 --lutas 120" }
+          - { titulo: "Builds contra cada defesa", comando: "scripts/ci/reguas.py comparar defesa --base HEAD^1" }
+          - { titulo: "Builds contra cada chefão do covil", comando: "scripts/ci/reguas.py comparar covil --base HEAD^1" }
+          - { titulo: "A força de cada chefão: evento, Reunião e fúria", comando: "scripts/ci/reguas.py comparar chefoes --base HEAD^1" }
+          - { titulo: "Builds na Grande Ruptura (a corrupção)", comando: "scripts/ci/reguas.py comparar ruptura --base HEAD^1" }
+    steps:
+      # o primeiro pai do merge do PR é a main de antes, o "antes" da régua
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      - name: "Medir a main de antes e o PR: ${{ matrix.titulo }}"
+        run: uv run python ${{ matrix.comando }}
 
-      - name: "Bateria 3 de 13 · Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py evento
-
-      - name: "Bateria 4 de 13 · Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py arena
-
-      - name: "Bateria 5 de 13 · Defesa: o muro, as levas, o forte, a sobrevivência e a caça"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py defesa
-
-      - name: "Bateria 6 de 13 · Economia: a entrada e a saída de moedas, pó, itens e prêmios"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py economia
-
-      - name: "Bateria 7 de 13 · Bichinho, arte e corpo: os sprites, as camadas, as espécies e o visual"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py arte
-
-      - name: "Bateria 8 de 13 · Bichinho, contrato: o token, o OpenAPI, o manual, o chat, o boletim e as migrações"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py contrato
-
-      - name: "Bateria 9 de 13 · Bichinho, cuidado e vida: a comida, a rede, a personalidade, a doença e o legado"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py cuidado
-
-      - name: "Bateria 10 de 13 · Bichinho, força: o treino, os talentos, os itens e a ficha do lutador"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py forca
-
-      - name: "Bateria 11 de 13 · Bichinho, lugares e rotina: a praça, o rancho, as expedições, a reserva e as metas"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py lugares
-
-      - name: "Bateria 12 de 13 · Bichinho, o resto: o que não coube nas baterias acima"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py bichinho
-
-      - name: "Bateria 13 de 13 · Cartas e site: o reconhecimento, as pipelines, o overlay, a coleção e as contas"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/bateria.py cartas
-
-      # só informa (não trava o merge): a main de antes e o PR, com as mesmas sementes; roda quando o PR mexe no bichinho
-      - name: "Régua do triângulo das builds (arena): a main contra o PR"
-        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
-        run: uv run python scripts/ci/triangulo.py --base HEAD^1 --lutas 120
+  # o check que a proteção da main pede: verde só com todas as baterias verdes (as réguas só informam)
+  testes:
+    name: Testes
+    if: ${{ always() }}
+    needs: [bateria]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todas as baterias passaram?
+        run: |
+          echo "### O resultado das baterias: ${{ needs.bateria.result }}" >> "$GITHUB_STEP_SUMMARY"
+          test "${{ needs.bateria.result }}" = "success"
