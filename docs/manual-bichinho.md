@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -103,6 +103,15 @@ de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele
 cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
 detesta. Os traços ainda não mudam a luta.
+
+**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
+as **derrotas seguidas** (3 desafios perdidos em seguida para quem tem a força dele; as derrotas para
+quem é muito mais forte não contam), a **primeira grande vitória** (vencer alguém muito mais forte, uma vez na vida) e o
+**aliado salvo** (o socorro dele segurou de pé um aliado que ia cair). A resposta vale uma vez e não tem volta: ela move
+os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
+tem um lado bom e um custo, nunca um bônus. Se você não responder em 3 dias, ele decide sozinho, pelo
+jeito dele, e o diário diz que foi ele. Há no mínimo 2 dias entre um momento e outro. A Coragem, o
+Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz; as Marcas entram nas decisões depois.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

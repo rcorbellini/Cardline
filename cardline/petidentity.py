@@ -13,8 +13,9 @@ multiplicadores dos sentidos) e as leituras dele espalhadas pelo jogo (`pet.pers
   construído).
 - **A criação** empurra a Disciplina (`STYLE_PUSH`): o disciplinado mais metódico, o selvagem mais impulsivo. O empurrão
   segue o jeito: se a fase volta e o jeito sai (`pet.restage`), ele sai junto.
-- **As mudanças da vida** (`shifts`): a lista guardada do que moveu cada eixo, de onde veio e quando. Fica vazia até os
-  Momentos Formadores (o passo R3) a usarem; o eixo de agora já soma o que estiver nela.
+- **As mudanças da vida** (`shifts`): a lista guardada do que moveu cada eixo, de onde veio e quando. Os Momentos
+  Formadores (`petmoments`) escrevem nela pelo `shift`, na medida da plasticidade da fase e da Emoção; o eixo de agora
+  soma o que estiver nela.
 
 O estado guarda o nascimento (`base`), a plasticidade, o corpo e as mudanças em `identity`. O eixo de agora é sempre
 calculado (o nascimento, a criação e as mudanças), então o que mudou sempre tem origem.
@@ -106,6 +107,21 @@ def temper(state: dict, seed: int) -> dict[str, float]:
         else:
             out[trait] = ident["body"][BODY_OF[trait]]
     return out
+
+
+FEEL = .3  # o quanto a Emoção muda o tamanho de uma mudança da vida: o intenso (+1) sente 30% mais, o estável 30% menos
+
+
+def shift(state: dict, seed: int, key: str, delta: float, source: str, now: float, stage: str | None) -> float:
+    """Uma mudança da vida (um Momento Formador): o eixo anda `delta`, vezes o quanto ele ainda muda nesta fase (a
+    plasticidade de nascença e a fase) e vezes a Emoção. Fica guardada com a origem. Devolve o quanto andou."""
+    ident = ensure(state, seed)
+    give = ident["plastic"][key] * PHASE.get(stage or "filhote", 1.0)
+    feel = 1.0 + FEEL * axis(state, seed, "emocao")
+    moved = round(delta * give * feel, 3)
+    if moved:
+        ident["shifts"].append({"axis": key, "delta": moved, "from": source, "at": round(now)})
+    return moved
 
 
 def _word(v: float, low: str, high: str) -> str:

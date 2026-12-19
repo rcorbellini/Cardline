@@ -338,8 +338,10 @@ Tudo no estado do bichinho, com uma tabela nova só para o que precisa ser ínte
 - `marks`: as Virtudes, as Feridas, as Paixões, as Ideias (na Cabeça e firmadas), o Juramento, os Epítetos.
 - `mind`: os Hábitos por contexto e situação, o rascunho do dia e os Impulsos.
 - **A tabela `pet_moments`:** cada momento com o id, o bichinho, quando abriu, o contexto, as opções, a escolha, quem
-  escolheu (o dono ou ele mesmo) e quando, para a resolução ser única mesmo com duas chamadas da API ao mesmo tempo. É a
-  única migração do banco, e vai num PR para o dono revisar, com o backup antes de publicar.
+  escolheu (o dono ou ele mesmo) e quando, para a resolução ser única mesmo com duas chamadas da API ao mesmo tempo. Nos
+  três primeiros (19/12/2026) ela ficou de fora: o momento mora em `state.moments`, como o resto do estado, sem migração.
+  Duas respostas ao mesmo tempo ficam como duas ações de cuidado ao mesmo tempo: a última gravação vale. A tabela volta se
+  a história precisar de consulta própria (o Monstrodex, a ficha pública).
 
 ## 10. As etapas
 
@@ -349,7 +351,7 @@ muro.
 | Etapa | O que entrega | Muda a luta? |
 |---|---|---|
 | F1 (**feito em 19/12/2026**, `petbirth`) | O Nascimento: os traços de dois lados (parte escondida, descoberta jogando), a terra natal, os tempos e onde o jeito rende na ficha (refeito no mesmo dia: sem bônus por contexto) | Não (só leitura, até os traços entrarem no motor) |
-| F2 | Os Momentos Formadores: a tabela, o detector, os três primeiros (derrotas seguidas, salvou um aliado, a primeira grande vitória), as Ideias na Cabeça e o efeito nos eixos | Pelos eixos, dentro da plasticidade |
+| F2 (**os três primeiros feitos em 19/12/2026**, `petmoments`) | Os Momentos Formadores: o detector, os três primeiros (derrotas seguidas, salvou um aliado, a primeira grande vitória), o efeito nos eixos e as Marcas de dois lados. Ficaram em `state.moments`, sem a tabela. As Ideias na Cabeça ficam para depois | Pelos eixos, dentro da plasticidade; as Marcas ainda não |
 | F3 | O Vínculo: as quatro barras e os Costumes, a partir do que o jogo já conta | Pouco (a obediência) |
 | F4 | A Mente: os Instintos, o rascunho do dia e a consolidação no sono, o crédito por ação, no lugar do aprendizado pelo resultado | Sim: a régua D deve parar de convergir |
 | F5 | O motor de comportamento, contexto por contexto: arena, defesa, chefões, aliados, expedição | Sim, medido por contexto |

@@ -17366,13 +17366,27 @@ function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascenç
     ${shown.length ? `<ul class="petlearned">${shown.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(t.text)}</small></span></li>${t.leans.map(l => `<li class="pettraitlean"><span>${esc(l.context_label)}: ${esc(l.text)}</span>${sign(l.sign)}</li>`).join('')}`).join('')}</ul>` : ''}
     <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os traços ainda não mudam a luta: entram quando ele passar a decidir pela ficha.</p>`;
 }
+const PET_AXIS_LABEL = { coragem: 'Coragem', laco: 'Laço', disciplina: 'Disciplina', curiosidade: 'Curiosidade', emocao: 'Emoção', orgulho: 'Orgulho' };
+function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto com as respostas, as Marcas, as Paixões e a história
+  const m = p.moments;
+  if (!m) return '';
+  const o = m.open;
+  const moves = c => c.moves.map(x => `${PET_AXIS_LABEL[x.axis] || x.axis} ${x.sign > 0 ? '+' : '−'}`).join(' · ');
+  const open = o ? `<div class="petmoment" data-pet-moment-id="${esc(o.id)}">${kvHead(esc(o.label), infoBtn('A resposta vale uma vez e não tem volta: ela muda quem ele é (os eixos) e deixa uma Marca, que tem um lado bom e um custo. Nenhuma resposta dá bônus. Se você não responder, ele decide sozinho, pelo jeito dele, quando o prazo acabar.', 'Como funciona o momento'))}
+    <p class="kvnote">${esc(o.what)} <b>"${esc(o.ask)}"</b></p>
+    <div class="petmomentchoices">${o.choices.map(c => `<button type="button" class="btn ghost small" data-pet-moment="${esc(c.key)}"><span>${esc(c.label)}</span><small class="muted">${esc(c.says)} ${esc(moves(c))} · Marca: ${esc(c.mark)}</small></button>`).join('')}</div>
+    <p class="kvnote muted">${o.hours_left > 24 ? `Faltam ${nint(Math.round(o.hours_left / 24))} dias` : `Faltam ${nint(o.hours_left)} horas`} para ele decidir sozinho.</p></div>` : '';
+  const marks = m.marks.length ? `${kvHead('As Marcas')}<ul class="petlearned">${m.marks.map(k => `<li><span>${esc(k.label)} <small class="muted">${esc(k.good)} ${esc(k.cost)}${k.cure && !k.healed ? ` Cura: ${esc(k.cure)}.` : ''}</small></span><b class="${k.healed ? 'up' : k.kind === 'ferida' ? 'down' : 'up'}">${k.healed ? 'curada' : k.kind}</b></li>`).join('')}${m.passions.map(x => `<li><span>${esc(x.label)}</span><b class="num">${nint(x.value)}/${nint(x.max)}</b></li>`).join('')}</ul>` : '';
+  const log = m.log.length ? `<details class="petmore"><summary>O que ele viveu (${nint(m.log.length)})</summary><ul class="petlearned">${m.log.map(e => `<li><span>${esc(e.label)} <small class="muted">${esc(e.what)} ${e.by === 'ele' ? 'Ele decidiu sozinho' : 'Você respondeu'}: "${esc(e.choice)}". Marca: ${esc(e.mark)}.</small></span></li>`).join('')}</ul></details>` : '';
+  return open + marks + log;
+}
 function petWhoHtml(p) {
   const id = p.identity;
   if (!id) return '';
   const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
   const raising = id.axes.find(a => a.raising);
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
-      ${petBirthHtml(p)}
+      ${petMomentHtml(p)}${petBirthHtml(p)}
       <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
       <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>
@@ -20346,6 +20360,23 @@ function petSay(r) {  // a resposta dele vira a frase, a pose e o efeito da cena
   const head = (r.learned || []).map(l => `${l.from} → ${l.to} ${l.up ? '▲' : '▼'}`).join(', ');  // o que o cuidado mexeu na rede
   Object.assign(PET, { at: Date.now(), say: head ? `${r.text} Na cabeça: ${head}.` : r.text, sayAt: Date.now(), pose: r.pose, until: Date.now() + (head ? 4600 : 3200), fx: r.fx ? { ...r.fx, t0: PET.tick } : null });
   if (r.brain) Object.assign(PET, { brain: r.brain, did: r.did });
+}
+async function petMoment(choice, btn) {  // a resposta ao Momento Formador: vale uma vez, então pergunta antes
+  const o = S.pet?.pet?.moments?.open, c = o?.choices.find(x => x.key === choice);
+  if (!c || PET.busy) return;
+  const ok = await ask(`${c.label}?`, { text: `Essa escolha não tem volta. ${S.pet.pet.name} fica com a marca ${c.mark}.`, ok: 'Responder' });
+  if (!ok) return;
+  PET.busy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api('/api/pet/momento', json({ choice }));
+    S.pet = d;
+    petSay(d.result);
+  } catch (e) {
+    Object.assign(PET, { say: e.message, sayAt: Date.now() });
+  }
+  PET.busy = false;
+  renderPet();
 }
 async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca, brincar, dormir, acordar, viajar
   if (PET.busy) return;
@@ -24091,6 +24122,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (train) { petTrain(train.dataset.petTrain, train); return; }
   const spar = hit('[data-pet-spar]');
   if (spar) { petSpar(spar.dataset.petSpar, spar); return; }
+  const moment = hit('[data-pet-moment]');
+  if (moment) { petMoment(moment.dataset.petMoment, moment); return; }
   const night = hit('[data-pet-night]');
   if (night) { petNightReport(night); return; }
   if (solo) { PET.solo = solo.dataset.petSolo === '1'; store.set('petsolo', PET.solo); renderPet(); return; }

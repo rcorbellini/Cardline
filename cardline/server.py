@@ -613,6 +613,11 @@ class PetPatch(BaseModel):
     name: str
 
 
+class PetMoment(BaseModel):
+    choice: str  # a resposta ao Momento Formador aberto (as chaves vêm em `pet.moments.open.choices`)
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
 class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
 
@@ -2071,6 +2076,14 @@ def create_app(settings: Settings) -> FastAPI:
         lugar, a sonda da rede (o gêmeo neutro, a natureza e o agora), as decisões de luta e o ensino dos últimos dias. Só
         leitura."""
         return pet_call(pet_mod.behavior, con(), me(), pet)
+
+    @app.post("/api/pet/momento")
+    def pet_moment(body: PetMoment):
+        """Responde ao Momento Formador aberto: vale uma vez e não tem volta. A resposta move os eixos de Quem ele é e deixa
+        uma Marca. Sem resposta em três dias, ele decide sozinho. Devolve a tela de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.moment, c, me(), body.choice, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/looks")
     def pet_looks():

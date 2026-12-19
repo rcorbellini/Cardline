@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petbehavior, petranch, petreunion, petshop, pettalents
+from . import petbehavior, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -165,6 +165,15 @@ de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele
 cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
 tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
 detesta. Os traços ainda não mudam a luta.
+
+**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta. Hoje são três:
+as **derrotas seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele; as derrotas para
+quem é muito mais forte não contam), a **primeira grande vitória** (vencer alguém muito mais forte, uma vez na vida) e o
+**aliado salvo** (o socorro dele segurou de pé um aliado que ia cair). A resposta vale uma vez e não tem volta: ela move
+os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente mais), e deixa uma **Marca**, que
+tem um lado bom e um custo, nunca um bônus. Se você não responder em {petmoments.OPEN_DAYS} dias, ele decide sozinho, pelo
+jeito dele, e o diário diz que foi ele. Há no mínimo {petmoments.GAP_DAYS} dias entre um momento e outro. A Coragem, o
+Laço, a Curiosidade e a Emoção que o momento move já pesam no que ele faz; as Marcas entram nas decisões depois.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
@@ -932,7 +941,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity", "petbirth", "petmoments")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

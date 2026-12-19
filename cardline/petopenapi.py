@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -133,7 +133,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`leans`, `sign` +1 se ajuda e −1 se atrapalha; nenhum é bônus; os escondidos vêm com `hidden` e só os "
                           "contextos que os revelam em `reveal`), onde o jeito rende (`vocation`, de 0 a 5 estrelas na arena, na "
                           "defesa, nos chefões, na expedição, na companhia e na coleção, com o porquê em `why`, e o resumo em "
-                          "`best_at`), a terra natal (`home`) e os tempos (`likes`, `hates`)."),
+                          "`best_at`), a terra natal (`home`) e os tempos (`likes`, `hates`). Os Momentos Formadores ficam em "
+                          "`pet.moments`: o aberto (`open`, com o que aconteceu em `what`, o conflito em `ask`, as respostas em "
+                          "`choices`, cada uma com os eixos que move em `moves` e a Marca que deixa, e as horas que faltam em "
+                          "`hours_left`), a história (`log`, com `by` = `dono` ou `ele`), as Marcas (`marks`, cada uma com o lado "
+                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`) e as Paixões (`passions`)."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
     ("GET", "/api/pet/manual"): ("Ler", "O manual do jogador",
                                  "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "
@@ -298,6 +302,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                          "faixas e da potência da arena. Sem `now` nem `next`, o talento não mexe na Ficha (age na luta: a área, "
                                          "os efeitos, quem vem nele, a ajuda aos aliados). `base` traz o crítico bruto, o efetivo e quanto bruto "
                                          "custa o próximo ponto. Use antes de gastar um ponto (`talento`). Só leitura; leva uns décimos de segundo."),
+    ("POST", "/api/pet/momento"): ("Cuidar", "Responder ao Momento Formador",
+                                  "Quando `pet.moments.open` existe: `choice` é a chave de uma das respostas (`open.choices[].key`). "
+                                  "Vale uma vez e não tem volta: move os eixos de `pet.identity` e deixa uma Marca. Sem resposta até o "
+                                  "prazo, ele decide sozinho, pelo jeito dele. Com `pet`, o de outro bichinho vivo da conta. A resposta "
+                                  "é a tela de novo, com o que ficou em `result`."),
     ("GET", "/api/pet/comportamento"): ("Ler", "O comportamento: o que pesa nas decisões, as tendências e o ensino",
                                         "Do bichinho ativo ou, com `pet`, de outro da conta (o rancho, a reserva, o salão). `influence` é o mapa "
                                         "de hoje: em cada lugar, se a rede decide jogadas (`brain`) e o que a natureza, o aprendido e o ensino "
@@ -468,7 +477,8 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
-          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
+          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado"),
+          ("POST", "/api/pet/momento")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

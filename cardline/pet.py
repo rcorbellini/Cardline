@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petbirth, petfighter, petidentity, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petfighter, petidentity, petmoments, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -896,6 +896,9 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         petbirth.ensure(state, row["seed"], row["element"], aptitude(row["seed"], state.get("rarity", "comum")),
                         state["identity"]["base"])  # o Nascimento (os traços, onde o jeito rende), uma vez
         petbirth.discover(state, now)  # o traço escondido aparece quando ele vive um contexto em que pesa
+        if not state.get("dead") and ("retired_at" not in row.keys() or row["retired_at"] is None):
+            # o momento que esperou demais: ele decide sozinho, pelo jeito dele (a linha do diário sai no `_save`)
+            petmoments.settle(state, row["seed"], stage_of(state["xp"])[0], row["name"], now)
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -1298,12 +1301,22 @@ def _element(row: sqlite3.Row, state: dict) -> str:
 def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> str:
     """Grava o estado, o elemento (o despertar de quem nasceu sem, com a linha no diário) e o lugar. Devolve o elemento."""
     element = _element(row, state)
+    _moment_diary(con, row, state, now)
     if element != row["element"]:
         _event(con, row, "element", f"{row['name']} despertou para {_the(element)}: é a natureza dele, para sempre.", now)
     con.execute("UPDATE pets SET state = ?, updated_at = ?, element = ?, place = ? WHERE id = ?",
                 (json.dumps(state), _iso(now), element, state["place"], row["id"]))
     petmetrics.flush(con)  # o que a rede fez até aqui (petmetrics.brain) entra junto
     return element
+
+
+def _moment_diary(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> None:
+    """O momento que ele decidiu sozinho (`petmoments.settle`) vira linha do diário na próxima gravação."""
+    m = state.get("moments") or {}
+    for text in m.get("diary") or ():
+        _event(con, row, "moment", text, now)
+    if m.get("diary"):
+        m["diary"] = []
 
 
 def _event(con: sqlite3.Connection, row: sqlite3.Row, kind: str, text: str, now: float, ref: str | None = None,
@@ -3641,6 +3654,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petidentity.temper(state, row["seed"]).items()],
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
         "birth": petbirth.view(state, PLACES, WEATHERS),
+        "moments": petmoments.view(state, row["name"], now),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
         "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),
@@ -5627,6 +5641,10 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
         _event(con, rival, "battle", told, now, link=link)
         _after_fight(con, fighters, side, link, now)
+        for i, (r, st) in enumerate(people):  # os Momentos Formadores: as derrotas seguidas e a grande vitória
+            other = people[1 - i][0]
+            _moment_opened(con, r, petmoments.after_duel(st, fighters[i]["rating"], fighters[1 - i]["rating"], i in winners,
+                                                         other["name"], now), st, now)
         if revenge:
             _event(con, me if won else rival, "rival", revenge, now, link=link)
         _grow(con, me, mine, stages[0], now)
@@ -5634,6 +5652,36 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
         _save(con, rival, theirs, now)
         notify.add(con, rival["user_id"], "pet", told, link=link)
     return cur.lastrowid
+
+
+def _moment_opened(con: sqlite3.Connection, row: sqlite3.Row, opened: dict | None, state: dict, now: float) -> None:
+    """O momento que acabou de abrir: a linha no diário e o aviso para o dono responder."""
+    if not opened:
+        return
+    text = petmoments.opened_line(row["name"], opened)
+    _event(con, row, "moment", text, now, ref=f"momento:{opened['id']}", link="#/inicio/bichinho")
+    notify.add(con, row["user_id"], "pet", f"{text} Você tem {petmoments.OPEN_DAYS} dias para responder.", link="#/inicio/bichinho")
+
+
+def moment(con: sqlite3.Connection, user_id: int, choice: str, pet_id: int | None = None, now: float | None = None) -> dict:
+    """A resposta do dono ao Momento Formador aberto (`petmoments`): vale uma vez e não tem volta. Move os eixos e deixa a
+    Marca. Do ativo ou, com `pet_id`, de outro bichinho vivo da conta (o rancho, a reserva)."""
+    now = _ts(now)
+    if pet_id is None:
+        row, state = _mine(con, user_id, now)
+    else:
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL", (pet_id, user_id)).fetchone()
+        if row is None:
+            raise LookupError("Esse bichinho não é da sua conta.")
+        state = _stored(row, now)
+    if state.get("dead"):
+        raise ValueError(f"{row['name']} não está mais aqui.")
+    entry = petmoments.answer(state, row["seed"], stage_of(state["xp"])[0], choice, now)
+    text = petmoments.line(row["name"], entry, petmoments.MOMENTS[entry["kind"]])
+    with con:
+        _event(con, row, "moment", text, now)
+        _save(con, row, state, now)
+    return {"text": text, "moment": petmoments.view(state, row["name"], now)}
 
 
 def _snaps(fighters: list[dict], stages: list[str], side: list[int]) -> list[dict]:
@@ -6069,6 +6117,12 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
             mine = (st.get("arena") or {}).get("battle") == battle["id"]
             st["arena"] = {"at": at, "battle": battle["id"], "champ": i == champ, "day": (st.get("arena") or {}).get("day"),
                            "points": acts[i]["pontos"]} if mine else st.get("arena")
+        if live and len(live["fighters"]) == n:  # os Momentos Formadores: a grande vitória e o aliado salvo
+            ratings = [f["rating"] for f in live["fighters"]]
+            names = [r["name"] if r is not None else "" for r, _, _ in people]
+            for i, (r, st, _) in enumerate(people):
+                if r is not None:
+                    _moment_opened(con, r, petmoments.after_cycle(st, i, replay, ratings, names, champ, now), st, now)
         if (cst.get("arena") or {}).get("battle") == battle["id"]:
             cst["arena"]["day"] = day
         cst["joy"] = _clamp(cst.get("joy", 50) + 3)
@@ -6098,6 +6152,7 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
             if r is None:
                 continue
             if resident:  # o morador não anda pelo `_save` (o lugar dele é o rancho)
+                _moment_diary(con, r, st, now)
                 con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), r["id"]))
             else:
                 _save(con, r, st, now)

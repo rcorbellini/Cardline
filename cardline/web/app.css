@@ -3138,6 +3138,10 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petstars { letter-spacing: 1px; white-space: nowrap; color: var(--text); }
 .petgifts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .pettrait.hidden { color: var(--muted); }
+.petmoment { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.petmomentchoices { display: grid; gap: 6px; margin: 8px 0; }
+.petmomentchoices .btn { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 8px 10px; text-align: left; white-space: normal; }
+.petmomentchoices .btn small { font-size: 12px; }
 .pettraitlean { padding-left: 14px; font-size: 12.5px; }
 /* quem ele é: os eixos de dois lados (o meio no centro; os segmentos acesos vão do meio para o lado dele) */
 .petaxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-bottom: 12px; }
