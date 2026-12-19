@@ -1,0 +1,47 @@
+# Os comentários das réguas num PR de um fork. O token de um PR de fork só lê, e a esteira (testes.yml) deixa o texto de
+# cada régua num artefato. Esta esteira roda quando aquela termina, com o código da main (nunca o do PR): baixa os
+# artefatos e comenta. O texto do artefato só vira o corpo do comentário (sem menções); o número do PR sai do GitHub, pelo
+# commit da rodada, e a chave da régua é conferida.
+name: Comentários das réguas
+
+on:
+  workflow_run:
+    workflows: [Testes]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  comentar:
+    name: Comentar as réguas no PR do fork
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4  # a main: o comentar.py de confiança
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: comentario-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/comentarios
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Comentar cada régua
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PASTA: ${{ runner.temp }}/comentarios
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # o número do PR sai do GitHub (o PR aberto com esse commit), nunca do artefato, que o código do fork escreveu
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state == "open")][0].number // empty')"
+          case "$pr" in ''|*[!0-9]*) echo "Nenhum PR aberto com esse commit."; exit 0;; esac
+          for f in "$PASTA"/*.md; do
+            [ -e "$f" ] || continue
+            chave="$(basename "$f" .md)"
+            python3 scripts/ci/comentar.py "$chave" --arquivo "$f" --pr "$pr" --pronto || echo "A régua $chave ficou sem comentário."
+          done
