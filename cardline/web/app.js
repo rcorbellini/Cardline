@@ -1098,7 +1098,7 @@ function petRanchOpen() {  // o painel Bichinhos: o Rancho escolhido no mapa do 
 S.pet = null; S.ranch = null;
 // `say`, `pose` e `brain` são o que o último cuidado respondeu (valem por um tempo); `disc` e `name`, a escolha de quem
 // choca; `menu`, a lista de tipos aberta (comer, carinho…); `pick`, o bichinho de outra conta tocado na cena
-const PET = { at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did: null, timer: null, tick: 0, all: false,
+const PET = { bh: null, bhSig: null, bhBusy: false, at: 0, say: null, sayAt: 0, pose: null, until: 0, brain: null, did: null, timer: null, tick: 0, all: false,
               disc: undefined, name: null, busy: false, wantFight: null, menu: null, solo: store.get('petsolo', false), pick: null,
               actors: new Map(), ground: null, layout: null };
 let PET_H = 108;  // a altura da cena, em pixels do desenho; a largura acompanha a tela (o CSS amplia 2 ou 3 vezes). Os lugares em pé (PET_TALL) trocam a altura em petFit
@@ -17329,9 +17329,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
       ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
-  const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
-      <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
-      <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
+  const temper = petWhoHtml(p);
   const gear = d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`;
   if (part === 'talentos') return petTalentsHtml(p, d.mine) + petPowerHtml(p);
   if (part === 'itens') return gear + petResourcesHtml(p);
@@ -17339,6 +17337,44 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
     <p class="kvnote">Nenhum ainda. Quem faz combo junto na defesa ou na arena cria laço, e quem vence o seu numa luta vira rival.</p></section>`;
   if (part === 'resumo') return `${sheet}${petPersonaHtml(p)}${d.mine ? petRoadHtml(p) : ''}${temper}`;
   return `${sheet}${petPersonaHtml(p)}${d.mine ? petRoadHtml(p) : ''}${petTalentsHtml(p, d.mine)}${petPowerHtml(p)}${petBondsHtml(p)}${gear}${temper}`;
+}
+// -- quem ele é (a ficha v2, `petidentity`): os seis eixos com os dois lados, o corpo e o quanto cada eixo ainda pode mudar
+function petAxisHtml(a) {
+  const segs = Array.from({ length: 10 }, (_, i) => {
+    const lo = -1 + .2 * i, hi = lo + .2;
+    const on = Math.abs(a.value) >= .15 && (a.value > 0 ? i >= 5 && lo < a.value : i < 5 && hi > a.value);
+    return `<i class="${[on ? 'on' : '', i === 5 ? 'mid' : ''].join(' ').trim()}"></i>`;
+  }).join('');
+  return `<div class="petaxis" role="meter" aria-label="${esc(`${a.label}: ${a.word}`)}" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${Math.round(a.value * 100)}">
+    <div class="petaxishead"><small>${esc(a.label)}</small><small class="muted">${esc(a.word)}</small></div>
+    <span class="petsegs">${segs}</span>
+    <div class="petaxisends"><small>${esc(a.low)}</small><small>${esc(a.high)}</small></div></div>`;
+}
+function petBirthHtml(p) {  // o Nascimento (`petbirth`): a Vocação em estrelas, os Dons e os Defeitos, a terra natal e os tempos
+  const b = p.birth;
+  if (!b || !b.vocation) return '';
+  const stars = n => `<span class="petstars" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+  const tag = x => x.hidden
+    ? `<span class="kindchip petgift hidden">${x.kind === 'dom' ? 'Dom' : 'Defeito'} escondido · aparece em ${esc(x.context_label.toLowerCase())}</span>`
+    : `<span class="kindchip petgift ${x.kind}" title="${esc(x.text)}">${x.kind === 'dom' ? 'Dom' : 'Defeito'}: ${esc(x.label)}</span>`;
+  const shown = [...b.gifts, ...b.flaws].filter(x => !x.hidden);
+  return `${kvHead(`Nasceu para ${esc(b.born_for.toLowerCase())}`, infoBtn('Travado no ovo: o talento em cada força, os eixos de nascença, a raridade, os Dons e os Defeitos dizem para que ele nasceu. Viver contra a vocação também é um caminho. Os Dons escondidos aparecem quando o contexto deles acontece na vida dele.', 'Como lemos a vocação'))}
+    <div class="petvocation">${b.vocation.map(v => `<div><span>${esc(v.label)}</span>${stars(v.stars)}</div>`).join('')}</div>
+    <div class="petgifts">${[...b.gifts, ...b.flaws].map(tag).join('')}</div>
+    ${shown.length ? `<ul class="petlearned">${shown.map(x => `<li><span>${esc(x.label)}</span><small class="muted">${esc(x.text)}</small></li>`).join('')}</ul>` : ''}
+    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os Dons e os Defeitos ainda não mudam a luta: entram quando ele passar a decidir pela ficha.</p>`;
+}
+function petWhoHtml(p) {
+  const id = p.identity;
+  if (!id) return '';
+  const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
+  const raising = id.axes.find(a => a.raising);
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
+      ${petBirthHtml(p)}
+      <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
+      <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
+      <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>
+      <details class="petmore pethow"><summary>O que ainda pode mudar</summary><ul class="petlearned">${give}</ul></details></section>`;
 }
 function petTrainHtml(p) {
   const judge = p.last ? `<div class="petjudge"><span>${esc(p.name)} ${p.last.did === 'obedece' ? 'obedeceu' : 'teimou'} no treino de ${esc(p.last.label.toLowerCase())}. O que você diz?</span>
@@ -17380,10 +17416,43 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
       <button type="button" class="linkbtn petall" data-pet-brain aria-expanded="${!!PET.brainOpen}">${PET.brainOpen ? 'Recolher' : 'Ver atividade'}</button></div>
     ${petMindHtml(p)}
     ${PET.brainOpen ? `<button type="button" class="linkbtn" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button>
-    <div class="petgroups">${groups}</div>${learned}
+    <div class="petgroups">${groups}</div>${learned}${petConductHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
       dispararam naquele instante. Cada tipo de comida, carinho, bronca e brincadeira molda a rede de um jeito, conforme o jeito e o elemento dele.
       Quando uma pipeline termina, a rede decide o que ele faz com as cartas: bem cuidado, ele estuda as cartas (o dobro de experiência e de afinidade) ou festeja a carta rara (metade a mais de moedas); com fome, pede um petisco; cansado, cochila e não aproveita. E a pipeline volta para a rede: a carta rara ensina a festejar, a comum ensina a prestar atenção, e a que falha ensina a frustração.</p></details>` : ''}</section>`;
+}
+// -- como ele luta (a etapa 1 da Rede Neural v2, `GET /api/pet/comportamento`): as tendências da sonda (o gêmeo neutro, a
+//    natureza e o agora), as decisões de luta dos últimos dias com o porquê das trocas, o ensino por origem e o mapa do que
+//    pesa em cada lugar. Só leitura; a busca vai uma vez por mudança do que ele aprendeu ou das lutas
+function loadBehavior(sig) {
+  if (PET.bhBusy || PET.bhSig === sig) return;
+  PET.bhBusy = true;
+  api('/api/pet/comportamento').then(r => { PET.bh = r; }, e => { PET.bh = { error: e.message }; })
+    .finally(() => { PET.bhSig = sig; PET.bhBusy = false; renderPet(); });
+}
+const petPts = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v * 100))}`;
+function petConductHtml(p) {
+  if (RO()) return '';
+  loadBehavior(`${p.id}:${JSON.stringify(p.learned)}:${p.wins}:${p.losses}`);
+  const b = PET.bh, head = kvHead('Na luta', infoBtn('A rede dele diante das mesmas situações de luta, descansado e alimentado, comparada a um gêmeo neutro (a mesma rede, sem temperamento nem elemento). Assim dá para ver o que é dele de nascença e o que ele aprendeu. Ao lado de cada tendência, quantos pontos vêm da natureza e quantos do que ele aprendeu. Diferença pequena pode ser acaso: aí aparece igual ao neutro.', 'Como lemos o jeito de lutar'));
+  if (!b || PET.bhBusy && !b.probe) return `${head}<p class="kvnote petcommon">Lendo o jeito dele…</p>`;
+  if (b.error) return `${head}<p class="kvnote petcommon">${esc(b.error)}</p>`;
+  const from = t => !t.clear ? 'igual ao neutro' : [t.nature_clear ? `natureza ${petPts(t.nature)}` : '', t.learned_clear ? `aprendeu ${petPts(t.learned)}` : ''].filter(Boolean).join(' · ') || 'soma das duas';
+  const tends = `<ul class="petlearned">${b.probe.tendencies.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(from(t))}</small></span>
+    <b class="${t.clear ? (t.share > t.neutral ? 'up' : 'down') : 'muted'}">${Math.round(t.share * 100)}% <small>(neutro ${Math.round(t.neutral * 100)}%)</small></b></li>`).join('')}</ul>`;
+  const fights = b.decisions.map(d => {
+    const top = [...d.chose].sort((x, y) => y.n - x.n).slice(0, 3).map(c => `${c.label.toLowerCase()} ${Math.round(c.share * 100)}%`);
+    const swaps = d.overrides.length ? ` A regra trocou ${plural(d.overrides.reduce((a, o) => a + o.n, 0), 'escolha', 'escolhas')}: ${petAnd(d.overrides.map(o => `${nint(o.n)} porque ${o.key === 'quieta' ? 'a rede ficou quieta' : o.key === 'revida' ? 'revidou' : o.key === 'sem_garra' ? 'faltou garra' : 'a guarda cansou'}`))}.` : '';
+    return `<p class="kvnote petcommon"><b>${esc(d.label)}:</b> ${plural(d.n, 'decisão', 'decisões')}${d.enough ? '' : ' (ainda pouco para falar em tendência)'}. A rede escolheu ${esc(petAnd(top))}; valeu a escolha dele em ${Math.round(d.own * 100)}%.${esc(swaps)}</p>`;
+  }).join('') || `<p class="kvnote petcommon">Nenhuma luta nos últimos ${nint(b.window.days)} dias.</p>`;
+  const link = l => `${esc(l.from)} → ${esc(l.to)} ${l.delta > 0 ? 'mais forte' : 'mais fraco'}`;
+  const taught = b.teaching.by_origin.map(o => `<li><span>${esc(o.label)} <small class="muted">${o.links.length ? esc(o.links.slice(0, 2).map(l => `${l.from} → ${l.to}`).join(', ')) : 'sem mudança'}</small></span><b class="${o.reward >= 0 ? 'up' : 'down'}">${plural(o.n, 'vez', 'vezes')}</b></li>`).join('');
+  const recent = b.teaching.recent.slice(0, 3).map(r => `<li><span>${esc(r.label)}${r.did ? ` <small class="muted">depois de ${r.did === 'obedece' ? 'obedecer' : 'teimar'}</small>` : ''}</span><b class="${r.reward >= 0 ? 'up' : 'down'}">${r.links[0] ? link(r.links[0]) : 'sem mudança'}</b></li>`).join('');
+  const map = b.influence.map(x => `<p class="kvnote"><b>${esc(x.label)}.</b> ${esc(x.decides)} ${esc(x.nature)} ${esc(x.teach)}</p>`).join('');
+  return `${head}${tends}
+    ${kvHead(`As lutas dos últimos ${nint(b.window.days)} dias`)}${fights}
+    ${taught ? `${kvHead('O que ensinou a rede')}<ul class="petlearned">${taught}${recent}</ul>` : ''}
+    <details class="petmore pethow"><summary>O que pesa em cada lugar</summary>${map}</details>`;
 }
 // -- o mapa (a aba Lugares): o mundo visto de cima, desenhado aqui pixel a pixel (as montanhas e o Pico, o vulcão, a mata,
 //    os penhascos da gruta, a pedreira, a praça, o rancho, o campo, a praia, o mar e os caminhos), com o tempo de cada
