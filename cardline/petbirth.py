@@ -4,19 +4,26 @@ O dono (19/12/2026): "o bichinho precisa continuar tendo um set de característi
 um norte de que build e em que contexto ele seria bom (arena, pvp, expedição, defesa, chefes, ou até mesmo não serve pra
 nada disso e é apenas de coleções, isso é válido, o jogo é um gacha)".
 
-- **Os Dons e os Defeitos** (`GIFTS`): de um a três Dons e de zero a dois Defeitos por ovo, pelo peso da raridade
-  (`COUNTS`) e um pouco do elemento (`bias`). Cada um tem o contexto em que pesa. O primeiro Dom vem à vista (a pista de
-  quem ele é); os outros ficam escondidos até o contexto deles acontecer na vida dele (`REVEAL`, `discover`), para o
-  potencial ser descoberto jogando e não lido no ovo.
+O dono, logo depois (19/12/2026): "ele não deve nascer com bônus na arena ou ganhar algo assim, ele deve nascer com coisas
+do personagem e essas coisas que vão representar comportamentos diferentes nos contextos e levam ele a ser melhor ou pior
+[...] ele nasce com algo que esse algo no contexto de chefe pode ser bom mas no contexto de arena não, no da defesa talvez".
+
+- **Os Traços de nascença** (`TRAITS`): de dois a quatro por ovo, pelo peso da raridade (`COUNTS`) e um pouco do elemento
+  (`bias`). Um traço é um jeito de ser (Teimoso, Impulsivo, Desconfiado, Grudento...), nunca um bônus: não existe "+25%
+  nos chefões". Cada um diz o que ele **faz** em cada contexto (`leans`), e o mesmo traço ajuda num e atrapalha noutro:
+  o Teimoso segura o posto na defesa e não troca de alvo na arena. Todo traço tem pelo menos um lado bom e um ruim, e a
+  raridade dá mais traços (mais personagem), não mais força. O primeiro vem à vista (a pista de quem ele é); os outros
+  aparecem quando ele vive um contexto em que o traço pesa (`REVEAL`, `discover`), para ser descoberto jogando.
 - **A terra natal e os tempos:** o lugar do mundo de que ele é (`HOMELANDS`), o tempo que ele adora e o que ele detesta,
   além do que o elemento já diz.
-- **A Vocação** (`vocation`): de zero a cinco estrelas em cada contexto (a arena, a defesa, os chefões, a expedição, a
-  companhia e a coleção), tirada só do que nasce com ele (o talento em cada força, os eixos de nascença, a raridade, os
-  Dons e os Defeitos, o brilho e o jeito do corpo). As faixas (`STAR_CUTS`) foram medidas em 4.000 ovos comuns para
-  dar 8% sem estrela, 17% com uma, 25% com duas, 25% com três, 17% com quatro e 8% com cinco; o raro tende a mais. A
-  coleção tem faixas fixas, pela raridade e pelo brilho.
+- **Onde o jeito rende** (`vocation`): de zero a cinco estrelas em cada contexto (a arena, a defesa, os chefões, a
+  expedição, a companhia e a coleção). Não é bônus nenhum: é a leitura de como o que nasceu com ele (os traços, os eixos
+  de nascença, o talento em cada força) tende a se sair ali. As faixas (`STAR_CUTS`) foram medidas em 4.000 ovos comuns
+  para dar 8% sem estrela, 17% com uma, 25% com duas, 25% com três, 17% com quatro e 8% com cinco. A coleção tem faixas
+  fixas, pela raridade e pelo brilho.
 
-Nada disto muda a luta ainda: os Dons e os Defeitos entram nas decisões com o motor de comportamento (o passo F5). Tudo
+Nada disto muda a luta ainda: os traços entram nas decisões com o motor de comportamento (o passo F5), como inclinações
+(o que ele tende a fazer), nunca como números somados ao dano. Tudo
 sai da semente e do ovo e fica em `state.birth`, igual para sempre; só a lista do que já foi descoberto cresce.
 """
 
@@ -24,54 +31,129 @@ from __future__ import annotations
 
 import random
 
-VERSION = 1
+VERSION = 2
 CONTEXTS = {"arena": "Arena", "defesa": "Defesa", "chefoes": "Chefões", "expedicao": "Expedição", "companhia": "Companhia",
             "colecao": "Coleção"}
 RARITY_RANK = {"comum": 0.0, "incomum": .25, "raro": .5, "epico": .75, "lendario": 1.0}
 TALENT_EXTRA = {"comum": 0.0, "incomum": .1, "raro": .2, "epico": .4, "lendario": .6}  # o que a raridade soma no talento (`pet.MON_RARITIES`)
 FIGHTS = ("arena", "defesa", "chefoes", "expedicao")  # os contextos de jogo; sem estrela neles, ele nasceu para a coleção
-# quantos Dons (1, 2, 3) e quantos Defeitos (0, 1, 2), pela raridade
+# quantos traços (2, 3, 4), pela raridade: o raro tem mais personagem, não mais força
 COUNTS = {
-    "comum": ((.6, .35, .05), (.3, .5, .2)),
-    "incomum": ((.45, .45, .1), (.4, .45, .15)),
-    "raro": ((.3, .5, .2), (.5, .4, .1)),
-    "epico": ((.15, .55, .3), (.6, .35, .05)),
-    "lendario": ((.05, .5, .45), (.75, .25, 0.0)),
+    "comum": (.55, .4, .05),
+    "incomum": (.4, .5, .1),
+    "raro": (.25, .55, .2),
+    "epico": (.15, .5, .35),
+    "lendario": (.05, .45, .5),
 }
-# o catálogo: (o nome, o que faz, o contexto em que pesa, os elementos que o trazem mais)
-GIFTS = {
-    "faro": ("Faro", "Acha o caminho das coisas boas: escolhe melhor a trilha na expedição.", "expedicao", ("folha",)),
-    "sangue_frio": ("Sangue-frio", "Não se abala com a fúria do chefão e lê o aviso do combo antes.", "chefoes", ("rocha", "sombra")),
-    "olho_de_aguia": ("Olho de águia", "Escolhe o alvo certo de longe: o ferido, o que ameaça o aliado.", "arena", ("raio", "sombra")),
-    "coracao_de_bando": ("Coração de bando", "Rende mais com os aliados que conhece e puxa os combos.", "companhia", ("mare",)),
-    "lobo_solitario": ("Lobo solitário", "Rende mais sozinho: o desafio um contra um é o dele.", "arena", ("brasa", "sombra")),
-    "pe_de_vento": ("Pé de vento", "Recua e volta na hora certa.", "arena", ("raio",)),
-    "muralha_nata": ("Muralha nata", "Segura o posto mesmo perdendo.", "defesa", ("rocha",)),
-    "filho_da_tempestade": ("Filho da tempestade", "O mau tempo o anima.", "expedicao", ("raio", "mare")),
-    "sono_leve": ("Sono leve", "Cochila menos na defesa e acorda com o perigo.", "defesa", ()),
-    "estomago_de_ferro": ("Estômago de ferro", "Come de tudo sem enjoar; a comida rara rende mais nele.", "companhia", ("folha",)),
-    "memoria_longa": ("Memória longa", "Aprende devagar e esquece mais devagar ainda.", "chefoes", ("rocha",)),
-    "aprendiz_rapido": ("Aprendiz rápido", "Aprende rápido e esquece rápido.", "arena", ("raio",)),
-    "carisma": ("Carisma", "Os outros bichinhos se aliam mais com ele.", "companhia", ("mare", "folha")),
-    "instinto_de_caca": ("Instinto de caça", "Persegue o ferido e finaliza.", "arena", ("brasa",)),
-    "calma_de_pedra": ("Calma de pedra", "O humor oscila menos.", "defesa", ("rocha", "folha")),
-    "olhos_de_vitrine": ("Olhos de vitrine", "Nasceu bonito: brilha na vitrine e na coleção.", "colecao", ()),
+# o catálogo: (o nome, quem ele é, o que ele faz em cada contexto (+1 ajuda, -1 atrapalha), os elementos que o trazem mais).
+# Todo traço tem um lado bom e um ruim; nenhum soma força
+TRAITS = {
+    "teimoso": ("Teimoso", "Não larga uma ideia.", {
+        "defesa": (1, "segura o posto mesmo perdendo"),
+        "chefoes": (1, "insiste no plano e não se desmancha com a fúria"),
+        "arena": (-1, "não troca de alvo quando devia"),
+        "companhia": (-1, "obedece menos no treino"),
+    }, ("rocha",)),
+    "impulsivo": ("Impulsivo", "Age antes de pensar.", {
+        "arena": (1, "abre a luta antes de todo mundo"),
+        "chefoes": (-1, "cai no golpe que o chefão avisou"),
+        "defesa": (-1, "larga o posto para correr atrás"),
+    }, ("brasa", "raio")),
+    "paciente": ("Paciente", "Espera o momento certo.", {
+        "chefoes": (1, "guarda o poder para a janela"),
+        "defesa": (1, "aguenta o cerco sem se afobar"),
+        "arena": (-1, "deixa os outros começarem e perde a iniciativa"),
+    }, ("rocha", "folha")),
+    "desconfiado": ("Desconfiado", "Não confia em ninguém de primeira.", {
+        "defesa": (1, "percebe o perigo antes"),
+        "expedicao": (1, "fareja a armadilha no caminho"),
+        "companhia": (-1, "demora a criar laço"),
+        "chefoes": (-1, "coopera pouco com os aliados"),
+    }, ("sombra",)),
+    "grudento": ("Grudento", "Não sai de perto de quem gosta.", {
+        "companhia": (1, "o laço cresce rápido"),
+        "chefoes": (1, "fica junto do aliado e puxa os combos"),
+        "expedicao": (-1, "sofre longe de casa"),
+        "arena": (-1, "no todos contra todos, se expõe pelo amigo"),
+    }, ("mare",)),
+    "solitario": ("Solitário", "Gosta da própria companhia.", {
+        "arena": (1, "no todos contra todos, só pensa nele"),
+        "expedicao": (1, "viaja sozinho sem se abalar"),
+        "chefoes": (-1, "ignora o grupo"),
+        "companhia": (-1, "não faz questão de carinho"),
+    }, ("sombra", "brasa")),
+    "inquieto": ("Inquieto", "Não para quieto.", {
+        "expedicao": (1, "anda mais e acha mais"),
+        "arena": (1, "não fica parado para apanhar"),
+        "defesa": (-1, "abandona o posto"),
+        "companhia": (-1, "não tem paciência para o treino"),
+    }, ("raio",)),
+    "cauteloso": ("Cauteloso", "Mede o risco antes de tudo.", {
+        "expedicao": (1, "volta inteiro da trilha difícil"),
+        "chefoes": (1, "sai da frente do golpe forte"),
+        "arena": (-1, "recua cedo demais"),
+    }, ("mare", "folha")),
+    "xereta": ("Xereta", "Mete o focinho em tudo.", {
+        "expedicao": (1, "acha o que ninguém acha"),
+        "defesa": (-1, "se distrai com qualquer barulho"),
+        "chefoes": (-1, "vai mexer no que não devia"),
+    }, ("folha",)),
+    "protetor": ("Protetor", "Cuida do mais fraco.", {
+        "defesa": (1, "não deixa ninguém passar"),
+        "chefoes": (1, "cobre o aliado ferido"),
+        "arena": (-1, "perde tempo cobrindo quem não é dele"),
+    }, ("rocha", "mare")),
+    "oportunista": ("Oportunista", "Vai no mais fácil.", {
+        "arena": (1, "finaliza o ferido"),
+        "chefoes": (-1, "larga o chefão para pegar o fácil"),
+        "companhia": (-1, "os aliados confiam menos nele"),
+    }, ("sombra",)),
+    "casca_grossa": ("Casca-grossa", "Não sente a dor.", {
+        "defesa": (1, "aguenta apanhar"),
+        "chefoes": (1, "não se assusta com a pancada"),
+        "arena": (-1, "não percebe que está ferido e não recua"),
+        "expedicao": (-1, "ignora o cansaço e volta esgotado"),
+    }, ("rocha",)),
+    "brincalhao": ("Brincalhão", "Leva tudo na brincadeira.", {
+        "companhia": (1, "o laço cresce rápido"),
+        "expedicao": (1, "o mau tempo não o abala"),
+        "defesa": (-1, "não leva o posto a sério"),
+        "chefoes": (-1, "perde o aviso do chefão"),
+    }, ("mare", "folha")),
+    "rancoroso": ("Rancoroso", "Não esquece quem o venceu.", {
+        "arena": (1, "volta mais firme contra o mesmo rival"),
+        "companhia": (-1, "guarda a bronca por dias"),
+    }, ("brasa", "sombra")),
+    "exibido": ("Exibido", "Quer plateia.", {
+        "arena": (1, "cresce com gente olhando"),
+        "expedicao": (-1, "sozinho na trilha, perde o ânimo"),
+        "defesa": (-1, "acha o posto chato"),
+    }, ("raio", "brasa")),
+    "sangue_frio": ("Sangue-frio", "Não se abala com nada.", {
+        "chefoes": (1, "lê o combo sem pânico"),
+        "defesa": (1, "não se apavora sob cerco"),
+        "arena": (-1, "não tem a fúria que vira uma luta"),
+        "companhia": (-1, "devolve pouco carinho"),
+    }, ("rocha", "sombra")),
+    "esquentado": ("Esquentado", "Pega fogo fácil.", {
+        "arena": (1, "a fúria vira a luta"),
+        "chefoes": (-1, "persegue quem o acertou e sai do plano"),
+        "defesa": (-1, "sai do posto para revidar"),
+    }, ("brasa",)),
+    "leal": ("Leal", "Segue o dono.", {
+        "companhia": (1, "faz o que você pede"),
+        "defesa": (1, "fica onde você mandou"),
+        "arena": (-1, "sozinho, não sabe decidir"),
+        "expedicao": (-1, "não se aventura sem você"),
+    }, ("mare", "folha")),
 }
-FLAWS = {
-    "medo_de_altura": ("Medo de altura", "Evita o Pico e rende menos lá.", "expedicao", ("mare",)),
-    "glutao": ("Glutão", "Pensa em comida no meio da luta.", "companhia", ()),
-    "distraido": ("Distraído", "Às vezes perde a janela do poder.", "chefoes", ("folha",)),
-    "esquentado": ("Esquentado", "Persegue quem o acertou, mesmo quando não devia.", "arena", ("brasa",)),
-    "medroso_do_escuro": ("Medroso do escuro", "A noite e a Gruta pesam nele.", "expedicao", ("raio", "folha")),
-    "ciumento": ("Ciumento", "Rende menos quando o dono cuida de outro.", "companhia", ()),
-    "desajeitado": ("Desajeitado", "Erra mais no mini jogo.", "defesa", ("rocha",)),
-    "friorento": ("Friorento", "O frio e a neve o derrubam.", "expedicao", ("brasa",)),
-}
-EXCLUDES = ({"lobo_solitario", "coracao_de_bando"}, {"memoria_longa", "aprendiz_rapido"}, {"sono_leve", "calma_de_pedra"})
-BIAS = 2.0  # o elemento dobra o peso dos Dons e dos Defeitos dele
+# os opostos não nascem juntos
+EXCLUDES = ({"impulsivo", "paciente"}, {"impulsivo", "cauteloso"}, {"grudento", "solitario"}, {"inquieto", "paciente"},
+            {"sangue_frio", "esquentado"}, {"leal", "solitario"}, {"desconfiado", "brincalhao"}, {"teimoso", "leal"})
+BIAS = 2.0  # o elemento dobra o peso dos traços dele
 HOMELANDS = ("praia", "bosque", "pico", "gruta", "pedreira", "vulcao", "pantano", "geleira", "dunas")
 WEATHERS = ("sol", "nublado", "chuva", "tempestade", "neve", "nevoa", "calor", "vento")
-# o que revela um Dom ou Defeito escondido: o contexto dele aconteceu na vida (o estado já conta isso)
+# o que revela um traço escondido: um contexto em que ele pesa aconteceu na vida (o estado já conta isso)
 REVEAL = {
     "arena": lambda st: st.get("wins", 0) + st.get("losses", 0) > 0,
     "defesa": lambda st: (st.get("deeds") or {}).get("defense", 0) > 0,
@@ -80,15 +162,14 @@ REVEAL = {
     "chefoes": lambda st: st.get("level", 1) >= 60,
     "colecao": lambda st: True,
 }
-# os pesos de cada contexto na Vocação (o talento em cada força, de 0 a 1; os eixos, de 0 a 1; a raridade; o resto)
 STAR_CUTS = {  # medidos em 4.000 ovos comuns (`scripts/bichinho_vocacao.py --medir`): o valor a partir do qual vale cada estrela
-    "arena": (0.269, 0.349, 0.43, 0.517, 0.612),
-    "defesa": (0.184, 0.271, 0.356, 0.439, 0.536),
-    "chefoes": (0.197, 0.274, 0.348, 0.421, 0.506),
-    "expedicao": (0.168, 0.266, 0.356, 0.447, 0.552),
-    "companhia": (0.132, 0.227, 0.333, 0.437, 0.532),
+    "arena": (0.127, 0.25, 0.376, 0.497, 0.628),
+    "defesa": (0.112, 0.237, 0.352, 0.469, 0.588),
+    "chefoes": (0.098, 0.22, 0.341, 0.457, 0.576),
+    "expedicao": (0.169, 0.287, 0.393, 0.506, 0.621),
+    "companhia": (0.03, 0.144, 0.264, 0.384, 0.515),
     # a coleção não se mede nos comuns (quase todos valem zero nela): as faixas são fixas, pela raridade, o brilho, os olhos de
-    # duas cores e os Olhos de vitrine. O comum sem nada não tem estrela; o lendário brilhante tem cinco
+    # duas cores. O comum sem nada não tem estrela; o lendário brilhante tem cinco
     "colecao": (0.05, 0.15, 0.3, 0.5, 0.7),
 }
 
@@ -107,15 +188,12 @@ def _pick(rng: random.Random, pool: dict, n: int, element: str, taken: set[str])
 
 
 def roll(seed: int, rarity: str, element: str) -> dict:
-    """O que o ovo traz: os Dons, os Defeitos, a terra natal e os tempos (a Vocação é calculada depois, com o resto do
+    """O que o ovo traz: os traços, a terra natal e os tempos (onde o jeito rende é calculado depois, com o resto do
     nascimento). Sempre o mesmo para a mesma semente, raridade e elemento."""
     rng = random.Random(f"{seed}:nascimento")
-    gifts_w, flaws_w = COUNTS.get(rarity, COUNTS["comum"])
-    taken: set[str] = set()
-    gifts = _pick(rng, GIFTS, rng.choices((1, 2, 3), gifts_w)[0], element, taken)
-    flaws = _pick(rng, FLAWS, rng.choices((0, 1, 2), flaws_w)[0], element, taken)
+    traits = _pick(rng, TRAITS, rng.choices((2, 3, 4), COUNTS.get(rarity, COUNTS["comum"]))[0], element, set())
     likes, hates = rng.sample(WEATHERS, 2)
-    return {"gifts": gifts, "flaws": flaws, "home": rng.choice(HOMELANDS), "likes": likes, "hates": hates}
+    return {"traits": traits, "home": rng.choice(HOMELANDS), "likes": likes, "hates": hates}
 
 
 def _n(apt: dict[str, float], extra: float, *stats: str) -> float:
@@ -123,13 +201,14 @@ def _n(apt: dict[str, float], extra: float, *stats: str) -> float:
     return sum(min(1.0, max(0.0, apt[s] - extra - .6)) for s in stats) / len(stats)
 
 
-def scores(apt: dict[str, float], axes: dict[str, float], rarity: str, gifts: list[str], flaws: list[str], shiny: bool,
+def scores(apt: dict[str, float], axes: dict[str, float], rarity: str, traits: list[str], shiny: bool,
            quirks: dict) -> dict[str, float]:
-    """O valor de nascença em cada contexto, de 0 a perto de 1 (o que vira as estrelas)."""
+    """Como o jeito de nascença tende a se sair em cada contexto, de 0 a perto de 1 (o que vira as estrelas): a leitura dos
+    traços (o que ajuda menos o que atrapalha ali), dos eixos e do talento, não um bônus."""
     a = {k: (v + 1) / 2 for k, v in axes.items()}
     rar = RARITY_RANK.get(rarity, 0.0)
     x = TALENT_EXTRA.get(rarity, 0.0)
-    add = {c: .12 * sum(GIFTS[g][2] == c for g in gifts) - .1 * sum(FLAWS[f][2] == c for f in flaws) for c in CONTEXTS}
+    add = {c: .1 * sum(TRAITS[t][2].get(c, (0, ""))[0] for t in traits) for c in CONTEXTS}
     return {  # a raridade só pesa na coleção: nos outros, a Vocação diz o jeito, e a força da raridade já vem nas forças
         "arena": .4 * _n(apt, x, "forca", "velocidade", "destreza") + .2 * a["coragem"] + .15 * a["orgulho"] + add["arena"],
         "defesa": .45 * _n(apt, x, "defesa", "vida") + .2 * a["disciplina"] + add["defesa"],
@@ -151,53 +230,58 @@ def ensure(state: dict, seed: int, element: str, apt: dict[str, float], axes: di
     if birth.get("v") == VERSION and birth.get("seed") == seed:
         return birth
     rolled = roll(seed, state.get("rarity", "comum"), element)
-    value = scores(apt, axes, state.get("rarity", "comum"), rolled["gifts"], rolled["flaws"], bool(state.get("shiny")),
+    value = scores(apt, axes, state.get("rarity", "comum"), rolled["traits"], bool(state.get("shiny")),
                    state.get("quirks") or {})
     state["birth"] = birth = {"v": VERSION, "seed": seed, "element": element, **rolled,
                               "vocation": {c: stars(c, v) for c, v in value.items()},
-                              "found": {rolled["gifts"][0]: state.get("born", 0.0)} if rolled["gifts"] else {}}
+                              "found": {rolled["traits"][0]: state.get("born", 0.0)}}
     return birth
 
 
 def discover(state: dict, now: float) -> list[str]:
-    """Os Dons e os Defeitos escondidos cujo contexto já aconteceu na vida dele passam a aparecer. Devolve os novos."""
+    """Os traços escondidos aparecem quando ele vive um contexto em que eles pesam. Devolve os novos."""
     birth = state.get("birth")
     if not birth:
         return []
     new = []
-    for key in birth["gifts"] + birth["flaws"]:
-        context = (GIFTS.get(key) or FLAWS[key])[2]
-        if key not in birth["found"] and REVEAL[context](state):
+    for key in birth["traits"]:
+        if key not in birth["found"] and any(REVEAL[c](state) for c in TRAITS[key][2]):
             birth["found"][key] = round(now)
             new.append(key)
     return new
 
 
 def view(state: dict, places: dict, weathers: dict) -> dict:
-    """O Nascimento para a página e a API: a Vocação em estrelas, os Dons e os Defeitos (os escondidos só como "?", com o
-    contexto que os revela), a terra natal e os tempos."""
+    """O Nascimento para a página e a API: onde o jeito rende em estrelas, com o porquê (os traços à vista que ajudam e
+    que atrapalham em cada contexto), os traços (os escondidos só com os contextos que os revelam), a terra natal e os
+    tempos."""
     birth = state.get("birth")
     if not birth:
         return {}
+    seen = [t for t in birth["traits"] if t in birth["found"]]
 
-    def item(key: str, kind: str) -> dict:
-        label, text, context, _ = (GIFTS if kind == "dom" else FLAWS)[key]
-        seen = key in birth["found"]
-        return {"kind": kind, "context": context, "context_label": CONTEXTS[context], "hidden": not seen,
-                **({"key": key, "label": label, "text": text} if seen else {})}
+    def trait(key: str) -> dict:
+        label, text, leans, _ = TRAITS[key]
+        if key not in birth["found"]:
+            return {"hidden": True, "reveal": [CONTEXTS[c] for c in CONTEXTS if c in leans]}
+        return {"hidden": False, "key": key, "label": label, "text": text,
+                "leans": [{"context": c, "context_label": CONTEXTS[c], "sign": leans[c][0], "text": leans[c][1]}
+                          for c in CONTEXTS if c in leans]}
+
+    def why(c: str) -> list[dict]:
+        return [{"trait": TRAITS[t][0], "sign": TRAITS[t][2][c][0], "text": TRAITS[t][2][c][1]} for t in seen if c in TRAITS[t][2]]
 
     voc = birth["vocation"]
-    top = max(voc.values())
+    top = max(voc[c] for c in CONTEXTS if c != "colecao")
     if max(voc[c] for c in FIGHTS) <= 1:
-        born_for = "a coleção" if voc["colecao"] >= 2 else "viver em paz"
+        best_at = "a coleção" if voc["colecao"] >= 2 else "viver em paz"
     else:
-        best = [CONTEXTS[c] for c in CONTEXTS if voc[c] == top]
-        born_for = " e ".join([", ".join(best[:-1]), best[-1]] if len(best) > 1 else best)
+        best = [CONTEXTS[c] for c in CONTEXTS if c != "colecao" and voc[c] == top]
+        best_at = " e ".join([", ".join(best[:-1]), best[-1]] if len(best) > 1 else best)
     return {
-        "born_for": born_for,
-        "vocation": [{"key": c, "label": label, "stars": voc[c]} for c, label in CONTEXTS.items()],
-        "gifts": [item(k, "dom") for k in birth["gifts"]],
-        "flaws": [item(k, "defeito") for k in birth["flaws"]],
+        "best_at": best_at,
+        "vocation": [{"key": c, "label": label, "stars": voc[c], "why": why(c)} for c, label in CONTEXTS.items()],
+        "traits": [trait(k) for k in birth["traits"]],
         "home": {"key": birth["home"], "label": places.get(birth["home"], {}).get("label", birth["home"])},
         "likes": {"key": birth["likes"], "label": weathers.get(birth["likes"], birth["likes"])},
         "hates": {"key": birth["hates"], "label": weathers.get(birth["hates"], birth["hates"])},

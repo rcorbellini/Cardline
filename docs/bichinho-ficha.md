@@ -18,7 +18,7 @@ A ficha vira um livro em três partes, mais a mente que lê o livro e o contexto
 
 | Parte | O que guarda | Quem escreve | Muda? |
 |---|---|---|---|
-| **I. O Nascimento** (a Natureza) | Espécie, elemento, raridade, corpo, o talento em cada força, os seis eixos de nascença, os **Dons** e os **Defeitos**, as afinidades de nascença e a **Vocação** (para que contextos ele nasceu) | O ovo | **Nunca.** Parte dela fica escondida e é descoberta jogando |
+| **I. O Nascimento** (a Natureza) | Espécie, elemento, raridade, corpo, o talento em cada força, os seis eixos de nascença, os **Traços** (de dois lados, nunca bônus), as afinidades de nascença e **onde o jeito rende** (a leitura por contexto) | O ovo | **Nunca.** Parte dela fica escondida e é descoberta jogando |
 | **II. A Criação** (o Vínculo) | A relação com quem cuida (Confiança, Afeto, Respeito, Autonomia), os **Costumes** do dia a dia, a rotina, o estilo de criação e os descuidos | O jeito de jogar, todo dia | Devagar, sempre |
 | **III. As Marcas** (a Biografia) | Os **Momentos Formadores** e as escolhas, as **Virtudes** e as **Feridas**, as **Paixões** por alguém ou algo, as **Ideias** que ele remói até virarem parte dele, o **Juramento**, os **Epítetos** e as cicatrizes | O que ele vive e o que o jogador decide por ele | Aos saltos, e o que foi marcado não se apaga |
 | **IV. A Mente** | Os **Impulsos** (o medo, a raiva, a solidão...), o **Humor** (a rede de neurônios de hoje), os **Hábitos** (o que deu certo para ele em cada situação) e os **Instintos** (o que é recompensa para ele) | Tudo o que está acima | O tempo todo |
@@ -42,7 +42,7 @@ Quatro ideias tornam isto único, e não só grande:
 
 | Jogo | O que ele faz | O que levamos |
 |---|---|---|
-| [Pokémon](https://bulbapedia.bulbagarden.net/wiki/Individual%20values) | Valores individuais travados no nascimento, a natureza, a característica que dá uma pista deles, e os pontos de esforço que o treino soma | O nascimento travado com uma pista legível (a Vocação) e o treino por cima |
+| [Pokémon](https://bulbapedia.bulbagarden.net/wiki/Individual%20values) | Valores individuais travados no nascimento, a natureza, a característica que dá uma pista deles, e os pontos de esforço que o treino soma | O nascimento travado com uma pista legível (o primeiro traço e onde o jeito rende) e o treino por cima |
 | [Monster Rancher](https://www.koeitecmoamerica.com/manual/mrdx/mr1/en/2200.html) | Criar é o jogo: a lealdade sai do mimo e do medo, o estresse e o cansaço pesam, e a vida tem prazo | O Vínculo como barras de verdade, e a criação como caminho |
 | [Digimon World](https://wikimon.net/Evolution/Video_Games/Digimon_World_series) | Os erros de cuidado, a disciplina e a felicidade decidem em que ele se transforma | Os descuidos contam e deixam marca |
 | [Creatures](https://www.alanzucconi.com/2020/07/27/the-ai-of-creatures/) | Um cérebro de neurônios em lobos, ligado aos genes e a uma química de impulsos; a recompensa e a punição mudam as ligações, e o aprendizado se processa no sono | Os Impulsos, os Instintos e a consolidação no sono |
@@ -81,68 +81,67 @@ Os eixos do passo R1 (Coragem, Laço, Disciplina, Curiosidade, Emoção, Orgulho
 (`identity.base`), e a ficha mostra os dois: como ele nasceu e como ele está. A **plasticidade** de cada eixo também é de
 nascença: o quanto aquele traço ainda pode mudar na vida.
 
-### 3.3 Os Dons e os Defeitos
+### 3.3 Os Traços de nascença (de dois lados, nunca bônus)
 
-Cada ovo traz de um a três **Dons** e de zero a dois **Defeitos**, sorteados por um peso que depende da espécie, do
-elemento e da raridade (o raro traz mais Dons e menos Defeitos, sem nunca garantir). Eles mudam **decisões e afinidades**,
-quase nunca números de força. Parte vem escondida e aparece na primeira vez que o contexto dela acontece ("Musgo descobriu
-que tem Faro"), o que tira o reroll do ovo: o potencial é descoberto jogando.
+O dono, em 19/12/2026: "ele não deve nascer com bônus na arena ou ganhar algo assim, ele deve nascer com coisas do
+personagem e essas coisas que vão representar comportamentos diferentes nos contextos e levam ele a ser melhor ou pior
+[...] não quero nada do tipo 'nasce com dom pra chefe + 25% de dano em chefe'".
 
-| Dom | O que faz | Onde pesa |
-|---|---|---|
-| Faro | Acha o caminho das coisas boas: escolhe melhor a trilha na expedição | Expedição |
-| Sangue-frio | Não se abala com a fúria do chefão; lê o aviso do combo antes | Chefões |
-| Olho de águia | Escolhe o alvo certo de longe (o ferido, o que ameaça o aliado) | Arena, defesa |
-| Coração de bando | Rende mais com aliados que conhece; puxa combos | Aliados, Reunião |
-| Lobo solitário | Rende mais sozinho; o desafio um contra um é o dele | Desafio, covil solo |
-| Pé de vento | Recua e volta na hora certa | Arena |
-| Muralha nata | Segura o posto mesmo perdendo | Defesa |
-| Filho da tempestade | O mau tempo o anima | Clima |
-| Sono leve | Cochila menos na defesa e acorda com o perigo | Defesa |
-| Estômago de ferro | Come de tudo sem enjoar; a comida rara rende mais nele | Cuidado |
-| Memória longa | Aprende devagar e esquece mais devagar ainda | Mente |
-| Aprendiz rápido | Aprende rápido e esquece rápido | Mente |
-| Carisma | Os outros bichinhos se aliam mais com ele | Arena, rancho |
-| Instinto de caça | Persegue o ferido; finaliza | Arena, defesa |
-| Calma de pedra | O humor oscila menos | Mente |
-| Olhos de vitrine | Nasceu bonito: brilha na vitrine e na coleção | Coleção |
+Por isso não há Dons e Defeitos separados: cada ovo traz de dois a quatro **Traços**, jeitos de ser, sorteados pela
+raridade (o raro tem mais traços, ou seja, mais personagem, e não mais força) e um pouco pelo elemento. Um traço não soma
+número nenhum: ele muda **o que ele faz**, e o que ele faz rende num lugar e custa noutro. Todo traço tem pelo menos um
+lado bom e um ruim. O primeiro traço vem à vista; os outros aparecem na primeira vez que ele vive um lugar em que pesam
+("Musgo mostrou que é Teimoso"), o que tira o reroll do ovo: ele é descoberto jogando.
 
-| Defeito | O que faz | Onde pesa |
-|---|---|---|
-| Medo de altura | Evita o Pico e rende menos lá | Lugar |
-| Glutão | Pensa em comida no meio da luta | Cuidado, luta |
-| Distraído | Às vezes perde a janela do poder | Luta |
-| Esquentado | Persegue quem o acertou, mesmo quando não devia | Arena |
-| Medroso do escuro | A noite e a Gruta pesam | Lugar, Noite da Arena |
-| Ciumento | Rende menos quando o dono cuida de outro | Rancho |
-| Desajeitado | Erra mais no mini jogo | Treino |
-| Friorento | O frio e a neve o derrubam | Clima |
+| Traço | Quem ele é | Ajuda | Atrapalha |
+|---|---|---|---|
+| Teimoso | Não larga uma ideia | Defesa (segura o posto), Chefões (insiste no plano) | Arena (não troca de alvo), Companhia (obedece menos) |
+| Impulsivo | Age antes de pensar | Arena (abre a luta) | Chefões (cai no golpe avisado), Defesa (larga o posto) |
+| Paciente | Espera o momento certo | Chefões (guarda o poder para a janela), Defesa | Arena (perde a iniciativa) |
+| Desconfiado | Não confia de primeira | Defesa (vê o perigo antes), Expedição (fareja a armadilha) | Companhia, Chefões (coopera pouco) |
+| Grudento | Não sai de perto de quem gosta | Companhia, Chefões (puxa os combos) | Expedição (sofre longe), Arena (se expõe pelo amigo) |
+| Solitário | Gosta da própria companhia | Arena (só pensa nele), Expedição | Chefões (ignora o grupo), Companhia |
+| Inquieto | Não para quieto | Expedição (anda mais), Arena (não fica parado) | Defesa (abandona o posto), Companhia |
+| Cauteloso | Mede o risco | Expedição (volta inteiro), Chefões (sai do golpe forte) | Arena (recua cedo) |
+| Xereta | Mete o focinho em tudo | Expedição (acha o que ninguém acha) | Defesa (se distrai), Chefões |
+| Protetor | Cuida do mais fraco | Defesa, Chefões (cobre o ferido) | Arena (cobre quem não é dele) |
+| Oportunista | Vai no mais fácil | Arena (finaliza o ferido) | Chefões (larga o chefão), Companhia |
+| Casca-grossa | Não sente a dor | Defesa, Chefões | Arena (não recua ferido), Expedição (volta esgotado) |
+| Brincalhão | Leva tudo na brincadeira | Companhia, Expedição | Defesa, Chefões (perde o aviso) |
+| Rancoroso | Não esquece quem o venceu | Arena (volta firme contra o rival) | Companhia (guarda a bronca) |
+| Exibido | Quer plateia | Arena (cresce com gente olhando) | Expedição, Defesa |
+| Sangue-frio | Não se abala | Chefões (lê o combo), Defesa | Arena (sem a fúria), Companhia |
+| Esquentado | Pega fogo fácil | Arena (a fúria vira a luta) | Chefões (sai do plano), Defesa (sai para revidar) |
+| Leal | Segue o dono | Companhia, Defesa (fica onde mandou) | Arena (não decide sozinho), Expedição |
 
-O Defeito não é castigo: ele cria história e pode virar outra coisa num Momento ("Superou o medo de altura" é um dos
-momentos mais bonitos que o catálogo pode ter). Os números de cada um passam pela régua antes de entrar.
+Os opostos não nascem juntos (Impulsivo e Paciente, Grudento e Solitário, Sangue-frio e Esquentado...). Quando o motor de
+comportamento (F5) ligar os traços, eles entram como **inclinações** nas decisões (o Teimoso pesa contra trocar de alvo, o
+Impulsivo a favor de abrir a luta), passam pela régua e nunca viram um multiplicador de dano. Um traço pode virar outra
+coisa num Momento ("O esquentado aprendeu a esperar").
 
 ### 3.4 As afinidades de nascença
 
 Além do elemento: a **terra natal** (o lugar onde ele chocou; volta lá com saudade e rende um pouco mais), o **tempo
 favorito e o detestado** (sorteados, não só do elemento) e os **gostos** de comida e de carinho que já existem.
 
-### 3.5 A Vocação: para que ele nasceu
+### 3.5 Onde o jeito rende (a Vocação, como leitura)
 
-A ficha mostra, travada e legível, a pontuação de nascença dele em cada contexto, de uma a cinco estrelas:
+A ficha mostra de zero a cinco estrelas em cada contexto, mas **não é bônus**: é a leitura de como o que nasceu com ele
+tende a se sair ali, com o porquê à vista ("Defesa ★★★★ · Teimoso + · Inquieto −"). Sai dos traços (o que ajuda menos o
+que atrapalha), dos eixos de nascença e do talento em cada força; a raridade só pesa na coleção.
 
 | Contexto | Sai de |
 |---|---|
-| Arena (PvP) | O talento de golpe e de velocidade, a Coragem, o Orgulho, Dons de luta |
-| Defesa | O talento de defesa e de vida, a Disciplina, Muralha nata, Sono leve |
-| Chefões | O talento de poder e de vida, Sangue-frio, Coração de bando |
-| Expedição | A Curiosidade, Faro, a vida |
-| Companhia (rancho, aliados) | O Laço, Carisma, Coração de bando |
-| Coleção | A raridade, o brilho, o jeito do corpo raro, Olhos de vitrine, a forma rara possível |
+| Arena (PvP) | O talento de golpe e de velocidade, a Coragem, o Orgulho, os traços que ajudam ou atrapalham ali |
+| Defesa | O talento de defesa e de vida, a Disciplina, os traços |
+| Chefões | O talento de poder e de vida, a Coragem, o Laço, os traços |
+| Expedição | A Curiosidade, a velocidade e a vida, os traços |
+| Companhia (rancho, aliados) | O Laço, a falta de Orgulho, os traços |
+| Coleção | A raridade, o brilho, o jeito do corpo raro, a forma rara possível |
 
-Um ovo pode nascer sem estrela nenhuma em luta e cinco em Coleção, e isso é uma linha da ficha, não um fracasso: ele vai
-para a vitrine e para o Monstrodex como personagem ("o mais bonito que já choquei"). A Vocação nunca trava o que ele pode
-virar: viver contra ela é o caminho de um Momento raro (seção 5.1) e um Epíteto ("o que nasceu para a coleção e virou
-campeão da arena").
+Como todo traço ajuda em algum lugar, quase nenhum ovo nasce ruim em tudo (uns 0,1%). O que nasce sem estrela nos
+contextos de luta e com estrelas na coleção vai para a vitrine e para o Monstrodex como personagem, e isso vale. A
+leitura nunca trava o que ele pode virar: viver contra ela é o caminho de um Momento raro (seção 5.1) e de um Epíteto.
 
 ## 4. Parte II: a Criação (o Vínculo)
 
@@ -201,7 +200,7 @@ duas a quatro respostas. Ele fica aberto alguns dias, o bichinho segue a vida en
 | O rival | A dívida com o mesmo rival chega ao máximo | "Revanche ou deixar para lá?" | Paixão de rivalidade; Juramento de revanche |
 | O antecessor | Passa o recorde de quem veio antes | "Eu sou eu, não ele" | Orgulho; Independência da linhagem |
 | A tempestade | A melhor luta da vida dele foi num tempo | "Esse tempo é meu" | Tempo favorito aprendido |
-| O medo enfrentado | Luta bem no lugar ou no tempo do Defeito | "Superar ou evitar?" | Cura o Defeito ou o aprofunda |
+| O medo enfrentado | Luta bem no lugar ou no tempo que detesta, ou contra o lado ruim de um traço | "Superar ou evitar?" | Muda o traço ou o aprofunda |
 | O abandono | Muitos dias sem cuidado | "Ele vai voltar?" | Confiança; Ferida *Esquecido* |
 | A volta | O dono volta depois do abandono e cuida | "Posso confiar de novo?" | Cura *Esquecido*; Paixão pelo dono |
 | Contra a vocação | Brilha num contexto em que nasceu sem estrela | "Eu não nasci para isso" | Epíteto raro; Ideia nova |
@@ -286,7 +285,7 @@ A rede de neurônios continua, mas com o papel certo. A mente tem quatro partes,
 2. **O Humor:** a rede de hoje (os neurônios que disparam, o monitor da Cabeça), alimentada pelos Impulsos. É o momento.
 3. **Os Hábitos:** o que deu certo **para ele** em cada situação de cada contexto (contra alguém mais forte, com o parceiro
    perto, ferido, contra o rival, no tempo detestado), com o crédito da ação (o golpe que acertou, a guarda que segurou, o
-   recuo que salvou), com piso, com esquecimento lento e com a taxa de aprender que a fase, a Emoção e os Dons decidem.
+   recuo que salvou), com piso, com esquecimento lento e com a taxa de aprender que a fase, a Emoção e os traços decidem.
    O ensino direto entra aqui: o carinho ou a bronca numa jogada da reprise, como a criatura de Black & White, que aprende
    com um único gesto.
 4. **Os Instintos:** o que é recompensa para ele, tirado dos eixos, do Juramento e das Paixões. É o que faz dois
@@ -297,7 +296,7 @@ rascunho vira hábito, pesado pelos Instintos. Isso dá ao jogador uma leitura b
 conta um ponto só por noite.
 
 **Quem decide** em cada contexto é o motor de comportamento: o valor de cada ação é o objetivo do lugar mais a ficha
-inteira (os eixos, os Dons, as Paixões, os Hábitos, o Humor), com um pouco de acaso. O objetivo do lugar vem primeiro: a
+inteira (os eixos, os traços, as Paixões, os Hábitos, o Humor), com um pouco de acaso. O objetivo do lugar vem primeiro: a
 personalidade decide como, nunca se ele joga o jogo.
 
 ## 7. Parte V: a Assinatura
@@ -312,8 +311,8 @@ personalidade decide como, nunca se ele joga o jogo.
 
 | Contexto | O que ele decide | O que pesa da ficha |
 |---|---|---|
-| Arena | O alvo, avançar, recuar, guardar, cercar, a hora do poder, a aliança no fim | Coragem, Orgulho, Disciplina, Dons de luta, Paixões pelos que estão na areia, Hábitos da arena |
-| Contra alguém mais forte | Enfrentar, cansar de longe, procurar ajuda, recuar cedo, lutar até o fim | Coragem, Orgulho, Calejado, Desacreditado, a Vocação de Arena |
+| Arena | O alvo, avançar, recuar, guardar, cercar, a hora do poder, a aliança no fim | Coragem, Orgulho, Disciplina, os traços, Paixões pelos que estão na areia, Hábitos da arena |
+| Contra alguém mais forte | Enfrentar, cansar de longe, procurar ajuda, recuar cedo, lutar até o fim | Coragem, Orgulho, Calejado, Desacreditado, os traços |
 | O rival | Ir nele ou não, revanche | A Paixão de rivalidade, o Juramento de revanche |
 | Defesa | Qual monstrinho primeiro, segurar ou largar o posto, cochilar | Disciplina, Inabalável, Sono leve, Muralha nata, o Lugar do coração |
 | Chefões | O papel, a resposta ao momento do chefão, insistir ou recuar na fúria | Sangue-frio, Caçador de chefões, Medo de [chefão], Coragem |
@@ -322,7 +321,7 @@ personalidade decide como, nunca se ele joga o jogo.
 | Clima e lugar | Render, arriscar, querer ir | O tempo favorito e o detestado, a terra natal, Filho da tempestade, Friorento |
 | Rancho e ócio | O que faz sozinho, com quem fica | Os Costumes, o Laço, o Afeto, Carisma |
 | Treino | Obedecer, teimar, se esforçar | Respeito, Autonomia, Esforçado, Desajeitado |
-| Coleção | Brilhar na vitrine, no Monstrodex e na ficha pública | A Vocação de Coleção, Olhos de vitrine, a Constelação, os Epítetos |
+| Coleção | Brilhar na vitrine, no Monstrodex e na ficha pública | A leitura de Coleção, a Constelação, os Epítetos |
 | Habilidades (com os Talentos v2) | Quando soltar, em quem, guardar para o combo ou para a janela | Disciplina, Laço, Curiosidade, Distraído, os Hábitos |
 
 **O orçamento da personalidade:** a ficha muda o jeito, não a força bruta. A diferença que ela pode fazer no resultado de
@@ -334,7 +333,7 @@ continua contando em todo lugar (a trava do dono de 14/12/2026).
 Tudo no estado do bichinho, com uma tabela nova só para o que precisa ser íntegro:
 
 - `identity` (já existe): os eixos, a plasticidade, o corpo e as mudanças.
-- `birth`: os Dons e os Defeitos (com o que já foi descoberto), a terra natal, os tempos, a Vocação.
+- `birth`: os traços (com o que já foi descoberto), a terra natal, os tempos, onde o jeito rende.
 - `bond`: a Confiança, o Afeto, o Respeito, a Autonomia e os Costumes, com os contadores do dia a dia.
 - `marks`: as Virtudes, as Feridas, as Paixões, as Ideias (na Cabeça e firmadas), o Juramento, os Epítetos.
 - `mind`: os Hábitos por contexto e situação, o rascunho do dia e os Impulsos.
@@ -349,7 +348,7 @@ muro.
 
 | Etapa | O que entrega | Muda a luta? |
 |---|---|---|
-| F1 (**feito em 19/12/2026**, `petbirth`) | O Nascimento: os Dons e os Defeitos (parte escondida, descoberta jogando), a terra natal, os tempos e a Vocação na ficha | Não (só leitura, até os Dons entrarem no motor) |
+| F1 (**feito em 19/12/2026**, `petbirth`) | O Nascimento: os traços de dois lados (parte escondida, descoberta jogando), a terra natal, os tempos e onde o jeito rende na ficha (refeito no mesmo dia: sem bônus por contexto) | Não (só leitura, até os traços entrarem no motor) |
 | F2 | Os Momentos Formadores: a tabela, o detector, os três primeiros (derrotas seguidas, salvou um aliado, a primeira grande vitória), as Ideias na Cabeça e o efeito nos eixos | Pelos eixos, dentro da plasticidade |
 | F3 | O Vínculo: as quatro barras e os Costumes, a partir do que o jogo já conta | Pouco (a obediência) |
 | F4 | A Mente: os Instintos, o rascunho do dia e a consolidação no sono, o crédito por ação, no lugar do aprendizado pelo resultado | Sim: a régua D deve parar de convergir |
@@ -363,8 +362,8 @@ rede e às regras de personalidade). O F4 e o F5 são o coração técnico e os 
 
 ## 11. O que o dono decide
 
-1. **Os Dons e os Defeitos:** o catálogo acima serve de começo? Quantos por ovo, e quanto fica escondido?
-2. **A Vocação** aparece em estrelas na ficha desde o ovo (recomendado), ou só depois do primeiro contexto?
+1. **Os Traços:** o catálogo acima serve de começo? Quantos por ovo, e quanto fica escondido?
+2. **Onde o jeito rende** aparece em estrelas na ficha desde o ovo (feito assim), ou só depois do primeiro contexto?
 3. **O Juramento:** os seis caminhos, e na entrada da vida adulta?
 4. **As Ideias:** quantos lugares na Cabeça por fase, e quantos dias para firmar?
 5. **O momento sem resposta** se resolve pelo jeito dele depois de alguns dias (recomendado)?

@@ -17350,19 +17350,21 @@ function petAxisHtml(a) {
     <span class="petsegs">${segs}</span>
     <div class="petaxisends"><small>${esc(a.low)}</small><small>${esc(a.high)}</small></div></div>`;
 }
-function petBirthHtml(p) {  // o Nascimento (`petbirth`): a Vocação em estrelas, os Dons e os Defeitos, a terra natal e os tempos
+function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascença, onde o jeito rende (com o porquê), a terra natal e os tempos
   const b = p.birth;
-  if (!b || !b.vocation) return '';
+  if (!b || !b.traits) return '';
   const stars = n => `<span class="petstars" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
-  const tag = x => x.hidden
-    ? `<span class="kindchip petgift hidden">${x.kind === 'dom' ? 'Dom' : 'Defeito'} escondido · aparece em ${esc(x.context_label.toLowerCase())}</span>`
-    : `<span class="kindchip petgift ${x.kind}" title="${esc(x.text)}">${x.kind === 'dom' ? 'Dom' : 'Defeito'}: ${esc(x.label)}</span>`;
-  const shown = [...b.gifts, ...b.flaws].filter(x => !x.hidden);
-  return `${kvHead(`Nasceu para ${esc(b.born_for.toLowerCase())}`, infoBtn('Travado no ovo: o talento em cada força, os eixos de nascença, a raridade, os Dons e os Defeitos dizem para que ele nasceu. Viver contra a vocação também é um caminho. Os Dons escondidos aparecem quando o contexto deles acontece na vida dele.', 'Como lemos a vocação'))}
-    <div class="petvocation">${b.vocation.map(v => `<div><span>${esc(v.label)}</span>${stars(v.stars)}</div>`).join('')}</div>
-    <div class="petgifts">${[...b.gifts, ...b.flaws].map(tag).join('')}</div>
-    ${shown.length ? `<ul class="petlearned">${shown.map(x => `<li><span>${esc(x.label)}</span><small class="muted">${esc(x.text)}</small></li>`).join('')}</ul>` : ''}
-    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os Dons e os Defeitos ainda não mudam a luta: entram quando ele passar a decidir pela ficha.</p>`;
+  const sign = s => `<b class="${s > 0 ? 'up' : 'down'}">${s > 0 ? 'ajuda' : 'atrapalha'}</b>`;
+  const chip = t => t.hidden
+    ? `<span class="kindchip pettrait hidden">Traço escondido · aparece em ${esc(petAnd(t.reveal.map(x => x.toLowerCase())))}</span>`
+    : `<span class="kindchip pettrait" title="${esc(t.text)}">${esc(t.label)}</span>`;
+  const shown = b.traits.filter(t => !t.hidden);
+  const voc = b.vocation.map(v => `<div><span>${esc(v.label)}</span>${stars(v.stars)}${v.why.length ? `<small class="muted">${v.why.map(w => `${esc(w.trait)} ${w.sign > 0 ? '+' : '−'}`).join(' · ')}</small>` : ''}</div>`).join('');
+  return `${kvHead(`O jeito dele rende mais em ${esc(b.best_at.toLowerCase())}`, infoBtn('Ele nasce com traços de personagem, não com bônus. Cada traço muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha em outro: o Teimoso segura o posto na defesa e não troca de alvo na arena. As estrelas são a leitura de como o jeito dele tende a se sair em cada lugar. Os traços escondidos aparecem quando ele vive um lugar em que pesam.', 'Como lemos o nascimento'))}
+    <div class="petgifts">${b.traits.map(chip).join('')}</div>
+    <div class="petvocation">${voc}</div>
+    ${shown.length ? `<ul class="petlearned">${shown.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(t.text)}</small></span></li>${t.leans.map(l => `<li class="pettraitlean"><span>${esc(l.context_label)}: ${esc(l.text)}</span>${sign(l.sign)}</li>`).join('')}`).join('')}</ul>` : ''}
+    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os traços ainda não mudam a luta: entram quando ele passar a decidir pela ficha.</p>`;
 }
 function petWhoHtml(p) {
   const id = p.identity;

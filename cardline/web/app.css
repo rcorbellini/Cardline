@@ -3133,12 +3133,12 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petraise { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
 /* o nascimento: a vocação em estrelas e os dons e defeitos */
 .petvocation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; margin: 6px 0 10px; font-size: 13.5px; }
-.petvocation > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.petvocation > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; min-width: 0; }
+.petvocation > div small { flex-basis: 100%; font-size: 12px; }
 .petstars { letter-spacing: 1px; white-space: nowrap; color: var(--text); }
 .petgifts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.petgift.dom { color: var(--up); }
-.petgift.defeito { color: var(--down); }
-.petgift.hidden { color: var(--muted); }
+.pettrait.hidden { color: var(--muted); }
+.pettraitlean { padding-left: 14px; font-size: 12.5px; }
 /* quem ele é: os eixos de dois lados (o meio no centro; os segmentos acesos vão do meio para o lado dele) */
 .petaxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-bottom: 12px; }
 .petaxis { display: grid; gap: 4px; min-width: 0; }

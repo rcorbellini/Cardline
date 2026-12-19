@@ -894,8 +894,8 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             pettalents.migrate(state)
         petidentity.ensure(state, row["seed"])  # a ficha v2 (19/12/2026): a do nascimento, igual ao que ele era
         petbirth.ensure(state, row["seed"], row["element"], aptitude(row["seed"], state.get("rarity", "comum")),
-                        state["identity"]["base"])  # o Nascimento (os Dons, os Defeitos, a Vocação), uma vez
-        petbirth.discover(state, now)  # o Dom escondido aparece quando o contexto dele acontece na vida
+                        state["identity"]["base"])  # o Nascimento (os traços, onde o jeito rende), uma vez
+        petbirth.discover(state, now)  # o traço escondido aparece quando ele vive um contexto em que pesa
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()

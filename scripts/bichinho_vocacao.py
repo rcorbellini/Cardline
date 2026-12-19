@@ -29,8 +29,8 @@ def egg(seed: int, rarity: str) -> tuple[dict, dict]:
     rolled = petbirth.roll(seed, rarity, element)
     quirks = pet.roll_quirks(random.Random(f"{seed}:jeito"))
     shiny = rng.random() < pet.SHINY_RATE
-    value = petbirth.scores(pet.aptitude(seed, rarity), petidentity.from_seed(seed)["base"], rarity, rolled["gifts"],
-                            rolled["flaws"], shiny, quirks)
+    value = petbirth.scores(pet.aptitude(seed, rarity), petidentity.from_seed(seed)["base"], rarity, rolled["traits"],
+                            shiny, quirks)
     return value, {c: petbirth.stars(c, v) for c, v in value.items()}
 
 

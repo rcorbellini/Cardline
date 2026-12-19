@@ -1,5 +1,5 @@
-"""O Nascimento (`petbirth`): os Dons e os Defeitos, a terra natal, os tempos e a Vocação, travados no ovo, com os escondidos
-descobertos jogando. Nada disso muda a luta."""
+"""O Nascimento (`petbirth`): os traços de dois lados (nunca bônus), a terra natal, os tempos e onde o jeito rende, travados
+no ovo, com os escondidos descobertos jogando. Nada disso muda a luta."""
 
 import json
 import statistics
@@ -31,20 +31,24 @@ def born(seed: int, rarity: str = "comum", element: str = "mare", **extra) -> di
     return st
 
 
-def test_the_egg_brings_gifts_and_flaws_by_rarity_and_never_two_that_cancel():
+def test_every_trait_helps_somewhere_and_costs_somewhere_and_none_is_a_bonus():
+    for key, (label, text, leans, _) in petbirth.TRAITS.items():
+        assert {sign for sign, _ in leans.values()} == {1, -1}, key  # o dono: nada de "+25% nos chefões"
+        assert set(leans) <= set(petbirth.CONTEXTS) - {"colecao"} and all(why for _, why in leans.values())
+
+
+def test_the_egg_brings_more_traits_by_rarity_and_never_two_opposites():
     for rarity in pet.MON_RARITIES:
         rolls = [petbirth.roll(s, rarity, "rocha") for s in range(1, 400)]
-        assert all(1 <= len(r["gifts"]) <= 3 and len(r["flaws"]) <= 2 for r in rolls)
+        assert all(2 <= len(r["traits"]) <= 4 for r in rolls)
         for r in rolls:
-            have = set(r["gifts"]) | set(r["flaws"])
-            assert not any(len(ex & have) > 1 for ex in petbirth.EXCLUDES)
+            assert not any(len(ex & set(r["traits"])) > 1 for ex in petbirth.EXCLUDES)
             assert r["likes"] != r["hates"] and r["home"] in petbirth.HOMELANDS
-    gifts = {r: statistics.fmean(len(petbirth.roll(s, r, "rocha")["gifts"]) for s in range(1, 400)) for r in ("comum", "lendario")}
-    flaws = {r: statistics.fmean(len(petbirth.roll(s, r, "rocha")["flaws"]) for s in range(1, 400)) for r in ("comum", "lendario")}
-    assert gifts["lendario"] > gifts["comum"] and flaws["lendario"] < flaws["comum"]
-    # o elemento puxa os Dons dele: a rocha traz mais Muralha nata que a maré
-    wall = {el: sum("muralha_nata" in petbirth.roll(s, "comum", el)["gifts"] for s in range(1, 1500)) for el in ("rocha", "mare")}
-    assert wall["rocha"] > wall["mare"] * 1.3
+    count = {r: statistics.fmean(len(petbirth.roll(s, r, "rocha")["traits"]) for s in range(1, 400)) for r in ("comum", "lendario")}
+    assert count["lendario"] > count["comum"]
+    # o elemento puxa os traços dele: a rocha traz mais Teimoso que a maré
+    stubborn = {el: sum("teimoso" in petbirth.roll(s, "comum", el)["traits"] for s in range(1, 1500)) for el in ("rocha", "mare")}
+    assert stubborn["rocha"] > stubborn["mare"] * 1.3
     assert petbirth.roll(7, "raro", "mare") == petbirth.roll(7, "raro", "mare")  # da semente: sempre o mesmo
 
 
@@ -60,18 +64,23 @@ def test_the_vocation_spreads_the_stars_and_rarity_only_weighs_on_the_collection
     assert abs(statistics.fmean(v["arena"] for v in legend) - statistics.fmean(v["arena"] for v in common)) < .8
 
 
-def test_hidden_gifts_show_up_when_their_context_happens_and_the_birth_never_changes():
-    seed = next(s for s in range(1, 3000) if any(petbirth.GIFTS[g][2] == "arena" for g in petbirth.roll(s, "comum", "mare")["gifts"][1:]))
+def test_hidden_traits_show_up_when_he_lives_a_context_they_weigh_on_and_the_birth_never_changes():
+    def arena_only(t):
+        return "arena" in petbirth.TRAITS[t][2]
+    seed = next(s for s in range(1, 3000) if any(arena_only(t) for t in petbirth.roll(s, "comum", "mare")["traits"][1:]))
     st = born(seed)
     birth = json.loads(json.dumps(st["birth"]))
-    arena = [g for g in st["birth"]["gifts"][1:] if petbirth.GIFTS[g][2] == "arena"]
-    assert all(g not in st["birth"]["found"] for g in arena)
+    hidden = [t for t in st["birth"]["traits"][1:] if t not in st["birth"]["found"]]
     view = petbirth.view(st, pet.PLACES, pet.WEATHERS)
-    assert view["gifts"][0]["hidden"] is False and all("label" not in g for g in view["gifts"] if g["hidden"])
+    assert view["traits"][0]["hidden"] is False and view["traits"][0]["leans"]
+    assert all("label" not in t and t["reveal"] for t in view["traits"] if t["hidden"])
     st["wins"] = 1  # a primeira luta na arena
-    assert set(arena) <= set(petbirth.discover(st, T0 + 60))
-    assert all(st["birth"]["found"][g] == round(T0 + 60) for g in arena)
+    new = petbirth.discover(st, T0 + 60)
+    assert {t for t in hidden if arena_only(t)} <= set(new) and all(arena_only(t) for t in new)
     assert petbirth.discover(st, T0 + 120) == []  # cada um aparece uma vez
+    # o porquê das estrelas só fala dos traços à vista
+    shown = {petbirth.TRAITS[t][0] for t in st["birth"]["found"]}
+    assert all(w["trait"] in shown for v in petbirth.view(st, pet.PLACES, pet.WEATHERS)["vocation"] for w in v["why"])
     # o que nasceu não muda: ler de novo não sorteia outra vez
     petbirth.ensure(st, seed, "brasa", pet.aptitude(seed, "comum"), st["identity"]["base"])
     assert {k: v for k, v in st["birth"].items() if k != "found"} == {k: v for k, v in birth.items() if k != "found"}
@@ -85,6 +94,6 @@ def test_the_sheet_shows_what_he_was_born_for(settings):
         client.cookies.set(auth.COOKIE, auth.new_session(con, boss.id))
         first = client.get("/api/pet").json()["pet"]["birth"]
         again = client.get("/api/pet").json()["pet"]["birth"]
-    assert first["born_for"] and [v["key"] for v in first["vocation"]] == list(petbirth.CONTEXTS)
+    assert first["best_at"] and [v["key"] for v in first["vocation"]] == list(petbirth.CONTEXTS)
     assert all(0 <= v["stars"] <= 5 for v in first["vocation"])
     assert first == again
