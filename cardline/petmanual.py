@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petranch, petreunion, petshop, pettalents
+from . import petbehavior, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.17.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -149,7 +149,21 @@ por dia, cada um pelo dobro do anterior ({_n(pet.ITEMS['guarana']['price'])}, {_
 ### A personalidade
 Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado. Ela fica mais forte no jovem e no
 adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
-humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos."""
+humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos.
+
+Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
+- **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
+  temperamento muda o que ela sente, e o que ela aprendeu muda a escolha. O alvo é regra, e a regra troca a escolha em
+  quatro casos: a rede quieta, o revide depois de apanhar, cercar sem garra e a guarda cansada.
+- **Na defesa**, ela não escolhe jogadas: só o humor da hora mexe nas forças do posto.
+- **Nos chefões**, ela não entra. No Automático, o traço mais forte escolhe o papel.
+- **O elogio e a bronca** ensinam só o obedecer e o teimar do último treino (por {_n(pet.JUDGE / 60)} minutos). Na luta,
+  ela aprende pelo resultado: quem vence o desafio reforça tudo o que fez e quem perde enfraquece; na arena, só o campeão
+  da rodada reforça, e os outros enfraquecem.
+
+Em **Na luta**, a página mostra a rede dele nas mesmas situações de luta, ao lado de um gêmeo neutro (a mesma rede, sem
+temperamento nem elemento): o que é de nascença e o que ele aprendeu. Mostra também as decisões das lutas dos últimos
+{_n(petbehavior.KEEP_DAYS)} dias e o que ensinou a rede."""
 
 
 def _elemento() -> str:
@@ -902,7 +916,8 @@ SECTIONS: list[dict] = [
     {"key": "barras", "title": "As barras e os cuidados", "summary": "Comida, alegria, energia, saúde e a personalidade.",
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
-     "a faixa da saúde em `pet.health_band`.", "sources": ("pet", "petbrain")},
+     "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
+     "sources": ("pet", "petbrain", "petbehavior")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petfighter, petnoite, petreport, pettalents
+from . import petbehavior, petfighter, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -3047,11 +3047,14 @@ def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms:
     return out
 
 
-def _learn(row: sqlite3.Row, state: dict, where: str, trace: dict[str, float], reward: float) -> None:
-    """O aprendizado da rede (o elogio, a bronca, o mini jogo, a luta), com a conta nas métricas."""
+def _learn(row: sqlite3.Row, state: dict, where: str, trace: dict[str, float], reward: float, now: float | None = None,
+           did: str | None = None) -> None:
+    """O aprendizado da rede (o elogio, a bronca, o mini jogo, a luta), com a conta nas métricas e no caderno do comportamento
+    (`petbehavior.note_learning`: de onde veio, quanto valeu, o que mudou e, no ensino deliberado, a decisão `did`)."""
     before = state["learned"]
     state["learned"] = petbrain.learn(before, trace, reward)
     petmetrics.learned(row["user_id"], where, before, state["learned"], reward)
+    petbehavior.note_learning(state, where, before, state["learned"], reward, _ts(now), did)
 
 
 def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
@@ -3954,7 +3957,7 @@ def _pet(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> Non
                f"{name} não ligou muito para {'as' if kind == 'cocegas' else 'o'} {label}.")
     last = _pending(state, now)
     if last:  # o elogio: o que ele acabou de fazer fica mais provável
-        _learn(row, state, "elogio", last["trace"], spec["praise"])
+        _learn(row, state, "elogio", last["trace"], spec["praise"], now, last["did"])
         last["judged"] = True
         if last["did"] == "obedece":
             state["respect"] = _clamp(state["respect"] + 2)
@@ -3978,7 +3981,7 @@ def _scold(row: sqlite3.Row, state: dict, kind: str, now: float, out: dict) -> N
     harsh = felt > SCOLD_HARSH
     _stim(state, "bronca", min(1.0, felt), now)
     if last:
-        _learn(row, state, "bronca", last["trace"], -min(1.0, felt / .6))
+        _learn(row, state, "bronca", last["trace"], -min(1.0, felt / .6), now, last["did"])
         last["judged"] = True
     if last and last["did"] == "teima":  # a bronca justa: teimar fica menos provável, e o respeito sobe
         state["respect"] = _clamp(state["respect"] + 5)
@@ -5188,6 +5191,24 @@ def talent_values(con: sqlite3.Connection, user_id: int, now: float | None = Non
     return {"pet": row["id"]} | petarena.talent_values(row, state, petgear.worn(con, row["id"]), now, row["element"], TRAIN_PLACE)
 
 
+def behavior(con: sqlite3.Connection, user_id: int, pet_id: int | None = None, now: float | None = None) -> dict:
+    """O comportamento à vista (a etapa 1 da Rede Neural v2, `petbehavior`): o que pesa nas decisões em cada lugar, a sonda
+    da rede dele (o gêmeo neutro, a natureza e o agora), as decisões de luta e o ensino dos últimos dias. Do ativo ou, com
+    `pet_id`, de outro bichinho da conta (o rancho, a reserva, o salão), para comparar. Só leitura: não gasta nada nem mexe
+    nele."""
+    now = _ts(now)
+    if pet_id is None:
+        row, state = _mine(con, user_id, now)
+    else:
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ?", (pet_id, user_id)).fetchone()
+        if row is None:
+            raise LookupError("Esse bichinho não é da sua conta.")
+        state = _stored(row, now)
+    stage = stage_of(state["xp"])
+    return {"pet": row["id"], "name": row["name"], "element": row["element"], "stage": stage[0], "stage_label": stage[1],
+            "will": will(state)} | petbehavior.view(row["seed"], ELEMENTS[row["element"]]["tune"], state, now)
+
+
 def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = None) -> dict:
     """Validar o ataque ou a defesa com o treinador do campo (19/11/2026, pedido do dono; a luta e a medida em
     `petarena.spar`). Ele fica onde está (desde 03/12/2026, o dono: não vai mais ao campo), e a
@@ -5250,12 +5271,12 @@ def train_finish(con: sqlite3.Connection, user_id: int, token: str, score: float
         petgear.flow(con, user_id, "moedas", coins, "treino")
         state["joy"] = _clamp(state["joy"] + 4)
         state["respect"] = _clamp(state["respect"] + 1)
-        _learn(row, state, "minijogo", game["trace"], .35 * score)
+        _learn(row, state, "minijogo", game["trace"], .35 * score, now, "obedece")
         out.update(pose="happy", coins=coins,
                    text=f"{name} completou o treino: +{gain} de {what} e {coins} moedas. Um elogio agora ensina.")
     elif score < GAME_FAIL:
         state["joy"] = _clamp(state["joy"] - 4)
-        _learn(row, state, "minijogo", game["trace"], -.25)
+        _learn(row, state, "minijogo", game["trace"], -.25, now, "obedece")
         _stim(state, "falha", .5, now)
         out.update(pose="sad", text=f"O treino não deu certo: só +{gain} de {what}, e {name} ficou frustrado.")
     else:
@@ -5560,7 +5581,8 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     winners = winners[:1]  # o último em pé
     won = 0 in winners
     for i, f in enumerate(fighters):  # o que deu certo fica, o que deu errado enfraquece
-        _learn(f["row"], f["state"], "desafio", f["trace"], .3 if i in winners else -.3)
+        _learn(f["row"], f["state"], "desafio", f["trace"], .3 if i in winners else -.3, now)
+        petbehavior.note_fight(f["state"], f["seen"], now, "desafio")
     mine["xp"] += XP["luta"] if won else XP["luta_perdida"]
     mine["joy"] = _clamp(mine["joy"] + (8 if won else -4))
     mine["coins"] += 5 if won else 1
@@ -6015,7 +6037,8 @@ def _close_cycle(con: sqlite3.Connection, battle: sqlite3.Row, now: float) -> bo
     if live and len(live["fighters"]) == n:  # o que deu certo fica, o que deu errado enfraquece
         for i, f in enumerate(live["fighters"]):
             if people[i][0] is not None:
-                _learn(people[i][0], people[i][1], "arena", f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN)
+                _learn(people[i][0], people[i][1], "arena", f["trace"], ROUND_LEARN if i == champ else -ROUND_LEARN, now)
+                petbehavior.note_fight(people[i][1], f.get("seen") or {}, now, "arena")
     (crow, cst, _), (srow, _, _) = people[champ], people[second]
     if crow is None or srow is None:  # uma das contas foi excluída no meio: o ciclo fecha sem placar
         con.execute("UPDATE pet_battles SET log = json_remove(log, '$.open') WHERE id = ?", (battle["id"],))

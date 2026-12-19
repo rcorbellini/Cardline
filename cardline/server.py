@@ -2065,6 +2065,13 @@ def create_app(settings: Settings) -> FastAPI:
         isto diz o que muda na luta. Só leitura."""
         return pet_call(pet_mod.talent_values, con(), me())
 
+    @app.get("/api/pet/comportamento")
+    def pet_behavior(pet: int | None = None):
+        """O comportamento do bichinho ativo de quem entrou (ou, com `pet`, de outro da conta): o que pesa nas decisões em cada
+        lugar, a sonda da rede (o gêmeo neutro, a natureza e o agora), as decisões de luta e o ensino dos últimos dias. Só
+        leitura."""
+        return pet_call(pet_mod.behavior, con(), me(), pet)
+
     @app.get("/api/pet/looks")
     def pet_looks():
         """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""

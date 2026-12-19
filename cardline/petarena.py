@@ -55,7 +55,7 @@ import math
 import random
 from collections import Counter
 
-from . import pet, petbrain, petdefense, petmetrics, petpower, petsupport, pettalents
+from . import pet, petbehavior, petbrain, petdefense, petmetrics, petpower, petsupport, pettalents
 
 ARENA = "arena"
 MAX = 6  # quantos lutam juntos
@@ -301,7 +301,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             f["hp_max"] = support.reserve(i, full)
         x, y = f.get("spot") or spots[i % len(spots)]
         f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
-                 guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
+                 guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, trace={}, seen={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
                  breath=0.0, pain=0.0, combos={}, down=None, out=False)
         if f.get("join"):  # ainda não chegou: fora da luta, sem contar como queda
             f.update(hp=0.0, down=-1e9, out=True, keys=[])
@@ -767,18 +767,22 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                           dor=max(base["dor"], (1 - me["hp"] / me["hp_max"]) * PAIN), vinculo=1.0 if mate else base["vinculo"])
         decision += 1
         activity = pet._brain(me["row"], me["state"], felt, (salt * 4096 + decision * 8 + i) & 0x7FFFFFFF, ms=BRAIN_MS, where=context, group=petbrain.FIGHT)
-        move = activity.winner(petbrain.FIGHT) or "hesita"
+        net = activity.winner(petbrain.FIGHT)
+        move = net or "hesita"
         me["trace"] = petbrain.merge(me["trace"], petbrain.trace(activity, move))
         me["mood"] = petbrain.drive(activity)["mods"]
         keep_charge(i)
-        if activity.winner(petbrain.FIGHT) is None:  # a rede quieta não é medo: na arena, quem não escolheu nada vai para a briga
-            move = "ataca"
+        why = "rede"  # o porquê de o jeito que vale não ser o da rede (`petbehavior.REASONS`)
+        if net is None:  # a rede quieta não é medo: na arena, quem não escolheu nada vai para a briga
+            move, why = "ataca", "quieta"
         if move == "hesita" and t - me["hit_at"] <= STUNG:  # pode fugir, mas apanhou agora há pouco: revida
-            move = "ataca"
+            move, why = "ataca", "revida"
         if move == "especial" and me["charge"] < every(me) // 2:  # ainda sem garra para cercar: avança
-            move = "ataca"
+            move, why = "ataca", "sem_garra"
         if move == "defende" and me["guards"] >= GUARD_TIRES:  # a guarda cansa: ninguém passa a luta atrás do escudo
-            move = "ataca"
+            move, why = "ataca", "guarda_cansou"
+        key = petbehavior.seen_key(context, net, move, why, mate)  # a decisão, contada (a leitura do comportamento)
+        me["seen"][key] = me["seen"].get(key, 0) + 1
         me["guards"] = me["guards"] + 1 if move == "defende" else 0
         if move != me["stance"] or not stance_log or not any(s[1] == i for s in stance_log):
             stance_log.append([round(t, 1), i, move])

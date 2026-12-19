@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -290,6 +290,22 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                          "faixas e da potência da arena. Sem `now` nem `next`, o talento não mexe na Ficha (age na luta: a área, "
                                          "os efeitos, quem vem nele, a ajuda aos aliados). `base` traz o crítico bruto, o efetivo e quanto bruto "
                                          "custa o próximo ponto. Use antes de gastar um ponto (`talento`). Só leitura; leva uns décimos de segundo."),
+    ("GET", "/api/pet/comportamento"): ("Ler", "O comportamento: o que pesa nas decisões, as tendências e o ensino",
+                                        "Do bichinho ativo ou, com `pet`, de outro da conta (o rancho, a reserva, o salão). `influence` é o mapa "
+                                        "de hoje: em cada lugar, se a rede decide jogadas (`brain`) e o que a natureza, o aprendido e o ensino "
+                                        "alcançam (só a arena, o desafio e o treino de luta têm jogadas da rede; o elogio e a bronca só ensinam "
+                                        "o obedecer e o teimar do treino). `probe` é a sonda: a rede dele nas mesmas situações de luta "
+                                        "(`situations`, cada uma rodada `salts` vezes, descansado e alimentado) em três camadas, `neutro` (a mesma "
+                                        "rede sem temperamento nem elemento), `natureza` e `agora` (com o que aprendeu); em `tendencies`, a fração "
+                                        "de cada tendência (`share`), a do neutro, quanto vem da natureza e do aprendido e se a diferença passa do "
+                                        "ruído (`clear`, `nature_clear`, `learned_clear`). A sonda é determinística: compare dois bichinhos por "
+                                        "ela. `decisions` traz as decisões de luta dos últimos `window.days` dias, por lugar: o que a rede escolheu "
+                                        "(`chose`, `quieta` quando nada passou do mínimo), o que valeu (`applied`), as trocas pela regra "
+                                        "(`overrides`), a parte que foi escolha dele (`own`) e a guarda com o parceiro perto (`with_mate`); "
+                                        "abaixo de `window.min_sample` (`enough` falso), a amostra é pequena para falar em tendência. `teaching` "
+                                        "traz o ensino por origem (`by_origin`: quantas vezes, a recompensa somada e as ligações que mais "
+                                        "mudaram, `fight` quando a ligação leva a uma jogada de luta) e os últimos elogios, broncas e mini jogos "
+                                        "(`recent`, com a decisão do treino a que se ligaram, `did`). Só leitura; leva cerca de um segundo."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
     ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),
