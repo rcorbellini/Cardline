@@ -23,14 +23,24 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
    Toda função do Bichinho disponível a quem joga pela página também precisa funcionar pelo token do escopo
    `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
-3. Rode `uv run -q pytest -q`: todos passando (são ~420, levam ~2 min).
+3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
+   `--bateria todas` lista as 13 de `tests/baterias.py`).
+   Mudou um número ou uma fórmula do bichinho (o balanceamento ou a economia de qualquer recurso)? O teste
+   `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
+   (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
    (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`). A bancada só tem
    vídeos: mudou o caminho da foto? Rode também as fotos do dono (`scripts/bench/fotos.py`, pelo mesmo `isolado.sh`).
-4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê), e o push
-   logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
-   (veja Segurança).
+4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê). Termine a
+   mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra (veja Segurança).
+   **A main só recebe PR** (desde 19/12/2026, pedido do dono): crie um branch, faça o push dele e abra o PR para a `main`.
+   A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
+   verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
+   esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
+   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
+   a defesa, o covil, os chefões e a Grande Ruptura, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
+   só informam, mas leia a tabela antes de entregar uma mudança no bichinho.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
