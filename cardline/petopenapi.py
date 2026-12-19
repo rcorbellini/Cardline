@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -147,7 +147,7 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`pet.mind_day`: as lições de luta esperando o sono (`draft`, com quantas em `n`), a última noite "
                           "(`night`, as ligações que mais mudaram em `moved`; `why` = `sono` ou `cansaco`, quando firmou sem "
                           "dormir) e os Hábitos (`habits`, o valor que ele espera de cada situação; `resultado` vai de −1, "
-                          "espera perder, a +1). O Vínculo fica em "
+                          "espera perder, a +1) e as lutas que dá para ensinar (`teach`, veja `POST /api/pet/ensinar`). O Vínculo fica em "
                           "`pet.vinculo`: as quatro barras de 0 a 100 (`bars`: a Confiança, o Afeto, o Respeito e a Autonomia, dos "
                           "últimos `window_days` dias), a Lealdade (`loyalty`, o valor e a palavra), os Costumes que já têm nome "
                           "(`habits`) e o quanto o Vínculo mexe na teimosia agora (`stubborn_shift`, de −0,25 a +0,35)."),
@@ -320,6 +320,13 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Vale uma vez e não tem volta: move os eixos de `pet.identity` e deixa uma Marca. Sem resposta até o "
                                   "prazo, ele decide sozinho, pelo jeito dele. Com `pet`, o de outro bichinho vivo da conta. A resposta "
                                   "é a tela de novo, com o que ficou em `result`."),
+    ("POST", "/api/pet/ensinar"): ("Cuidar", "Ensinar uma jogada da reprise",
+                                  "O elogio ou a bronca numa jogada de uma luta das últimas 48 horas: `fight` é o `id` de uma luta de "
+                                  "`pet.mind_day.teach.fights`, `move` o `i` da jogada (`moves`, a primeira de cada jogada em cada "
+                                  "situação) e `verdict` `elogio` ou `bronca`. Até `teach.per_day` por dia (o que sobra em "
+                                  "`left_today`), uma vez por jogada, e cada vez menos na mesma jogada e situação. Ensina, não "
+                                  "programa: entra no rascunho do dia e firma quando ele dorme. Com `pet`, o de outro bichinho vivo da "
+                                  "conta. A resposta é a tela de novo, com o que ficou em `result`."),
     ("POST", "/api/pet/juramento"): ("Cuidar", "Fazer o Juramento do adulto",
                                     "Quando `pet.moments.oath.open` é verdadeiro (do adulto em diante, uma vez só): `oath` é uma "
                                     "das chaves de `oath.choices`. Não tem volta e não dá força: muda o que ele valoriza e, com "
@@ -496,7 +503,7 @@ SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("PO
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
           ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado"),
-          ("POST", "/api/pet/momento"), ("POST", "/api/pet/juramento")}  # as que devolvem a tela
+          ("POST", "/api/pet/momento"), ("POST", "/api/pet/juramento"), ("POST", "/api/pet/ensinar")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

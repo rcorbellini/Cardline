@@ -104,10 +104,17 @@ def part_d1(pool, n: int, out: dict) -> None:
     out["d1"] = {"tendencias": res, "algum_claro": round(some, 3), "bichinhos": n}
 
 
+def phase(level: int) -> str:
+    """A fase do nível (`pet.STAGE_LEVELS`)."""
+    return [key for (key, *_), lv in zip(pet.STAGES, pet.STAGE_LEVELS) if level >= lv][-1]
+
+
 def _career(args) -> dict:
     """Uma carreira: `n` desafios de `seed` (nível `level`) contra rivais do nível `foe`, aprendendo pela regra de hoje com
     o resultado `mode` (`real`, `vence`, `perde`). A sonda nas `marks` lutas."""
-    seed, level, foe, n, mode, marks = args
+    seed, level, foe, n, mode, marks, *rest = args
+    rest_after = rest[0] if rest else 0  # depois das lutas, tantas lições vazias: só o esquecimento (a retenção do D5)
+    stage = phase(level)
     learned: dict = {}
     habits: dict = {}  # os Hábitos (o valor esperado de cada situação, `petmind.habits`), de luta em luta
     wins, points = 0, {}
@@ -118,6 +125,9 @@ def _career(args) -> dict:
                          "fight_links": len(learned)}
         if k == n:
             break
+        if k >= n - rest_after and rest_after:  # o descanso: a lição vazia, só o esquecimento da fase
+            learned = petmind.apply(learned, {}, petmind.forget(stage))
+            continue
         now = AB.NOW + k * 3 * 3600
         rival = 900_000 + seed * 1000 + k
         fs = [petarena.fighter(*AB.make(**spec(seed, level, learned)), now),
@@ -134,7 +144,7 @@ def _career(args) -> dict:
         if MIND == "velha":
             learned = petbrain.learn(learned, fs[0]["trace"], REWARD if good else -REWARD)
         else:
-            learned = petmind.apply(learned, petmind.lesson(fs[0], good, REWARD))
+            learned = petmind.apply(learned, petmind.lesson(fs[0], good, REWARD * petmind.rate(stage)), petmind.forget(stage))
             if HABITS:
                 habits = petmind.habits_after(habits, fs[0], good)
     return {"seed": seed, "mode": mode, "wins": wins, "n": n, "points": points, "learned": learned, "seen": seen}
@@ -196,9 +206,29 @@ def part_d7(pool, n_pets: int, fights: int, young: int, adult: int, step: int, o
                            "ligacoes": round(statistics.fmean(r["points"][fights]["links"] for r in even), 3)}}
 
 
+def part_d5(pool, n_pets: int, fights: int, out: dict) -> None:
+    """D5, as fases: o mesmo bichinho em cada fase luta `fights` desafios contra iguais (o quanto muda: a plasticidade) e
+    depois passa `fights` lições sem luta (o quanto guarda: a retenção)."""
+    levels = {"filhote": 10, "jovem": 60, "adulto": 140, "veterano": 220}
+    total = 2 * fights
+    jobs = [(seed, lv, lv, total, "real", (0, fights, total), fights) for seed in range(1, n_pets + 1) for lv in levels.values()]
+    runs = list(pool.map(_career, jobs))
+    print(f"\n== D5: as fases. {n_pets} sementes; {fights} desafios contra iguais, depois {fights} lições sem luta. O quanto a "
+          "sonda andou (a média das seis tendências, em pontos) e quanto disso fica")
+    res = {}
+    for name, lv in levels.items():
+        group = [r for j, r in zip(jobs, runs) if j[1] == lv]
+        moved = statistics.fmean(statistics.fmean(abs(r["points"][fights]["share"][k] - r["points"][0]["share"][k]) for k in KEYS) for r in group)
+        kept = statistics.fmean(statistics.fmean(abs(r["points"][total]["share"][k] - r["points"][0]["share"][k]) for k in KEYS) for r in group)
+        res[name] = {"nivel": lv, "mudou": round(moved, 3), "ficou": round(kept, 3), "retencao": round(kept / moved, 2) if moved else None}
+        print(f"{name:10} (nível {lv:3}): mudou {moved:5.1%}, depois do descanso ficou {kept:5.1%} "
+              f"({res[name]['retencao'] if res[name]['retencao'] is not None else '—'} do que mudou)")
+    out["d5"] = res
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("parts", nargs="*", default=["d1", "d2", "d7"])
+    p.add_argument("parts", nargs="*", default=["d1", "d2", "d5", "d7"])
     p.add_argument("--bichinhos", type=int, default=24, help="as sementes (no d1, o padrão é 200)")
     p.add_argument("--lutas", type=int, default=60, help="os desafios de cada carreira (d2, d7)")
     p.add_argument("--nivel", type=int, default=120, help="o nível do d2")
@@ -220,6 +250,8 @@ def main() -> None:
             part_d1(pool, a.bichinhos if a.bichinhos != 24 else 200, out)
         if "d2" in a.parts:
             part_d2(pool, a.bichinhos, a.lutas, a.nivel, out)
+        if "d5" in a.parts:
+            part_d5(pool, a.bichinhos, a.lutas // 2, out)
         if "d7" in a.parts:
             part_d7(pool, a.bichinhos, a.lutas, a.jovem, a.adulto, a.marcas, out)
     if a.saida:

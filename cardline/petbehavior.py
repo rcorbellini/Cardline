@@ -33,7 +33,7 @@ KEEP_DAYS = 14  # quantos dias de decisões e de ensino ficam guardados
 DRILLS_MAX = 12  # os últimos ensinos deliberados guardados um a um
 MIN_SAMPLE = 60  # decisões de um lugar abaixo disto: a amostra ainda é pequena para falar em tendência
 SALTS = 20  # quantas vezes a sonda roda cada situação em cada camada
-DELIBERATE = ("elogio", "bronca", "minijogo")  # o ensino que vem de quem cuida (o resto vem da luta)
+DELIBERATE = ("elogio", "bronca", "minijogo", "reprise")  # o ensino que vem de quem cuida (o resto vem da luta)
 
 STANCES = ("ataca", "defende", "especial", "hesita")  # os motores da luta (`petbrain.FIGHT`)
 STANCE_LABELS = {"ataca": "Avançar", "defende": "Guardar", "especial": "Cercar", "hesita": "Recuar", "quieta": "Nada"}

@@ -40,7 +40,20 @@ SAVED = 3.0  # e tanto mais, vezes o quanto ele estava ferido no começo do trec
 HURT_AT = .35  # com até tanto da vida, a situação é "ferido"
 HABIT_RATE = .2  # o quanto cada luta move o Hábito (o valor que ele espera de cada situação)
 SITUATIONS = {"solto": "Sozinho na briga", "parceiro": "Com o parceiro perto", "ferido": "Muito ferido", "resultado": "O resultado"}
-DRAFT_MAX = 36 * 3600  # o rascunho que passa tanto tempo sem sono firma assim mesmo (o cansaço também consolida)
+# a fase (a proposta, seção 6): o filhote descobre e aprende mais depressa, o jovem forma hábitos, o adulto refina e o
+# veterano guarda o que é. `PHASE_LEARN` é o tamanho de cada lição; `PHASE_FORGET`, o quanto do aprendido volta ao meio.
+PHASE_LEARN = {"filhote": 1.5, "jovem": 1.2, "adulto": 1.0, "veterano": .6}
+PHASE_FORGET = {"filhote": 1.5, "jovem": 1.0, "adulto": .7, "veterano": .4}
+DRAFT_MAX = 36 * 3600
+# o ensino pela reprise (a proposta, seção 6.3): o elogio ou a bronca numa jogada de uma luta recente, uma vez por jogada,
+# poucas por dia e cada vez menos na mesma situação. Ensina, não programa: entra no rascunho do dia, como as lutas.
+MOVES_MAX = 8  # as jogadas guardadas de cada luta (a primeira de cada jogada em cada situação)
+FIGHTS_KEPT = 3  # as últimas lutas que dá para ensinar
+TEACH_WINDOW = 48 * 3600  # até quando depois da luta
+TEACH_DAY = 3  # ensinos por dia
+TEACH_K = .25  # o tamanho do ensino, no rastro da jogada
+TEACH_REPEAT = .5  # o mesmo ensino (a mesma jogada na mesma situação, do mesmo lado) vale tanto da vez anterior
+MOVE_LABELS = {"ataca": "Avançou", "defende": "Guardou", "especial": "Cercou para o poder", "hesita": "Recuou"}  # o rascunho que passa tanto tempo sem sono firma assim mesmo (o cansaço também consolida)
 
 
 def instinct(state: dict, seed: int) -> dict[str, float]:
@@ -72,8 +85,13 @@ def segment(f: dict, t: float, chosen: str, trace: dict[str, float], mate: bool)
     """Abre o trecho de uma decisão da rede (fecha o anterior). `trace` é o rastro da escolha dela."""
     close(f, t)
     hp = f.get("hp", 0.0) / max(1.0, f.get("hp_max", 1.0))
+    sit = situation(hp, mate)
+    moves = f.setdefault("moves", [])  # as jogadas que o dono pode ensinar depois (a reprise): a primeira de cada tipo
+    if len(moves) < MOVES_MAX and not any(m["move"] == chosen and m["sit"] == sit for m in moves) and trace:
+        top = dict(sorted(trace.items(), key=lambda kv: -kv[1])[:6])
+        moves.append({"t": round(t, 1), "move": chosen, "sit": sit, "trace": {k: round(v, 3) for k, v in top.items()}})
     f["seg"] = {"t": t, "dealt": f.get("dealt_sum", 0.0), "taken": f.get("taken_sum", 0.0), "trace": trace, "mate": mate,
-                "move": chosen, "hp": hp, "sit": situation(hp, mate)}
+                "move": chosen, "hp": hp, "sit": sit}
 
 
 def drop(f: dict, t: float) -> None:
@@ -160,10 +178,20 @@ def book(state: dict) -> dict:
     return state.setdefault("mind", {})
 
 
-def draft(state: dict, delta: dict[str, float], where: str, now: float) -> dict:
-    """Guarda a lição no rascunho do dia (soma ligação a ligação)."""
+def rate(stage: str | None) -> float:
+    return PHASE_LEARN.get(stage or "adulto", 1.0)
+
+
+def forget(stage: str | None) -> float:
+    """O esquecimento de uma lição na fase dele."""
+    return FORGET * PHASE_FORGET.get(stage or "adulto", 1.0)
+
+
+def draft(state: dict, delta: dict[str, float], where: str, now: float, fade: float = FORGET) -> dict:
+    """Guarda a lição no rascunho do dia (soma ligação a ligação). `fade` é o esquecimento desta lição (`forget`)."""
     m = book(state)
     d = m.get("draft") or {"links": {}, "n": 0, "since": round(now), "where": {}}
+    d["keep"] = round(d.get("keep", 1.0) * (1 - fade), 6)
     for k, v in delta.items():
         d["links"][k] = round(d["links"].get(k, 0.0) + v, 4)
     d["links"] = {k: v for k, v in d["links"].items() if abs(v) >= 1e-4}
@@ -185,7 +213,7 @@ def consolidate(state: dict, now: float, why: str = "sono") -> dict | None:
     if not d or not d.get("n"):
         return None
     before = state.get("learned") or {}
-    after = apply(before, d["links"], 1 - (1 - FORGET) ** d["n"])
+    after = apply(before, d["links"], 1 - d.get("keep", (1 - FORGET) ** d["n"]))
     state["learned"] = after
     moved = {k: round(after.get(k, 0.0) - before.get(k, 0.0), 3) for k in set(before) | set(after)}
     top = sorted(((k, v) for k, v in moved.items() if abs(v) >= .01), key=lambda kv: -abs(kv[1]))[:4]
@@ -223,3 +251,57 @@ def view(state: dict) -> dict:
                                       for k, v in night["moved"].items()]} if night else None),
         "habits": [{"key": k, "label": SITUATIONS[k], "value": v} for k, v in habits(state).items() if k in SITUATIONS],
     }
+
+
+def remember(state: dict, f: dict, where: str, now: float, label: str) -> None:
+    """Guarda as jogadas da luta para o ensino pela reprise (as últimas `FIGHTS_KEPT` lutas)."""
+    moves = f.get("moves") or []
+    if not moves:
+        return
+    m = book(state)
+    fights = [x for x in m.get("fights") or [] if now - x["at"] < TEACH_WINDOW]
+    fid = f"{where}:{round(now)}"
+    if any(x["id"] == fid for x in fights):
+        return
+    fights.append({"id": fid, "where": where, "label": label, "at": round(now), "moves": moves, "taught": []})
+    m["fights"] = fights[-FIGHTS_KEPT:]
+
+
+def teach(state: dict, fight: str, move: int, verdict: str, now: float, stage: str | None) -> dict:
+    """O elogio (`elogio`) ou a bronca (`bronca`) numa jogada de uma luta recente: a lição entra no rascunho do dia."""
+    if verdict not in ("elogio", "bronca"):
+        raise ValueError("O ensino é elogio ou bronca.")
+    m = book(state)
+    f = next((x for x in m.get("fights") or [] if x["id"] == fight), None)
+    if f is None or now - f["at"] >= TEACH_WINDOW:
+        raise ValueError("Essa luta já passou: dá para ensinar só as das últimas 48 horas.")
+    if not 0 <= move < len(f["moves"]):
+        raise ValueError("Essa jogada não está nessa luta.")
+    if move in f["taught"]:
+        raise ValueError("Essa jogada já foi ensinada.")
+    day = int((now - 3 * 3600) // 86400)  # o dia no fuso do jogo (−3)
+    log = [x for x in m.get("taught") or [] if x["day"] == day]
+    if len(log) >= TEACH_DAY:
+        raise ValueError(f"Hoje já foram {TEACH_DAY} ensinos: amanhã tem mais.")
+    mv = f["moves"][move]
+    sign = 1.0 if verdict == "elogio" else -1.0
+    same = sum(1 for x in m.get("taught") or [] if x["move"] == mv["move"] and x["sit"] == mv["sit"] and x["sign"] == sign)
+    size = TEACH_K * rate(stage) * TEACH_REPEAT ** same
+    delta = {k: round(sign * size * v, 4) for k, v in mv["trace"].items()}
+    draft(state, delta, "reprise", now, 0.0)
+    f["taught"].append(move)
+    m["taught"] = (m.get("taught") or [])[-30:] + [{"day": day, "move": mv["move"], "sit": mv["sit"], "sign": sign, "at": round(now)}]
+    return {"move": MOVE_LABELS[mv["move"]], "situation": SITUATIONS[mv["sit"]], "verdict": verdict, "size": round(size, 3),
+            "left_today": TEACH_DAY - len(log) - 1, "delta": delta}
+
+
+def teach_view(state: dict, now: float) -> dict:
+    """As lutas recentes que dá para ensinar, com as jogadas e quantos ensinos ainda cabem hoje."""
+    m = state.get("mind") or {}
+    day = int((now - 3 * 3600) // 86400)
+    used = sum(1 for x in m.get("taught") or [] if x["day"] == day)
+    fights = [{"id": f["id"], "label": f["label"], "at": f["at"],
+               "moves": [{"i": i, "t": mv["t"], "move": mv["move"], "label": MOVE_LABELS[mv["move"]], "sit": mv["sit"],
+                          "situation": SITUATIONS[mv["sit"]], "taught": i in f["taught"]} for i, mv in enumerate(f["moves"])]}
+              for f in reversed(m.get("fights") or []) if now - f["at"] < TEACH_WINDOW]
+    return {"fights": fights, "left_today": max(0, TEACH_DAY - used), "per_day": TEACH_DAY}

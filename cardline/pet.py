@@ -3105,12 +3105,14 @@ def _learn_fight(row: sqlite3.Row, state: dict, where: str, fighter: dict, won: 
     com o esquecimento lento. As Marcas mexem no tamanho (`petlean.learn_scale`: o Resiliente guarda o que funcionava, o
     Duelista aprende mais)."""
     negative = petlean.learn_scale(state, -1.0) / petlean.learn_scale(state, 1.0)
-    delta = petmind.lesson(fighter, won, scale * petlean.learn_scale(state, 1.0), negative)
+    stage = stage_of(state["xp"])[0]  # a fase: o filhote aprende mais depressa e esquece mais, o veterano guarda (`petmind`)
+    delta = petmind.lesson(fighter, won, scale * petlean.learn_scale(state, 1.0) * petmind.rate(stage), negative)
     mind = petmind.book(state)
     mind["habits"] = petmind.habits_after(petmind.habits(state), fighter, won)  # os Hábitos andam na hora
     before = state["learned"]
-    preview = petmind.apply(before, delta)  # o que a lição faria: a conta e o caderno do dia contam já
-    petmind.draft(state, delta, where, now)  # a lição espera o sono no rascunho do dia
+    preview = petmind.apply(before, delta, petmind.forget(stage))  # o que a lição faria: a conta e o caderno do dia contam já
+    petmind.draft(state, delta, where, now, petmind.forget(stage))
+    petmind.remember(state, fighter, where, now, {"desafio": "O desafio", "arena": "A rodada da arena"}.get(where, where))  # a lição espera o sono no rascunho do dia
     reward = scale if won else -scale
     petmetrics.learned(row["user_id"], where, before, preview, reward)
     petbehavior.note_learning(state, where, before, preview, reward, _ts(now), None)
@@ -3698,7 +3700,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "birth": petbirth.view(state, PLACES, WEATHERS),
         "moments": petmoments.view(state, row["name"], now) | {"oath": petmoments.oath_view(state, stage_of(state["xp"])[0])},
         "signature": petsignature.view(state, row["seed"], row["name"], PLACES),
-        "mind_day": petmind.view(state),
+        "mind_day": petmind.view(state) | {"teach": petmind.teach_view(state, now)},
         "vinculo": petbond.view(state, now, {k: v["label"] for k, v in ITEMS.items()}, {k: v["label"] for k, v in PETTING.items()}),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
@@ -5739,6 +5741,30 @@ def moment(con: sqlite3.Connection, user_id: int, choice: str, pet_id: int | Non
         _event(con, row, "moment", text, now)
         _save(con, row, state, now)
     return {"text": text, "moment": petmoments.view(state, row["name"], now)}
+
+
+def teach(con: sqlite3.Connection, user_id: int, fight: str, move: int, verdict: str, pet_id: int | None = None,
+          now: float | None = None) -> dict:
+    """O ensino pela reprise (`petmind.teach`): o elogio ou a bronca numa jogada de uma luta das últimas 48 horas. Entra no
+    rascunho do dia e firma quando ele dorme. Do ativo ou, com `pet_id`, de outro bichinho vivo da conta."""
+    now = _ts(now)
+    if pet_id is None:
+        row, state = _mine(con, user_id, now)
+    else:
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND user_id = ? AND retired_at IS NULL", (pet_id, user_id)).fetchone()
+        if row is None:
+            raise LookupError("Esse bichinho não é da sua conta.")
+        state = _stored(row, now)
+    if state.get("dead"):
+        raise ValueError(f"{row['name']} não está mais aqui.")
+    done = petmind.teach(state, fight, move, verdict, now, stage_of(state["xp"])[0])
+    word = "elogiou" if verdict == "elogio" else "corrigiu"
+    text = f"Você {word} {row['name']} por uma jogada da reprise: {done['move'].lower()}, {done['situation'].lower()}. Ele vai firmar isso quando dormir."
+    petbehavior.note_learning(state, "reprise", {}, done["delta"], 1.0 if verdict == "elogio" else -1.0, now, done["move"])
+    with con:
+        _event(con, row, "teach", text, now)
+        _save(con, row, state, now)
+    return {"text": text, "teach": done}
 
 
 def oath(con: sqlite3.Connection, user_id: int, key: str, pet_id: int | None = None, now: float | None = None) -> dict:

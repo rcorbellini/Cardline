@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -224,7 +224,13 @@ e não culpa o recuo. O resultado da luta inteira pesa pouco, pelo quanto surpre
 pouco com mais uma derrota), e o que ele aprende na luta volta devagar para o jeito de nascença.
 
 **O dia e o sono:** as lições de luta do dia ficam num rascunho, e ele aprende quando dorme: acorda diferente, e o diário
-conta em quê. Sem sono por {_n(petmind.DRAFT_MAX // 3600)} horas, o rascunho firma assim mesmo.
+conta em quê. Sem sono por {_n(petmind.DRAFT_MAX // 3600)} horas, o rascunho firma assim mesmo. A fase pesa: cada lição do
+filhote vale {_n(petmind.PHASE_LEARN['filhote'])} vez a do adulto, e ele esquece mais depressa; a do veterano vale
+{_n(petmind.PHASE_LEARN['veterano'])}, e ele guarda quase tudo.
+
+**O ensino pela reprise:** na Cabeça, as jogadas das últimas lutas (das últimas {_n(petmind.TEACH_WINDOW // 3600)} horas)
+podem ser elogiadas ou corrigidas: a proteção que salvou, o avanço que custou caro. Até {petmind.TEACH_DAY} por dia, uma
+vez por jogada, e o mesmo ensino vale cada vez menos. Ensina, não programa: entra no rascunho e firma quando ele dorme.
 
 **O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
 dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o

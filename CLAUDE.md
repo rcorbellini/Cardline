@@ -125,7 +125,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   `scripts/bichinho_jeitos.py`), `petbond.py` (o Vínculo: a Confiança, o Afeto, o Respeito e a Autonomia dos últimos
   dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petmind.py` (a Mente: a luta ensina pelo
   crédito de cada jogada e pelos Instintos dele, pela vantagem sobre os Hábitos, com o resultado pesando pouco, as lições
-  do dia firmando no sono e o esquecimento lento; a régua D compara com
+  do dia firmando no sono, a fase no tamanho da lição e no esquecimento, o ensino pela reprise e o esquecimento lento; a régua D compara com
   `--mente velha`), `petsignature.py` (a Assinatura: a Constelação, o Lema e a biografia, só leitura da ficha), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
   `pet.personality` leem dela), `petbehavior.py` (o comportamento à vista, a etapa 1 da Rede Neural v2: o mapa do que pesa nas decisões em cada lugar, a sonda da
   rede em três camadas e as decisões de luta e o ensino dos últimos dias, em `GET /api/pet/comportamento`; a régua D em

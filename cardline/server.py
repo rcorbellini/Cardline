@@ -618,6 +618,13 @@ class PetMoment(BaseModel):
     pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
 
 
+class PetTeach(BaseModel):
+    fight: str  # a luta (`pet.mind_day.teach.fights[].id`)
+    move: int  # a jogada (`moves[].i`)
+    verdict: str  # elogio ou bronca
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
 class PetOath(BaseModel):
     oath: str  # o Juramento (as chaves vêm em `pet.moments.oath.choices`)
     pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
@@ -2088,6 +2095,15 @@ def create_app(settings: Settings) -> FastAPI:
         uma Marca. Sem resposta em três dias, ele decide sozinho. Devolve a tela de novo, com o que ficou em `result`."""
         c = con()
         result = pet_call(pet_mod.moment, c, me(), body.choice, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/ensinar")
+    def pet_teach(body: PetTeach):
+        """O ensino pela reprise: o elogio ou a bronca numa jogada de uma luta das últimas 48 horas (até 3 por dia, uma vez
+        por jogada, e cada vez menos na mesma situação). Entra no rascunho do dia e firma quando ele dorme. Devolve a tela
+        de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.teach, c, me(), body.fight, body.move, body.verdict, body.pet)
         return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.post("/api/pet/juramento")

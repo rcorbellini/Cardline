@@ -97,3 +97,15 @@ def test_the_pet_firms_the_day_when_he_sleeps():
     pet.advance(st, t0 + 1200)
     assert not petmind.pending(st) and st["learned"]["dor>hesita"] == pytest.approx(.2)
     assert st["mind"]["night"]["why"] == "sono"
+
+
+def test_the_young_learn_faster_and_the_old_keep_more():
+    assert petmind.rate("filhote") > petmind.rate("jovem") > petmind.rate("adulto") > petmind.rate("veterano")
+    assert petmind.forget("filhote") > petmind.forget("adulto") > petmind.forget("veterano")
+    old = {"dor>hesita": .5}
+    assert petmind.apply(old, {}, petmind.forget("veterano"))["dor>hesita"] > petmind.apply(old, {}, petmind.forget("filhote"))["dor>hesita"]
+    st = {"learned": dict(old)}
+    for _ in range(3):
+        petmind.draft(st, {}, "desafio", 0.0, petmind.forget("veterano"))
+    petmind.consolidate(st, 1.0)
+    assert st["learned"]["dor>hesita"] == pytest.approx(.5 * (1 - petmind.forget("veterano")) ** 3, abs=.002)

@@ -17470,9 +17470,13 @@ function petBrainHtml(p) {  // o monitor da rede: a taxa e os disparos de cada g
   const sleep = md ? `${kvHead('O dia e o sono', infoBtn('As lutas do dia ficam num rascunho. Quando ele dorme, o rascunho vira o que ele aprendeu: ele acorda diferente. Sem sono por um dia e meio, firma assim mesmo. Os Hábitos são o quanto ele espera de cada situação; uma jogada só ensina pelo quanto rendeu acima disso, então o que acontece com qualquer escolha (cair estando ferido) não ensina nada.', 'Como a luta ensina'))}
     ${md.draft ? `<p class="kvnote">Hoje: ${plural(md.draft.n, 'lição de luta', 'lições de luta')} esperando o sono.</p>` : '<p class="kvnote muted">Nenhuma lição de luta esperando o sono.</p>'}${night}
     ${md.habits.length ? `<ul class="petlearned">${md.habits.map(h => `<li><span>${esc(sit[h.key] ? sit[h.key][0].toUpperCase() + sit[h.key].slice(1) : h.label)}</span><b class="${h.value > .02 ? 'up' : h.value < -.02 ? 'down' : ''}">${h.key === 'resultado' ? (h.value > .2 ? 'espera vencer' : h.value < -.2 ? 'espera perder' : 'meio a meio') : h.value > .02 ? 'costuma render' : h.value < -.02 ? 'costuma custar' : 'tanto faz'}</b></li>`).join('')}</ul>` : ''}` : '';
+  const tc = md?.teach;  // o ensino pela reprise (`POST /api/pet/ensinar`)
+  const teach = tc?.fights?.length ? `${kvHead('Ensinar pela reprise', infoBtn(`Elogie ou corrija uma jogada das lutas das últimas 48 horas: a proteção que salvou, o avanço que custou caro. Até ${tc.per_day} por dia, uma vez por jogada, e o mesmo ensino vale cada vez menos. Ensina, não programa: ele firma quando dormir.`, 'Como ensinar'))}
+    <p class="kvnote muted">${tc.left_today ? `Hoje ainda cabem ${plural(tc.left_today, 'ensino', 'ensinos')}.` : 'Os ensinos de hoje acabaram.'}</p>
+    ${tc.fights.map(f => `<details class="petmore"><summary>${esc(f.label)} · ${esc(new Date(f.at * 1000).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</summary><ul class="petlearned">${f.moves.map(m => `<li><span>${esc(m.label)} <small class="muted">${esc(m.situation.toLowerCase())}, aos ${nint(Math.round(m.t))} s</small></span>${m.taught ? '<b class="muted">ensinada</b>' : tc.left_today ? `<span class="petjudgeacts"><button type="button" class="btn ghost small" data-pet-teach="elogio" data-fight="${esc(f.id)}" data-move="${m.i}">Elogiar</button><button type="button" class="btn ghost small" data-pet-teach="bronca" data-fight="${esc(f.id)}" data-move="${m.i}">Corrigir</button></span>` : ''}</li>`).join('')}</ul></details>`).join('')}` : '';
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Cabeça</h3><span class="kindchip">${fresh ? 'no último treino' : 'agora'}</span>
       <button type="button" class="linkbtn petall" data-pet-brain aria-expanded="${!!PET.brainOpen}">${PET.brainOpen ? 'Recolher' : 'Ver atividade'}</button></div>
-    ${petMindHtml(p)}${sleep}
+    ${petMindHtml(p)}${sleep}${teach}
     ${PET.brainOpen ? `<button type="button" class="linkbtn" data-pet-all>${PET.all ? 'Só o que está ativo' : 'Ver a rede inteira'}</button>
     <div class="petgroups">${groups}</div>${learned}${petConductHtml(p)}
     <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Uma rede de ${nint(brain.neurons)} neurônios decide o que ele faz. Cada linha é um grupo deles: quanto mais escuro o traço, mais
@@ -20429,6 +20433,20 @@ async function petOath(key, btn) {  // o Juramento: uma vez na vida e sem volta,
   if (btn) btn.disabled = true;
   try {
     const d = await api('/api/pet/juramento', json({ oath: key }));
+    S.pet = d;
+    petSay(d.result);
+  } catch (e) {
+    Object.assign(PET, { say: e.message, sayAt: Date.now() });
+  }
+  PET.busy = false;
+  renderPet();
+}
+async function petTeach(verdict, fight, move, btn) {  // o ensino pela reprise: o elogio ou a bronca numa jogada recente
+  if (PET.busy) return;
+  PET.busy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const d = await api('/api/pet/ensinar', json({ fight, move: Number(move), verdict }));
     S.pet = d;
     petSay(d.result);
   } catch (e) {
@@ -24183,6 +24201,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (spar) { petSpar(spar.dataset.petSpar, spar); return; }
   const moment = hit('[data-pet-moment]');
   if (moment) { petMoment(moment.dataset.petMoment, moment); return; }
+  const teachBtn = hit('[data-pet-teach]');
+  if (teachBtn) { petTeach(teachBtn.dataset.petTeach, teachBtn.dataset.fight, teachBtn.dataset.move, teachBtn); return; }
   const oathBtn = hit('[data-pet-oath]');
   if (oathBtn) { petOath(oathBtn.dataset.petOath, oathBtn); return; }
   const night = hit('[data-pet-night]');
