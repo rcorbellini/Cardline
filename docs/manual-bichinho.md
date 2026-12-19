@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -127,6 +127,12 @@ nome vira o **epíteto** dele ("o que não desiste", "o vingador").
 ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o
 Duelista encara o rival e aprende mais com cada luta, o Andarilho fica mais tempo fora e acha mais, o Livre decide
 sozinho e obedece um pouco menos).
+
+**A Assinatura** (no alto do painel): a ficha dele num desenho, a **Constelação**. O hexágono apagado é como ele
+nasceu e o colorido é quem ele é agora; cada estrela é uma Marca, cada linha é uma Paixão (a amizade sai do Laço, a
+rivalidade do Orgulho) e a cor vem do Juramento. Dois bichinhos nunca têm a mesma. Embaixo vêm o **Lema**, uma frase na
+voz dele tirada do que manda nele agora (o Juramento, a Marca mais nova ou o eixo mais forte), e a **vida dele**, na
+ordem em que aconteceu. Nada disso muda o que ele faz.
 
 **O Vínculo** (no mesmo painel): como você cria ele, nos últimos 14 dias, em quatro barras. A **Confiança**
 sobe com cada dia de cuidado (4 por dia, e mais 1 por cuidado na hora certa:

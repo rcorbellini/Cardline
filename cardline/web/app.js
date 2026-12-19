@@ -17376,7 +17376,7 @@ function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto 
     <p class="kvnote">${esc(o.what)} <b>"${esc(o.ask)}"</b></p>
     <div class="petmomentchoices">${o.choices.map(c => `<button type="button" class="btn ghost small" data-pet-moment="${esc(c.key)}"><span>${esc(c.label)}</span><small class="muted">${esc(c.says)} ${esc(moves(c))} · Marca: ${esc(c.mark)}</small></button>`).join('')}</div>
     <p class="kvnote muted">${o.hours_left > 24 ? `Faltam ${nint(Math.round(o.hours_left / 24))} dias` : `Faltam ${nint(o.hours_left)} horas`} para ele decidir sozinho.</p></div>` : '';
-  const marks = m.marks.length ? `${kvHead(m.epithet ? `As Marcas: ${esc(p.name)}, ${esc(m.epithet)}` : 'As Marcas')}<ul class="petlearned">${m.marks.map(k => `<li><span>${esc(k.label)} <small class="muted">${esc(k.good)} ${esc(k.cost)}${k.cure && !k.healed ? ` Cura: ${esc(k.cure)}.` : ''}</small></span><b class="${k.healed ? 'up' : k.kind === 'ferida' ? 'down' : 'up'}">${k.healed ? 'curada' : k.kind}</b></li>`).join('')}</ul>` : '';
+  const marks = m.marks.length ? `${kvHead('As Marcas')}<ul class="petlearned">${m.marks.map(k => `<li><span>${esc(k.label)} <small class="muted">${esc(k.good)} ${esc(k.cost)}${k.cure && !k.healed ? ` Cura: ${esc(k.cure)}.` : ''}</small></span><b class="${k.healed ? 'up' : k.kind === 'ferida' ? 'down' : 'up'}">${k.healed ? 'curada' : k.kind}</b></li>`).join('')}</ul>` : '';
   const passions = m.passions.length ? `${kvHead('As Paixões', infoBtn('O que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de 16, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.', 'Sobre as Paixões'))}<ul class="petlearned">${m.passions.map(x => `<li><span>${esc(x.label)}${x.famous ? ' <small class="muted">famosa</small>' : ''}</span><b class="num">${nint(x.value)}/${nint(x.max)}</b></li>`).join('')}</ul>` : '';
   const o2 = m.oath;
   const oath = !o2 ? '' : o2.sworn
@@ -17395,13 +17395,34 @@ function petBondHtml(p) {  // o Vínculo (`petbond`): as quatro barras, a Lealda
   return `${kvHead(`O Vínculo: ${esc(v.loyalty.word)}`, infoBtn(`Como você cria ele, nos últimos ${nint(v.window_days)} dias. A Confiança sobe com o cuidado de todo dia, e mais com o cuidado na hora certa; cai com os dias sem ninguém. A Autonomia é o que ele faz sozinho. A Confiança alta deixa ele mais obediente, e a Autonomia alta, um pouco mais teimoso. Os Costumes ainda só aparecem aqui.`, 'Como lemos o vínculo'))}
     <div class="pettemper petbond">${v.bars.map(b => petMeter(b.label, b.value, 5, false)).join('')}</div>${habits}`;
 }
+function petSignatureHtml(p) {  // a Assinatura (`petsignature`): a Constelação, o Lema e a biografia
+  const g = p.signature;
+  if (!g) return '';
+  const c = g.constellation, k = 100;
+  const pts = list => list.map(q => `${(q.x * k).toFixed(1)},${(q.y * k).toFixed(1)}`).join(' ');
+  const color = c.color || 'var(--accent)';
+  const spokes = c.axes.map(a => `<line x1="50" y1="50" x2="${(a.x * k).toFixed(1)}" y2="${(a.y * k).toFixed(1)}" class="petconstgrid"/>`).join('');
+  const labels = c.axes.map(a => { const dx = a.x - .5, anchor = dx > .1 ? 'start' : dx < -.1 ? 'end' : 'middle';
+    return `<text x="${(50 + (a.x - .5) * 132).toFixed(1)}" y="${(50 + (a.y - .5) * 128).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="petconstlabel">${esc(a.label)}</text>`; }).join('');
+  const passions = c.passions.map(l => `<line x1="${(l.x1 * k).toFixed(1)}" y1="${(l.y1 * k).toFixed(1)}" x2="${(l.x2 * k).toFixed(1)}" y2="${(l.y2 * k).toFixed(1)}" class="petconstpassion ${l.kind}"><title>${esc(l.kind === 'amizade' ? 'Amizade por' : 'Rivalidade com')} ${esc(l.who)}</title></line><circle cx="${(l.x2 * k).toFixed(1)}" cy="${(l.y2 * k).toFixed(1)}" r="1.6" class="petconstpassion ${l.kind}"/>`).join('');
+  const stars = c.stars.map(s => `<circle cx="${(s.x * k).toFixed(1)}" cy="${(s.y * k).toFixed(1)}" r="${s.healed ? 1.6 : 2.6}" class="petconststar ${s.kind}${s.healed ? ' healed' : ''}"><title>${esc(s.label)}${s.healed ? ' (curada)' : ''}</title></circle>`).join('');
+  const changed = c.born.some((q, i) => Math.abs(q.x - c.now[i].x) + Math.abs(q.y - c.now[i].y) > .002);
+  const bio = g.biography.length ? `<details class="petmore"><summary>A vida dele (${nint(g.biography.length)})</summary><ol class="petbio">${g.biography.map(b => `<li><small class="muted">${b.at ? esc(new Date(b.at * 1000).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })) : ''}</small> ${esc(b.text)}</li>`).join('')}</ol></details>` : '';
+  return `<div class="petsignature">${kvHead(esc(g.title), infoBtn('A Assinatura é a ficha dele num desenho: o hexágono apagado é como ele nasceu, o colorido é quem ele é agora, cada estrela é uma Marca, cada linha é uma Paixão (a amizade sai do Laço, a rivalidade do Orgulho) e a cor vem do Juramento. Dois bichinhos nunca têm a mesma. O Lema sai do que manda nele agora. Nada disso muda o que ele faz.', 'Sobre a Assinatura'))}
+    <figure class="petconst"><svg viewBox="-36 -20 172 140" role="img" aria-label="${esc(`A Constelação de ${p.name}`)}" style="--oath:${color}">
+      <polygon points="${pts(c.axes)}" class="petconstgrid"/>${spokes}
+      ${changed ? `<polygon points="${pts(c.born)}" class="petconstborn"/>` : ''}
+      <polygon points="${pts(c.now)}" class="petconstnow"/>${passions}${stars}${labels}</svg>
+      <figcaption><q class="petmotto">${esc(g.motto.text)}</q><small class="muted"> O Lema vem ${esc(g.motto.from)}.</small></figcaption></figure>
+    ${bio}</div>`;
+}
 function petWhoHtml(p) {
   const id = p.identity;
   if (!id) return '';
   const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
   const raising = id.axes.find(a => a.raising);
   return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
-      ${petMomentHtml(p)}${petBirthHtml(p)}${petBondHtml(p)}
+      ${petSignatureHtml(p)}${petMomentHtml(p)}${petBirthHtml(p)}${petBondHtml(p)}
       <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
       <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
       <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>

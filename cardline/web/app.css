@@ -2477,6 +2477,23 @@ pet-portrait canvas { display: block; width: 100%; height: 100%; image-rendering
 .petradarbonus { fill: color-mix(in srgb, var(--text) 10%, transparent); stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 2; stroke-dasharray: 4 3; stroke-linejoin: round; }
 .petradarlabel { font-size: 11px; fill: var(--muted); }
 .petradarlabel tspan { fill: var(--text); font-weight: 600; }
+.petsignature { margin-bottom: 10px; }
+.petconst { margin: 4px auto 6px; max-width: 300px; }
+.petconst svg { display: block; width: 100%; height: auto; overflow: visible; }
+.petconstgrid { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: .5; }
+.petconstborn { fill: none; stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: .7; stroke-dasharray: 2 1.5; stroke-linejoin: round; }
+.petconstnow { fill: color-mix(in srgb, var(--oath) 22%, transparent); stroke: var(--oath); stroke-width: 1.2; stroke-linejoin: round; }
+.petconstpassion { stroke-width: .8; stroke-linecap: round; fill: currentColor; }
+.petconstpassion.amizade { stroke: var(--up); color: var(--up); }
+.petconstpassion.rivalidade { stroke: var(--down); color: var(--down); }
+.petconststar { fill: var(--oath); stroke: var(--panel); stroke-width: .6; }
+.petconststar.ferida { fill: var(--down); }
+.petconststar.healed { fill: var(--muted); }
+.petconstlabel { font-size: 5.5px; fill: var(--muted); }
+.petconst figcaption { text-align: center; margin-top: 4px; }
+.petmotto { font-style: italic; font-weight: 600; }
+.petbio { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.petbio li { font-size: 13px; }
 .petradar figcaption { text-align: center; margin-top: 2px; }
 .petradarkey { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 2px; }
 .petradarkey.base { background: color-mix(in srgb, var(--text) 18%, transparent); border: 2px solid var(--text); }

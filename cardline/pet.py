@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petbirth, petbond, petfighter, petidentity, petlean, petmind, petmoments, petnoite, petreport, pettalents
+from . import petbehavior, petbirth, petbond, petfighter, petidentity, petlean, petmind, petmoments, petnoite, petreport, petsignature, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -3684,6 +3684,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
         "birth": petbirth.view(state, PLACES, WEATHERS),
         "moments": petmoments.view(state, row["name"], now) | {"oath": petmoments.oath_view(state, stage_of(state["xp"])[0])},
+        "signature": petsignature.view(state, row["seed"], row["name"], PLACES),
         "vinculo": petbond.view(state, now, {k: v["label"] for k, v in ITEMS.items()}, {k: v["label"] for k, v in PETTING.items()}),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
