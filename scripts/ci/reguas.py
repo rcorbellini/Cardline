@@ -254,8 +254,9 @@ def table(before: dict | None, after: dict) -> tuple[list[str], int]:
 
 
 def compare(name: str, base: str, procs: int) -> int:
-    report = [f"### {TITLES[name]}", "", f"_{WHAT[name]} As builds pela árvore de talentos (tanque na rocha, golpe na brasa, "
-              "arcano na maré), nos níveis 60, 120, 200 e 400 com os itens de cada faixa. Só informa: não trava o merge._", ""]
+    builds = ("" if name == "chefoes" else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
+              "maré), nos níveis 60, 120, 200 e 400 com os itens de cada faixa.")
+    report = [f"### {TITLES[name]}", "", f"_{WHAT[name]}{builds} Só informa: não trava o merge._", ""]
     after = run_measure(name, ROOT, procs)
     if after is None:
         return write(report + ["", "❌ A régua não rodou neste PR (o código do PR quebrou o que ela usa). Veja o log do passo."], 1)
