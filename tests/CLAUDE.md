@@ -55,7 +55,7 @@ Monkeypatch o que sairia do PC:
 
 ## As baterias e a fotografia dos números
 
-- **Cada teste cai em uma bateria** (`tests/baterias.py`), pelo arquivo e pelo nome: a esteira do GitHub roda uma por passo.
+- **Cada teste cai em uma bateria** (`tests/baterias.py`), pelo arquivo e pelo nome: a esteira do GitHub roda cada uma num check.
   `--bateria NOME` roda uma; `--bateria todas` mostra quantos caem em cada. Teste novo do bichinho com nome claro
   (`test_the_lair_...`, `test_..._arena_...`) cai sozinho na bateria certa; confira com `--bateria todas` que ele não foi
   para "Bichinho: o resto".

@@ -1,0 +1,14 @@
+# O preparo de cada check da esteira: o uv, o Python 3.12 e as dependências com os extras do CLAUDE.md (sem eles a
+# narração, a foil e o OCR do rodapé ficam sem teste). O cache do uv faz a instalação levar segundos depois da primeira.
+name: Preparar o Python e as dependências
+description: Instala o uv, o Python 3.12 e as dependências do cardline com a narração, a foil e o OCR
+runs:
+  using: composite
+  steps:
+    - name: Instalar o uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        enable-cache: true
+    - name: Instalar o Python 3.12 e as dependências (com a narração, a foil e o OCR)
+      shell: bash
+      run: uv sync --locked --extra narracao --extra foil --extra ocr
