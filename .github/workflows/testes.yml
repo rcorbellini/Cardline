@@ -1,6 +1,6 @@
 # A esteira da main: todo PR para a main roda a suíte inteira, uma bateria por check, e só entra com tudo verde (a proteção
 # da main pede o check "Testes", que só fica verde com todas as baterias verdes). Cada check escreve o resultado dele no
-# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões e a Grande Ruptura) também são checks,
+# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões, a Grande Ruptura e a economia) são checks,
 # com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
 # `uv run -q pytest -q --bateria arena` roda uma só.
 name: Testes
@@ -67,6 +67,8 @@ jobs:
     name: "Régua · ${{ matrix.titulo }}"
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      TZ: America/Sao_Paulo  # o fuso do servidor do jogo: o dia, a semana e a hora dos eventos são os de lá
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +78,7 @@ jobs:
           - { titulo: "Builds contra cada chefão do covil", comando: "scripts/ci/reguas.py comparar covil --base HEAD^1" }
           - { titulo: "A força de cada chefão: evento, Reunião e fúria", comando: "scripts/ci/reguas.py comparar chefoes --base HEAD^1" }
           - { titulo: "Builds na Grande Ruptura (a corrupção)", comando: "scripts/ci/reguas.py comparar ruptura --base HEAD^1" }
+          - { titulo: "A economia de cada recurso: uma semana da conta de referência", comando: "scripts/ci/reguas.py comparar economia --base HEAD^1" }
     steps:
       # o primeiro pai do merge do PR é a main de antes, o "antes" da régua
       - uses: actions/checkout@v4
