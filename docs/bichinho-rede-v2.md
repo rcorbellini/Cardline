@@ -10,9 +10,9 @@ critérios de aceite, não uma arquitetura fechada, e a ordem de entrega é dela
 | 0 | Concluir os Talentos v2 e validar o crédito local por habilidade | **Aberta.** A revisão dos talentos teve a entrega 1 (15/12/2026, só legibilidade: `GET /api/pet/talentos/valor`). Nada no código mede o crédito local por habilidade. |
 | 1 (P0) | Auditoria e observabilidade do comportamento atual | **Feita aqui** (seções 1 e 2). |
 | 2 (P0) | Baseline e régua D; metas e prazo de decisão antes de avançar | **O baseline e a régua estão aqui** (seção 3). As metas são do dono (seção 5). |
-| 3 (P0) | Personalidade, crédito por ação, memória, contexto, plasticidade, ensino assíncrono | Espera a etapa 0 e as metas. Proposta na seção 4. |
-| 4 (P0 dos marcos) | Protótipo dos Momentos Formadores | Espera a etapa 3. Proposta na seção 4. |
-| 5 (P1) | Biografia e aposentadoria | Depois. |
+| 3 (P0) | Personalidade, crédito por ação, memória, contexto, plasticidade, ensino assíncrono | **Feita no PR #1** (19/12/2026), menos o crédito por habilidade, que espera a etapa 0: a ficha (`petidentity`, `petbirth`, `petbond`), o jeito em cada lugar (`petlean`), o crédito por jogada, os Instintos, os Hábitos, o sono, a fase no aprendizado e o ensino pela reprise (`petmind`). Medidas: a régua D (D2, D5, D7) e a régua da vida (D3, D4, D6, D8, D9: `scripts/bichinho_regua_vida.py`). |
+| 4 (P0 dos marcos) | Protótipo dos Momentos Formadores | **Feita no PR #1**: catorze Momentos com Marcas de dois lados, o Juramento, as Paixões, a resposta única (`pet_moments`, a migração 96) e o momento que passa sem resposta. Falta o "falhar com uma habilidade", que espera as habilidades no motor. |
+| 5 (P1) | Biografia e aposentadoria | **Feita no PR #1**: a biografia e a Assinatura (`petsignature`), a Saudade e o Mestre para o sucessor (`petlegacy.birth`); a aposentadoria guarda a ficha inteira. O D12 (descartar e sortear contra criar) depende da economia dos ovos e ficou de fora. |
 
 Fora do escopo, como a proposta pede: as expedições, o conteúdo dos aposentados, o chat social e a economia.
 
@@ -154,3 +154,20 @@ força). Precisa de tabela própria (o evento, a escolha, quando), com a migraç
 2. **A etapa 0**: se os Talentos v2 da proposta são a revisão dos talentos em andamento (a entrega 1 de 15/12) e o que
    conta como validar o crédito local por habilidade.
 3. **A ordem da etapa 3**: o baseline sugere o crédito por ação e o gap primeiro, porque a deriva acontece em dias.
+
+## 6. A régua da vida (19/12/2026, `scripts/bichinho_regua_vida.py`, 12 sementes, 30 desafios)
+
+- **D3, o mesmo começo e respostas diferentes às derrotas seguidas (adultos):** "Não precisa provar nada" (o Desacreditado)
+  muda as jogadas de um jeito que se repete: avança 45% contra 59% do gêmeo, guarda mais, e recua em todas as sementes.
+  "Treinar e voltar diferente" avança um pouco mais (64%). "Vamos de novo" (o Resiliente) quase não muda as jogadas em 30
+  desafios: o efeito dele é no aprendizado (desaprende menos depois de perder), e o eixo do adulto anda pouco.
+- **D4, a mesma resposta em históricos diferentes (jovens):** "Vamos de novo" move a Coragem de +0,03 a +0,10 e a Emoção
+  de −0,07 a −0,03, pela plasticidade e pela Emoção de cada um. O efeito no avançar, contra o próprio gêmeo, vai de −4% a
+  +26%: a mesma escolha pesa diferente em cada um.
+- **D6, a frequência de jogo:** com os limites do dia (5 desafios e 3 ensinos), quem joga 24 vezes por dia aprende o mesmo
+  que quem joga 96; parado na arena (480 rodadas por dia), o casual aprende 90% do que o intenso aprende.
+- **D8, a transferência:** a luta só mexe nas ligações de luta (85 de 85); o humor da defesa e o jeito nos chefões e na
+  expedição não leem essas ligações.
+- **D9, a mudança de build:** quem foi golpe e virou tanque termina perto do gêmeo que sempre foi tanque (avançar 56% contra
+  58%, guardar 40% contra 35%). O recuar fica em 5% e o cercar em 0% nos dois (o cercar já é 0% antes das lutas, na sonda).
+- **D12** (descartar e sortear de novo contra criar) depende da economia dos ovos e ficou de fora.
