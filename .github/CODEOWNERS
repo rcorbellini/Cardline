@@ -1,0 +1,54 @@
+# Quem aprova o quê (o GitHub pede a aprovação do dono do caminho quando a proteção da main exige "code owner review").
+# A última linha que casa com o arquivo vence; aqui todas apontam para o dono, então a ordem só agrupa por assunto.
+# O que não está listado precisa só dos testes passando. Mudar este arquivo também passa pelo dono.
+
+# --- A própria esteira: quem pode mudar as regras da main, as baterias e as réguas que ela roda ----------------------------
+/.github/                                    @rcorbellini
+/tests/baterias.py                           @rcorbellini
+/tests/conftest.py                           @rcorbellini
+/scripts/ci/                                 @rcorbellini
+
+# --- Balanceamento do jogo: os números e as regras da luta, da progressão e dos chefões -------------------------------------
+# O `pet.py` mistura as regras de tudo (o cuidado, o treino, a experiência, os lugares), então todo PR que mexe nele pede a
+# aprovação. Os outros são os módulos de número: a força, os talentos, o lutador único, a arena, a defesa, o covil, a
+# Reunião e a Rainha, a luta ao vivo, a Noite, os únicos, o suporte, a Grande Ruptura, a rede que decide e a versão do
+# equilíbrio (`petmetrics.BALANCE`).
+/cardline/pet.py                             @rcorbellini
+/cardline/petpower.py                        @rcorbellini
+/cardline/pettalents.py                      @rcorbellini
+/cardline/petfighter.py                      @rcorbellini
+/cardline/petbrain.py                        @rcorbellini
+/cardline/petarena.py                        @rcorbellini
+/cardline/petdefense.py                      @rcorbellini
+/cardline/petlair.py                         @rcorbellini
+/cardline/petreunion.py                      @rcorbellini
+/cardline/petlive.py                         @rcorbellini
+/cardline/petnoite.py                        @rcorbellini
+/cardline/petunique.py                       @rcorbellini
+/cardline/petsupport.py                      @rcorbellini
+/cardline/petsessions.py                     @rcorbellini
+/cardline/petrupture.py                      @rcorbellini
+/cardline/petrupture_live.py                 @rcorbellini
+/cardline/petmetrics.py                      @rcorbellini
+# as réguas e as metas: mudar a meta é mudar o equilíbrio
+/scripts/arena_balance.py                    @rcorbellini
+/scripts/bichinho_checklist.py               @rcorbellini
+/scripts/bichinho_chefoes_alvos.py           @rcorbellini
+/scripts/bichinho_matriz.py                  @rcorbellini
+# as travas e as decisões do dono
+/docs/bichinho-mecanicas.md                  @rcorbellini
+/docs/bichinho-chefoes-identidade.md         @rcorbellini
+/docs/decisoes.md                            @rcorbellini
+
+# --- Entrada e saída de recursos: moedas, pó, cristal, itens, o baú, a feira e os prêmios -----------------------------------
+# Os módulos que dão ou tiram (`petgear.give`, `take` e `flow`) e os que pagam prêmio ou vendem.
+/cardline/petgear.py                         @rcorbellini
+/cardline/petshop.py                         @rcorbellini
+/cardline/petchest.py                        @rcorbellini
+/cardline/petranch.py                        @rcorbellini
+/cardline/petlegacy.py                       @rcorbellini
+/cardline/petcall.py                         @rcorbellini
+/cardline/petgoals.py                        @rcorbellini
+/cardline/petleague.py                       @rcorbellini
+/cardline/petdex.py                          @rcorbellini
+/cardline/petlook.py                         @rcorbellini
