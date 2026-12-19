@@ -78,6 +78,9 @@ LEANS = {
     "abnegado": {"target": "cover"},
     "calejado": {"nudge": [("stronger", ("hesita",), "defende", .4)]},
     "traumatizado": {"pain": 1.4, "nudge": [("hurt", ("ataca",), "hesita", .35)]},
+    "herdeiro": {"nudge": [("stronger", ("hesita",), "defende", .3)]},
+    "sereno": {"pain": .75, "sense": {"ahead": {"vantagem": -.05}}},
+    "ultima_chama": {"pain": .8, "nudge": [("hurt", ("hesita", "defende"), "ataca", .3)]},
     # o Juramento (`petmoments.OATHS`)
     "juramento:guardiao": {"target": "cover"},
     "juramento:duelista": {"nudge": [("rival", ("defende", "hesita"), "ataca", .3)]},
@@ -86,6 +89,7 @@ LEANS = {
 # a defesa (o posto): quantas vezes a mais (ou a menos) ele insiste no alvo antes de trocar (`petdefense.RETARGET_TRIES`)
 # e o quanto ele larga o posto à toa (sai do lugar ou volta para casa quando a defesa vai mal: `pet.autonomy`)
 DEFENSE = {
+    "mestre": {"roam": .7},
     "teimoso": {"retarget": 2, "roam": .7},
     "impulsivo": {"retarget": -1, "roam": 1.4},
     "paciente": {"retarget": 1, "roam": .7},
@@ -123,6 +127,8 @@ BOSS = {
     "prudente": {"pref": .05, "escape": 1.1},
     "ousado": {"pref": -.05},
     "juramento:guardiao": {"escape": 1.1},
+    "cacador_de_gigantes": {"pref": -.1, "escape": .8},
+    "respeita_gigantes": {"pref": .1, "escape": 1.25},
     "juramento:cacador": {"pref": -.05, "escape": 1.15},
 }
 # a expedição: quanto tempo ele fica fora (`hours`, vezes), o quanto ele acha (`luck`, vezes) e se ele dá meia-volta no
@@ -141,7 +147,7 @@ TRIP = {
     "explorador": {"hours": 1.1, "luck": 1.15},
     "juramento:andarilho": {"hours": 1.15, "luck": 1.15},
 }
-LEARN = {"resiliente": .5, "aprendeu_a_mudar": 1.3}  # o quanto da lição de uma derrota fica
+LEARN = {"resiliente": .5, "aprendeu_a_mudar": 1.3, "dono_do_caminho": 1.2}  # o quanto da lição de uma derrota fica
 LEARN_ALL = {"juramento:duelista": 1.3}  # o quanto de toda lição de luta fica (a vitória e a derrota)  # o quanto da lição de uma derrota fica
 EQUAL = 3.0  # a mesma régua dos Momentos (`petmoments.EQUAL`): a diferença de Poder até onde o rival tem a força dele
 

@@ -906,6 +906,12 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
         if not state.get("dead") and ("retired_at" not in row.keys() or row["retired_at"] is None):
             # o momento que esperou demais: ele decide sozinho, pelo jeito dele (a linha do diário sai no `_save`)
             petmoments.settle(state, row["seed"], stage_of(state["xp"])[0], row["name"], now)
+            opened = petmoments.check_life(state, level_of(state["xp"]), now)  # passar de quem veio antes, o fim chegando
+            if opened:  # a linha e o aviso saem no `_save` (`_moment_diary`)
+                text = petmoments.opened_line(row["name"], opened)
+                book = petmoments.book(state)
+                book["diary"].append(text)
+                book.setdefault("tell", []).append(text)
             if (state.get("moments") or {}).get("marks", {}).get("traumatizado"):  # o Traumatizado sara com o cuidado
                 petmoments.heal_by_care(state, petbond.trust(state, now), now)
         return state
@@ -1323,13 +1329,29 @@ def _save(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) ->
     return element
 
 
+def _moment_row(con: sqlite3.Connection, row: sqlite3.Row, entry: dict, now: float) -> bool:
+    """Grava a resolução do Momento em `pet_moments`, uma vez por momento. Devolve se foi esta a gravação."""
+    entry["rec"] = True
+    return con.execute("INSERT OR IGNORE INTO pet_moments(pet_id, user_id, moment, kind, opened_at, choice, by, resolved_at)"
+                       " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       (row["id"], row["user_id"], entry["id"], entry["kind"], _iso(entry["at"]), entry.get("choice"),
+                        entry.get("by", "ninguem"), _iso(entry.get("chosen_at", now)))).rowcount > 0
+
+
 def _moment_diary(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> None:
     """O momento que ele decidiu sozinho (`petmoments.settle`) vira linha do diário na próxima gravação."""
     m = state.get("moments") or {}
+    for entry in (m.get("log") or []) + (m.get("lapsed") or []):  # o que ele decidiu sozinho, ou passou sem resposta
+        if not entry.get("rec"):
+            _moment_row(con, row, entry, now)
     for text in m.get("diary") or ():
         _event(con, row, "moment", text, now)
     if m.get("diary"):
         m["diary"] = []
+    for text in m.get("tell") or ():  # o momento que abriu sozinho (a idade, o nível): o aviso para o dono responder
+        notify.add(con, row["user_id"], "pet", f"{text} Você tem {petmoments.OPEN_DAYS} dias para responder.", link="#/inicio/bichinho")
+    if m.get("tell"):
+        m["tell"] = []
     night = (state.get("mind") or {}).get("night")
     if night and not night.get("told"):  # a noite que firmou o dia (`petmind.consolidate`), uma linha por noite
         line = petmind.night_line(row["name"], night)
@@ -2892,6 +2914,7 @@ def retire(con: sqlite3.Connection, user_id: int, now: float | None = None) -> N
     state.pop("called", None)
     with con:
         _event(con, row, "retire", f"{row['name']} se despediu e foi para o salão." + petlegacy.farewell(con, row, state), now)
+        _moment_diary(con, row, state, now)  # o momento que passou sem resposta fica registrado (`pet_moments`)
         purse_stow(con, user_id, state)
         con.execute("UPDATE pets SET retired_at = ?, state = ? WHERE id = ?", (_iso(now), json.dumps(state), row["id"]))
         petgear.release(con, row["id"])
@@ -5738,6 +5761,8 @@ def moment(con: sqlite3.Connection, user_id: int, choice: str, pet_id: int | Non
     entry = petmoments.answer(state, row["seed"], stage_of(state["xp"])[0], choice, now)
     text = petmoments.line(row["name"], entry, petmoments.MOMENTS[entry["kind"]])
     with con:
+        if not _moment_row(con, row, entry, now):  # outra chamada respondeu antes: nada muda (a resposta vale uma vez)
+            raise ValueError("Esse momento já foi respondido.")
         _event(con, row, "moment", text, now)
         _save(con, row, state, now)
     return {"text": text, "moment": petmoments.view(state, row["name"], now)}

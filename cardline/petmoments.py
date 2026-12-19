@@ -80,6 +80,18 @@ MARKS = {
     "traumatizado": ("Traumatizado", "ferida", "Escapa de luta perdida.", "Recua cedo, ferido.",
                      "tempo e cuidado (a Confiança alta)"),
     "explorador": ("Explorador", "virtude", "Acha mais nas expedições longas.", "Fica fora mais tempo.", None),
+    # a terceira leva (19/12/2026): o chefão maior, o recorde de quem veio antes e o fim da vida
+    "cacador_de_gigantes": ("Caçador de gigantes", "virtude", "Chega perto do chefão maior e não larga.",
+                            "Apanha mais do combo dele.", None),
+    "respeita_gigantes": ("Respeita os gigantes", "virtude", "Contra o chefão, fica longe e sai do combo.",
+                          "De longe, demora mais a derrubar.", None),
+    "dono_do_caminho": ("Dono do próprio caminho", "virtude", "Não vive à sombra de ninguém: depois de perder, tenta outro jeito.",
+                        "Às vezes larga o que dava certo.", None),
+    "herdeiro": ("Herdeiro", "virtude", "Luta pelo nome de quem veio antes: não foge do mais forte.",
+                 "Carrega o peso: insiste quando devia sair.", None),
+    "mestre": ("Mestre", "virtude", "O que ele aprendeu passa um pouco para o próximo.", "Fica mais no posto, longe da aventura.", None),
+    "sereno": ("Sereno", "virtude", "Ferido, mantém a calma: a dor pesa menos.", "Menos fome de vitória.", None),
+    "ultima_chama": ("A última chama", "virtude", "Vai com tudo enquanto pode, mesmo ferido.", "Cai mais vezes.", None),
 }
 # o Juramento (seção 5.5 da ficha): uma escolha sem volta, uma vez, do adulto em diante. Não dá força: muda o que ele
 # valoriza, e o jeito dele na luta e fora dela segue isso (`petlean`, a chave `juramento:<nome>`).
@@ -102,6 +114,7 @@ EPITHETS = {
     "resiliente": "o que não desiste", "confiante": "o destemido", "guardiao": "o guardião", "do_time": "o do time",
     "ousado": "o ousado", "prudente": "o prudente", "arrogante": "o arrogante", "jurou_revanche": "o vingador",
     "abnegado": "o abnegado", "calejado": "o calejado", "explorador": "o explorador", "aprendeu_a_mudar": "o que se reinventa",
+    "cacador_de_gigantes": "o caçador de gigantes", "herdeiro": "o herdeiro", "mestre": "o mestre", "ultima_chama": "a última chama",
 }
 
 # o catálogo: o nome, o conflito (nas palavras dele), o que aconteceu e as respostas, cada uma com o que ela diz, os eixos
@@ -161,6 +174,36 @@ MOMENTS = {
         "choices": {
             "faria": ("Faria de novo", "Valeu a queda.", {"laco": .15, "coragem": .05}, "abnegado"),
             "primeiro_eu": ("Primeiro você", "Não precisa cair por ninguém.", {"laco": -.1}, "primeiro_eu"),
+        },
+    },
+    "chefao_maior": {
+        "label": "O chefão maior",
+        "ask": "Eu tremi. Era para tremer?",
+        "what": "{name} ajudou a derrubar {boss} no grau {grade}, o maior que ele já enfrentou.",
+        "choices": {
+            "foi": ("Medo é normal, e você foi", "Coragem não é não ter medo.", {"coragem": .15, "emocao": .05}, "cacador_de_gigantes"),
+            "respeito": ("Respeite os gigantes", "Chegar inteiro também é vencer.", {"coragem": -.1, "disciplina": .1}, "respeita_gigantes"),
+            "time": ("Ninguém derruba um gigante sozinho", "Foi o time.", {"laco": .15, "orgulho": -.05}, "do_time"),
+        },
+    },
+    "recorde": {
+        "label": "Passou de quem veio antes",
+        "ask": "Eu sou melhor que ele?",
+        "what": "{name} passou do nível {level}, o maior a que {heir} chegou.",
+        "choices": {
+            "voce": ("Você é você", "Não precisa ser o outro.", {"curiosidade": .15, "orgulho": -.05}, "dono_do_caminho"),
+            "orgulho": ("Ele ficaria orgulhoso", "Você carrega o nome dele.", {"laco": .15, "coragem": .05}, "herdeiro"),
+            "brilhar": ("Agora é a sua vez", "Mostre do que é capaz.", {"orgulho": .2}, "confiante"),
+        },
+    },
+    "fim": {
+        "label": "O fim chegando",
+        "ask": "O que fica de mim?",
+        "what": "{name} sente que a vida está perto do fim.",
+        "choices": {
+            "ensinar": ("Ensinar o que sabe", "O que você aprendeu fica com o próximo.", {"laco": .1, "disciplina": .05}, "mestre"),
+            "aproveitar": ("Aproveitar cada dia", "Sem pressa e sem medo.", {"emocao": -.15}, "sereno"),
+            "tudo": ("Ir com tudo", "Enquanto der, vale.", {"coragem": .15, "orgulho": .05}, "ultima_chama"),
         },
     },
     "salvou": {
@@ -278,6 +321,51 @@ def after_trip(state: dict, length: float, now: float) -> None:
         m["trips"] += 1
         if m["trips"] >= EXPLORER:
             _earn(state, "explorador", now, f"fez {EXPLORER} expedições longas")
+
+
+LIFE_END = .85  # a parte da vida em que o fim chegando abre
+
+
+def after_boss(state: dict, boss_key: str, boss: str, grade: str, new: bool, now: float) -> dict | None:
+    """O chefão maior: o primeiro grau novo vencido de cada chefão do covil, uma vez por chefão na vida."""
+    if not new:
+        return None
+    m = book(state)
+    seen = m.setdefault("bosses", [])
+    if boss_key in seen:
+        return None
+    opened = _offer(state, "chefao_maior", now, boss=boss, grade=grade)
+    if opened:
+        seen.append(boss_key)
+    return opened
+
+
+def check_life(state: dict, level: int, now: float) -> dict | None:
+    """O que a idade e o nível abrem: passar do nível de quem veio antes (`state.heir_of`) e o fim chegando. Uma vez cada."""
+    m = book(state)
+    done = m.setdefault("once", [])
+    heir = state.get("heir_of") or {}
+    if "recorde" not in done and heir.get("level") and level > heir["level"]:
+        opened = _offer(state, "recorde", now, heir=heir["name"], level=heir["level"])
+        if opened:
+            done.append("recorde")
+            return opened
+    span, born = state.get("span"), state.get("born")
+    if "fim" not in done and span and born is not None and now - born >= LIFE_END * span:
+        opened = _offer(state, "fim", now)
+        if opened:
+            done.append("fim")
+            return opened
+    return None
+
+
+def lapse(state: dict, now: float, why: str) -> None:
+    """O momento aberto quando ele vai para o salão: ninguém escolhe por ele. Fica registrado que passou sem resposta."""
+    m = state.get("moments") or {}
+    o = m.get("open")
+    if o:
+        m.setdefault("lapsed", []).append({"id": o["id"], "kind": o["kind"], "at": round(now), "why": why})
+        m["open"] = None
 
 
 def heal_by_care(state: dict, trust: float, now: float) -> None:
@@ -421,7 +509,7 @@ def view(state: dict, name: str, now: float) -> dict:
         out["marks"].append({"key": key, "label": label, "kind": kind, "good": good, "cost": cost, "cure": cure,
                              "healed": bool(mk.get("healed")), "at": mk["at"]})
     for who, p in sorted(passions(state).items(), key=lambda kv: -kv[1]["v"]):
-        word = "Rivalidade com" if p["kind"] == "rivalidade" else "Amizade por"
+        word = {"rivalidade": "Rivalidade com", "saudade": "Saudade de"}.get(p["kind"], "Amizade por")
         out["passions"].append({"kind": p["kind"], "label": f"{word} {who}", "who": who, "value": p["v"], "max": PASSION_MAX,
                                 "famous": p["v"] >= FAMOUS})
     out["epithet"] = epithet(state)

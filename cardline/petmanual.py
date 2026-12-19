@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -170,11 +170,18 @@ detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dan
 seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
 (vencer alguém muito mais forte, uma vez na vida), **por um fio** (vencer com quase nada de vida), **vencer fácil demais**
 ({petmoments.EASY_RUN} vitórias seguidas contra quem é bem mais fraco), **o rival** (perder {petmoments.RIVAL_DEBT} vezes a
-mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena). A resposta vale uma
-vez e não tem volta: ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
+mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena), **o chefão maior** (o primeiro grau
+novo vencido de cada chefão do covil que ele chamou), **passou de quem veio antes** (o nível do último que foi para o
+salão) e **o fim chegando** (aos {_n(round(petmoments.LIFE_END * 100))}% da vida). A resposta vale uma
+vez e não tem volta (mesmo com duas respostas ao mesmo tempo, só a primeira conta): ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
 mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. Se você não responder em
 {petmoments.OPEN_DAYS} dias, ele decide sozinho, pelo jeito dele, e o diário diz que foi ele. Há no mínimo
-{petmoments.GAP_DAYS} dias entre um momento e outro.
+{petmoments.GAP_DAYS} dias entre um momento e outro. Se ele for para o salão com um momento aberto, ninguém escolhe por
+ele: fica na história que passou sem resposta.
+
+**O que passa ao próximo:** nunca a personalidade inteira. O bichinho que nasce depois de outro traz a **Saudade** dele
+(uma Paixão) e vai querer passar do nível a que ele chegou. Se o de antes escolheu **ensinar o que sabe** no fim da vida
+(a Marca Mestre), o próximo nasce com {_n(round(petlegacy.MESTRE_SHARE * 100))}% do que ele aprendeu na luta.
 
 Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** ({petmoments.HARD_FIGHTS} desafios contra quem é mais
 forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** ({petmoments.LOSS_RUN} derrotas seguidas: recua

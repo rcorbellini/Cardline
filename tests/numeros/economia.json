@@ -888,12 +888,14 @@
  ],
  "petlegacy.LINEAGE_MAX": 30,
  "petlegacy.MEMORY": 3,
+ "petlegacy.MESTRE_SHARE": 0.3,
  "petlegacy.PLUS_K": 0.03,
  "petlegacy.RELEASE": {
   "epico": 2,
   "lendario": 4,
   "raro": 1
  },
+ "petlegacy.SAUDADE": 8,
  "petlook.LOOKS": {
   "arco_iris": {
    "kind": "rastro",

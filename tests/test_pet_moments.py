@@ -230,3 +230,75 @@ def test_the_owner_swears_on_the_api(settings):
         done = client.post("/api/pet/juramento", json={"oath": "andarilho"})
         assert done.status_code == 200 and done.json()["pet"]["moments"]["oath"]["sworn"]["key"] == "andarilho"
         assert client.post("/api/pet/juramento", json={"oath": "livre"}).status_code == 400
+
+
+def test_the_bigger_boss_opens_once_per_boss_and_only_on_a_new_grade():
+    st = fresh()
+    assert petmoments.after_boss(st, "sapo", "o Sapo", "III", False, T0) is None
+    opened = petmoments.after_boss(st, "sapo", "o Sapo", "III", True, T0)
+    assert opened and opened["kind"] == "chefao_maior"
+    petmoments.answer(st, 11, "jovem", "foi", T0 + DAY)
+    assert petmoments.after_boss(st, "sapo", "o Sapo", "IV", True, T0 + 5 * DAY) is None  # o mesmo chefão: uma vez na vida
+    from cardline import petlean
+    assert "cacador_de_gigantes" in petlean.sources(st) and petlean.boss(st)["pref"] < 0
+
+
+def test_passing_the_predecessor_and_the_end_of_life_open_once():
+    st = fresh()
+    st.update(heir_of={"name": "Bibi", "level": 40}, born=T0, span=40 * DAY)
+    assert petmoments.check_life(st, 40, T0 + DAY) is None
+    opened = petmoments.check_life(st, 41, T0 + DAY)
+    assert opened["kind"] == "recorde" and opened["ctx"] == {"heir": "Bibi", "level": 40}
+    petmoments.answer(st, 11, "jovem", "orgulho", T0 + 2 * DAY)
+    assert petmoments.check_life(st, 50, T0 + 10 * DAY) is None  # não abre de novo; o fim ainda não chegou
+    end = petmoments.check_life(st, 50, T0 + 35 * DAY)
+    assert end["kind"] == "fim"
+    petmoments.lapse(st, T0 + 36 * DAY, "salão")  # foi para o salão sem resposta: ninguém escolhe por ele
+    m = st["moments"]
+    assert m["open"] is None and m["lapsed"][0]["kind"] == "fim" and not any(e["kind"] == "fim" for e in m["log"])
+
+
+def test_the_successor_misses_the_one_before_and_the_master_passes_part_of_what_he_learned(tmp_path):
+    from cardline import petlegacy
+    con = db.connect(Settings(root=tmp_path, admin_email="dono@teste.dev").db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    old = pet.hatch(con, boss.id, None, "Bibi", now=T0)
+    st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (old,)).fetchone()[0])
+    st["xp"] = pet.xp_for(40)
+    st["learned"] = {"dor>hesita": .5, "fome>pede": .4}
+    petmoments.book(st)["marks"]["mestre"] = {"at": T0, "from": "fim:1"}
+    petmoments.book(st)["open"] = {"id": "x:1", "kind": "rival", "at": T0, "until": T0 + 3 * DAY, "ctx": {"rival": "Breu"}}
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), old))
+    pet.retire(con, boss.id, now=T0 + 1)
+    gone = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (old,)).fetchone()[0])
+    assert gone["moments"]["open"] is None and gone["moments"]["lapsed"][0]["why"] == "salão"  # ninguém escolhe por ele
+    heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
+    new = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (heir,)).fetchone()[0])
+    assert new["heir_of"]["name"] == "Bibi" and new["heir_of"]["level"] == 40 and new["heir_of"]["mestre"]
+    assert new["moments"]["passions"]["Bibi"]["kind"] == "saudade"
+    # do Mestre, só parte do que ele aprendeu na luta (nunca o resto da personalidade)
+    assert new["learned"] == {"dor>hesita": pytest.approx(.5 * petlegacy.MESTRE_SHARE)}
+
+
+def test_the_answer_counts_once_even_with_two_calls_at_the_same_time(tmp_path):
+    con = db.connect(Settings(root=tmp_path, admin_email="dono@teste.dev").db_path)
+    boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+    for i in range(3):
+        petmoments.after_duel(st, 30, 30, False, "Breu", T0 + i * 60)
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+    mid = st["moments"]["open"]["id"]
+    # a outra chamada já gravou a resposta: esta não muda nada
+    with con:
+        con.execute("INSERT INTO pet_moments(pet_id, user_id, moment, kind, opened_at, choice, by, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (pid, boss.id, mid, "derrotas", "2027-01-15T00:00:00", "persistir", "dono", "2027-01-15T00:00:00"))
+    with pytest.raises(ValueError):
+        pet.moment(con, boss.id, "deixar", now=T0 + 600)
+    after = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (pid,)).fetchone()[0])
+    assert after["moments"]["open"]["id"] == mid and not after["moments"]["log"]
+    con.execute("DELETE FROM pet_moments")
+    pet.moment(con, boss.id, "persistir", now=T0 + 700)
+    assert [tuple(r) for r in con.execute("SELECT choice, by FROM pet_moments")] == [("persistir", "dono")]

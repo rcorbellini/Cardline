@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -108,11 +108,18 @@ detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dan
 seguidas** (3 desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
 (vencer alguém muito mais forte, uma vez na vida), **por um fio** (vencer com quase nada de vida), **vencer fácil demais**
 (5 vitórias seguidas contra quem é bem mais fraco), **o rival** (perder 3 vezes a
-mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena). A resposta vale uma
-vez e não tem volta: ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
+mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena), **o chefão maior** (o primeiro grau
+novo vencido de cada chefão do covil que ele chamou), **passou de quem veio antes** (o nível do último que foi para o
+salão) e **o fim chegando** (aos 85% da vida). A resposta vale uma
+vez e não tem volta (mesmo com duas respostas ao mesmo tempo, só a primeira conta): ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
 mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. Se você não responder em
 3 dias, ele decide sozinho, pelo jeito dele, e o diário diz que foi ele. Há no mínimo
-2 dias entre um momento e outro.
+2 dias entre um momento e outro. Se ele for para o salão com um momento aberto, ninguém escolhe por
+ele: fica na história que passou sem resposta.
+
+**O que passa ao próximo:** nunca a personalidade inteira. O bichinho que nasce depois de outro traz a **Saudade** dele
+(uma Paixão) e vai querer passar do nível a que ele chegou. Se o de antes escolheu **ensinar o que sabe** no fim da vida
+(a Marca Mestre), o próximo nasce com 30% do que ele aprendeu na luta.
 
 Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** (10 desafios contra quem é mais
 forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** (5 derrotas seguidas: recua

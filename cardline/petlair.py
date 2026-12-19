@@ -535,6 +535,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     chest: dict = {"boss": spec["key"], "label": spec["label"], "grade": tier, "share": round(share, 3), **(story or {}),
                    "gear": [], "mats": {}, "relics": []}  # a arca do chamado (petchest)
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
+    before = r["best"]
     start = jump_from(con, slot, r["best"]) or tier
     if start < tier:
         chest["from"] = start
@@ -547,6 +548,9 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     where = f"no grau {roman(tier)}" if start == tier else f"no grau {roman(tier)} (um salto do {roman(start)}: {tier - start + 1} graus de uma vez)"
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu {where}, {petdefense.IN[place]}! {row['name']} "
                f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
+    from . import petmoments  # o chefão maior (a ficha v2): o primeiro grau novo vencido de cada chefão abre um Momento
+    pet._moment_opened(con, row, petmoments.after_boss(state, spec["key"], petdefense.boss_the(spec), roman(tier), tier > before, now),
+                       state, now)
 
 
 def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, place: str, tier: int, r: dict, rng: random.Random,

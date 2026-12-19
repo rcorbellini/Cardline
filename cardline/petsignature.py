@@ -42,6 +42,9 @@ MARK_MOTTOS = {
     "ousado": "Até o fim.", "prudente": "Recuo para voltar mais forte.", "arrogante": "Fácil demais.",
     "jurou_revanche": "Essa conta eu cobro.", "desapegado": "O que passou, passou.", "abnegado": "Caio junto, mas não largo.",
     "calejado": "Já apanhei de gente maior.", "traumatizado": "Melhor não arriscar.", "explorador": "Quero ver o que tem lá.",
+    "cacador_de_gigantes": "Quanto maior, mais perto.", "respeita_gigantes": "Gigante se enfrenta de longe.",
+    "dono_do_caminho": "O meu caminho é meu.", "herdeiro": "Eu carrego o nome de quem veio antes.",
+    "mestre": "O que eu sei não morre comigo.", "sereno": "Cada dia é o bastante.", "ultima_chama": "Enquanto der, eu vou.",
 }
 AXIS_MOTTOS = {
     "coragem": ("Antes de ir, eu olho.", "Primeiro eu vou, depois eu penso."),
@@ -91,7 +94,7 @@ def constellation(state: dict, seed: int) -> dict:
         stars.append({"key": key, "label": label, "kind": kind, "healed": bool(mark.get("healed")), "x": x, "y": y})
     lines = []
     for n, (who, p) in enumerate(sorted(petmoments.passions(state).items(), key=lambda kv: -kv[1]["v"])[:8]):
-        i = keys.index("laco" if p["kind"] == "amizade" else "orgulho")
+        i = keys.index("orgulho" if p["kind"] == "rivalidade" else "laco")
         base = _radius(now[keys[i]])
         span = PASSION_LEN[0] + (PASSION_LEN[1] - PASSION_LEN[0]) * p["v"] / petmoments.PASSION_MAX
         side = (n // 2 + 1) * (.12 if n % 2 else -.12)
@@ -140,8 +143,10 @@ def biography(state: dict, seed: int, name: str, places: dict) -> list[dict]:
         first = [petbirth.TRAITS[t][0] for t, at in birth["found"].items() if at <= born]
         hidden = len(birth["traits"]) - len(first)
         rest = "" if not hidden else " e com um traço que ainda não mostrou" if hidden == 1 else f" e com {hidden} traços que ainda não mostrou"
+        heir = state.get("heir_of") or {}
+        after = f" Veio depois de {heir['name']}{', o Mestre, e trouxe um pouco do que ele aprendeu' if heir.get('mestre') else ''}." if heir else ""
         out.append({"at": born, "kind": "nasceu",
-                    "text": f"{name} saiu do ovo com a terra natal em {home}: {_and(first) if first else 'sem nada à vista'}{rest}."})
+                    "text": f"{name} saiu do ovo com a terra natal em {home}: {_and(first) if first else 'sem nada à vista'}{rest}.{after}"})
         for key, at in sorted(birth["found"].items(), key=lambda kv: kv[1]):
             if at > born:
                 out.append({"at": at, "kind": "traco", "text": f"Mostrou que é {petbirth.TRAITS[key][0]}: {petbirth.TRAITS[key][1].rstrip('.')}."})
@@ -157,6 +162,9 @@ def biography(state: dict, seed: int, name: str, places: dict) -> list[dict]:
             out.append({"at": mk["at"], "kind": "marca", "text": f"Ficou a Marca {petmoments.MARKS[key][0]}: {mk.get('from', 'a vida')}."})
         if mk.get("healed"):
             out.append({"at": mk["healed"], "kind": "sarou", "text": f"A Marca {petmoments.MARKS[key][0]} sarou: {mk.get('healed_by', 'o tempo')}."})
+    for x in m.get("lapsed") or []:
+        out.append({"at": x["at"], "kind": "sem_resposta",
+                    "text": f"O momento \"{petmoments.MOMENTS[x['kind']]['label']}\" ficou sem resposta: ninguém escolheu por ele."})
     oath = m.get("oath")
     if oath:
         o = petmoments.OATHS[oath["key"]]

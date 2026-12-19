@@ -337,11 +337,10 @@ Tudo no estado do bichinho, com uma tabela nova só para o que precisa ser ínte
 - `bond`: a Confiança, o Afeto, o Respeito, a Autonomia e os Costumes, com os contadores do dia a dia.
 - `marks`: as Virtudes, as Feridas, as Paixões, as Ideias (na Cabeça e firmadas), o Juramento, os Epítetos.
 - `mind`: os Hábitos por contexto e situação, o rascunho do dia e os Impulsos.
-- **A tabela `pet_moments`:** cada momento com o id, o bichinho, quando abriu, o contexto, as opções, a escolha, quem
-  escolheu (o dono ou ele mesmo) e quando, para a resolução ser única mesmo com duas chamadas da API ao mesmo tempo. Nos
-  três primeiros (19/12/2026) ela ficou de fora: o momento mora em `state.moments`, como o resto do estado, sem migração.
-  Duas respostas ao mesmo tempo ficam como duas ações de cuidado ao mesmo tempo: a última gravação vale. A tabela volta se
-  a história precisar de consulta própria (o Monstrodex, a ficha pública).
+- **A tabela `pet_moments`** (a migração 96, 19/12/2026): cada momento resolvido, com o bichinho, o tipo, quando abriu, a
+  escolha, quem escolheu (o dono, ele mesmo ou ninguém, quando foi para o salão sem resposta) e quando. A resposta do dono
+  grava a linha antes do estado: com duas chamadas ao mesmo tempo, só a primeira conta. O aberto e a história continuam em
+  `state.moments`. Fica um caso: se ele decidir sozinho na mesma hora em que o dono responde, a última gravação do estado vale.
 
 ## 10. As etapas
 
