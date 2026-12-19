@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petbehavior, petfighter, petnoite, petreport, pettalents
+from . import petbehavior, petfighter, petidentity, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -652,9 +652,9 @@ def stubborn(state: dict) -> float:
 
 
 def personality(seed: int, state: dict) -> dict[str, float]:
-    """A força de cada traço da personalidade, de 0 a 1: o temperamento com que nasceu (acima do comum) e a teimosia que
-    a criação deu. Quanto ela age sozinha depende da fase (`AGE_WILL`)."""
-    temper = petbrain.temperament(seed)
+    """A força de cada traço da personalidade, de 0 a 1: o temperamento (o lado de cima de cada eixo da ficha,
+    `petidentity`) e a teimosia que a criação deu. Quanto ela age sozinha depende da fase (`AGE_WILL`)."""
+    temper = petidentity.temper(state, seed)
     out = {k: round(_clamp((temper[k] - 1.0) / .5, 0, 1), 2) for k in ("curioso", "guloso", "carinhoso", "valente", "dorminhoco", "sensivel")}
     out["teimoso"] = stubborn(state)
     for style, key in STYLE_PERSONA.items():  # a marca do jeito como foi criado (do adulto em diante)
@@ -769,7 +769,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0, "rarity_v": RARITY_V,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
-            "talents": []}
+            "talents": [], "identity": petidentity.from_seed(seed)}
 
 
 def _rescale(xp: float) -> int:
@@ -892,6 +892,7 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             state["rarity_v"] = RARITY_V
         if "retired_at" in row.keys() and row["retired_at"] is None:
             pettalents.migrate(state)
+        petidentity.ensure(state, row["seed"])  # a ficha v2 (19/12/2026): a do nascimento, igual ao que ele era
         return state
     try:
         born = datetime.fromisoformat(row["born_at"]).timestamp()
@@ -3041,7 +3042,7 @@ def _brain(row: sqlite3.Row, state: dict, felt: dict[str, float], salt: int, ms:
     """Roda a rede. `where` é o uso (o humor da tela, a reação à pipeline, a defesa, o treino, a arena) e `group` os motores
     que ela decide ali (None: só o humor): os dois vão para as métricas (petmetrics.brain), com o tempo que levou."""
     t0 = time.perf_counter()
-    out = petbrain.run(row["seed"], petbrain.temperament(row["seed"]), state["learned"], felt, ms=ms, salt=salt,
+    out = petbrain.run(row["seed"], petidentity.temper(state, row["seed"]), state["learned"], felt, ms=ms, salt=salt,
                        tune=ELEMENTS[row["element"]]["tune"])
     petmetrics.brain(row["user_id"], where, time.perf_counter() - t0, out.winner(group) if group else False)
     return out
@@ -3634,7 +3635,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "mood": {"express": feel["express"], "pose": feel["pose"], "text": feel["text"], "watching": feel["watching"]},
         "brain": _monitor(feel["activity"]),
         "mind": {k: v for k, v in mind(row, state, now).items() if k in ("label", "text", "top")},
-        "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petbrain.temperament(row["seed"]).items()],
+        "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petidentity.temper(state, row["seed"]).items()],
+        "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
         "persona": persona_view(row["seed"], state), "will": will(state),
         "event": event,
         "trip": ({"to": state["trip"]["to"], "label": TRIPS[state["trip"]["to"]]["label"], "start": _iso(state["trip"]["start"]),
@@ -5206,7 +5208,8 @@ def behavior(con: sqlite3.Connection, user_id: int, pet_id: int | None = None, n
         state = _stored(row, now)
     stage = stage_of(state["xp"])
     return {"pet": row["id"], "name": row["name"], "element": row["element"], "stage": stage[0], "stage_label": stage[1],
-            "will": will(state)} | petbehavior.view(row["seed"], ELEMENTS[row["element"]]["tune"], state, now)
+            "will": will(state)} | petbehavior.view(row["seed"], ELEMENTS[row["element"]]["tune"], state, now,
+                                                  petidentity.temper(state, row["seed"]))
 
 
 def spar(con: sqlite3.Connection, user_id: int, mode: str, now: float | None = None) -> dict:

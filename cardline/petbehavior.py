@@ -205,11 +205,14 @@ def _variety(counts: dict[str, dict[str, int]]) -> float:
     return round(h / math.log(len(STANCES)), 3)
 
 
-def profile(seed: int, tune: dict[str, float] | None, learned: dict[str, float] | None) -> dict:
-    """A sonda nas três camadas, as tendências e de onde vem cada uma (a natureza ou o aprendido)."""
+def profile(seed: int, tune: dict[str, float] | None, learned: dict[str, float] | None,
+            temper: dict[str, float] | None = None) -> dict:
+    """A sonda nas três camadas, as tendências e de onde vem cada uma (a natureza ou o aprendido). `temper` é o da ficha
+    (`petidentity.temper`); sem ele, o do nascimento."""
+    temper = temper or petbrain.temperament(seed)
     layers = {"neutro": probe(seed, NEUTRAL, None, None),
-              "natureza": probe(seed, petbrain.temperament(seed), tune, None),
-              "agora": probe(seed, petbrain.temperament(seed), tune, learned)}
+              "natureza": probe(seed, temper, tune, None),
+              "agora": probe(seed, temper, tune, learned)}
     tendencies = []
     for key, label, stance, only in TENDENCIES:
         (n0, c0), (n1, c1), (n2, c2) = (_share(layers[k], stance, only) for k in ("neutro", "natureza", "agora"))
@@ -294,14 +297,14 @@ def teaching(book: dict, taught: dict) -> dict:
     }
 
 
-def view(seed: int, tune: dict[str, float] | None, state: dict, now: float) -> dict:
+def view(seed: int, tune: dict[str, float] | None, state: dict, now: float, temper: dict[str, float] | None = None) -> dict:
     """Tudo o que a página e a API mostram do comportamento: o mapa, a sonda, as decisões e o ensino da janela."""
     book = dict(state.get("behavior") or {})
     seen, taught = _window(book)
     since = (datetime.fromtimestamp(now) - timedelta(days=KEEP_DAYS - 1)).strftime("%Y-%m-%d")
     return {
         "influence": list(INFLUENCE),
-        "probe": profile(seed, tune, state.get("learned")),
+        "probe": profile(seed, tune, state.get("learned"), temper),
         "decisions": decisions(seen),
         "teaching": teaching(book, taught),
         "window": {"days": KEEP_DAYS, "since": since, "min_sample": MIN_SAMPLE},

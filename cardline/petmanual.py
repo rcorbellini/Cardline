@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -150,6 +150,13 @@ por dia, cada um pelo dobro do anterior ({_n(pet.ITEMS['guarana']['price'])}, {_
 Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado. Ela fica mais forte no jovem e no
 adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
 humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos.
+
+**Quem ele é** (Ficha → Quem ele é): seis eixos, cada um com dois lados, que nascem com ele. A **Coragem** (cauteloso ou
+ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao que conhece ou experimentador) e a
+**Emoção** (estável ou intenso) são o valente, o carinhoso, o curioso e o sensível de antes, e pesam no que ele faz. A
+**Disciplina** (impulsivo ou metódico) e o **Orgulho** (humilde ou competitivo) ainda não mudam nada no jogo; a criação
+puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
+(o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
@@ -917,7 +924,7 @@ SECTIONS: list[dict] = [
      "body": _barras, "api": "`/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), "
      "`bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, "
      "a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.",
-     "sources": ("pet", "petbrain", "petbehavior")},
+     "sources": ("pet", "petbrain", "petbehavior", "petidentity")},
     {"key": "elemento", "title": "O elemento", "summary": "A roda, a natureza, o segundo elemento e o clima.", "body": _elemento,
      "api": "`/api/pet/act` `avesso` bebe o Elixir guardado; `elixir` compra (com ele na feira; `arg` `molde` ou `esquecimento` compra os outros dois).", "sources": ("pet", "petshop")},
     {"key": "treino", "title": "Treinar", "summary": "O mini jogo, a teima, o Campo e o treinador.", "body": _treino,

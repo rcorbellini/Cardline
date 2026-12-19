@@ -3131,6 +3131,15 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petneeds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
 .pettemper { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
 .petraise { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; }
+/* quem ele é: os eixos de dois lados (o meio no centro; os segmentos acesos vão do meio para o lado dele) */
+.petaxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin-bottom: 12px; }
+.petaxis { display: grid; gap: 4px; min-width: 0; }
+.petaxishead, .petaxisends { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.petaxishead small { font-size: 12px; color: var(--muted); }
+.petaxishead small:first-child { color: var(--text); }
+.petaxisends small { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.petaxisends small:last-child { text-align: right; }
+.petaxis .petsegs i.mid { margin-left: 3px; }
 .petmeter { display: grid; gap: 4px; min-width: 0; }
 .petmeter small { font-size: 12px; color: var(--muted); }
 .petsegs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; }
@@ -3528,6 +3537,7 @@ button.runrow.petrow[aria-pressed="true"]::after { content: "✓"; }
 @media (prefers-reduced-motion: reduce) { .pethp .petstatbar i { transition: none; } }
 @media (max-width: 560px) {
   .petneeds, .pettemper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .petaxes { grid-template-columns: minmax(0, 1fr); }
   .petpop { grid-template-columns: 92px minmax(0, 1fr) 5ch; gap: 8px; }
   .petranch > li > .petrow, .petreserve > li > .petrow { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding-right: 4px; }
   .petranch .petrow > .petmini, .petreserve .petrow > .petmini, .petreserve .petglanceimg > .petmini { width: 24px; height: 24px; border-radius: 6px; }

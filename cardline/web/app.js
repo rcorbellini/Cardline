@@ -17329,9 +17329,7 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
       ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
-  const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
-      <div class="pettemper">${p.temper.map(x => petMeter(x.label, (x.value - .6) / .9 * 100, 5, false)).join('')}</div>
-      <p class="kvnote">O jeito nasce com ele e não muda: o guloso sente mais a fome, o sensível sente mais a bronca. Dois ovos quase nunca saem iguais.</p></section>`;
+  const temper = petWhoHtml(p);
   const gear = d.mine ? petGearHtml(p) : `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Forças</h3></div>${petStatsHtml(p, false)}</section>`;
   if (part === 'talentos') return petTalentsHtml(p, d.mine) + petPowerHtml(p);
   if (part === 'itens') return gear + petResourcesHtml(p);
@@ -17339,6 +17337,29 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
     <p class="kvnote">Nenhum ainda. Quem faz combo junto na defesa ou na arena cria laço, e quem vence o seu numa luta vira rival.</p></section>`;
   if (part === 'resumo') return `${sheet}${petPersonaHtml(p)}${d.mine ? petRoadHtml(p) : ''}${temper}`;
   return `${sheet}${petPersonaHtml(p)}${d.mine ? petRoadHtml(p) : ''}${petTalentsHtml(p, d.mine)}${petPowerHtml(p)}${petBondsHtml(p)}${gear}${temper}`;
+}
+// -- quem ele é (a ficha v2, `petidentity`): os seis eixos com os dois lados, o corpo e o quanto cada eixo ainda pode mudar
+function petAxisHtml(a) {
+  const segs = Array.from({ length: 10 }, (_, i) => {
+    const lo = -1 + .2 * i, hi = lo + .2;
+    const on = Math.abs(a.value) >= .15 && (a.value > 0 ? i >= 5 && lo < a.value : i < 5 && hi > a.value);
+    return `<i class="${[on ? 'on' : '', i === 5 ? 'mid' : ''].join(' ').trim()}"></i>`;
+  }).join('');
+  return `<div class="petaxis" role="meter" aria-label="${esc(`${a.label}: ${a.word}`)}" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${Math.round(a.value * 100)}">
+    <div class="petaxishead"><small>${esc(a.label)}</small><small class="muted">${esc(a.word)}</small></div>
+    <span class="petsegs">${segs}</span>
+    <div class="petaxisends"><small>${esc(a.low)}</small><small>${esc(a.high)}</small></div></div>`;
+}
+function petWhoHtml(p) {
+  const id = p.identity;
+  if (!id) return '';
+  const give = id.axes.map(a => `<li><span>${esc(a.label)} <small class="muted">${esc(a.text)}</small></span><b>${esc(a.plastic_word)}</b></li>`).join('');
+  const raising = id.axes.find(a => a.raising);
+  return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Quem ele é</h3>${infoBtn('Seis eixos, cada um com dois lados. Eles nascem com ele, a criação puxa a Disciplina, e o que ele viver vai poder movê-los dentro do quanto cada um ainda muda. Quanto mais velho, menos muda.', 'Como lemos quem ele é')}</div>
+      <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
+      <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
+      <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>
+      <details class="petmore pethow"><summary>O que ainda pode mudar</summary><ul class="petlearned">${give}</ul></details></section>`;
 }
 function petTrainHtml(p) {
   const judge = p.last ? `<div class="petjudge"><span>${esc(p.name)} ${p.last.did === 'obedece' ? 'obedeceu' : 'teimou'} no treino de ${esc(p.last.label.toLowerCase())}. O que você diz?</span>

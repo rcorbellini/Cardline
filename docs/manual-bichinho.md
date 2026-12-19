@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -88,6 +88,13 @@ por dia, cada um pelo dobro do anterior (300, 600 e
 Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado. Ela fica mais forte no jovem e no
 adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
 humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos.
+
+**Quem ele é** (Ficha → Quem ele é): seis eixos, cada um com dois lados, que nascem com ele. A **Coragem** (cauteloso ou
+ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao que conhece ou experimentador) e a
+**Emoção** (estável ou intenso) são o valente, o carinhoso, o curioso e o sensível de antes, e pesam no que ele faz. A
+**Disciplina** (impulsivo ou metódico) e o **Orgulho** (humilde ou competitivo) ainda não mudam nada no jogo; a criação
+puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
+(o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

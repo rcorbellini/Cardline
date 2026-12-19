@@ -193,7 +193,7 @@ Cada passo passa antes pelo agente `bichinho-design` (a escada do reaproveitamen
 
 | Passo | O que entrega | Depende de |
 |---|---|---|
-| R1. A ficha v2 | Os seis eixos com plasticidade (migrados do temperamento de hoje: nada se perde), os traços de hoje como leituras dos eixos, `personality()` unificado num lugar só, a página "Quem ele é" (eixos, traços, marcos, relações) e a API | Nada |
+| R1. A ficha v2 (**feito em 19/12/2026**: `petidentity`, a página Quem ele é e `pet.identity`; os traços conquistados ficam para o R3, junto com os marcos que os abrem; `pet.sensitivity`, `pet.fondness` e o gosto da comida ainda leem o temperamento pela semente, o que vale enquanto nada move os eixos, e passam para a ficha no R3) | Os seis eixos com plasticidade (migrados do temperamento de hoje: nada se perde), os traços de hoje como leituras dos eixos, `personality()` unificado num lugar só, a página "Quem ele é" (eixos, traços, marcos, relações) e a API | Nada |
 | R2. O motor de comportamento | O valor de cada ação por contexto, começando pela arena (alvo, posição, aliado, recuo) no lugar das quatro jogadas da rede, com crédito por ação, piso e esquecimento; depois a defesa (prioridade de alvo) e os chefões (o papel e as respostas) | R1 |
 | R3. Os Momentos Formadores | O detector, a tabela dos momentos (o evento, as opções, a escolha, quando), os três primeiros momentos, as marcas e o juramento adulto | R1 (o efeito nos eixos) |
 | R4. As habilidades | Quando e como usar cada talento, no mesmo motor | Os Talentos v2 e R2 |
