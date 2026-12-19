@@ -51,12 +51,22 @@ WHAT = {
                "Reunião, com os irmãos de pé; na fúria, com os dois irmãos caídos.",
     "ruptura": "O muro de cada build em cada frente da Grande Ruptura com a reação da corrupção daquela frente, e sem ela entre "
                "parênteses.",
+    "economia": "Uma semana de uma conta de referência por faixa (o golpe na brasa, pela árvore, com os itens da faixa) no laço "
+                "do jogo, num banco de teste, com as ações do jogo, jogando como quem joga: a defesa da Praça a partir do muro, a "
+                "ração e o carinho de hora em hora, três moradores no rancho (o ofício e as expedições: a Trilha e as Ruínas de "
+                "dia, a Ilha de noite), as barracas no nível mais alto que o bichinho deixa, a feira quando precisa (o remédio, a "
+                "comida do covil e a rara da quitanda), um chamado do covil por dia, três treinos e um giro por dia (com o "
+                "energético que caiu, se faltar pique), a Noite da Arena de sábado com cinco contas na sala, e a Reunião e o "
+                "chefão de evento quando caem na Praça. A sorte é fixa: a main e o PR jogam a mesma semana. O que entra, sai e "
+                "sobra de cada recurso por dia (a média) e na semana, de onde vem e para onde vai (a comida rara, os remédios e os "
+                "energéticos com cada fonte), e o que aconteceu na semana (as regras em `scripts/ci/economia.py`).",
 }
 TITLES = {
     "defesa": "🛡️ Builds contra cada defesa (o muro)",
     "covil": "🕳️ Builds contra cada chefão do covil (a beira)",
     "chefoes": "👑 A força de cada chefão: evento, Reunião e fúria",
     "ruptura": "🌀 Builds na Grande Ruptura (a corrupção de cada frente)",
+    "economia": "💰 A economia de cada recurso: uma semana da conta de referência",
 }
 
 
@@ -217,7 +227,25 @@ def ruptura(folder: Path, pool) -> dict:
     return out
 
 
-MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "ruptura": ruptura}
+def _economia_job(job):
+    folder, level, gear = job
+    AB = _load(folder)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import economia
+    return level, economia.week(AB, level, tuple(gear))
+
+
+def economia(folder: Path, pool) -> dict:
+    AB = _load(folder)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import economia as E
+    out: dict = {}
+    for level, w in pool.map(_economia_job, [(folder, lv, list(g)) for lv, g in AB.TREE_LEVELS]):
+        out |= E.rows(level, w)
+    return out
+
+
+MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "ruptura": ruptura, "economia": economia}
 
 
 # --- a comparação --------------------------------------------------------------------------------------------------------
@@ -254,7 +282,7 @@ def table(before: dict | None, after: dict) -> tuple[list[str], int]:
 
 
 def compare(name: str, base: str, procs: int) -> int:
-    builds = ("" if name == "chefoes" else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
+    builds = ("" if name in ("chefoes", "economia") else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
               "maré), nos níveis 60, 120, 200 e 400 com os itens de cada faixa.")
     report = [f"### {TITLES[name]}", "", f"_{WHAT[name]}{builds} Só informa: não trava o merge._", ""]
     after = run_measure(name, ROOT, procs)

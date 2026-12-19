@@ -39,7 +39,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
    esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
    Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
-   a defesa, o covil, os chefões e a Grande Ruptura, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
+   a defesa, o covil, os chefões, a Grande Ruptura e a economia, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
    só informam, mas leia a tabela antes de entregar uma mudança no bichinho.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
