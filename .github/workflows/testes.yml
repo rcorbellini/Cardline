@@ -41,36 +41,60 @@ jobs:
         id: instalar
         run: uv sync --locked --extra narracao --extra foil --extra ocr
 
-      - name: "Áreas do dono: o que o PR toca no balanceamento, nos recursos e na esteira"
+      - name: "Áreas do dono: o que o PR toca nos testes do balanceamento e da economia e na esteira"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/areas.py --base HEAD^1
 
       # cada bateria roda mesmo que a anterior falhe: o resumo mostra todas, e o job fica vermelho se alguma falhou
-      - name: "Bateria 1 de 7 · Covil: o grau, o chamado, a comida, o salto e o prêmio"
+      - name: "Bateria 1 de 13 · Números do jogo: a fotografia do balanceamento, da economia e da ficha do lutador (pede o dono se mudar)"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py numeros
+
+      - name: "Bateria 2 de 13 · Covil: o grau, o chamado, a comida, o salto e o prêmio"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py covil
 
-      - name: "Bateria 2 de 7 · Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura"
+      - name: "Bateria 3 de 13 · Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py evento
 
-      - name: "Bateria 3 de 7 · Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite"
+      - name: "Bateria 4 de 13 · Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py arena
 
-      - name: "Bateria 4 de 7 · Defesa: o muro, as levas, o forte, a sobrevivência e a caça"
+      - name: "Bateria 5 de 13 · Defesa: o muro, as levas, o forte, a sobrevivência e a caça"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py defesa
 
-      - name: "Bateria 5 de 7 · Economia: a entrada e a saída de moedas, pó, itens e prêmios"
+      - name: "Bateria 6 de 13 · Economia: a entrada e a saída de moedas, pó, itens e prêmios"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py economia
 
-      - name: "Bateria 6 de 7 · Bichinho (o resto): o cuidado, a rede, as formas, a arte, o manual e o token"
+      - name: "Bateria 7 de 13 · Bichinho, arte e corpo: os sprites, as camadas, as espécies e o visual"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py arte
+
+      - name: "Bateria 8 de 13 · Bichinho, contrato: o token, o OpenAPI, o manual, o chat, o boletim e as migrações"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py contrato
+
+      - name: "Bateria 9 de 13 · Bichinho, cuidado e vida: a comida, a rede, a personalidade, a doença e o legado"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py cuidado
+
+      - name: "Bateria 10 de 13 · Bichinho, força: o treino, os talentos, os itens e a ficha do lutador"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py forca
+
+      - name: "Bateria 11 de 13 · Bichinho, lugares e rotina: a praça, o rancho, as expedições, a reserva e as metas"
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: uv run python scripts/ci/bateria.py lugares
+
+      - name: "Bateria 12 de 13 · Bichinho, o resto: o que não coube nas baterias acima"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py bichinho
 
-      - name: "Bateria 7 de 7 · Cartas e site: o reconhecimento, as pipelines, o overlay, a coleção e as contas"
+      - name: "Bateria 13 de 13 · Cartas e site: o reconhecimento, as pipelines, o overlay, a coleção e as contas"
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: uv run python scripts/ci/bateria.py cartas
 

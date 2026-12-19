@@ -3,15 +3,17 @@
     uv run python scripts/ci/areas.py --base HEAD^1        # na esteira: o commit de merge do PR contra a main de antes
     uv run python scripts/ci/areas.py --base origin/main   # na máquina
 
-Mostra, por seção (a esteira, o balanceamento, a entrada e saída de recursos), os arquivos que o PR mudou, e avisa quando o
-PR mexe no código do equilíbrio sem subir o `petmetrics.BALANCE` (a regra do CLAUDE.md: "suba o `BALANCE` a cada mudança de
-número ou de regra"). Só informa: quem trava o merge é a proteção da main, com a aprovação do code owner.
+Mostra, por seção (os testes do balanceamento e da economia, a esteira), os arquivos que o PR mudou; quando a fotografia
+dos números mudou (`tests/numeros/`), o que mudou número a número; e avisa quando o equilíbrio mudou sem subir o
+`petmetrics.BALANCE` (a regra do CLAUDE.md: "suba o `BALANCE` a cada mudança de número ou de regra"). Só informa: quem trava
+o merge é a proteção da main, com a aprovação do code owner.
 """
 
 from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
 import os
 import re
 import subprocess
@@ -61,14 +63,27 @@ def main() -> int:
     else:
         lines.append(f"_O PR não mexe em nenhuma delas ({len(changed)} arquivos mudaram): basta os testes passarem._")
 
-    balance = next((pats for title, pats in sections() if title.startswith("Balanceamento")), [])
-    code = [f for f in changed if f.startswith("cardline/") and any(owned(f, pat) for pat in balance)]
-    if code:
+    # a fotografia dos números: o que mudou, número a número, para o dono aprovar sabendo o quê
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import numeros
+
+    photos = [f for f in changed if f.startswith("tests/numeros/") and f.endswith(".json")]
+    renewed = []  # as fotografias que já existiam e mudaram (a primeira não pede subir o BALANCE)
+    for path in photos:
+        old = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT, capture_output=True, text=True)
+        before = json.loads(old.stdout) if old.returncode == 0 else {}
+        if before and path.endswith(("balanceamento.json", "fichas.json")):
+            renewed.append(path)
+        after = json.loads((ROOT / path).read_text(encoding="utf-8")) if (ROOT / path).exists() else {}
+        diff = numeros.differences(before, after, limit=25)
+        lines += ["", f"**O que muda em `{path}`** ({len(diff)} {'linha' if len(diff) == 1 else 'linhas'}):", ""]
+        lines += [f"- {line}" for line in diff] or ["- nada (só a forma do arquivo)"]
+    if renewed:
         bump = subprocess.run(["git", "diff", base, "HEAD", "--", "cardline/petmetrics.py"], cwd=ROOT,
                               capture_output=True, text=True).stdout
         if not re.search(r"^\+BALANCE = ", bump, re.M):
-            note = ("O PR mexe no código do equilíbrio e não subiu o `petmetrics.BALANCE`. Se mudou número ou regra, suba a "
-                    "versão (o painel compara o antes e o depois por ela).")
+            note = ("O equilíbrio mudou (a fotografia é nova) e o `petmetrics.BALANCE` não subiu. Suba a versão: o painel "
+                    "compara o antes e o depois por ela.")
             lines += ["", f"> ⚠️ {note}"]
             print(f"::warning file=cardline/petmetrics.py::{note}")
 
