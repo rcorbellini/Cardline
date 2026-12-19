@@ -1,0 +1,1883 @@
+{
+ "pet.ARENA_PAY": {
+  "coins": 30,
+  "po": 1.5
+ },
+ "pet.NECTAR_DAYS": [
+  3,
+  2,
+  1
+ ],
+ "pet.START_COINS": 30,
+ "petcall.HELP_LITTLE": 0.0001,
+ "petcall.HELP_SOME": 0.01,
+ "petcall.HELP_STRONG": 0.2,
+ "petcall.MIN_BOND": 2,
+ "petcall.REINFORCE_LEVELS": 5,
+ "petcall.REINFORCE_TIME": 1800,
+ "petchest.FULL": [
+  10,
+  40
+ ],
+ "petchest.KEEP": 604800,
+ "petdefense.BOOST_DROP": 0.01,
+ "petdefense.COIN_TOP": 300,
+ "petdefense.FOOD_DROP": 0.12,
+ "petdefense.GEAR_DROP": 0.0,
+ "petdefense.MILESTONES": [
+  2000,
+  4000,
+  6000
+ ],
+ "petdefense.NECTAR_BOSS": 0.1,
+ "petdefense.NECTAR_EVERY": 100,
+ "petdefense.RARE_DROP": 0.03,
+ "petdefense.STONE_BOSS": 0.05,
+ "petdex.MILESTONES": [
+  [
+   25,
+   "cristal",
+   10,
+   "10 cristais de memória"
+  ],
+  [
+   50,
+   "capsulas",
+   5,
+   "5 cápsulas da máquina do rancho"
+  ],
+  [
+   75,
+   "vaga",
+   1,
+   "um lugar a mais de item no rancho"
+  ],
+  [
+   100,
+   "amuleto",
+   1,
+   "o amuleto brilhante: o dobro da chance de brilhante"
+  ]
+ ],
+ "petdex.STAGE_RANK": {
+  "adulto": 3,
+  "filhote": 1,
+  "jovem": 2,
+  "veterano": 4
+ },
+ "petgear.ASSIM_COINS": 25000,
+ "petgear.ASSIM_CRYSTALS": 2,
+ "petgear.ASSIM_MAIN": 2,
+ "petgear.ASSIM_PO": 300,
+ "petgear.ASSIM_UNITS": {
+  "100": 8,
+  "25": 1,
+  "50": 2,
+  "75": 4
+ },
+ "petgear.ATELIE_TOP": 10,
+ "petgear.BREAK": 0.5,
+ "petgear.CAP_FROM": 1795050000.0,
+ "petgear.CAP_K": 12,
+ "petgear.CHEST": 60,
+ "petgear.CUBE_COST": {
+  "comum": 1,
+  "epico": 12,
+  "incomum": 2,
+  "raro": 6
+ },
+ "petgear.EFFECTS": {
+  "afiado": {
+   "build": "golpe",
+   "label": "Fio afiado",
+   "mod": {
+    "critdmg": 0.3
+   },
+   "rarity": "epico",
+   "text": "O crítico bate 30% a mais."
+  },
+  "arcano_antigo": {
+   "build": "arcano",
+   "label": "Arcano antigo",
+   "mod": {
+    "dmg": 0.85,
+    "echo": 0.2,
+    "splash": 1.4
+   },
+   "rarity": "lendario",
+   "text": "O poder sai 40% mais forte e se repete um em cada cinco; o golpe, 15% mais fraco."
+  },
+  "braco": {
+   "label": "Braço longo",
+   "mod": {
+    "reach": 1.15
+   },
+   "rarity": "epico",
+   "text": "Alcança 15% mais longe."
+  },
+  "corte": {
+   "build": "golpe",
+   "label": "Corte fundo",
+   "mod": {
+    "bleed": 0.15
+   },
+   "rarity": "epico",
+   "text": "O golpe comum sangra 15% dele em três segundos."
+  },
+  "couro": {
+   "build": "tanque",
+   "label": "Couro grosso",
+   "mod": {
+    "guard": 0.06,
+    "hp": 1.05
+   },
+   "rarity": "epico",
+   "text": "Segura 6% do dano e dá 5% mais vida."
+  },
+  "dragao": {
+   "label": "Coração de dragão",
+   "mod": {
+    "dmg": 1.25,
+    "splash": 1.25
+   },
+   "rarity": "lendario",
+   "text": "O golpe e o poder saem 25% mais fortes."
+  },
+  "eco": {
+   "build": "arcano",
+   "label": "Eco",
+   "mod": {
+    "every": -1
+   },
+   "rarity": "epico",
+   "text": "O poder sai um golpe antes."
+  },
+  "egide": {
+   "build": "tanque",
+   "label": "Égide",
+   "mod": {
+    "guard": 0.12,
+    "thorns": 0.15
+   },
+   "rarity": "lendario",
+   "text": "Segura 12% do dano e devolve 15% a quem bateu."
+  },
+  "espinho": {
+   "build": "tanque",
+   "label": "Espinhos",
+   "mod": {
+    "thorns": 0.1
+   },
+   "rarity": "epico",
+   "text": "Devolve 10% do dano que leva a quem bateu."
+  },
+  "foco_arcano": {
+   "build": "arcano",
+   "label": "Foco arcano",
+   "mod": {
+    "dmg": 0.9,
+    "splash": 1.15
+   },
+   "rarity": "epico",
+   "text": "O poder sai 15% mais forte; o golpe, 10% mais fraco."
+  },
+  "furia": {
+   "build": "golpe",
+   "label": "Fúria",
+   "mod": {
+    "dmg": 1.12
+   },
+   "rarity": "epico",
+   "text": "O golpe sai 12% mais forte."
+  },
+  "geada": {
+   "build": "tanque",
+   "label": "Geada",
+   "mod": {
+    "chill": 0.15
+   },
+   "rarity": "epico",
+   "text": "Quem bate nele anda 15% mais devagar e bate mais devagar, por um tempo."
+  },
+  "gemeo": {
+   "build": "golpe",
+   "label": "Golpe gêmeo",
+   "mod": {
+    "crit": 0.1,
+    "double": 0.25
+   },
+   "rarity": "lendario",
+   "text": "Um golpe em cada quatro sai dobrado, e dez pontos a mais de crítico."
+  },
+  "lamina": {
+   "build": "golpe",
+   "label": "Lâmina viva",
+   "mod": {
+    "bleed": 0.2,
+    "disrupt": 0.2,
+    "dmg": 1.3,
+    "splash": 0.8
+   },
+   "rarity": "lendario",
+   "text": "O golpe comum sai 30% mais forte, sangra e quebra a concentração; o poder, 20% mais fraco."
+  },
+  "mira": {
+   "build": "golpe",
+   "label": "Mira",
+   "mod": {
+    "crit": 0.08
+   },
+   "rarity": "epico",
+   "text": "Oito pontos a mais de crítico."
+  },
+  "muralha": {
+   "build": "tanque",
+   "label": "Muralha viva",
+   "mod": {
+    "lives": 4,
+    "slow": 2.0
+   },
+   "rarity": "lendario",
+   "text": "Quatro vidas a mais no Primeiro Ovo, e a lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque)."
+  },
+  "passo": {
+   "label": "Passo leve",
+   "mod": {
+    "rate": 1.1
+   },
+   "rarity": "epico",
+   "text": "Bate 10% mais rápido."
+  },
+  "persiste": {
+   "build": "arcano",
+   "label": "Persistência",
+   "mod": {
+    "fx": 1.4
+   },
+   "rarity": "epico",
+   "text": "O efeito do elemento dura 40% mais."
+  },
+  "ressoar": {
+   "build": "arcano",
+   "label": "Ressonância",
+   "mod": {
+    "echo": 0.12
+   },
+   "rarity": "epico",
+   "text": "Um poder em cada oito se repete, com metade da força."
+  },
+  "tormenta": {
+   "label": "Olho da tormenta",
+   "mod": {
+    "every": -1,
+    "rate": 1.2
+   },
+   "rarity": "lendario",
+   "text": "Bate 20% mais rápido e o poder sai um golpe antes."
+  }
+ },
+ "petgear.ELEVATE_RARITY": {
+  "comum": 0.5,
+  "epico": 0.75,
+  "incomum": 0.5,
+  "lendario": 1.0,
+  "raro": 0.5
+ },
+ "petgear.ELEVATE_SCALE": 400,
+ "petgear.ELEVATE_STEP": 20,
+ "petgear.FAVOR": 0.75,
+ "petgear.GEM_CRYSTALS": 2,
+ "petgear.GEM_FOOD": 20,
+ "petgear.GEM_GUARD": 10,
+ "petgear.GROWTH": 1.06,
+ "petgear.LEVEL_MAX": 9999,
+ "petgear.LOADOUT_K": 0.08,
+ "petgear.MATCH": 1.15,
+ "petgear.PCT": {
+  "comum": 0.1,
+  "epico": 0.4,
+  "incomum": 0.15,
+  "lendario": 0.6,
+  "raro": 0.25
+ },
+ "petgear.PITY": 40,
+ "petgear.PO": {
+  "comum": 1,
+  "epico": 20,
+  "incomum": 3,
+  "lendario": 50,
+  "raro": 8
+ },
+ "petgear.PO_COST": {
+  "comum": 1,
+  "epico": 8,
+  "incomum": 2,
+  "lendario": 15,
+  "raro": 4
+ },
+ "petgear.QUALITY": {
+  "0": 0.8,
+  "100": 1.2,
+  "25": 0.9,
+  "50": 1.0,
+  "75": 1.1
+ },
+ "petgear.QUALITY_BASE": 50,
+ "petgear.QUALITY_TOP": 100,
+ "petgear.RARITIES": {
+  "comum": {
+   "extras": 0,
+   "label": "Comum",
+   "power": 1.0,
+   "weight": 6000
+  },
+  "epico": {
+   "extras": 2,
+   "label": "Épico",
+   "power": 2.1,
+   "weight": 150
+  },
+  "incomum": {
+   "extras": 1,
+   "label": "Incomum",
+   "power": 1.25,
+   "weight": 2800
+  },
+  "lendario": {
+   "extras": 3,
+   "label": "Lendário",
+   "power": 2.8,
+   "weight": 15
+  },
+  "raro": {
+   "extras": 1,
+   "label": "Raro",
+   "power": 1.6,
+   "weight": 1035
+  }
+ },
+ "petgear.REFINE_BREAK": 10,
+ "petgear.REFINE_CHANCE": {
+  "10": 0.5,
+  "11": 0.4,
+  "12": 0.3,
+  "13": 0.2,
+  "14": 0.15,
+  "15": 0.1,
+  "16": 0.1,
+  "17": 0.1,
+  "18": 0.1,
+  "19": 0.1,
+  "20": 0.1,
+  "21": 0.1,
+  "22": 0.1,
+  "23": 0.1,
+  "24": 0.1,
+  "25": 0.1,
+  "26": 0.1,
+  "27": 0.1,
+  "28": 0.1,
+  "29": 0.1,
+  "30": 0.1,
+  "31": 0.1,
+  "32": 0.1,
+  "33": 0.1,
+  "34": 0.1,
+  "35": 0.1,
+  "36": 0.1,
+  "37": 0.1,
+  "38": 0.1,
+  "39": 0.1,
+  "40": 0.1,
+  "41": 0.1,
+  "42": 0.1,
+  "43": 0.1,
+  "44": 0.1,
+  "45": 0.1,
+  "46": 0.1,
+  "47": 0.1,
+  "48": 0.1,
+  "49": 0.1,
+  "50": 0.1,
+  "6": 0.9,
+  "7": 0.8,
+  "8": 0.7,
+  "9": 0.6
+ },
+ "petgear.REFINE_MAX": 50,
+ "petgear.REFINE_REFUND": 0.5,
+ "petgear.REFINE_SAFE": 5,
+ "petgear.REFINE_STAT": 0.05,
+ "petgear.REGRESS_FROM": 16,
+ "petgear.RELICS": {
+  "avetrovao": {
+   "build": "golpe",
+   "label": "Pena da Ave-trovão",
+   "mod": {
+    "every": -1,
+    "rate": 1.12
+   },
+   "text": "Bate 12% mais rápido e o poder sai um golpe antes."
+  },
+  "devoradorrei": {
+   "build": "arcano",
+   "label": "Boca do Devorador",
+   "mod": {
+    "lifesteal": 0.08
+   },
+   "text": "Cura 8% do dano que faz."
+  },
+  "dragao": {
+   "build": "golpe",
+   "label": "Coração do Dragão",
+   "mod": {
+    "bleed": 0.15,
+    "fx": 1.2
+   },
+   "text": "O golpe sangra 15% e o efeito do elemento dura 20% mais."
+  },
+  "ent": {
+   "build": "tanque",
+   "label": "Raiz do Ent Ancião",
+   "mod": {
+    "guard": 0.05,
+    "regen": 0.006
+   },
+   "text": "As feridas fecham depressa, e ele segura 5% do dano."
+  },
+  "escama": {
+   "build": "tanque",
+   "frag": "rainha",
+   "label": "Escama da Rainha das Doze",
+   "legend": true,
+   "mod": {
+    "guard": 0.08,
+    "hp": 1.25,
+    "thorns": 0.1
+   },
+   "text": "25% mais vida, segura 8% do dano e devolve 10% a quem bateu."
+  },
+  "escorpiao": {
+   "build": "golpe",
+   "label": "Ferrão do Escorpião-rei",
+   "mod": {
+    "bleed": 0.2,
+    "critdmg": 0.2
+   },
+   "text": "O golpe sangra 20% e o crítico bate 20% mais."
+  },
+  "garra": {
+   "build": "golpe",
+   "frag": "rainha",
+   "label": "Garra da Rainha das Doze",
+   "legend": true,
+   "mod": {
+    "bleed": 0.15,
+    "crit": 0.08,
+    "critdmg": 0.3
+   },
+   "text": "Oito pontos a mais de crítico, o crítico bate 30% mais e o golpe sangra 15%."
+  },
+  "golem": {
+   "build": "tanque",
+   "label": "Núcleo do Golem",
+   "mod": {
+    "guard": 0.1,
+    "thorns": 0.12
+   },
+   "text": "Segura 10% do dano e devolve 12% a quem bateu."
+  },
+  "grifo": {
+   "build": "arcano",
+   "label": "Pluma do Grifo",
+   "mod": {
+    "radius": 1.25,
+    "splash": 1.1
+   },
+   "text": "O poder estoura 25% mais longe e 10% mais forte."
+  },
+  "kraken": {
+   "build": "tanque",
+   "label": "Tentáculo do Kraken",
+   "mod": {
+    "chill": 0.2,
+    "slow": 1.3
+   },
+   "text": "Quem bate anda 20% mais devagar e bate mais devagar, e a lentidão em volta cresce 30% (na defesa, só no movimento; na arena, no movimento e no ataque)."
+  },
+  "mamute": {
+   "build": "tanque",
+   "label": "Presa do Mamute",
+   "mod": {
+    "guard": 0.06,
+    "hp": 1.2
+   },
+   "text": "20% mais vida, e segura 6% do dano."
+  },
+  "olho": {
+   "build": "arcano",
+   "frag": "rainha",
+   "label": "Olho da Rainha das Doze",
+   "legend": true,
+   "mod": {
+    "lifesteal": 0.05,
+    "radius": 1.3,
+    "splash": 1.15
+   },
+   "text": "O poder estoura 30% mais longe e 15% mais forte, e cura 5% do dano feito."
+  },
+  "reigosma": {
+   "build": "tanque",
+   "label": "Geleia da Gosmatriz",
+   "mod": {
+    "hp": 1.15,
+    "regen": 0.004
+   },
+   "text": "15% mais vida, e as feridas fecham sozinhas."
+  },
+  "saporei": {
+   "build": "golpe",
+   "label": "Língua do Sapo-rei",
+   "mod": {
+    "disrupt": 0.2,
+    "reach": 1.1
+   },
+   "text": "O golpe quebra a concentração (tira garra) uma vez em cinco e alcança 10% mais."
+  },
+  "sombra": {
+   "build": "golpe",
+   "label": "Véu da Sombra Faminta",
+   "mod": {
+    "crit": 0.06,
+    "critdmg": 0.25
+   },
+   "text": "Seis pontos a mais de crítico, e o crítico bate 25% mais."
+  }
+ },
+ "petgear.SETS": {
+  "abismo": {
+   "bonus": {
+    "2": {
+     "lifesteal": 0.03
+    },
+    "4": {
+     "splash": 1.15
+    },
+    "6": {
+     "echo": 0.12,
+     "lifesteal": 0.05
+    }
+   },
+   "build": "arcano",
+   "label": "do Abismo"
+  },
+  "bosque": {
+   "bonus": {
+    "2": {
+     "regen": 0.001
+    },
+    "4": {
+     "hp": 1.08
+    },
+    "6": {
+     "regen": 0.002,
+     "thorns": 0.08
+    }
+   },
+   "build": "tanque",
+   "label": "do Bosque"
+  },
+  "cidadela": {
+   "bonus": {
+    "2": {
+     "splash": 1.1
+    },
+    "4": {
+     "fx": 1.15
+    },
+    "6": {
+     "echo": 0.18,
+     "splash": 1.1
+    }
+   },
+   "build": "arcano",
+   "label": "da Cidadela"
+  },
+  "dunas": {
+   "bonus": {
+    "2": {
+     "bleed": 0.12
+    },
+    "4": {
+     "critdmg": 0.3
+    },
+    "6": {
+     "crit": 0.05,
+     "dmg": 1.2
+    }
+   },
+   "build": "golpe",
+   "label": "das Dunas"
+  },
+  "forte": {
+   "bonus": {
+    "2": {
+     "lives": 2
+    },
+    "4": {
+     "guard": 0.05
+    },
+    "6": {
+     "hp": 1.1,
+     "taunt": 1
+    }
+   },
+   "build": "tanque",
+   "label": "do Forte"
+  },
+  "geleira": {
+   "bonus": {
+    "2": {
+     "chill": 0.1
+    },
+    "4": {
+     "hp": 1.1
+    },
+    "6": {
+     "guard": 0.1
+    }
+   },
+   "build": "tanque",
+   "label": "da Geleira"
+  },
+  "gruta": {
+   "bonus": {
+    "2": {
+     "fx": 1.2
+    },
+    "4": {
+     "splash": 1.18
+    },
+    "6": {
+     "echo": 0.15,
+     "splash": 1.1
+    }
+   },
+   "build": "arcano",
+   "label": "da Gruta"
+  },
+  "pantano": {
+   "bonus": {
+    "2": {
+     "radius": 1.15
+    },
+    "4": {
+     "slow": 1.3
+    },
+    "6": {
+     "fx": 1.2,
+     "splash": 1.18
+    }
+   },
+   "build": "arcano",
+   "label": "do Pântano"
+  },
+  "pedreira": {
+   "bonus": {
+    "2": {
+     "guard": 0.04
+    },
+    "4": {
+     "thorns": 0.08
+    },
+    "6": {
+     "guard": 0.08,
+     "hp": 1.12
+    }
+   },
+   "build": "tanque",
+   "label": "da Pedreira"
+  },
+  "pico": {
+   "bonus": {
+    "2": {
+     "rate": 1.06
+    },
+    "4": {
+     "crit": 0.05
+    },
+    "6": {
+     "double": 0.08
+    }
+   },
+   "build": "golpe",
+   "label": "do Pico"
+  },
+  "praca": {
+   "bonus": {
+    "2": {
+     "dmg": 1.05,
+     "splash": 1.05
+    },
+    "4": {
+     "rate": 1.08
+    },
+    "6": {
+     "crit": 0.05,
+     "hp": 1.1
+    }
+   },
+   "build": "golpe",
+   "label": "da Praça"
+  },
+  "praia": {
+   "bonus": {
+    "2": {
+     "chill": 0.08
+    },
+    "4": {
+     "slow": 1.3
+    },
+    "6": {
+     "guard": 0.08,
+     "hp": 1.1
+    }
+   },
+   "build": "tanque",
+   "label": "da Praia"
+  },
+  "vulcao": {
+   "bonus": {
+    "2": {
+     "bleed": 0.1
+    },
+    "4": {
+     "dmg": 1.12
+    },
+    "6": {
+     "critdmg": 0.4
+    }
+   },
+   "build": "golpe",
+   "label": "do Vulcão"
+  }
+ },
+ "petgear.STARS_MAX": 5,
+ "petgear.STAR_FRAG": 300,
+ "petgear.STAR_K": 0.25,
+ "petgear.STOCK": 4,
+ "petgear.STOCK_ODDS": {
+  "comum": 53,
+  "epico": 2,
+  "incomum": 30,
+  "raro": 15
+ },
+ "petgear.WEIGHT": 0.233333,
+ "petgoals.DAILY": {
+  "cuidado": [
+   "Cuidar dele {n} vezes",
+   4
+  ],
+  "expedicao": [
+   "Mandar {n} expedição",
+   1
+  ],
+  "girar": [
+   "Girar a máquina no rancho {n} vez",
+   1
+  ],
+  "luta": [
+   "Lutar {n} vezes na arena",
+   2
+  ],
+  "pipeline": [
+   "Terminar {n} pipeline",
+   1
+  ],
+  "treino": [
+   "Treinar {n} vezes",
+   3
+  ],
+  "vitoria": [
+   "Vencer {n} luta na arena",
+   1
+  ]
+ },
+ "petgoals.DAY_BONUS": 1000,
+ "petgoals.DAY_COINS": 250,
+ "petgoals.DAY_XP": 10,
+ "petgoals.LIFE_CRYSTALS": 2,
+ "petgoals.LIFE_SPINS": 250,
+ "petgoals.PICK": 3,
+ "petgoals.WEEKLY": {
+  "covil": [
+   "Vencer {n} graus do covil (a primeira vez na semana de cada)",
+   2
+  ],
+  "cuidado": [
+   "Cuidar dele {n} vezes",
+   25
+  ],
+  "girar": [
+   "Girar a máquina no rancho {n} vezes",
+   5
+  ],
+  "pipeline": [
+   "Terminar {n} pipelines",
+   3
+  ],
+  "treino": [
+   "Treinar {n} vezes",
+   20
+  ],
+  "vitoria": [
+   "Vencer {n} lutas na arena",
+   8
+  ]
+ },
+ "petgoals.WEEK_PO": 30,
+ "petgoals.WEEK_STONE": 1,
+ "petlair.EGG_CHANCE": 0.03,
+ "petlair.QUEEN_CRYSTALS": 10,
+ "petlair.STONE": 0.3,
+ "petleague.BACK": 7,
+ "petleague.CAP": 15,
+ "petleague.FULL": 10,
+ "petleague.HELD": 1,
+ "petleague.LOSS": 1,
+ "petleague.NECTAR_EVERY": 10,
+ "petleague.PER_POINT": {
+  "coins": 20,
+  "po": 1
+ },
+ "petleague.START": 1795390000.0,
+ "petleague.STONE_EVERY": 3,
+ "petleague.TABLE": 20,
+ "petleague.WIN": 3,
+ "petlegacy.CATCHUP": 0.7,
+ "petlegacy.CATCHUP_FULL": 0.85,
+ "petlegacy.CRYSTAL": {
+  "comum": 1,
+  "epico": 8,
+  "incomum": 2,
+  "lendario": 16,
+  "raro": 4
+ },
+ "petlegacy.EFFECT_COST": 3,
+ "petlegacy.FUSE_BACK": 0.05,
+ "petlegacy.FUSE_BACK_MAX": 0.5,
+ "petlegacy.FUSE_BASE": 11,
+ "petlegacy.FUSE_K": 7,
+ "petlegacy.FUSE_STATS": 0.15,
+ "petlegacy.FUSE_UP": {
+  "comum": 0.3,
+  "epico": 0.06,
+  "incomum": 0.2,
+  "lendario": 0.0,
+  "raro": 0.12
+ },
+ "petlegacy.FUSE_UP_PLUS": 0.01,
+ "petlegacy.HEIR": 0.1,
+ "petlegacy.HEIR_K": 0.01,
+ "petlegacy.HEIR_MAX": 0.25,
+ "petlegacy.LINEAGE_K": 0.01,
+ "petlegacy.LINEAGE_LEVELS": [
+  15,
+  35,
+  100
+ ],
+ "petlegacy.LINEAGE_MAX": 30,
+ "petlegacy.MEMORY": 3,
+ "petlegacy.PLUS_K": 0.03,
+ "petlegacy.RELEASE": {
+  "epico": 2,
+  "lendario": 4,
+  "raro": 1
+ },
+ "petlook.LOOKS": {
+  "arco_iris": {
+   "kind": "rastro",
+   "label": "Rastro de arco-íris",
+   "price": 420
+  },
+  "asas_fumaca": {
+   "kind": "aura",
+   "label": "Asas de fumaça",
+   "price": 60000
+  },
+  "asas_luz": {
+   "kind": "aura",
+   "label": "Asas de luz",
+   "price": 80000
+  },
+  "aura_bolhas": {
+   "kind": "aura",
+   "label": "Anel de bolhas",
+   "price": 25000
+  },
+  "aura_brasa": {
+   "kind": "aura",
+   "label": "Brasa mansa",
+   "price": 25000
+  },
+  "aura_estrelas": {
+   "kind": "aura",
+   "label": "Pó de estrela",
+   "price": 40000
+  },
+  "bolhas": {
+   "kind": "rastro",
+   "label": "Rastro de bolhas",
+   "price": 140
+  },
+  "coracoes": {
+   "kind": "rastro",
+   "label": "Rastro de corações",
+   "price": 160
+  },
+  "estrelas": {
+   "kind": "rastro",
+   "label": "Rastro de estrelas",
+   "price": 200
+  },
+  "fagulhas": {
+   "kind": "rastro",
+   "label": "Rastro de fagulhas",
+   "price": 180
+  },
+  "folhas": {
+   "kind": "rastro",
+   "label": "Rastro de folhas",
+   "price": 140
+  },
+  "halo": {
+   "kind": "aura",
+   "label": "Halo de luz",
+   "price": 55000
+  },
+  "notas": {
+   "kind": "rastro",
+   "label": "Rastro de notas",
+   "price": 160
+  },
+  "orbe": {
+   "kind": "aura",
+   "label": "Orbe guardião",
+   "price": 45000
+  },
+  "pegadas": {
+   "kind": "rastro",
+   "label": "Rastro de pegadas",
+   "price": 0
+  },
+  "raizes": {
+   "kind": "aura",
+   "label": "Raízes vivas",
+   "price": 50000
+  },
+  "rastro_chefao": {
+   "kind": "rastro",
+   "label": "Rastro do chefão",
+   "price": 0
+  },
+  "tentaculos_mare": {
+   "kind": "aura",
+   "label": "Tentáculos da maré",
+   "price": 70000
+  },
+  "tentaculos_sombra": {
+   "kind": "aura",
+   "label": "Tentáculos de sombra",
+   "price": 70000
+  },
+  "vagalume": {
+   "kind": "aura",
+   "label": "Vagalume",
+   "price": 35000
+  }
+ },
+ "petlook.REFUND_TIMES": 5,
+ "petlook.RETIRED": {
+  "bone": 150,
+  "bruxa": 280,
+  "cartola": 260,
+  "coroa_chefao": 0,
+  "coroa_flores": 200,
+  "explorador": 0,
+  "festa": 140,
+  "gorro": 160,
+  "laco": 120,
+  "tinta_coral": 220,
+  "tinta_esmeralda": 180,
+  "tinta_lavanda": 220,
+  "tinta_neve": 260,
+  "tinta_noite": 260,
+  "tinta_ouro": 500,
+  "tinta_rubi": 180,
+  "tinta_safira": 180
+ },
+ "petnoite.HORN_PRIZE": 1,
+ "petranch.ITEMS": {
+  "aquario": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "mare",
+   "kind": "elemento",
+   "label": "Aquário",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores da Maré rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com a Maré a cada {aff} horas no rancho; o da Maré fica mais alegre perto dele.",
+   "use": "agua"
+  },
+  "balanco": {
+   "joy": [
+    0.25,
+    0.32,
+    0.4
+   ],
+   "kind": "alegria",
+   "label": "Balanço",
+   "mold": {
+    "carinho>brincalhao": 0.01
+   },
+   "rarity": "raro",
+   "res": [
+    "xp",
+    [
+     0.25,
+     0.32,
+     0.4
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "A alegria cai {joy} mais devagar no rancho. Com carinho, ele fica mais brincalhão.",
+   "use": "sentar"
+  },
+  "bola": {
+   "joy": [
+    0.1,
+    0.15,
+    0.2
+   ],
+   "kind": "alegria",
+   "label": "Bola de pano",
+   "mold": {
+    "tedio>brincalhao": 0.01
+   },
+   "rarity": "comum",
+   "res": [
+    "xp",
+    [
+     0.15,
+     0.2,
+     0.25
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "A alegria cai {joy} mais devagar no rancho. Entediado, ele fica mais brincalhão.",
+   "use": "brincar"
+  },
+  "boneco": {
+   "kind": "treino",
+   "label": "Boneco de treino",
+   "mold": {
+    "tedio>foco": 0.01
+   },
+   "rarity": "raro",
+   "res": [
+    "xp",
+    [
+     0.4,
+     0.6,
+     0.8
+    ],
+    "Os moradores treinam junto: {v} mais experiência."
+   ],
+   "skill": [
+    6,
+    4.5,
+    3
+   ],
+   "text": "Ele pratica sozinho a força que menos praticou, a cada {skill} horas no rancho. Entediado, fica mais focado.",
+   "use": "treinar"
+  },
+  "bonsai": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "folha",
+   "kind": "elemento",
+   "label": "Bonsai",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores da Folha rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com a Folha a cada {aff} horas no rancho; o da Folha fica mais alegre perto dele.",
+   "use": "cheirar"
+  },
+  "braseiro": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "brasa",
+   "kind": "elemento",
+   "label": "Braseiro",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores da Brasa rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com a Brasa a cada {aff} horas no rancho; o da Brasa fica mais alegre perto dele.",
+   "use": "aquecer"
+  },
+  "brinquedos": {
+   "fresh": [
+    0.3,
+    0.4,
+    0.5
+   ],
+   "joy": [
+    0.15,
+    0.22,
+    0.3
+   ],
+   "kind": "alegria",
+   "label": "Caixa de brinquedos",
+   "rarity": "incomum",
+   "res": [
+    "xp",
+    [
+     0.2,
+     0.28,
+     0.36
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "A alegria cai {joy} mais devagar no rancho, e o carinho e a brincadeira enjoam {fresh} menos.",
+   "use": "brincar"
+  },
+  "cama": {
+   "kind": "descanso",
+   "label": "Cama de palha",
+   "rarity": "comum",
+   "res": [
+    "work",
+    [
+     0.1,
+     0.15,
+     0.2
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "rest": [
+    0.12,
+    0.18,
+    0.24
+   ],
+   "text": "A energia volta {rest} mais depressa quando ele dorme no rancho.",
+   "use": "cochilar"
+  },
+  "comedouro": {
+   "food": [
+    0.1,
+    0.15,
+    0.2
+   ],
+   "kind": "comida",
+   "label": "Comedouro",
+   "rarity": "comum",
+   "res": [
+    "meal",
+    [
+     0.25,
+     0.4,
+     0.5
+    ],
+    "Os moradores comem {v} menos."
+   ],
+   "text": "A fome cai {food} mais devagar no rancho.",
+   "use": "forragear"
+  },
+  "ervas": {
+   "kind": "colheita",
+   "label": "Canteiro de ervas",
+   "make": [
+    "remedio",
+    [
+     48,
+     36,
+     24
+    ]
+   ],
+   "rarity": "incomum",
+   "res": [
+    "work",
+    [
+     0.05,
+     0.08,
+     0.1
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "text": "Dá um remédio a cada {make} horas, com ele em casa.",
+   "use": "cheirar"
+  },
+  "fonte": {
+   "heal": [
+    0.3,
+    0.45,
+    0.6
+   ],
+   "kind": "saude",
+   "label": "Fonte",
+   "rarity": "raro",
+   "res": [
+    "xp",
+    [
+     0.2,
+     0.3,
+     0.4
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "Ele sara {heal} mais depressa no rancho.",
+   "use": "agua"
+  },
+  "forno": {
+   "kind": "colheita",
+   "label": "Forninho",
+   "make": [
+    "biscoito",
+    [
+     12,
+     9,
+     6
+    ]
+   ],
+   "rarity": "comum",
+   "res": [
+    "meal",
+    [
+     0.1,
+     0.15,
+     0.2
+    ],
+    "Com o cheiro de biscoito, os moradores comem {v} menos."
+   ],
+   "text": "Assa um biscoito a cada {make} horas, com ele em casa.",
+   "use": "cheirar"
+  },
+  "horta": {
+   "kind": "colheita",
+   "label": "Horta",
+   "make": [
+    "elemento",
+    [
+     8,
+     6,
+     4
+    ]
+   ],
+   "rarity": "raro",
+   "res": [
+    "work",
+    [
+     0.1,
+     0.15,
+     0.2
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "text": "Dá a comida do elemento dele a cada {make} horas, com ele em casa.",
+   "use": "forragear"
+  },
+  "juventude": {
+   "age": [
+    0.25,
+    0.35,
+    0.45
+   ],
+   "kind": "vida",
+   "label": "Fonte da juventude",
+   "rarity": "lendario",
+   "res": [
+    "xp",
+    [
+     0.1,
+     0.15,
+     0.2
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "No rancho, ele envelhece {age} mais devagar.",
+   "use": "agua"
+  },
+  "lanterna": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "sombra",
+   "kind": "elemento",
+   "label": "Lanterna roxa",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores da Sombra rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com a Sombra a cada {aff} horas no rancho; o da Sombra fica mais alegre perto dela.",
+   "use": "explorar"
+  },
+  "musica": {
+   "joy": [
+    0.3,
+    0.38,
+    0.45
+   ],
+   "kind": "alegria",
+   "label": "Caixa de música",
+   "mold": {
+    "bronca>triste": -0.01,
+    "carinho>calmo": 0.015
+   },
+   "rarity": "epico",
+   "res": [
+    "xp",
+    [
+     0.3,
+     0.38,
+     0.45
+    ],
+    "Os moradores ganham {v} mais experiência."
+   ],
+   "text": "A alegria cai {joy} mais devagar no rancho. A música o acalma com o carinho e amacia a bronca.",
+   "use": "sentar"
+  },
+  "nuvem": {
+   "heal": [
+    0.2,
+    0.25,
+    0.3
+   ],
+   "kind": "descanso",
+   "label": "Cama de nuvem",
+   "rarity": "epico",
+   "res": [
+    "work",
+    [
+     0.2,
+     0.26,
+     0.32
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "rest": [
+    0.35,
+    0.45,
+    0.55
+   ],
+   "text": "A energia volta {rest} mais depressa e ele sara {heal} mais depressa no rancho.",
+   "use": "cochilar"
+  },
+  "observatorio": {
+   "kind": "experiencia",
+   "label": "Observatório",
+   "mold": {
+    "novidade>curioso": 0.01
+   },
+   "rarity": "lendario",
+   "res": [
+    "xp",
+    [
+     0.3,
+     0.45,
+     0.6
+    ],
+    "Os moradores também olham as estrelas: {v} mais experiência."
+   ],
+   "text": "Olhando as estrelas, ele ganha 1 de experiência a cada {xp} horas no rancho e fica mais curioso.",
+   "use": "explorar",
+   "xp": [
+    3,
+    2,
+    1.5
+   ]
+  },
+  "pararaios": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "raio",
+   "kind": "elemento",
+   "label": "Para-raios",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores do Raio rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com o Raio a cada {aff} horas no rancho; o do Raio fica mais alegre perto dele.",
+   "use": "explorar"
+  },
+  "pedras": {
+   "aff": [
+    4,
+    3,
+    2
+   ],
+   "element": "rocha",
+   "kind": "elemento",
+   "label": "Jardim de pedras",
+   "rarity": "incomum",
+   "res": [
+    "el",
+    [
+     0.5,
+     0.75,
+     1.0
+    ],
+    "Os moradores da Rocha rendem {v} mais."
+   ],
+   "text": "Um ponto de afinidade com a Rocha a cada {aff} horas no rancho; o da Rocha fica mais alegre perto dele.",
+   "use": "sentar"
+  },
+  "pomar": {
+   "kind": "colheita",
+   "label": "Árvore encantada",
+   "make": [
+    "rara",
+    [
+     48,
+     36,
+     24
+    ]
+   ],
+   "rarity": "epico",
+   "res": [
+    "work",
+    [
+     0.15,
+     0.2,
+     0.25
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "text": "Dá a comida rara do elemento dele a cada {make} horas, com ele em casa.",
+   "use": "forragear"
+  },
+  "rede": {
+   "kind": "descanso",
+   "label": "Rede",
+   "mold": {
+    "vinculo>calmo": 0.01
+   },
+   "rarity": "incomum",
+   "res": [
+    "work",
+    [
+     0.12,
+     0.18,
+     0.24
+    ],
+    "Os moradores trabalham {v} mais depressa."
+   ],
+   "rest": [
+    0.2,
+    0.28,
+    0.36
+   ],
+   "text": "A energia volta {rest} mais depressa no rancho. Balançando, ele fica mais calmo com você.",
+   "use": "cochilar"
+  }
+ },
+ "petranch.JOBS": {
+  "brasa": [
+   "Forja",
+   [
+    "po",
+    6
+   ],
+   null
+  ],
+  "folha": [
+   "Horta",
+   [
+    "fruta",
+    2
+   ],
+   [
+    "rara",
+    0.1
+   ]
+  ],
+  "mare": [
+   "Pesca",
+   [
+    "alga",
+    2
+   ],
+   [
+    "rara",
+    0.1
+   ]
+  ],
+  "neutro": [
+   "Faz-tudo",
+   [
+    "biscoito",
+    2
+   ],
+   null
+  ],
+  "raio": [
+   "Usina",
+   [
+    "moedas",
+    400
+   ],
+   null
+  ],
+  "rocha": [
+   "Pedreira",
+   [
+    "po",
+    4
+   ],
+   [
+    "pedra",
+    0.01
+   ]
+  ],
+  "sombra": [
+   "Garimpo",
+   [
+    "frag",
+    1
+   ],
+   null
+  ]
+ },
+ "petranch.LEVELS": [
+  1,
+  2,
+  4
+ ],
+ "petranch.MAKE_CAP": 6,
+ "petranch.MOLD_EVERY": 21600.0,
+ "petranch.NONE": {
+  "age": 0.0,
+  "food": 1.0,
+  "fresh": 1.0,
+  "heal": 1.0,
+  "joy": 1.0,
+  "mold": {},
+  "res": {
+   "el": {},
+   "meal": 1.0,
+   "work": 1.0,
+   "xp": 1.0
+  },
+  "rest": 1.0,
+  "timed": []
+ },
+ "petranch.ODDS": {
+  "comum": 0.5,
+  "epico": 0.05,
+  "incomum": 0.3,
+  "lendario": 0.01,
+  "raro": 0.14
+ },
+ "petranch.PRICE": 2000,
+ "petranch.REFUND": {
+  "comum": 250,
+  "epico": 2000,
+  "incomum": 500,
+  "lendario": 4000,
+  "raro": 1000
+ },
+ "petranch.RESIDENTS": 3,
+ "petranch.RESIDENTS_MAX": 5,
+ "petranch.REST_MAX": 1.6,
+ "petranch.RES_GAP": 10,
+ "petranch.RES_REST": 8.0,
+ "petranch.RES_REST_FAST": 4.0,
+ "petranch.RES_XP": 30,
+ "petranch.SLOTS": 4,
+ "petranch.SLOTS_MORE": [
+  6,
+  12
+ ],
+ "petreunion.COINS": [
+  1000,
+  2000
+ ],
+ "petreunion.CRYSTALS": 1,
+ "petreunion.EGG_POOL": 30,
+ "petreunion.EGG_STEP": 0.333333,
+ "petshop.ACAI_DAY": {
+  "6": 1,
+  "9": 2
+ },
+ "petshop.ACAI_PRICE": 4000,
+ "petshop.BERRANTE_PRICE": 4500,
+ "petshop.CAKE_PRICE": 3000,
+ "petshop.CAP_EVERY": 15,
+ "petshop.CHESTS": {
+  "100": [
+   5,
+   200000
+  ],
+  "120": [
+   7,
+   400000
+  ],
+  "140": [
+   9,
+   750000
+  ],
+  "80": [
+   3,
+   80000
+  ]
+ },
+ "petshop.COINS": {
+  "10": 360000,
+  "2": 5000,
+  "3": 12000,
+  "4": 25000,
+  "5": 45000,
+  "6": 75000,
+  "7": 120000,
+  "8": 180000,
+  "9": 260000
+ },
+ "petshop.ELIXIR_LEVEL": 6,
+ "petshop.ELIXIR_PRICE": 20000,
+ "petshop.GAMBLE": {
+  "10": [
+   0.02,
+   0.2
+  ],
+  "8": [
+   0.005,
+   0.1
+  ],
+  "9": [
+   0.01,
+   0.15
+  ]
+ },
+ "petshop.GAMBLE_DAY": 3,
+ "petshop.HORNS": {
+  "berrante_comando": [
+   "Berrante de comando",
+   4500
+  ],
+  "berrante_reforco": [
+   "Berrante de reforço",
+   4500
+  ]
+ },
+ "petshop.MED_EXTRA_LEVEL": 8,
+ "petshop.MED_EXTRA_STEP": 3,
+ "petshop.ORDER_UP": 0.5,
+ "petshop.POTIONS": {
+  "elixir": [
+   "Elixir do avesso",
+   6,
+   20000
+  ],
+  "esquecimento": [
+   "Elixir do esquecimento",
+   1,
+   400000
+  ],
+  "molde": [
+   "Elixir do molde",
+   1,
+   400000
+  ]
+ },
+ "petshop.RANCH_HORN_LEVEL": 7,
+ "petshop.RANCH_HORN_PRICE": 300000,
+ "petshop.RARE_BEYOND": 4,
+ "petshop.RARE_DAY": {
+  "10": 8,
+  "5": 3,
+  "9": 4
+ },
+ "petshop.RARE_PRICE": 500,
+ "petshop.RARE_STEP": 3,
+ "petshop.SELL": {
+  "3": 0.3,
+  "7": 0.7
+ },
+ "petshop.SELL_EPIC": {
+  "3": 0.15,
+  "7": 0.3
+ },
+ "petshop.SMITH_FLOOR": 0.25,
+ "petshop.SMITH_LOW": 0.7,
+ "petshop.SMITH_MARGIN": 1.1,
+ "petshop.SMITH_SLACK": 50,
+ "petshop.SMITH_UP": 0.3,
+ "petshop.STONE_PRICE": 25000,
+ "petshop.TOP": 10,
+ "petshop.UNLOCKS": {
+  "atelie": {
+   "10": "o prêmio: o Baú Dobrado, o dobro do espaço do baú que você tem (o de 140 vira 280)",
+   "3": "o baú de 80 lugares (uma vez por conta)",
+   "5": "o baú de 100 lugares (uma vez por conta)",
+   "7": "o baú de 120 lugares (uma vez por conta)",
+   "9": "o baú de 140 lugares (uma vez por conta)"
+  },
+  "boticario": {
+   "10": "o prêmio: o Leito de Ervas, uma vaga a mais de morador no rancho",
+   "3": "o remédio forte (+80 de saúde)",
+   "5": "o tônico (saúde e alegria)",
+   "6": "o açaí, um por dia (no lugar de um dos três guaranás), e o Elixir do avesso, um por semana (troca de lugar os dois elementos do bichinho)",
+   "8": "o terceiro remédio do dia em cada cota (o comum; o forte e o tônico), pelo triplo do segundo",
+   "9": "dois açaís por dia"
+  },
+  "ferreiro": {
+   "1": "o Berrante de laço: chama os bichinhos dos amigos de laço para o chefão (um por semana)",
+   "10": "a aposta com 2% de lendário, e o prêmio: a Prateleira de Mestre, um lugar a mais de item no rancho",
+   "2": "um item a mais no estoque",
+   "3": "a encomenda: um item por dia do tipo e conjunto escolhidos",
+   "4": "mais épicos",
+   "5": "a encomenda com a pedra escolhida",
+   "6": "mais épicos",
+   "7": "a pedra de proteção e o Berrante do rancho, um de cada por semana",
+   "8": "a aposta: às cegas, com chance de lendário (0,5%)",
+   "9": "a aposta com 1% de lendário"
+  },
+  "quitanda": {
+   "10": "o prêmio: a Cornucópia, o dobro de comida rara por dia (oito de cada; da quinta em diante o preço triplica de novo)",
+   "3": "a compra das comuns e raras por 30% do preço e das épicas por 15%",
+   "5": "a comida rara de cada elemento, três de cada por dia (cada uma o triplo da anterior)",
+   "7": "a compra das comuns e raras por 70% do preço e das épicas por 30%",
+   "8": "o bolo de festa, um por dia",
+   "9": "a quarta comida rara de cada elemento por dia"
+  }
+ },
+ "pettalents.MILESTONES": [
+  5,
+  10,
+  15,
+  20,
+  25,
+  30,
+  35,
+  40,
+  45,
+  50,
+  55,
+  60,
+  65,
+  70,
+  75,
+  80,
+  85,
+  90,
+  95,
+  100,
+  105,
+  110,
+  115,
+  120,
+  125,
+  130,
+  135,
+  140,
+  145,
+  150,
+  155,
+  160,
+  165,
+  170,
+  175,
+  180,
+  185,
+  190,
+  195,
+  200,
+  205,
+  210,
+  215,
+  220,
+  225,
+  230,
+  235,
+  240,
+  245,
+  250,
+  255,
+  260,
+  265,
+  270,
+  275,
+  280,
+  285,
+  290,
+  295,
+  300,
+  305,
+  310,
+  315,
+  320,
+  325,
+  330,
+  335,
+  340,
+  345,
+  350,
+  355,
+  360,
+  365,
+  370,
+  375,
+  380,
+  385,
+  390,
+  395,
+  400
+ ]
+}

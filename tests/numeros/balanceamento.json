@@ -1,0 +1,5013 @@
+{
+ "pet.ACAI_FIND": 0.1,
+ "pet.AFF_MIN": 6.0,
+ "pet.AFF_SECOND_MIN": 3.6,
+ "pet.AFF_SWAP": 1.2,
+ "pet.AGE_WILL": {
+  "adulto": 1.0,
+  "filhote": 0.0,
+  "jovem": 0.5,
+  "veterano": 0.8
+ },
+ "pet.ARENA_CYCLE_CAP": 30,
+ "pet.ARENA_HOUR": 20,
+ "pet.ARENA_LEAD": 2.0,
+ "pet.ARENA_LEAGUE_MAX": 5,
+ "pet.ARENA_PER_POINT": 300,
+ "pet.ARENA_PRESENCE": 20,
+ "pet.ARENA_RULE_START": 1795480000.0,
+ "pet.ARENA_WARN_HOUR": 18,
+ "pet.BATTLES_DAY": 5,
+ "pet.BONDS": [
+  [
+   3,
+   "Conhecidos"
+  ],
+  [
+   12,
+   "Parceiros"
+  ],
+  [
+   40,
+   "Inseparáveis"
+  ]
+ ],
+ "pet.BOND_K": 0.15,
+ "pet.BOOST_DAY": 3,
+ "pet.BOOST_HEALTH": {
+  "acai": 12,
+  "guarana": 6
+ },
+ "pet.BOOST_LIFE": 20,
+ "pet.BOOST_RECOVER": 10800.0,
+ "pet.BOOST_USE": 0.35,
+ "pet.CARE_TAU": 600.0,
+ "pet.CLIMATE": {
+  "abismo": {
+   "nevoa": 5,
+   "nublado": 3,
+   "tempestade": 1
+  },
+  "arena": {
+   "chuva": 1,
+   "nublado": 3,
+   "sol": 4,
+   "vento": 2
+  },
+  "bosque": {
+   "chuva": 3,
+   "nevoa": 3,
+   "nublado": 1,
+   "sol": 3
+  },
+  "campo": {
+   "chuva": 2,
+   "nublado": 3,
+   "sol": 4,
+   "vento": 1
+  },
+  "cidadela": {
+   "nublado": 2,
+   "sol": 2,
+   "tempestade": 3,
+   "vento": 3
+  },
+  "dunas": {
+   "calor": 5,
+   "sol": 3,
+   "vento": 2
+  },
+  "feira": {
+   "chuva": 2,
+   "nublado": 3,
+   "sol": 4,
+   "vento": 1
+  },
+  "forte": {
+   "chuva": 2,
+   "nublado": 3,
+   "sol": 3,
+   "vento": 2
+  },
+  "geleira": {
+   "neve": 5,
+   "nublado": 2,
+   "vento": 3
+  },
+  "gruta": {
+   "chuva": 1,
+   "nevoa": 5,
+   "nublado": 3
+  },
+  "pantano": {
+   "chuva": 3,
+   "nevoa": 4,
+   "nublado": 2,
+   "tempestade": 1
+  },
+  "pedreira": {
+   "calor": 2,
+   "nublado": 2,
+   "sol": 3,
+   "vento": 3
+  },
+  "pico": {
+   "neve": 4,
+   "sol": 1,
+   "tempestade": 3,
+   "vento": 2
+  },
+  "praca": {
+   "chuva": 2,
+   "nublado": 3,
+   "sol": 4,
+   "vento": 1
+  },
+  "praia": {
+   "chuva": 2,
+   "sol": 4,
+   "tempestade": 1,
+   "vento": 2
+  },
+  "rancho": {
+   "chuva": 2,
+   "nublado": 3,
+   "sol": 4,
+   "vento": 1
+  },
+  "vulcao": {
+   "calor": 5,
+   "nublado": 2,
+   "sol": 2,
+   "vento": 1
+  }
+ },
+ "pet.DAMP": 0.75,
+ "pet.DAY": 86400.0,
+ "pet.DIARY": 30,
+ "pet.DISCOVER_XP": 10,
+ "pet.DRILLS": 4,
+ "pet.DRILL_EVERY": 10800.0,
+ "pet.ELEMENTS": {
+  "brasa": {
+   "colors": [
+    "Ruby",
+    "R",
+    "Fire",
+    "Fighting",
+    "Dragon"
+   ],
+   "damp": "defesa",
+   "label": "Brasa",
+   "pull": "forca",
+   "text": "Liga menos para a bronca e se inflama diante de um rival.",
+   "tune": {
+    "bronca": 0.7,
+    "rival": 1.25
+   }
+  },
+  "folha": {
+   "colors": [
+    "Emerald",
+    "G",
+    "Grass"
+   ],
+   "damp": "velocidade",
+   "label": "Folha",
+   "pull": "vida",
+   "text": "Sente menos fome: a comida dele dura mais.",
+   "tune": {
+    "fome": 0.7
+   }
+  },
+  "mare": {
+   "colors": [
+    "Sapphire",
+    "U",
+    "Water",
+    "Psychic"
+   ],
+   "damp": "forca",
+   "label": "Maré",
+   "pull": "inteligencia",
+   "text": "Não se abala quando algo dá errado e repara em tudo o que é novo.",
+   "tune": {
+    "falha": 0.6,
+    "novidade": 1.15
+   }
+  },
+  "neutro": {
+   "colors": [],
+   "damp": null,
+   "label": "Sem elemento",
+   "pull": null,
+   "text": "Ainda não despertou: a primeira afinidade que chegar a 6 (a comida, as cartas das pipelines, o rancho) vira a natureza dele, para sempre.",
+   "tune": {}
+  },
+  "raio": {
+   "colors": [
+    "Amber",
+    "W",
+    "Lightning"
+   ],
+   "damp": "vida",
+   "label": "Raio",
+   "pull": "velocidade",
+   "text": "Recupera a energia depressa, mas se entedia fácil.",
+   "tune": {
+    "sono": 0.75,
+    "tedio": 1.25
+   }
+  },
+  "rocha": {
+   "colors": [
+    "Steel",
+    "C",
+    "Metal",
+    "Colorless"
+   ],
+   "damp": "destreza",
+   "label": "Rocha",
+   "pull": "defesa",
+   "text": "Aguenta a dor: adoece mais devagar.",
+   "tune": {
+    "dor": 0.6,
+    "novidade": 0.8
+   }
+  },
+  "sombra": {
+   "colors": [
+    "Amethyst",
+    "B",
+    "Darkness",
+    "Fairy"
+   ],
+   "damp": "inteligencia",
+   "label": "Sombra",
+   "pull": "destreza",
+   "text": "Fica bem sozinho: a alegria dele cai mais devagar.",
+   "tune": {
+    "tedio": 0.7,
+    "visita": 0.7
+   }
+  }
+ },
+ "pet.ENERGY_ASLEEP": 21600.0,
+ "pet.ENERGY_AWAKE": 57600.0,
+ "pet.EPIC_FIND": 0.1,
+ "pet.FAT": 75.0,
+ "pet.FED_TAU": 172800.0,
+ "pet.FOOD_SPAN": 172800.0,
+ "pet.GAME_DONE": 0.6,
+ "pet.GAME_FAIL": 0.3,
+ "pet.GAME_TIME": 600.0,
+ "pet.GEAR_FIND": 0.3,
+ "pet.GEAR_LEVEL": 24,
+ "pet.GRIEF": 864000.0,
+ "pet.GUARD_EDGE": {
+  "-1": 0.75,
+  "0": 1.0,
+  "1": 1.3
+ },
+ "pet.GUARD_K": 3.0,
+ "pet.GUARD_MAX": 5,
+ "pet.HEAL": 345600.0,
+ "pet.HEALTH_BANDS": [
+  [
+   70,
+   1.0,
+   1.0,
+   "Bem",
+   ""
+  ],
+  [
+   30,
+   0.75,
+   0.9,
+   "Abatido",
+   "25% menos experiência e 10% menos força na luta"
+  ],
+  [
+   0,
+   0.5,
+   1.0,
+   "Doente",
+   "metade da experiência, a defesa pela metade e não luta"
+  ]
+ ],
+ "pet.HEAL_FOOD": 40.0,
+ "pet.HEAL_JOY": 40.0,
+ "pet.HOUR": 3600.0,
+ "pet.IGUARIA_FIND": 0.05,
+ "pet.ITEMS": {
+  "acai": {
+   "energy": 100,
+   "food": 10,
+   "joy": 12,
+   "label": "Açaí",
+   "price": 0,
+   "rarity": "epica",
+   "text": "Enche a energia toda, sem enjoar. Vem dos chefões da defesa e das pipelines com carta rara."
+  },
+  "alga": {
+   "element": "mare",
+   "food": 15,
+   "joy": 10,
+   "label": "Alga",
+   "price": 20,
+   "text": "Salgada: puxa para a Maré."
+  },
+  "alga_lunar": {
+   "aff": 5,
+   "element": "mare",
+   "food": 20,
+   "gain": {
+    "inteligencia": 3
+   },
+   "joy": 16,
+   "label": "Alga-lunar",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Brilha no escuro. Muita afinidade com a Maré e mais inteligência."
+  },
+  "amora": {
+   "element": "sombra",
+   "food": 15,
+   "joy": 10,
+   "label": "Amora",
+   "price": 20,
+   "text": "Colhida no escuro: puxa para a Sombra."
+  },
+  "amora_noite": {
+   "aff": 5,
+   "element": "sombra",
+   "food": 20,
+   "gain": {
+    "destreza": 3
+   },
+   "joy": 16,
+   "label": "Amora-da-noite",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Só nasce na lua nova. Muita afinidade com a Sombra e mais destreza."
+  },
+  "biscoito": {
+   "food": 20,
+   "joy": 12,
+   "label": "Biscoito",
+   "price": 15,
+   "text": "O petisco de sempre."
+  },
+  "bolo": {
+   "food": 40,
+   "joy": 60,
+   "label": "Bolo de festa",
+   "price": 0,
+   "rarity": "epica",
+   "text": "A alegria fica cheia e ele ganha experiência.",
+   "xp": 15
+  },
+  "castanha": {
+   "element": "rocha",
+   "food": 15,
+   "joy": 10,
+   "label": "Castanha",
+   "price": 20,
+   "text": "Dura de roer: puxa para a Rocha."
+  },
+  "castanha_ferro": {
+   "aff": 5,
+   "element": "rocha",
+   "food": 20,
+   "gain": {
+    "defesa": 3
+   },
+   "joy": 16,
+   "label": "Castanha-de-ferro",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Quase quebra o dente. Muita afinidade com a Rocha e mais defesa."
+  },
+  "fruta": {
+   "element": "folha",
+   "food": 15,
+   "joy": 10,
+   "label": "Fruta",
+   "price": 20,
+   "text": "Doce: puxa para a Folha."
+  },
+  "fruta_estrela": {
+   "aff": 5,
+   "element": "folha",
+   "food": 20,
+   "gain": {
+    "vida": 3
+   },
+   "joy": 16,
+   "label": "Fruta-estrela",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Doce como mel. Muita afinidade com a Folha e mais vida."
+  },
+  "guarana": {
+   "energy": 35,
+   "food": 0,
+   "joy": 4,
+   "label": "Guaraná",
+   "price": 300,
+   "text": "Dá pique: +35 de energia. Um atrás do outro, rende menos."
+  },
+  "iguaria": {
+   "days": 1,
+   "food": 35,
+   "gain": {
+    "pull": 3
+   },
+   "joy": 25,
+   "label": "Iguaria",
+   "price": 25000,
+   "rarity": "epica",
+   "text": "Raríssima: fortalece e dá mais um dia de vida. Quase nunca vem das cartas raras."
+  },
+  "mel": {
+   "element": "raio",
+   "food": 15,
+   "joy": 10,
+   "label": "Mel",
+   "price": 20,
+   "text": "Das abelhas do Pico: puxa para o Raio."
+  },
+  "mel_trovao": {
+   "aff": 5,
+   "element": "raio",
+   "food": 20,
+   "gain": {
+    "velocidade": 3
+   },
+   "joy": 16,
+   "label": "Mel-trovão",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Dá choque. Muita afinidade com o Raio e mais velocidade."
+  },
+  "nectar": {
+   "days": 3,
+   "food": 50,
+   "gain": {
+    "all": 1
+   },
+   "health": 100,
+   "joy": 40,
+   "label": "Néctar dourado",
+   "price": 0,
+   "rarity": "lendaria",
+   "text": "Devolve a saúde e dá dias de vida: três no primeiro, dois no segundo e um no terceiro de cada bichinho. Fica guardado na conta."
+  },
+  "pimenta": {
+   "element": "brasa",
+   "food": 15,
+   "joy": 10,
+   "label": "Pimenta",
+   "price": 20,
+   "text": "Arde: puxa para a Brasa."
+  },
+  "pimenta_dragao": {
+   "aff": 5,
+   "element": "brasa",
+   "food": 20,
+   "gain": {
+    "forca": 3
+   },
+   "joy": 16,
+   "label": "Pimenta-dragão",
+   "price": 0,
+   "rarity": "rara",
+   "text": "Arde de verdade. Muita afinidade com a Brasa e mais força."
+  },
+  "racao": {
+   "food": 30,
+   "joy": 0,
+   "label": "Ração",
+   "price": 0,
+   "text": "Mata a fome, sem graça. Nunca acaba."
+  },
+  "remedio": {
+   "food": 0,
+   "joy": -6,
+   "label": "Remédio",
+   "price": 600,
+   "text": "Amargo, mas devolve a saúde."
+  },
+  "remedio_forte": {
+   "food": 0,
+   "heal": 80,
+   "joy": -8,
+   "label": "Remédio forte",
+   "price": 1500,
+   "shop": 3,
+   "text": "Amarguíssimo: devolve muita saúde de uma vez."
+  },
+  "tonico": {
+   "food": 0,
+   "heal": 50,
+   "joy": 30,
+   "label": "Tônico",
+   "price": 2000,
+   "shop": 5,
+   "text": "Doce: devolve a saúde e a alegria juntas."
+  }
+ },
+ "pet.ITEM_AFF": 2.0,
+ "pet.JOY_SPAN": 129600.0,
+ "pet.JUDGE": 600.0,
+ "pet.LEGEND_FIND": 0.02,
+ "pet.LEVEL_A": 1.8,
+ "pet.LEVEL_B": 1.75,
+ "pet.LEVEL_GAIN": 1,
+ "pet.LIKES": {
+  "brasa": {
+   "calor": 1,
+   "chuva": -1,
+   "neve": -1,
+   "sol": 1,
+   "tempestade": -1
+  },
+  "folha": {
+   "calor": -1,
+   "chuva": 1,
+   "neve": -1,
+   "sol": 1
+  },
+  "mare": {
+   "calor": -1,
+   "chuva": 1,
+   "tempestade": 1
+  },
+  "raio": {
+   "nevoa": -1,
+   "tempestade": 1,
+   "vento": 1
+  },
+  "rocha": {
+   "chuva": -1,
+   "neve": 1,
+   "vento": 1
+  },
+  "sombra": {
+   "calor": -1,
+   "nevoa": 1,
+   "nublado": 1,
+   "sol": -1
+  }
+ },
+ "pet.LOADOUTS": 3,
+ "pet.LUCK_SCALE": 30.0,
+ "pet.MARKET_IDLE": 1800,
+ "pet.MEDALS": [
+  [
+   150,
+   "ouro"
+  ],
+  [
+   75,
+   "prata"
+  ],
+  [
+   25,
+   "bronze"
+  ]
+ ],
+ "pet.MED_DAY": 2,
+ "pet.MON_RARITIES": {
+  "comum": {
+   "boost": 1.0,
+   "days": 0,
+   "label": "Comum",
+   "level": 1.0,
+   "stars": 1,
+   "talent": 0.0
+  },
+  "epico": {
+   "boost": 1.6,
+   "days": 12,
+   "label": "Épico",
+   "level": 2.0,
+   "stars": 4,
+   "talent": 0.4
+  },
+  "incomum": {
+   "boost": 1.15,
+   "days": 3,
+   "label": "Incomum",
+   "level": 1.25,
+   "stars": 2,
+   "talent": 0.1
+  },
+  "lendario": {
+   "boost": 2.0,
+   "days": 20,
+   "label": "Lendário",
+   "level": 2.5,
+   "stars": 5,
+   "talent": 0.6
+  },
+  "raro": {
+   "boost": 1.35,
+   "days": 7,
+   "label": "Raro",
+   "level": 1.5,
+   "stars": 3,
+   "talent": 0.2
+  }
+ },
+ "pet.NAME_MAX": 16,
+ "pet.NAP": 14400.0,
+ "pet.NEIGHBORS": 6,
+ "pet.ORIGIN_V": 2,
+ "pet.PERSONA_MIN": 0.3,
+ "pet.PETTING": {
+  "abraco": {
+   "health": 2,
+   "joy": 6,
+   "label": "Abraço",
+   "minus": [
+    "sombra"
+   ],
+   "mold": {
+    "carinho>triste": -0.04,
+    "vinculo>calmo": 0.04
+   },
+   "plus": [
+    "folha"
+   ],
+   "praise": 0.7,
+   "spoil": 4,
+   "text": "Aproxima e faz bem à saúde.",
+   "trait": "carinhoso"
+  },
+  "cafune": {
+   "joy": 8,
+   "label": "Cafuné",
+   "minus": [
+    "brasa"
+   ],
+   "mold": {
+    "carinho>calmo": 0.04
+   },
+   "plus": [
+    "mare",
+    "folha"
+   ],
+   "praise": 0.7,
+   "spoil": 3,
+   "text": "Acalma.",
+   "trait": "carinhoso"
+  },
+  "cocegas": {
+   "energy": -3,
+   "joy": 12,
+   "label": "Cócegas",
+   "minus": [
+    "rocha",
+    "sombra"
+   ],
+   "mold": {
+    "carinho>brincalhao": 0.05,
+    "carinho>calmo": -0.03
+   },
+   "plus": [
+    "raio"
+   ],
+   "praise": 0.5,
+   "spoil": 2,
+   "text": "Agita: alegra muito e cansa um pouco.",
+   "trait": "curioso"
+  },
+  "elogio": {
+   "joy": 5,
+   "label": "Elogio",
+   "minus": [],
+   "mold": {
+    "carinho>foco": 0.05
+   },
+   "plus": [
+    "brasa",
+    "rocha"
+   ],
+   "praise": 1.0,
+   "respect": 1,
+   "spoil": 1,
+   "text": "O que mais ensina depois de um treino.",
+   "trait": "valente"
+  }
+ },
+ "pet.PLACES": {
+  "abismo": {
+   "element": "sombra",
+   "item": "amora",
+   "label": "Abismo",
+   "min": 60,
+   "rare": 0.3,
+   "region": true,
+   "teaser": "As sombras-vivas e os devoradores, e o Devorador do abismo.",
+   "text": "O fundo de tudo, onde a luz não chega: sombras que desviam e devoradores que se curam. O lugar mais difícil."
+  },
+  "arena": {
+   "label": "Arena",
+   "text": "Onde as lutas acontecem: quem está aqui luta sem parar, um ciclo a cada 3 minutos. Quem cai volta, e o último em pé quando a areia fecha leva o bônus. Um morador do rancho pode lutar no lugar do seu, e quem desafia também luta aqui."
+  },
+  "bosque": {
+   "element": "folha",
+   "item": "fruta",
+   "label": "Bosque",
+   "text": "Dá frutas."
+  },
+  "campo": {
+   "label": "Campo de treino",
+   "short": "Campo",
+   "text": "Onde ele treina: cada força tem o seu canto. Parado aqui, ele repete sozinho o último treino; com amigos por perto, o treino rende mais."
+  },
+  "cidadela": {
+   "element": "raio",
+   "item": "mel",
+   "label": "Cidadela do céu",
+   "min": 45,
+   "rare": 0.3,
+   "region": true,
+   "short": "Cidadela",
+   "teaser": "As harpias e as nuvenzinhas, e o Grifo da tempestade.",
+   "text": "As ruínas que flutuam nas nuvens: harpias rápidas e nuvenzinhas que curam as outras. Dá mel."
+  },
+  "dunas": {
+   "element": "brasa",
+   "item": "pimenta",
+   "label": "Dunas",
+   "min": 30,
+   "rare": 0.3,
+   "region": true,
+   "teaser": "Os escaravelhos e as múmias, e o Escorpião-rei.",
+   "text": "A areia que queima, longe do mar: escaravelhos de casca dura e múmias que não caem fácil. Dá pimentas."
+  },
+  "feira": {
+   "label": "Feira",
+   "text": "As barracas de quem vende: a quitanda, o boticário, o ateliê e o ferreiro. Só aqui se compra: toque numa barraca para ver o que ela tem. Meia hora sem comprar, ele volta sozinho para onde estava."
+  },
+  "forte": {
+   "label": "Forte",
+   "text": "O Primeiro Ovo no meio e quatro caminhos: os monstrinhos vêm de todos os lados e atacam o Ovo. Sozinho, ele segura o Ovo de perto; os amigos, nas pontas, seguram os lados mais longe."
+  },
+  "geleira": {
+   "element": "mare",
+   "item": "alga",
+   "label": "Geleira",
+   "min": 20,
+   "rare": 0.3,
+   "region": true,
+   "teaser": "Os pinguins e os iétis, e o Mamute de gelo.",
+   "text": "O gelo eterno atrás do Pico: pinguins que deslizam e iétis que fecham as feridas. Dá algas."
+  },
+  "gruta": {
+   "element": "sombra",
+   "item": "amora",
+   "label": "Gruta",
+   "text": "Escura: dá amoras."
+  },
+  "pantano": {
+   "element": "folha",
+   "item": "fruta",
+   "label": "Pântano",
+   "min": 12,
+   "rare": 0.3,
+   "region": true,
+   "teaser": "O brejo dos sapos e dos vagalumes, e o Sapo-rei.",
+   "text": "O brejo além da mata: a lama segura os passos, e de lá vêm os sapos-saltadores e os vagalumes. Os monstrinhos são mais fortes que os do vale, e a defesa rende mais."
+  },
+  "pedreira": {
+   "element": "rocha",
+   "item": "castanha",
+   "label": "Pedreira",
+   "text": "Dá castanhas."
+  },
+  "pico": {
+   "element": "raio",
+   "item": "mel",
+   "label": "Pico",
+   "text": "Onde caem os raios: dá mel."
+  },
+  "praca": {
+   "label": "Praça",
+   "text": "Onde os bichinhos se encontram: a alegria cai mais devagar."
+  },
+  "praia": {
+   "element": "mare",
+   "item": "alga",
+   "label": "Praia",
+   "text": "Dá algas."
+  },
+  "rancho": {
+   "label": "Rancho",
+   "text": "A casa dele: descansa e sara mais rápido. Aqui ele fica sozinho."
+  },
+  "vulcao": {
+   "element": "brasa",
+   "item": "pimenta",
+   "label": "Vulcão",
+   "text": "Quente: dá pimentas."
+  }
+ },
+ "pet.PLACE_RARE": 0.12,
+ "pet.PLAYS": {
+  "almofadas": {
+   "label": "Guerra de almofadas",
+   "mold": {
+    "rival>frustrado": -0.04
+   },
+   "stat": "defesa",
+   "text": "Aguentar almofadadas."
+  },
+  "bola": {
+   "label": "Bola",
+   "mold": {
+    "tedio>brincalhao": 0.04
+   },
+   "stat": "velocidade",
+   "text": "Correr atrás da bola."
+  },
+  "cabo": {
+   "label": "Cabo de guerra",
+   "mold": {
+    "rival>brincalhao": 0.04
+   },
+   "stat": "forca",
+   "text": "Puxar a corda."
+  },
+  "danca": {
+   "label": "Dança",
+   "mold": {
+    "vinculo>brincalhao": 0.04
+   },
+   "stat": "vida",
+   "text": "Dançar até perder o fôlego."
+  },
+  "enigma": {
+   "label": "Enigma",
+   "mold": {
+    "tedio>foco": 0.05
+   },
+   "stat": "inteligencia",
+   "text": "Descobrir onde está o petisco."
+  },
+  "esconde": {
+   "label": "Esconde-esconde",
+   "mold": {
+    "novidade>curioso": 0.04
+   },
+   "stat": "destreza",
+   "text": "Achar e se esconder."
+  }
+ },
+ "pet.PLAY_ENERGY": 8,
+ "pet.PLAY_JOY": 10,
+ "pet.PLAY_JOY_THEIRS": 8,
+ "pet.PLAY_SKILL": 0.04,
+ "pet.PULL": 1.3,
+ "pet.PULL2": 1.12,
+ "pet.PULL_MAX": 3,
+ "pet.QUIRKS": {
+  "droop": 0.3,
+  "odd": 0.04,
+  "patch": 0.3,
+  "tooth": 0.25
+ },
+ "pet.RAISE_START": 30.0,
+ "pet.RANCH": 30,
+ "pet.RARE_FIND": 0.2,
+ "pet.RARE_GAIN": 10,
+ "pet.RARITY_V": 1,
+ "pet.REACT_MOLD": {
+  "comum": {
+   "novidade>curioso": 0.015,
+   "trabalho>foco": 0.01
+  },
+  "falha": {
+   "falha>frustrado": 0.03
+  },
+  "rara": {
+   "raridade>brincalhao": 0.03,
+   "trabalho>curioso": 0.02
+  }
+ },
+ "pet.REMEDY": 40,
+ "pet.REPEAT": 7200.0,
+ "pet.RESERVE": 12,
+ "pet.RESPAWN": 10.0,
+ "pet.RIVAL_DAY": 3,
+ "pet.ROAD": 6,
+ "pet.ROUND_EVERY": 180,
+ "pet.ROUND_FIGHT": 160.0,
+ "pet.ROUND_KEEP": 691200.0,
+ "pet.ROUND_LEARN": 0.03,
+ "pet.ROUND_MIN_HEALTH": 30,
+ "pet.ROUND_REPLAYS": 2,
+ "pet.SAD": 20.0,
+ "pet.SCARS": [
+  3,
+  8,
+  15
+ ],
+ "pet.SCOLDS": {
+  "castigo": {
+   "force": 1.0,
+   "label": "Castigo",
+   "text": "Forte: ensina os cabeças-duras e machuca os sensíveis."
+  },
+  "olhar": {
+   "force": 0.4,
+   "label": "Olhar sério",
+   "text": "Leve: só os sensíveis entendem."
+  },
+  "voz": {
+   "force": 0.7,
+   "label": "Voz firme",
+   "text": "Na medida para a maioria."
+  }
+ },
+ "pet.SCOLD_DEAF": 0.35,
+ "pet.SCOLD_HARSH": 0.9,
+ "pet.SHINY_RATE": 0.025,
+ "pet.SHOWN_FOR": 8.0,
+ "pet.SNAPSHOT_HOUR": 4,
+ "pet.SPAN_DAYS": [
+  45,
+  80
+ ],
+ "pet.STAGES": [
+  [
+   "filhote",
+   "Filhote",
+   0
+  ],
+  [
+   "jovem",
+   "Jovem",
+   503
+  ],
+  [
+   "adulto",
+   "Adulto",
+   5692
+  ],
+  [
+   "veterano",
+   "Veterano",
+   19146
+  ]
+ ],
+ "pet.STAGE_LEVELS": [
+  1,
+  25,
+  100,
+  200
+ ],
+ "pet.START_ITEMS": {
+  "biscoito": 2
+ },
+ "pet.STARVE": 432000.0,
+ "pet.STAY_FIND": 21600.0,
+ "pet.STAY_FINDS": 3,
+ "pet.STEP": 900.0,
+ "pet.STIM_TAU": {
+  "falha": 1800.0,
+  "novidade": 1800.0,
+  "raridade": 1800.0
+ },
+ "pet.STYLE_GAP": 12,
+ "pet.STYLE_NEAR": 5,
+ "pet.STYLE_WILD": 35,
+ "pet.SWAP_BASE": 2500,
+ "pet.SWAP_FREE": 1,
+ "pet.SYNC_MAX": 20,
+ "pet.THIN": 35.0,
+ "pet.TOGETHER_K": 0.1,
+ "pet.TOGETHER_MAX": 2,
+ "pet.TRAIN_ENERGY": 15,
+ "pet.TRAIN_YIELD": [
+  [
+   1,
+   1.2
+  ],
+  [
+   5,
+   1.0
+  ],
+  [
+   15,
+   0.8
+  ],
+  [
+   35,
+   0.5
+  ]
+ ],
+ "pet.TRIPS": {
+  "ilha": {
+   "capsule": 0.4,
+   "coins": [
+    40,
+    70
+   ],
+   "crystal": 0.05,
+   "egg": 0.01,
+   "end": {
+    "coins": [
+     2000,
+     3000
+    ],
+    "crystal": 0.2,
+    "egg": 0.04,
+    "po": 80
+   },
+   "food": [
+    "alga",
+    "pimenta",
+    "fruta"
+   ],
+   "hours": 8,
+   "label": "Ilha distante",
+   "look": 0.15,
+   "rare": 0.65,
+   "text": "A noite toda: a que mais rende, e a única que traz, com sorte, um cristal de memória ou um ovo selvagem.",
+   "xp": 60
+  },
+  "ruinas": {
+   "capsule": 0.2,
+   "coins": [
+    18,
+    32
+   ],
+   "end": {
+    "capsule": 0.5,
+    "crystal": 0.05,
+    "po": 60
+   },
+   "food": [
+    "amora",
+    "castanha",
+    "mel"
+   ],
+   "hours": 4,
+   "label": "Ruínas antigas",
+   "look": 0.05,
+   "po": 90,
+   "rare": 0.45,
+   "text": "Mais longe: o pó de forja das pedras, mais comida rara e, às vezes, uma cápsula ou o visual que não se vende.",
+   "xp": 28
+  },
+  "trilha": {
+   "coins": [
+    600,
+    1000
+   ],
+   "end": {
+    "coins": [
+     800,
+     1200
+    ],
+    "po": 20
+   },
+   "food": [
+    "fruta",
+    "castanha",
+    "mel"
+   ],
+   "hours": 2,
+   "label": "Trilha da mata",
+   "look": 0.0,
+   "rare": 0.25,
+   "remedy": 0.2,
+   "text": "Perto e rápida: moedas, comida e, às vezes, uma comida rara ou um remédio.",
+   "xp": 12
+  }
+ },
+ "pet.TRIP_GUARD": {
+  "ilha": {
+   "element": "mare",
+   "hold": 13000.0,
+   "label": "o Caranguejo das pedras",
+   "room": "caranguejos",
+   "tail": 4
+  },
+  "ruinas": {
+   "element": "rocha",
+   "hold": 900.0,
+   "label": "o guardião de pedra",
+   "room": "guardiao",
+   "tail": 3
+  },
+  "trilha": {
+   "element": "folha",
+   "hold": 60.0,
+   "label": "o Ouriço da toca",
+   "room": "toca",
+   "tail": 3
+  }
+ },
+ "pet.TRIP_ROOM": 1800.0,
+ "pet.TRIP_SEA": 4,
+ "pet.TRIP_STAR": 0.25,
+ "pet.WANDER_ENERGY": 20,
+ "pet.WARN_AGE": 0.9,
+ "pet.WARN_FOOD": 15.0,
+ "pet.WARN_HEALTH": 50.0,
+ "pet.WEATHER_STEP": 10800.0,
+ "pet.WILL_SLOTS": 24,
+ "pet.WILL_STEP": 3600.0,
+ "pet.WORN": 691200.0,
+ "pet.XP": {
+  "brincar": 2,
+  "defesa": 1,
+  "luta": 6,
+  "luta_perdida": 3,
+  "pipeline": 8,
+  "treino": 6,
+  "treino_meio": 3
+ },
+ "pet.XP_OLD": [
+  0,
+  12,
+  40,
+  110
+ ],
+ "pet.XP_OLD_STAGES": [
+  0,
+  30,
+  206,
+  907
+ ],
+ "petarena.ARMOR": 0.45,
+ "petarena.AURA": 0.6,
+ "petarena.AURA0": 0.05,
+ "petarena.BACK_CHARGE": 2.5,
+ "petarena.BACK_RATE": 0.8,
+ "petarena.BLEED_TIME": 3.0,
+ "petarena.BRAIN_MS": 100,
+ "petarena.BURN_K": 0.4,
+ "petarena.CAPS": {
+  "root": 3.0,
+  "stun": 2.0
+ },
+ "petarena.CHAIN_K": 0.6,
+ "petarena.CHAIN_REACH": 18.0,
+ "petarena.CHILL_TIME": 2.0,
+ "petarena.CIRCLE": 0.55,
+ "petarena.CLOSE": 20.0,
+ "petarena.CLOSE_HURT": 0.04,
+ "petarena.CLOSE_MIN": 6.0,
+ "petarena.COMBAT_HIT": {
+  "0": "golpe",
+  "1": "critico",
+  "10": "areia",
+  "2": "poder",
+  "4": "fogo",
+  "5": "combo",
+  "6": "salto",
+  "8": "guardado",
+  "9": "espinhos"
+ },
+ "petarena.CRIT0": 0.05,
+ "petarena.CRIT_D": 500.0,
+ "petarena.CRIT_K": 2.0,
+ "petarena.DECIDE": 1.6,
+ "petarena.DMG0": 10.0,
+ "petarena.DMG_F": 0.2,
+ "petarena.DOT_KINDS": [
+  4
+ ],
+ "petarena.DR_K": 0.5,
+ "petarena.DR_WIN": 4.0,
+ "petarena.DT": 0.2,
+ "petarena.EDGE": {
+  "-1": 0.93,
+  "0": 1.0,
+  "1": 1.08
+ },
+ "petarena.FAR_MISS": 0.3,
+ "petarena.FIELD": [
+  100.0,
+  30.0
+ ],
+ "petarena.FREQ_K": 0.85,
+ "petarena.FX_DEEP": 0.35,
+ "petarena.GEAR_K": 0.02,
+ "petarena.GRUDGE_FOCUS": 0.1,
+ "petarena.GRUDGE_FULL": 5,
+ "petarena.GRUDGE_MAX": 1.5,
+ "petarena.GUARD": 0.5,
+ "petarena.GUARD_CHARGE": 1.5,
+ "petarena.GUARD_RATE": 0.5,
+ "petarena.GUARD_TIRES": 1,
+ "petarena.HELP": 10.0,
+ "petarena.HIT_K": 0.18,
+ "petarena.HIT_KINDS": [
+  0,
+  1,
+  6,
+  8
+ ],
+ "petarena.HP0": 150.0,
+ "petarena.HP_VIDA": 2.32,
+ "petarena.LIFE_BANDS": [
+  [
+   1000000.0,
+   1.0
+  ]
+ ],
+ "petarena.LIFE_K": 0.015,
+ "petarena.LUCK": [
+  0.85,
+  1.15
+ ],
+ "petarena.MATE_NEAR": 25.0,
+ "petarena.MAX": 6,
+ "petarena.PACT0": 0.35,
+ "petarena.PACT_AGAIN": 0.45,
+ "petarena.PACT_BOND": 0.12,
+ "petarena.PACT_BRAVE": 0.35,
+ "petarena.PACT_CARE": 0.35,
+ "petarena.PACT_GRUDGE": 0.15,
+ "petarena.PACT_RIVAL": 0.4,
+ "petarena.PAIN": 0.9,
+ "petarena.PAIN_CHARGE": 0.12,
+ "petarena.POINTS": {
+  "abate": 3,
+  "ajuda": 2,
+  "time": 1,
+  "ultimo": 3
+ },
+ "petarena.POWER_ARMOR": 0.85,
+ "petarena.POWER_GUARD": 0.55,
+ "petarena.POWER_HP": 15.0,
+ "petarena.POWER_KINDS": [
+  2,
+  5
+ ],
+ "petarena.POWER_SCALE": 0.1,
+ "petarena.RATE0": 0.8,
+ "petarena.RATE_V": 250.0,
+ "petarena.REACH0": 14.0,
+ "petarena.REACH_D": 22.0,
+ "petarena.REACH_SOFT": 0.5,
+ "petarena.REL_ARMOR": 5.0,
+ "petarena.ROOT_RATE": 0.3,
+ "petarena.SEP": 7.0,
+ "petarena.SLOW_TOP": 0.95,
+ "petarena.SOFT": 0.7,
+ "petarena.SOFT_POWER": 0.65,
+ "petarena.SOLO_CHAIN": 0.5,
+ "petarena.SPAR_HP": 1000000,
+ "petarena.SPAR_SEED": 516512,
+ "petarena.SPAR_SPOTS": [
+  [
+   22.0,
+   15.0
+  ],
+  [
+   70.0,
+   15.0
+  ]
+ ],
+ "petarena.SPAR_TIME": 30.0,
+ "petarena.SPEED0": 7.0,
+ "petarena.SPEED_V": 30.0,
+ "petarena.SPICE": 0.25,
+ "petarena.SPICE_CHAIN": 0.25,
+ "petarena.SPICE_EL": {
+  "brasa": 0.05
+ },
+ "petarena.SPL0": 10.0,
+ "petarena.SPL_I": 0.28,
+ "petarena.SPOTS": [
+  [
+   12.0,
+   15.0
+  ],
+  [
+   88.0,
+   15.0
+  ],
+  [
+   50.0,
+   3.0
+  ],
+  [
+   50.0,
+   27.0
+  ],
+  [
+   28.0,
+   27.0
+  ],
+  [
+   72.0,
+   3.0
+  ]
+ ],
+ "petarena.STAR_CRIT": 0.1,
+ "petarena.STAR_K": 1.5,
+ "petarena.STUNG": 3.2,
+ "petarena.STUN_K": 0.5,
+ "petarena.TAUNT_REACH": 1.5,
+ "petarena.TIME": 60.0,
+ "petarena.TRIP": 0.6,
+ "petarena.TRIP_VULN": 0.5,
+ "petarena.ZOOM": 45.0,
+ "petbrain.BINS": 24,
+ "petbrain.DENSITY": 0.6,
+ "petbrain.DRIVE": {
+  "alerta": {
+   "rate": 0.15
+  },
+  "brincalhao": {
+   "power": 1.0
+  },
+  "calmo": {
+   "slow": 0.1
+  },
+  "cansado": {
+   "rate": -0.2
+  },
+  "curioso": {
+   "reach": 0.15
+  },
+  "foco": {
+   "crit": 0.08
+  },
+  "frustrado": {
+   "dmg": 0.15,
+   "miss": 0.1
+  },
+  "triste": {
+   "dmg": -0.15
+  }
+ },
+ "petbrain.GAIN": 6.0,
+ "petbrain.LATERAL": -1.1,
+ "petbrain.LEARN_MAX": 1.2,
+ "petbrain.N": 354,
+ "petbrain.RATE_MAX": 90.0,
+ "petbrain.REFRACTORY": 4,
+ "petbrain.SIZE": {
+  "alerta": 12,
+  "ataca": 10,
+  "brincalhao": 12,
+  "bronca": 8,
+  "calmo": 12,
+  "cansado": 12,
+  "carinho": 8,
+  "cochila": 10,
+  "comando": 8,
+  "comida": 8,
+  "curioso": 12,
+  "defende": 10,
+  "dor": 8,
+  "emburra": 10,
+  "especial": 10,
+  "falha": 8,
+  "festeja": 10,
+  "foco": 12,
+  "fome": 8,
+  "frustrado": 12,
+  "hesita": 10,
+  "murcha": 10,
+  "novidade": 8,
+  "obedece": 10,
+  "observa": 10,
+  "passeia": 10,
+  "pede": 10,
+  "raridade": 8,
+  "rival": 8,
+  "sono": 8,
+  "tedio": 8,
+  "teima": 10,
+  "trabalho": 8,
+  "triste": 12,
+  "vantagem": 8,
+  "vinculo": 8,
+  "visita": 8
+ },
+ "petbrain.START": {
+  "alerta": 128,
+  "ataca": 314,
+  "brincalhao": 164,
+  "bronca": 32,
+  "calmo": 176,
+  "cansado": 188,
+  "carinho": 24,
+  "cochila": 264,
+  "comando": 80,
+  "comida": 40,
+  "curioso": 152,
+  "defende": 324,
+  "dor": 120,
+  "emburra": 274,
+  "especial": 334,
+  "falha": 64,
+  "festeja": 224,
+  "foco": 140,
+  "fome": 0,
+  "frustrado": 200,
+  "hesita": 344,
+  "murcha": 284,
+  "novidade": 48,
+  "obedece": 294,
+  "observa": 234,
+  "passeia": 244,
+  "pede": 254,
+  "raridade": 56,
+  "rival": 96,
+  "sono": 8,
+  "tedio": 16,
+  "teima": 304,
+  "trabalho": 72,
+  "triste": 212,
+  "vantagem": 104,
+  "vinculo": 112,
+  "visita": 88
+ },
+ "petbrain.TAU_M": 20.0,
+ "petbrain.TAU_S": 5.0,
+ "petbrain.WARMUP": 40,
+ "petbrain.WIRING": {
+  "('alerta', 'ataca')": 1.0,
+  "('alerta', 'festeja')": 0.2,
+  "('alerta', 'obedece')": 0.2,
+  "('alerta', 'pede')": 0.2,
+  "('brincalhao', 'especial')": 0.5,
+  "('brincalhao', 'festeja')": 1.3,
+  "('brincalhao', 'passeia')": 0.3,
+  "('brincalhao', 'teima')": 0.5,
+  "('bronca', 'alerta')": 0.8,
+  "('bronca', 'brincalhao')": -0.6,
+  "('bronca', 'foco')": 0.0,
+  "('bronca', 'frustrado')": 0.3,
+  "('bronca', 'triste')": 0.7,
+  "('calmo', 'cochila')": 0.2,
+  "('calmo', 'defende')": 0.5,
+  "('calmo', 'frustrado')": -0.6,
+  "('calmo', 'obedece')": 0.4,
+  "('cansado', 'alerta')": -0.6,
+  "('cansado', 'brincalhao')": -0.7,
+  "('cansado', 'cochila')": 1.4,
+  "('cansado', 'curioso')": -0.6,
+  "('cansado', 'foco')": -0.6,
+  "('cansado', 'hesita')": 0.9,
+  "('cansado', 'teima')": 0.9,
+  "('carinho', 'brincalhao')": 0.8,
+  "('carinho', 'calmo')": 0.9,
+  "('carinho', 'foco')": 0.0,
+  "('carinho', 'frustrado')": -0.6,
+  "('carinho', 'triste')": -0.8,
+  "('comando', 'alerta')": 0.3,
+  "('comando', 'foco')": 0.7,
+  "('comando', 'teima')": 0.5,
+  "('comida', 'alerta')": 0.4,
+  "('comida', 'brincalhao')": 0.7,
+  "('comida', 'calmo')": 0.4,
+  "('comida', 'curioso')": 0.0,
+  "('comida', 'frustrado')": -0.5,
+  "('curioso', 'especial')": 0.4,
+  "('curioso', 'observa')": 1.0,
+  "('curioso', 'passeia')": 0.4,
+  "('curioso', 'teima')": 0.3,
+  "('dor', 'brincalhao')": -0.6,
+  "('dor', 'cansado')": 0.6,
+  "('dor', 'triste')": 0.8,
+  "('falha', 'frustrado')": 1.2,
+  "('falha', 'triste')": 0.4,
+  "('foco', 'defende')": 0.5,
+  "('foco', 'especial')": 0.6,
+  "('foco', 'obedece')": 0.7,
+  "('foco', 'observa')": 0.6,
+  "('fome', 'alerta')": 0.5,
+  "('fome', 'frustrado')": 0.5,
+  "('fome', 'pede')": 1.3,
+  "('fome', 'teima')": 0.6,
+  "('fome', 'triste')": 0.2,
+  "('frustrado', 'ataca')": 0.6,
+  "('frustrado', 'calmo')": -0.5,
+  "('frustrado', 'emburra')": 1.3,
+  "('frustrado', 'foco')": -0.4,
+  "('frustrado', 'teima')": 0.9,
+  "('novidade', 'alerta')": 0.4,
+  "('novidade', 'brincalhao')": 0.4,
+  "('novidade', 'curioso')": 1.1,
+  "('raridade', 'alerta')": 0.5,
+  "('raridade', 'brincalhao')": 1.3,
+  "('raridade', 'curioso')": 0.5,
+  "('rival', 'alerta')": 0.9,
+  "('rival', 'brincalhao')": 0.0,
+  "('rival', 'defende')": 0.5,
+  "('rival', 'foco')": 0.5,
+  "('rival', 'frustrado')": 0.3,
+  "('rival', 'hesita')": 0.3,
+  "('sono', 'alerta')": -0.5,
+  "('sono', 'brincalhao')": -0.5,
+  "('sono', 'cansado')": 1.2,
+  "('tedio', 'brincalhao')": 0.4,
+  "('tedio', 'curioso')": 0.5,
+  "('tedio', 'foco')": 0.0,
+  "('tedio', 'passeia')": 0.6,
+  "('tedio', 'triste')": 0.5,
+  "('trabalho', 'curioso')": 0.9,
+  "('trabalho', 'foco')": 0.6,
+  "('triste', 'brincalhao')": -0.6,
+  "('triste', 'hesita')": 0.7,
+  "('triste', 'murcha')": 1.3,
+  "('triste', 'teima')": 0.4,
+  "('vantagem', 'ataca')": 0.5,
+  "('vantagem', 'brincalhao')": 0.4,
+  "('vantagem', 'foco')": 0.6,
+  "('vinculo', 'brincalhao')": 0.0,
+  "('vinculo', 'calmo')": 0.5,
+  "('vinculo', 'foco')": 0.5,
+  "('vinculo', 'hesita')": -0.6,
+  "('vinculo', 'obedece')": 0.9,
+  "('visita', 'alerta')": 0.3,
+  "('visita', 'brincalhao')": 0.8,
+  "('visita', 'curioso')": 0.6
+ },
+ "petdefense.ACAI_BOSS": 0.1,
+ "petdefense.ASSIST_DAY": 10,
+ "petdefense.ATK_K": 0.08,
+ "petdefense.BASE_HP": 8.0,
+ "petdefense.BLEED_TIME": 3.0,
+ "petdefense.BOSSES": {
+  "abismo": {
+   "armor": 0.35,
+   "element": "sombra",
+   "every": 5.5,
+   "hp": 18.0,
+   "key": "devoradorrei",
+   "label": "Devorador do abismo",
+   "regen": 0.01,
+   "skill": "some",
+   "speed": 3.2,
+   "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."
+  },
+  "bosque": {
+   "armor": 0.3,
+   "element": "folha",
+   "hp": 11.0,
+   "key": "ent",
+   "label": "Ent Ancião",
+   "regen": 0.015,
+   "skill": "raiz",
+   "speed": 3.5,
+   "text": "Fecha as feridas depressa, menos queimando."
+  },
+  "cidadela": {
+   "armor": 0.2,
+   "element": "raio",
+   "every": 4.5,
+   "fly": true,
+   "hp": 11.0,
+   "key": "grifo",
+   "label": "Grifo da tempestade",
+   "skill": "arrancada",
+   "speed": 5.0,
+   "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder."
+  },
+  "dunas": {
+   "armor": 0.4,
+   "element": "brasa",
+   "every": 5.0,
+   "fireproof": true,
+   "hp": 14.0,
+   "key": "escorpiao",
+   "label": "Escorpião-rei",
+   "skill": "sopro",
+   "speed": 4.4,
+   "text": "O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele."
+  },
+  "geleira": {
+   "armor": 0.45,
+   "element": "mare",
+   "every": 7.0,
+   "hp": 16.0,
+   "key": "mamute",
+   "label": "Mamute de gelo",
+   "skill": "pisao",
+   "speed": 2.8,
+   "text": "A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Gigante, as pontas de gelo atordoam o da frente e prendem o pé de todos em volta: o golpe sai mais devagar."
+  },
+  "gruta": {
+   "armor": 0.2,
+   "art": "a",
+   "element": "sombra",
+   "every": 6.0,
+   "hp": 12.0,
+   "key": "sombra",
+   "label": "Sombra Faminta",
+   "skill": "some",
+   "speed": 4.0,
+   "text": "Some no escuro de tempos em tempos (só o poder e o combo acertam) e come quem cai perto dela, para se curar. Gigante, sai do escuro para comer: à vista, o golpe a acha, e o poder ou o combo a espanta da refeição."
+  },
+  "pantano": {
+   "armor": 0.25,
+   "element": "folha",
+   "every": 6.0,
+   "hp": 12.5,
+   "key": "saporei",
+   "label": "Sapo-rei",
+   "skill": "tinta",
+   "speed": 3.8,
+   "text": "Cospe lama nos bichinhos perto, que erram metade dos golpes por três segundos. Gigante, estica a língua e engole quem mais ameaça (quem provoca se oferece), a lama segura os passos e ele não sai do lugar."
+  },
+  "pedreira": {
+   "armor": 0.6,
+   "element": "rocha",
+   "every": 8.0,
+   "hp": 15.0,
+   "key": "golem",
+   "label": "Golem Colossal",
+   "skill": "pisao",
+   "speed": 3.0,
+   "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro."
+  },
+  "pico": {
+   "armor": 0.1,
+   "art": "a",
+   "element": "raio",
+   "every": 5.0,
+   "fly": true,
+   "hp": 9.5,
+   "key": "avetrovao",
+   "label": "Ave-trovão Gigante",
+   "skill": "arrancada",
+   "speed": 4.6,
+   "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente. Gigante, solta o raio em todo o time, e quem tem vida segura o choque."
+  },
+  "praca": {
+   "armor": 0.2,
+   "art": "a",
+   "element": null,
+   "hp": 12.0,
+   "key": "reigosma",
+   "label": "Gosmatriz",
+   "skill": "divide",
+   "speed": 4.0,
+   "text": "Com dois terços e com um terço da vida, ela se divide em três gosmas. Gigante, a ninhada a protege: o golpe afunda nas crias, o poder em área as limpa, e sem cria ela fica mais exposta."
+  },
+  "praia": {
+   "armor": 0.2,
+   "element": "mare",
+   "every": 7.0,
+   "hp": 13.0,
+   "key": "kraken",
+   "label": "Kraken",
+   "skill": "tinta",
+   "speed": 3.8,
+   "swim": true,
+   "text": "Solta tinta nos bichinhos perto, que erram metade dos golpes por três segundos (o poder e o combo não erram). A lentidão pega pela metade. Gigante, a tinta é mais grossa e os braços prendem quem ela pega."
+  },
+  "vulcao": {
+   "armor": 0.25,
+   "element": "brasa",
+   "every": 6.0,
+   "fireproof": true,
+   "hp": 13.0,
+   "key": "dragao",
+   "label": "Dragão de Brasa",
+   "skill": "sopro",
+   "speed": 4.2,
+   "text": "Cospe fogo no bichinho mais perto, que fica dois segundos sem bater. O fogo não o queima. Gigante, quem chega perto sem provocar leva o fogo triplo, e quem provoca o segura."
+  }
+ },
+ "petdefense.BOSS_BITE": 15.0,
+ "petdefense.BOSS_DELAY": 3600.0,
+ "petdefense.BOSS_EVERY": 21600.0,
+ "petdefense.BOSS_HP": 195.8,
+ "petdefense.BOSS_LIVES": 5,
+ "petdefense.BOSS_SETTLE": 0.0,
+ "petdefense.BOSS_STAY": 10800.0,
+ "petdefense.BOSS_TUNE": {
+  "devoradorrei": {},
+  "dragao": {
+   "bare": 3.0,
+   "one": 20.0
+  },
+  "ent": {
+   "burn": true
+  },
+  "golem": {
+   "seam": true
+  },
+  "kraken": {
+   "fury": 0.8,
+   "grab": true,
+   "ink": [
+    0.9,
+    7.0
+   ],
+   "mend": 4.8
+  },
+  "reigosma": {
+   "fury": 0.8,
+   "soak": 0.5,
+   "window": "ninhada"
+  },
+  "saporei": {
+   "mud": 3.0,
+   "stride": 0.0
+  },
+  "sombra": {
+   "fury": 0.85
+  }
+ },
+ "petdefense.CAKE_BOSS": 0.15,
+ "petdefense.CAP": 43200.0,
+ "petdefense.CAPSULE_BOSS": 0.3,
+ "petdefense.CHAIN_K": 0.7,
+ "petdefense.CHAIN_REACH": 14.0,
+ "petdefense.CORE_BITE": 3.0,
+ "petdefense.CORE_R": 7.0,
+ "petdefense.CRIT_PIERCE": 0.5,
+ "petdefense.CROWD_EXP": 0.59,
+ "petdefense.CROWD_REF": 4,
+ "petdefense.DRAW_FROM": 83156,
+ "petdefense.DRAW_GAP": 3,
+ "petdefense.DT": 0.2,
+ "petdefense.ENTER": {
+  "caminho": 5.0,
+  "forte": 10.0
+ },
+ "petdefense.ENTRY_K": 2.0,
+ "petdefense.ENTRY_SECS": 3.0,
+ "petdefense.ENTRY_SLOW": 0.3,
+ "petdefense.EVENT_EVERY": {
+  "1": 12.0,
+  "2": 8.0,
+  "3": 6.0
+ },
+ "petdefense.EVENT_HP_K": {
+  "avetrovao": 1.059,
+  "devoradorrei": 1.05,
+  "dragao": 1.056,
+  "ent": 1.083,
+  "escorpiao": 1.083,
+  "golem": 1.095,
+  "grifo": 1.037,
+  "kraken": 1.106,
+  "mamute": 1.084,
+  "reigosma": 1.119,
+  "saporei": 1.084,
+  "sombra": 1.129
+ },
+ "petdefense.EVENT_LEVEL": 30,
+ "petdefense.EVENT_STATS": 360,
+ "petdefense.FARM_EVERY": 30,
+ "petdefense.FARM_GEAR": 0.004,
+ "petdefense.FARM_GEAR_CAP": 0.12,
+ "petdefense.FORT_HP": 0.6,
+ "petdefense.FORT_SLOTS": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   8.0,
+   -8.0
+  ],
+  [
+   8.0,
+   8.0
+  ],
+  [
+   -8.0,
+   8.0
+  ]
+ ],
+ "petdefense.FREE_EXPONENT": 0.33,
+ "petdefense.FREE_REFERENCE": 1100.0,
+ "petdefense.GRADES": [
+  [
+   2000,
+   250
+  ],
+  [
+   4000,
+   550
+  ],
+  [
+   6000,
+   900
+  ]
+ ],
+ "petdefense.GROWTH": 1.075,
+ "petdefense.GUARD_REACH": 10.0,
+ "petdefense.HEAL_REACH": 12.0,
+ "petdefense.HELPERS": 3,
+ "petdefense.HIT_NAME": {
+  "0": "golpe",
+  "1": "critico",
+  "2": "poder",
+  "5": "combo",
+  "6": "salto",
+  "9": "espinhos"
+ },
+ "petdefense.HUNT_DEFENSE_BANDS": [
+  [
+   3,
+   150
+  ],
+  [
+   6,
+   500
+  ],
+  [
+   9,
+   1250
+  ],
+  [
+   12,
+   2500
+  ],
+  [
+   15,
+   5000
+  ]
+ ],
+ "petdefense.HUNT_LIMIT": 9,
+ "petdefense.HUNT_SPEED": 18.0,
+ "petdefense.LANES": [
+  [
+   0.0,
+   -1.0
+  ],
+  [
+   1.0,
+   0.0
+  ],
+  [
+   0.0,
+   1.0
+  ],
+  [
+   -1.0,
+   0.0
+  ]
+ ],
+ "petdefense.LEVEL_TIME": 100.0,
+ "petdefense.LIVES": 10,
+ "petdefense.LIVES_MAX": 30,
+ "petdefense.LOG": 12,
+ "petdefense.MODS": {
+  "blindado": {
+   "armor": 0.2,
+   "from": 100,
+   "label": "blindado"
+  },
+  "esquivo": {
+   "dodge": 0.15,
+   "from": 200,
+   "label": "esquivo"
+  },
+  "furioso": {
+   "fly": true,
+   "from": 300,
+   "label": "furioso"
+  },
+  "gigante": {
+   "from": 150,
+   "hp": 2.0,
+   "label": "gigante",
+   "speed": 0.8
+  },
+  "veloz": {
+   "from": 50,
+   "label": "veloz",
+   "speed": 1.3
+  }
+ },
+ "petdefense.MOMENTS": {
+  "avetrovao": {
+   "answer": "tanque",
+   "block": {
+    "hit": 0.0
+   },
+   "end": {
+    "taunt": 8
+   },
+   "label": "Tempestade",
+   "len": 10.0,
+   "strike": {
+    "each": 1.0,
+    "kind": "stun",
+    "secs": 2.5,
+    "target": "rand",
+    "taunt": true
+   },
+   "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "devoradorrei": {
+   "answer": "golpe",
+   "block": {
+    "combo": 0.0,
+    "power": 0.25
+   },
+   "end": {
+    "firm": 3
+   },
+   "label": "A fome",
+   "len": 12.0,
+   "text": "Abre a boca e come o combo inteiro e três quartos do poder; o golpe de perto passa, e três golpes firmes fecham a boca.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "dragao": {
+   "answer": "tanque",
+   "end": {
+    "taunt": 3
+   },
+   "label": "Fôlego de fogo",
+   "len": 8.0,
+   "strike": {
+    "each": 2.0,
+    "kind": "stun",
+    "secs": 2.5,
+    "target": "strong",
+    "taunt": true
+   },
+   "text": "Cospe fogo de dois em dois segundos no bichinho que mais bate (quem provoca toma o fogo no lugar). Três sopros em quem provoca o deixam sem fôlego.",
+   "window": [
+    3.0,
+    0.5
+   ]
+  },
+  "ent": {
+   "answer": "elemento",
+   "block": {
+    "combo": 0.0,
+    "hit": 0.0,
+    "power": 0.0
+   },
+   "end": {
+    "pass": 3
+   },
+   "label": "Raiz funda",
+   "len": 10.0,
+   "pass": "weak",
+   "text": "Crava as raízes e fecha cada ferida; só quem vence a Folha corta, e três acertos arrancam a raiz.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "escorpiao": {
+   "answer": "elemento",
+   "block": {
+    "combo": 0.0,
+    "hit": 0.0,
+    "power": 0.0
+   },
+   "end": {
+    "pass": 3
+   },
+   "label": "Enterrado",
+   "len": 10.0,
+   "pass": "weak",
+   "sting": {
+    "kind": "stun",
+    "secs": 3.0,
+    "splash": true,
+    "target": "strong"
+   },
+   "text": "Se enterra: só quem vence a Brasa o acha na areia, e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "golem": {
+   "answer": "grupo",
+   "block": {
+    "hit": 0.0,
+    "power": 0.0
+   },
+   "end": {
+    "combo": 2
+   },
+   "label": "Casca de pedra",
+   "len": 10.0,
+   "text": "Fecha a casca: o golpe e o poder não entram. O combo atravessa, e dois combos a quebram.",
+   "window": [
+    5.0,
+    0.5
+   ]
+  },
+  "grifo": {
+   "answer": "golpe",
+   "block": {
+    "combo": 0.2,
+    "power": 0.2
+   },
+   "end": {
+    "firm": 3
+   },
+   "label": "Escudo de vento",
+   "len": 10.0,
+   "strike": {
+    "each": 2.5,
+    "kind": "blind",
+    "secs": 2.0,
+    "target": "rand"
+   },
+   "text": "O vento desvia o poder e o combo (só um quinto entra); o golpe de perto passa inteiro, e três golpes firmes rasgam o vento.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "kraken": {
+   "answer": "grupo",
+   "block": {
+    "hit": 0.0,
+    "power": 0.5
+   },
+   "end": {
+    "combo": 2
+   },
+   "label": "Nuvem de tinta",
+   "len": 10.0,
+   "strike": {
+    "each": 10.0,
+    "garra": true,
+    "kind": "blind",
+    "secs": 10.0,
+    "target": "all"
+   },
+   "text": "Some na tinta: o golpe se perde e só metade do poder chega. Dois combos limpam a água.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "mamute": {
+   "answer": "elemento",
+   "end": {
+    "pass": 3
+   },
+   "label": "Nevasca",
+   "len": 12.0,
+   "strike": {
+    "each": 12.0,
+    "k": 3.0,
+    "kind": "slow",
+    "secs": 12.0,
+    "spare_weak": true,
+    "target": "all"
+   },
+   "text": "A nevasca deixa o time batendo num terço do ritmo, menos quem vence a Maré; três acertos dele encerram a nevasca.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "reigosma": {
+   "answer": "arcano",
+   "block": {
+    "combo": 0.0,
+    "hit": 0.0,
+    "power": 0.0
+   },
+   "end": {
+    "power": 4
+   },
+   "label": "A ninhada",
+   "len": 12.0,
+   "text": "Solta quatro gosmas grandes que a protegem: enquanto houver uma, nada chega nela. O poder em área limpa a ninhada: quatro poderes do mesmo bichinho nela a abrem.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  },
+  "saporei": {
+   "answer": "tanque",
+   "end": {
+    "taunt": 1
+   },
+   "label": "A língua",
+   "len": 8.0,
+   "strike": {
+    "each": 8.0,
+    "kind": "stun",
+    "secs": 8.0,
+    "target": "strong",
+    "taunt": true
+   },
+   "text": "Engole o bichinho que mais bate por oito segundos (quem provoca se oferece no lugar). Com quem provoca na boca, fica de boca cheia.",
+   "window": [
+    3.0,
+    0.5
+   ]
+  },
+  "sombra": {
+   "answer": "arcano",
+   "block": {
+    "hit": 0.0
+   },
+   "end": {
+    "power": 4
+   },
+   "label": "Apagão",
+   "len": 8.0,
+   "strike": {
+    "each": 8.0,
+    "kind": "blind",
+    "secs": 8.0,
+    "target": "all"
+   },
+   "text": "Apaga a luz: o golpe não acha ela, só o poder e o combo. Quatro poderes do mesmo bichinho nela acendem a luz.",
+   "window": [
+    4.0,
+    0.5
+   ]
+  }
+ },
+ "petdefense.MOMENT_EVERY": 30.0,
+ "petdefense.MOMENT_FIRST": 12.0,
+ "petdefense.MONSTERS": {
+  "besouro": {
+   "armor": 0.45,
+   "from": 8,
+   "hp": 1.6,
+   "label": "Besouro",
+   "speed": 6.0,
+   "text": "A casca segura quase metade do golpe; o poder atravessa."
+  },
+  "cogumelo": {
+   "from": 25,
+   "hp": 1.3,
+   "label": "Cogumelo",
+   "speed": 7.0,
+   "split": 2,
+   "text": "Cai e vira dois pequenos."
+  },
+  "curandeira": {
+   "from": 60,
+   "heals": 0.012,
+   "hp": 1.1,
+   "label": "Curandeira",
+   "speed": 7.0,
+   "text": "Cura quem anda perto dela; queimando, não cura. O fogo e o estouro dos combos a vencem."
+  },
+  "devorador": {
+   "armor": 0.35,
+   "from": 1,
+   "hp": 3.0,
+   "label": "Devorador",
+   "regen": 0.015,
+   "region": "abismo",
+   "speed": 5.0,
+   "text": "Enorme, de casca dura, e fecha as feridas com o tempo."
+  },
+  "escaravelho": {
+   "armor": 0.55,
+   "from": 1,
+   "guards": 0.1,
+   "hp": 1.4,
+   "label": "Escaravelho",
+   "region": "dunas",
+   "speed": 7.0,
+   "text": "A casca segura mais da metade do golpe e protege um pouco os vizinhos."
+  },
+  "fantasma": {
+   "dodge": 0.3,
+   "from": 15,
+   "hp": 0.9,
+   "label": "Assombração",
+   "speed": 9.0,
+   "text": "Desvia de um golpe em três; o poder não erra."
+  },
+  "gosma": {
+   "from": 1,
+   "hp": 1.0,
+   "label": "Gosma",
+   "speed": 8.0,
+   "text": "Devagar e sem defesa."
+  },
+  "harpia": {
+   "dodge": 0.15,
+   "fly": true,
+   "from": 1,
+   "hp": 0.9,
+   "label": "Harpia",
+   "region": "cidadela",
+   "speed": 16.0,
+   "text": "A mais rápida de todas: voa e às vezes desvia."
+  },
+  "lesma": {
+   "from": 40,
+   "hp": 2.6,
+   "label": "Lesma de cristal",
+   "regen": 0.02,
+   "speed": 4.5,
+   "text": "Fecha as feridas com o tempo, menos queimando."
+  },
+  "morcego": {
+   "fly": true,
+   "from": 4,
+   "hp": 0.55,
+   "label": "Morcego",
+   "speed": 14.0,
+   "text": "Rápido e voa: a lentidão não pega."
+  },
+  "mumia": {
+   "from": 1,
+   "hp": 1.9,
+   "label": "Múmia",
+   "regen": 0.02,
+   "region": "dunas",
+   "speed": 6.0,
+   "split": 2,
+   "text": "Fecha as feridas (menos queimando) e, quando cai, as faixas viram dois pequenos."
+  },
+  "nuvenzinha": {
+   "fly": true,
+   "from": 1,
+   "heals": 0.012,
+   "hp": 1.1,
+   "label": "Nuvenzinha",
+   "region": "cidadela",
+   "speed": 9.0,
+   "text": "Voa e chove cura em quem passa perto dela."
+  },
+  "pinguim": {
+   "armor": 0.3,
+   "from": 1,
+   "hp": 1.2,
+   "label": "Pinguim",
+   "region": "geleira",
+   "speed": 11.0,
+   "text": "Desliza de barriga, rápido, e a pele grossa segura parte do golpe."
+  },
+  "sapo": {
+   "dodge": 0.25,
+   "from": 1,
+   "hp": 0.9,
+   "label": "Sapo-saltador",
+   "region": "pantano",
+   "speed": 12.0,
+   "text": "Pula de um lado para o outro: desvia de um golpe em quatro."
+  },
+  "sombraviva": {
+   "dodge": 0.35,
+   "from": 1,
+   "hp": 1.2,
+   "label": "Sombra-viva",
+   "region": "abismo",
+   "speed": 11.0,
+   "text": "Some e aparece: desvia de um golpe em três; o poder não erra."
+  },
+  "tatu": {
+   "armor": 0.5,
+   "from": 90,
+   "guards": 0.15,
+   "hp": 1.8,
+   "label": "Tatu-escudo",
+   "speed": 6.0,
+   "text": "A carapaça protege ele e os vizinhos do golpe; a rachadura e o poder passam."
+  },
+  "vagalume": {
+   "fly": true,
+   "from": 1,
+   "heals": 0.006,
+   "hp": 0.5,
+   "label": "Vagalume",
+   "region": "pantano",
+   "speed": 13.0,
+   "text": "Voa (a lentidão não pega) e a luz dele cura de leve quem está perto."
+  },
+  "yeti": {
+   "armor": 0.2,
+   "from": 1,
+   "hp": 2.4,
+   "label": "Iéti",
+   "regen": 0.012,
+   "region": "geleira",
+   "speed": 5.0,
+   "text": "Grande e lento, fecha as feridas com o tempo (menos queimando)."
+  }
+ },
+ "petdefense.PATH": 100.0,
+ "petdefense.PROTECTED": [
+  [
+   2000,
+   2
+  ],
+  [
+   1500,
+   3
+  ],
+  [
+   1000,
+   4
+  ]
+ ],
+ "petdefense.QUEEN_DOWN": 10.0,
+ "petdefense.QUEEN_IMMUNE": 2400.0,
+ "petdefense.REGIONS": {
+  "abismo": {
+   "start": 70
+  },
+  "cidadela": {
+   "start": 50
+  },
+  "dunas": {
+   "start": 35
+  },
+  "geleira": {
+   "start": 20
+  },
+  "pantano": {
+   "start": 10
+  }
+ },
+ "petdefense.RETARGET_TRIES": {
+  "alerta": 1,
+  "curioso": 1,
+  "foco": 3,
+  "frustrado": 3
+ },
+ "petdefense.SIEGE_ROW": 8,
+ "petdefense.SIEGE_U": [
+  16.0,
+  38.0,
+  60.0,
+  82.0,
+  27.0,
+  49.0,
+  71.0,
+  93.0
+ ],
+ "petdefense.SLOTS": [
+  16.0,
+  38.0,
+  60.0,
+  82.0
+ ],
+ "petdefense.SPROUT": {
+  "hp": 0.3,
+  "label": "Cogumelinho",
+  "speed": 9.0
+ },
+ "petdefense.SURV_BITE": 1.5,
+ "petdefense.SURV_HP": 1.0,
+ "petdefense.SURV_HP0": 40.0,
+ "petdefense.SURV_LANES": [
+  [
+   1.0,
+   0.0
+  ],
+  [
+   0.92388,
+   0.382683
+  ],
+  [
+   0.707107,
+   0.707107
+  ],
+  [
+   0.382683,
+   0.92388
+  ],
+  [
+   6.12323e-17,
+   1.0
+  ],
+  [
+   -0.382683,
+   0.92388
+  ],
+  [
+   -0.707107,
+   0.707107
+  ],
+  [
+   -0.92388,
+   0.382683
+  ],
+  [
+   -1.0,
+   1.22465e-16
+  ],
+  [
+   -0.92388,
+   -0.382683
+  ],
+  [
+   -0.707107,
+   -0.707107
+  ],
+  [
+   -0.382683,
+   -0.92388
+  ],
+  [
+   -1.83697e-16,
+   -1.0
+  ],
+  [
+   0.382683,
+   -0.92388
+  ],
+  [
+   0.707107,
+   -0.707107
+  ],
+  [
+   0.92388,
+   -0.382683
+  ]
+ ],
+ "petdefense.SURV_SLOTS": [
+  [
+   -4.0,
+   -3.0
+  ],
+  [
+   4.0,
+   -3.0
+  ],
+  [
+   -4.0,
+   4.0
+  ],
+  [
+   4.0,
+   4.0
+  ]
+ ],
+ "petdefense.SURV_STOP": 9.0,
+ "petdefense.SURV_VIDA": 3.64,
+ "petdefense.TROPHY_EVERY": 4,
+ "petdefense.TROPHY_PAUSE": 5.0,
+ "petdefense.TROPHY_ROUND": 0.8,
+ "petdefense.WALL_RETRY": 30,
+ "petdefense.WAVES": {
+  "bosque": {
+   "besouro": 2,
+   "cogumelo": 3,
+   "curandeira": 3,
+   "gosma": 2
+  },
+  "gruta": {
+   "cogumelo": 2,
+   "fantasma": 3,
+   "lesma": 2,
+   "morcego": 3
+  },
+  "pedreira": {
+   "besouro": 3,
+   "gosma": 2,
+   "tatu": 3
+  },
+  "pico": {
+   "fantasma": 3,
+   "morcego": 3,
+   "tatu": 2
+  },
+  "praia": {
+   "curandeira": 2,
+   "gosma": 2,
+   "lesma": 3,
+   "morcego": 3
+  },
+  "vulcao": {
+   "besouro": 3,
+   "lesma": 2,
+   "morcego": 2,
+   "tatu": 3
+  }
+ },
+ "petlair.ANCESTRAL": 8,
+ "petlair.BASE_STEP": 50,
+ "petlair.CAKE_PER_RARE": 2,
+ "petlair.COMMON_FOOD": 8,
+ "petlair.FIRST": 600,
+ "petlair.FRAG_CALLS": 3,
+ "petlair.GEAR_PERCENT": 90,
+ "petlair.HELP_PO": [
+  0.1,
+  0.4
+ ],
+ "petlair.JUMP": 10,
+ "petlair.JUMPS": [
+  5,
+  10
+ ],
+ "petlair.NEW_PART": 0.2,
+ "petlair.OPEN_BELOW": 2,
+ "petlair.QUEEN_ENERGY": 20,
+ "petlair.QUEEN_FRAGS": 750,
+ "petlair.QUEEN_HEAD_MIN": {
+  "abismo": 39.1,
+  "bosque": 41.8,
+  "cidadela": 33.2,
+  "dunas": 41.5,
+  "geleira": 46.5,
+  "gruta": 46.2,
+  "pantano": 52.4,
+  "pedreira": 37.8,
+  "pico": 35.5,
+  "praca": 127.8,
+  "praia": 59.5,
+  "vulcao": 35.5
+ },
+ "petlair.QUEEN_HELP": 150,
+ "petlair.QUEEN_HELP_RELIC": 0.05,
+ "petlair.QUEEN_LEVEL": 3270,
+ "petlair.QUEEN_MID": 2800000.0,
+ "petlair.QUEEN_PITY": 3,
+ "petlair.QUEEN_PO": 200,
+ "petlair.QUEEN_POINTS": 1166.0,
+ "petlair.QUEEN_PO_CALLS": 10,
+ "petlair.QUEEN_REF": 80000.0,
+ "petlair.QUEEN_RELIC": 0.1,
+ "petlair.QUEEN_ROUNDS": 200,
+ "petlair.QUEEN_STAY": 10800.0,
+ "petlair.QUEEN_TARGET": 150.0,
+ "petlair.RELIC_CHANCE": [
+  0,
+  0.02,
+  0.03,
+  0.04,
+  0.06,
+  0.08,
+  0.11,
+  0.14,
+  0.18,
+  0.22,
+  0.25
+ ],
+ "petlair.ROUNDS": 18,
+ "petlair.SIEGE_K": 16.0,
+ "petlair.STAY": 3600.0,
+ "petlair.STEP": 10,
+ "petlair.TIERS": 10,
+ "petlair.WINDOW": 2,
+ "petlair.XP_GRADE": 20,
+ "petlair.X_LEVEL": 1050,
+ "petlive.KEEP": 172800.0,
+ "petlive.L": 100.0,
+ "petlive.REPLAYS": 12,
+ "petlive.STEP": 0.2,
+ "petnoite.BACK": 691200.0,
+ "petnoite.DAY": 5,
+ "petnoite.FLOOR": 1.25,
+ "petnoite.FLOOR_DAYS": 7,
+ "petnoite.HOUR": 20,
+ "petnoite.LEGEND_MIN": 5000,
+ "petnoite.PRESENCE": 10,
+ "petnoite.RANK_TOP": 5,
+ "petnoite.SETTLE": 240.0,
+ "petnoite.STAY": 7200.0,
+ "petnoite.TEASE": 172800.0,
+ "petnoite.TZ": -3,
+ "petnoite.WARN": 3600.0,
+ "petnoite.WEEK": 604800.0,
+ "petpower.BASIC": {
+  "brasa": {
+   "fx": {
+    "burn": [
+     2.0,
+     0.25
+    ]
+   },
+   "label": "chamusca"
+  },
+  "folha": {
+   "chance": 0.2,
+   "fx": {
+    "root": 0.5
+   },
+   "label": "enrosca"
+  },
+  "mare": {
+   "fx": {
+    "slow": [
+     1.2,
+     0.2
+    ]
+   },
+   "label": "molha"
+  },
+  "neutro": {
+   "fx": {},
+   "label": "brilha"
+  },
+  "raio": {
+   "fx": {
+    "chain": 1
+   },
+   "label": "faísca"
+  },
+  "rocha": {
+   "fx": {
+    "crack": [
+     2.0,
+     0.7
+    ]
+   },
+   "label": "lasca"
+  },
+  "sombra": {
+   "fx": {
+    "vuln": [
+     2.0,
+     0.12
+    ]
+   },
+   "label": "marca"
+  }
+ },
+ "petpower.BASIC_CHAIN": 0.4,
+ "petpower.CAPS": {
+  "chill": 0.6,
+  "disrupt": 0.5,
+  "echo": 0.6,
+  "guard": 0.6,
+  "lifesteal": 0.3,
+  "taunt": 1.0,
+  "thorns": 0.6
+ },
+ "petpower.COMBO_CHANCE": 0.35,
+ "petpower.COMBO_K": 0.6,
+ "petpower.COMBO_RADIUS": 14.0,
+ "petpower.CRIT_BANDS": [
+  [
+   50,
+   1
+  ],
+  [
+   60,
+   10
+  ],
+  [
+   70,
+   30
+  ],
+  [
+   80,
+   50
+  ],
+  [
+   90,
+   70
+  ],
+  [
+   100,
+   100
+  ]
+ ],
+ "petpower.FOCUS_MEAN": 400.0,
+ "petpower.GARRA": 8,
+ "petpower.GARRA_ARCANO": 6,
+ "petpower.GARRA_OVER": 1.1,
+ "petpower.JOIN_REACH": 8.0,
+ "petpower.LEGACY_PATHS": {
+  "30": {
+   "sentinela": {
+    "build": "golpe",
+    "label": "Sentinela",
+    "mod": {
+     "reach": 1.4
+    },
+    "text": "Alcança 40% mais longe."
+   }
+  }
+ },
+ "petpower.NO_MOD": {
+  "aid_bond": 0,
+  "aid_call": 0,
+  "aid_cleanse": 0,
+  "aid_cover": 0,
+  "aid_dome": 0,
+  "aid_force": 0,
+  "aid_front": 0,
+  "aid_heal": 0,
+  "aid_last": 0,
+  "aid_mantle": 0,
+  "aid_open": 0,
+  "aid_range": 0,
+  "aid_relay": 0,
+  "aid_reserve": 0,
+  "aid_share": 0,
+  "aid_shield": 0,
+  "aid_step": 0,
+  "aid_tide": 0,
+  "basic_chance": 0.0,
+  "bleed": 0.0,
+  "bleed_cashout": 0.0,
+  "chain": 0,
+  "chill": 0.0,
+  "crit": 0.0,
+  "critdmg": 0.0,
+  "def_dmg": 0.0,
+  "disrupt": 0.0,
+  "dmg": 1.0,
+  "double": 0.0,
+  "echo": 0.0,
+  "every": 0,
+  "far_spell": 0.0,
+  "focused_spell": 0.0,
+  "fx": 1.0,
+  "guard": 0.0,
+  "hp": 1.0,
+  "hunt_streak": 0.0,
+  "lifesteal": 0.0,
+  "lives": 0,
+  "overflow_spell": 0.0,
+  "pierce": 0.0,
+  "radius": 1.0,
+  "rate": 1.0,
+  "reach": 1.0,
+  "recover_control": 0.0,
+  "reflect": 0.0,
+  "regen": 0.0,
+  "riposte": 0.0,
+  "slow": 1.0,
+  "spell_crit": 0.0,
+  "spell_guard": 0.0,
+  "spell_heal": 0.0,
+  "spell_mark": 0.0,
+  "spell_pierce": 0.0,
+  "splash": 1.0,
+  "taunt": 0.0,
+  "thorns": 0.0,
+  "vel_armor": 0.0,
+  "vel_spell": 0.0
+ },
+ "petpower.PATHS": {
+  "10": {
+   "label": "O jeito de lutar",
+   "options": {
+    "arcano": {
+     "build": "arcano",
+     "label": "Arcano",
+     "mod": {
+      "dmg": 0.85,
+      "every": -2
+     },
+     "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos."
+    },
+    "dupla_confianca": {
+     "build": "suporte",
+     "label": "Dupla de Confiança",
+     "mod": {
+      "aid_bond": 1
+     },
+     "text": "O primeiro aliado curado recebe 30% mais cura sua. Os demais recebem 20% menos enquanto durar a aliança."
+    },
+    "furia": {
+     "build": "golpe",
+     "label": "Fúria",
+     "mod": {
+      "dmg": 1.25,
+      "reach": 0.9
+     },
+     "text": "O golpe sai 25% mais forte, mas alcança 10% menos."
+    },
+    "guarda": {
+     "build": "tanque",
+     "label": "Guarda",
+     "mod": {
+      "chill": 0.1,
+      "guard": 0.05,
+      "lives": 3,
+      "slow": 1.6
+     },
+     "text": "Segura 5% do dano, quem bate anda e bate mais devagar, a lentidão em volta cresce 60% (na defesa, só no movimento; na arena, no movimento e no ataque) e a casa ganha três vidas."
+    }
+   }
+  },
+  "20": {
+   "label": "O despertar do poder",
+   "options": {
+    "cadencia": {
+     "build": "golpe",
+     "label": "Cadência",
+     "mod": {
+      "every": 1,
+      "rate": 1.25
+     },
+     "text": "Bate 25% mais rápido, e o poder sai um golpe depois."
+    },
+    "cupula_emergencia": {
+     "build": "suporte",
+     "label": "Cúpula de Emergência",
+     "mod": {
+      "aid_dome": 1
+     },
+     "text": "Segura a bolha por até seis segundos, até a primeira pancada em alguém protegido. Enquanto espera, deixa de gerar garra."
+    },
+    "eco": {
+     "build": "arcano",
+     "label": "Eco do elemento",
+     "mod": {
+      "fx": 2.0
+     },
+     "text": "O efeito do elemento dura o dobro."
+    },
+    "estouro": {
+     "build": "arcano",
+     "label": "Estouro",
+     "mod": {
+      "splash": 1.6
+     },
+     "text": "O poder bate 60% mais forte."
+    }
+   }
+  },
+  "30": {
+   "label": "O instinto",
+   "options": {
+    "cacador": {
+     "build": "golpe",
+     "label": "Caçador",
+     "mod": {
+      "crit": 0.15,
+      "disrupt": 0.15,
+      "double": 0.1
+     },
+     "text": "Quinze pontos a mais de crítico, um golpe em dez sai dobrado e o golpe quebra a concentração do outro às vezes."
+    },
+    "colosso": {
+     "build": "tanque",
+     "label": "Colosso",
+     "mod": {
+      "hp": 1.12,
+      "lives": 6,
+      "thorns": 0.06
+     },
+     "text": "12% mais vida, devolve 6% do dano que leva e seis vidas a mais no Primeiro Ovo."
+    },
+    "tomar_frente": {
+     "build": "suporte",
+     "label": "Tomar a Frente",
+     "mod": {
+      "aid_front": 1
+     },
+     "text": "Ao alcançar alguém com Passo de Resgate, provoca por dois segundos o inimigo que o atacava, se ele aceitar provocação."
+    },
+    "vidente": {
+     "build": "arcano",
+     "label": "Vidente",
+     "mod": {
+      "fx": 1.5,
+      "radius": 1.4
+     },
+     "text": "O poder estoura 40% mais longe e o efeito do elemento dura 50% mais."
+    }
+   }
+  },
+  "40": {
+   "label": "A lenda",
+   "options": {
+    "ampulheta": {
+     "build": "arcano",
+     "label": "Ampulheta",
+     "mod": {
+      "every": -1,
+      "rate": 1.2
+     },
+     "text": "Bate 20% mais rápido, e o poder sai um golpe antes."
+    },
+    "fenix": {
+     "build": "golpe",
+     "label": "Fênix",
+     "mod": {
+      "dmg": 1.2,
+      "splash": 1.2
+     },
+     "text": "O golpe e o poder saem 20% mais fortes."
+    },
+    "tita": {
+     "build": "tanque",
+     "label": "Titã",
+     "mod": {
+      "guard": 0.07,
+      "hp": 1.08,
+      "lives": 5,
+      "slow": 1.5
+     },
+     "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais no Primeiro Ovo e a lentidão em volta cresce 50% (na defesa, só no movimento; na arena, no movimento e no ataque)."
+    }
+   }
+  },
+  "50": {
+   "label": "A ascensão",
+   "options": {
+    "estrela": {
+     "build": "golpe",
+     "label": "Estrela-guia",
+     "mod": {
+      "crit": 0.2
+     },
+     "text": "Vinte pontos a mais de crítico."
+    },
+    "lua": {
+     "build": "arcano",
+     "label": "Lua",
+     "mod": {
+      "fx": 1.5,
+      "splash": 1.5
+     },
+     "text": "O poder bate 50% mais forte, e o efeito do elemento dura 50% mais."
+    },
+    "mare_socorro": {
+     "build": "suporte",
+     "label": "Maré de Socorro",
+     "mod": {
+      "aid_tide": 1
+     },
+     "text": "Destina 70% do golpe de cura ao mais ferido e 30% ao segundo. A segunda parte se perde quando só há um ferido."
+    },
+    "sol": {
+     "build": "golpe",
+     "label": "Sol",
+     "mod": {
+      "dmg": 1.3
+     },
+     "text": "O golpe sai 30% mais forte."
+    }
+   }
+  },
+  "60": {
+   "label": "O mito",
+   "options": {
+    "chamado_volta": {
+     "build": "suporte",
+     "label": "Chamado de Volta",
+     "mod": {
+      "aid_call": 1
+     },
+     "text": "Gasta um poder para cortar 30% do tempo restante de retorno de um aliado. Uma vez por queda, enquanto o modo permitir voltar."
+    },
+    "dragao": {
+     "build": "golpe",
+     "label": "Dragão",
+     "mod": {
+      "dmg": 1.25,
+      "fx": 1.3
+     },
+     "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais."
+    },
+    "montanha": {
+     "build": "tanque",
+     "label": "Montanha",
+     "mod": {
+      "guard": 0.08,
+      "hp": 1.1,
+      "lives": 8,
+      "slow": 2.0,
+      "thorns": 0.08
+     },
+     "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas a mais no Primeiro Ovo e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque)."
+    },
+    "oraculo": {
+     "build": "arcano",
+     "label": "Oráculo",
+     "mod": {
+      "every": -2
+     },
+     "text": "O poder sai dois golpes antes."
+    },
+    "ultimo_de_pe": {
+     "build": "suporte",
+     "label": "Último de Pé",
+     "mod": {
+      "aid_last": 1
+     },
+     "text": "Se a reserva for insuficiente, gasta a própria vida para completar o salvamento, uma vez na luta."
+    }
+   }
+  }
+ },
+ "petpower.PATH_OF": {
+  "ampulheta": [
+   40,
+   {
+    "build": "arcano",
+    "label": "Ampulheta",
+    "mod": {
+     "every": -1,
+     "rate": 1.2
+    },
+    "text": "Bate 20% mais rápido, e o poder sai um golpe antes."
+   }
+  ],
+  "arcano": [
+   10,
+   {
+    "build": "arcano",
+    "label": "Arcano",
+    "mod": {
+     "dmg": 0.85,
+     "every": -2
+    },
+    "text": "O poder sai dois golpes antes, mas o golpe bate 15% menos."
+   }
+  ],
+  "cacador": [
+   30,
+   {
+    "build": "golpe",
+    "label": "Caçador",
+    "mod": {
+     "crit": 0.15,
+     "disrupt": 0.15,
+     "double": 0.1
+    },
+    "text": "Quinze pontos a mais de crítico, um golpe em dez sai dobrado e o golpe quebra a concentração do outro às vezes."
+   }
+  ],
+  "cadencia": [
+   20,
+   {
+    "build": "golpe",
+    "label": "Cadência",
+    "mod": {
+     "every": 1,
+     "rate": 1.25
+    },
+    "text": "Bate 25% mais rápido, e o poder sai um golpe depois."
+   }
+  ],
+  "chamado_volta": [
+   60,
+   {
+    "build": "suporte",
+    "label": "Chamado de Volta",
+    "mod": {
+     "aid_call": 1
+    },
+    "text": "Gasta um poder para cortar 30% do tempo restante de retorno de um aliado. Uma vez por queda, enquanto o modo permitir voltar."
+   }
+  ],
+  "colosso": [
+   30,
+   {
+    "build": "tanque",
+    "label": "Colosso",
+    "mod": {
+     "hp": 1.12,
+     "lives": 6,
+     "thorns": 0.06
+    },
+    "text": "12% mais vida, devolve 6% do dano que leva e seis vidas a mais no Primeiro Ovo."
+   }
+  ],
+  "cupula_emergencia": [
+   20,
+   {
+    "build": "suporte",
+    "label": "Cúpula de Emergência",
+    "mod": {
+     "aid_dome": 1
+    },
+    "text": "Segura a bolha por até seis segundos, até a primeira pancada em alguém protegido. Enquanto espera, deixa de gerar garra."
+   }
+  ],
+  "dragao": [
+   60,
+   {
+    "build": "golpe",
+    "label": "Dragão",
+    "mod": {
+     "dmg": 1.25,
+     "fx": 1.3
+    },
+    "text": "O golpe sai 25% mais forte, e o efeito do elemento dura 30% mais."
+   }
+  ],
+  "dupla_confianca": [
+   10,
+   {
+    "build": "suporte",
+    "label": "Dupla de Confiança",
+    "mod": {
+     "aid_bond": 1
+    },
+    "text": "O primeiro aliado curado recebe 30% mais cura sua. Os demais recebem 20% menos enquanto durar a aliança."
+   }
+  ],
+  "eco": [
+   20,
+   {
+    "build": "arcano",
+    "label": "Eco do elemento",
+    "mod": {
+     "fx": 2.0
+    },
+    "text": "O efeito do elemento dura o dobro."
+   }
+  ],
+  "estouro": [
+   20,
+   {
+    "build": "arcano",
+    "label": "Estouro",
+    "mod": {
+     "splash": 1.6
+    },
+    "text": "O poder bate 60% mais forte."
+   }
+  ],
+  "estrela": [
+   50,
+   {
+    "build": "golpe",
+    "label": "Estrela-guia",
+    "mod": {
+     "crit": 0.2
+    },
+    "text": "Vinte pontos a mais de crítico."
+   }
+  ],
+  "fenix": [
+   40,
+   {
+    "build": "golpe",
+    "label": "Fênix",
+    "mod": {
+     "dmg": 1.2,
+     "splash": 1.2
+    },
+    "text": "O golpe e o poder saem 20% mais fortes."
+   }
+  ],
+  "furia": [
+   10,
+   {
+    "build": "golpe",
+    "label": "Fúria",
+    "mod": {
+     "dmg": 1.25,
+     "reach": 0.9
+    },
+    "text": "O golpe sai 25% mais forte, mas alcança 10% menos."
+   }
+  ],
+  "guarda": [
+   10,
+   {
+    "build": "tanque",
+    "label": "Guarda",
+    "mod": {
+     "chill": 0.1,
+     "guard": 0.05,
+     "lives": 3,
+     "slow": 1.6
+    },
+    "text": "Segura 5% do dano, quem bate anda e bate mais devagar, a lentidão em volta cresce 60% (na defesa, só no movimento; na arena, no movimento e no ataque) e a casa ganha três vidas."
+   }
+  ],
+  "lua": [
+   50,
+   {
+    "build": "arcano",
+    "label": "Lua",
+    "mod": {
+     "fx": 1.5,
+     "splash": 1.5
+    },
+    "text": "O poder bate 50% mais forte, e o efeito do elemento dura 50% mais."
+   }
+  ],
+  "mare_socorro": [
+   50,
+   {
+    "build": "suporte",
+    "label": "Maré de Socorro",
+    "mod": {
+     "aid_tide": 1
+    },
+    "text": "Destina 70% do golpe de cura ao mais ferido e 30% ao segundo. A segunda parte se perde quando só há um ferido."
+   }
+  ],
+  "montanha": [
+   60,
+   {
+    "build": "tanque",
+    "label": "Montanha",
+    "mod": {
+     "guard": 0.08,
+     "hp": 1.1,
+     "lives": 8,
+     "slow": 2.0,
+     "thorns": 0.08
+    },
+    "text": "Segura 8% do dano, devolve 8%, 10% mais vida, oito vidas a mais no Primeiro Ovo e a lentidão em volta dobra (na defesa, só no movimento; na arena, no movimento e no ataque)."
+   }
+  ],
+  "oraculo": [
+   60,
+   {
+    "build": "arcano",
+    "label": "Oráculo",
+    "mod": {
+     "every": -2
+    },
+    "text": "O poder sai dois golpes antes."
+   }
+  ],
+  "sentinela": [
+   30,
+   {
+    "build": "golpe",
+    "label": "Sentinela",
+    "mod": {
+     "reach": 1.4
+    },
+    "text": "Alcança 40% mais longe."
+   }
+  ],
+  "sol": [
+   50,
+   {
+    "build": "golpe",
+    "label": "Sol",
+    "mod": {
+     "dmg": 1.3
+    },
+    "text": "O golpe sai 30% mais forte."
+   }
+  ],
+  "tita": [
+   40,
+   {
+    "build": "tanque",
+    "label": "Titã",
+    "mod": {
+     "guard": 0.07,
+     "hp": 1.08,
+     "lives": 5,
+     "slow": 1.5
+    },
+    "text": "Segura 7% do dano, 8% mais vida, cinco vidas a mais no Primeiro Ovo e a lentidão em volta cresce 50% (na defesa, só no movimento; na arena, no movimento e no ataque)."
+   }
+  ],
+  "tomar_frente": [
+   30,
+   {
+    "build": "suporte",
+    "label": "Tomar a Frente",
+    "mod": {
+     "aid_front": 1
+    },
+    "text": "Ao alcançar alguém com Passo de Resgate, provoca por dois segundos o inimigo que o atacava, se ele aceitar provocação."
+   }
+  ],
+  "ultimo_de_pe": [
+   60,
+   {
+    "build": "suporte",
+    "label": "Último de Pé",
+    "mod": {
+     "aid_last": 1
+    },
+    "text": "Se a reserva for insuficiente, gasta a própria vida para completar o salvamento, uma vez na luta."
+   }
+  ],
+  "vidente": [
+   30,
+   {
+    "build": "arcano",
+    "label": "Vidente",
+    "mod": {
+     "fx": 1.5,
+     "radius": 1.4
+    },
+    "text": "O poder estoura 40% mais longe e o efeito do elemento dura 50% mais."
+   }
+  ]
+ },
+ "petpower.POWERS": {
+  "brasa": {
+   "fx": {
+    "burn": [
+     3.0,
+     0.3
+    ]
+   },
+   "label": "Labareda",
+   "text": "Explode em fogo: quem está em volta queima por uns segundos."
+  },
+  "folha": {
+   "fx": {
+    "root": 1.2
+   },
+   "label": "Cipó",
+   "text": "Prende no chão por um instante (quem voa escapa)."
+  },
+  "mare": {
+   "fx": {
+    "push": 8.0,
+    "slow": [
+     2.5,
+     0.35
+    ]
+   },
+   "label": "Onda",
+   "text": "Empurra os monstrinhos para trás, e os molhados andam e batem mais devagar."
+  },
+  "neutro": {
+   "fx": {},
+   "label": "Estrela",
+   "text": "Um estouro de luz em volta."
+  },
+  "raio": {
+   "fx": {
+    "chain": 3
+   },
+   "label": "Corrente",
+   "text": "O raio salta para até três monstrinhos perto."
+  },
+  "rocha": {
+   "fx": {
+    "crack": [
+     3.0,
+     0.5
+    ],
+    "stun": 0.8
+   },
+   "label": "Tremor",
+   "text": "Atordoa e racha a casca."
+  },
+  "sombra": {
+   "fx": {
+    "vuln": [
+     4.0,
+     0.3
+    ]
+   },
+   "label": "Maldição",
+   "text": "Marca os monstrinhos: o marcado leva mais dano."
+  }
+ },
+ "petpower.POWER_K": 1.4,
+ "petpower.POWER_LONG": 1.3,
+ "petpower.POWER_RADIUS": 9.0,
+ "petpower.RANK_K": [
+  1.0,
+  0.6,
+  0.4
+ ],
+ "petpower.RATE_BANDS": [
+  [
+   4.0,
+   1
+  ],
+  [
+   4.5,
+   3
+  ],
+  [
+   5.0,
+   20
+  ]
+ ],
+ "petpower.REACH_BANDS": {
+  "arena": [
+   [
+    32.0,
+    1
+   ],
+   [
+    40.0,
+    2
+   ],
+   [
+    45.0,
+    16
+   ]
+  ],
+  "defesa": [
+   [
+    30.0,
+    1
+   ],
+   [
+    40.0,
+    2
+   ],
+   [
+    50.0,
+    4
+   ],
+   [
+    55.0,
+    16
+   ]
+  ]
+ },
+ "petpower.SLOW_BANDS": [
+  [
+   50,
+   1
+  ],
+  [
+   60,
+   10
+  ],
+  [
+   70,
+   30
+  ],
+  [
+   80,
+   50
+  ],
+  [
+   90,
+   70
+  ],
+  [
+   100,
+   100
+  ]
+ ],
+ "petpower.SPICE": 0.5,
+ "petpower.TALENTS": {
+  "abrir_guarda": {
+   "build": "suporte",
+   "label": "Abrir a Guarda",
+   "mark": "estrela",
+   "mod": {
+    "aid_open": 1
+   },
+   "text": "Cede parte do próprio golpe. Outro aliado tem três segundos para recuperar essa parcela acertando o mesmo alvo.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "aguia": {
+   "build": "golpe",
+   "label": "Olho de águia",
+   "mark": "monoculo",
+   "mod": {
+    "reach": 1.3
+   },
+   "text": "Alcança 30% mais longe.",
+   "tier": "comum",
+   "trait": "curioso"
+  },
+  "alento_arcano": {
+   "build": "arcano",
+   "label": "Alento Arcano",
+   "mark": "testa",
+   "mod": {
+    "spell_heal": 0.06
+   },
+   "text": "Converte parte do dano direto do poder no alvo principal em cura própria, nas lutas em que ele pode se ferir.",
+   "tier": "raro",
+   "trait": "sereno",
+   "tree_only": true
+  },
+  "aparo": {
+   "build": "tanque",
+   "label": "Aparo",
+   "mark": "ombreiras",
+   "mod": {
+    "riposte": 0.15
+   },
+   "text": "Sobreviver a uma pancada forte prepara o próximo golpe. O reforço tem um limite ligado ao dano do seu golpe.",
+   "tier": "raro",
+   "trait": "valente",
+   "tree_only": true
+  },
+  "avalanche": {
+   "build": "arcano",
+   "element": "rocha",
+   "label": "Avalanche",
+   "mark": "emblema",
+   "mod": {
+    "fx": 1.6
+   },
+   "text": "A rachadura e o tremor duram 60% mais.",
+   "tier": "epico"
+  },
+  "bolha": {
+   "build": "suporte",
+   "label": "Bolha de Guarda",
+   "mark": "estrela",
+   "mod": {
+    "aid_shield": 1
+   },
+   "text": "Troca um poder por quatro segundos de proteção. Divide a absorção entre os aliados próximos.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "brilho": {
+   "build": "arcano",
+   "label": "Brilho",
+   "mark": "estrela",
+   "mod": {
+    "splash": 1.3
+   },
+   "text": "O poder bate 30% mais forte.",
+   "tier": "raro",
+   "trait": "mimado"
+  },
+  "canalizar": {
+   "build": "arcano",
+   "label": "Canalizar",
+   "mark": "testa",
+   "mod": {
+    "dmg": 0.8,
+    "splash": 1.35
+   },
+   "text": "O poder sai 35% mais forte; o golpe comum, 20% mais fraco.",
+   "tier": "comum",
+   "trait": "sereno"
+  },
+  "casca": {
+   "build": "tanque",
+   "label": "Casca grossa",
+   "mark": "ombreiras",
+   "mod": {
+    "guard": 0.1
+   },
+   "text": "Segura 10% de todo dano que leva.",
+   "tier": "comum",
+   "trait": "dorminhoco"
+  },
+  "certeiro": {
+   "build": "golpe",
+   "label": "Golpe certeiro",
+   "mark": "alvo",
+   "mod": {
+    "crit": 0.1
+   },
+   "text": "Dez pontos a mais de crítico.",
+   "tier": "comum",
+   "trait": "disciplinado"
+  },
+  "corrente_longa": {
+   "build": "arcano",
+   "element": "raio",
+   "label": "Corrente longa",
+   "mark": "emblema",
+   "mod": {
+    "chain": 2
+   },
+   "text": "O raio salta em mais dois.",
+   "tier": "epico"
+  },
+  "duplo": {
+   "build": "golpe",
+   "label": "Golpe duplo",
+   "mark": "pulseira",
+   "mod": {
+    "double": 0.2
+   },
+   "text": "Um golpe em cada cinco sai dobrado.",
+   "tier": "raro",
+   "trait": "valente"
+  },
+  "eco_arcano": {
+   "build": "arcano",
+   "label": "Eco arcano",
+   "mark": "testa",
+   "mod": {
+    "echo": 0.25
+   },
+   "text": "Um poder em cada quatro se repete, com metade da força.",
+   "tier": "raro",
+   "trait": "curioso"
+  },
+  "espinhos": {
+   "build": "tanque",
+   "label": "Espinhos",
+   "mark": "ombreiras",
+   "mod": {
+    "thorns": 0.15
+   },
+   "text": "Devolve 15% do dano que leva a quem bateu.",
+   "tier": "comum",
+   "trait": "valente"
+  },
+  "firme": {
+   "build": "golpe",
+   "label": "Golpe firme",
+   "mark": "alvo",
+   "mod": {
+    "disrupt": 0.2,
+    "dmg": 1.25,
+    "splash": 0.8
+   },
+   "text": "O golpe comum sai 25% mais forte e às vezes quebra a concentração de quem leva (tira garra); o poder sai 20% mais fraco.",
+   "tier": "comum",
+   "trait": "disciplinado"
+  },
+  "foco": {
+   "build": "arcano",
+   "label": "Foco",
+   "mark": "testa",
+   "mod": {
+    "every": -1
+   },
+   "text": "O poder sai um golpe antes.",
+   "tier": "raro",
+   "trait": "sereno"
+  },
+  "fogo_vivo": {
+   "build": "arcano",
+   "element": "brasa",
+   "label": "Fogo vivo",
+   "mark": "emblema",
+   "mod": {
+    "fx": 1.8
+   },
+   "text": "O fogo do golpe e do poder dura quase o dobro.",
+   "tier": "epico"
+  },
+  "fresta_arcana": {
+   "build": "arcano",
+   "label": "Fresta Arcana",
+   "mark": "estrela",
+   "mod": {
+    "spell_pierce": 0.1591
+   },
+   "text": "O poder acha a fresta: atravessa parte da guarda de quem leva, na Arena.",
+   "tier": "raro",
+   "trait": "disciplinado",
+   "tree_only": true
+  },
+  "gelo": {
+   "build": "tanque",
+   "label": "Pele gelada",
+   "mark": "ombreiras",
+   "mod": {
+    "chill": 0.2
+   },
+   "text": "Quem bate nele anda 20% mais devagar e bate mais devagar, por um tempo.",
+   "tier": "raro",
+   "trait": "sereno"
+  },
+  "guarda_arcana": {
+   "build": "tanque",
+   "label": "Guarda Arcana",
+   "mark": "ombreiras",
+   "mod": {
+    "spell_guard": 0.06
+   },
+   "text": "Segura mais dano de poderes diretos, mas deixa passar mais dano nos golpes comuns.",
+   "tier": "raro",
+   "trait": "sereno",
+   "tree_only": true
+  },
+  "impeto": {
+   "build": "golpe",
+   "label": "Ímpeto",
+   "mark": "riscos",
+   "mod": {
+    "every": 1,
+    "rate": 1.15
+   },
+   "text": "Bate 15% mais rápido, e o poder sai um golpe depois.",
+   "tier": "comum",
+   "trait": "arisco"
+  },
+  "letal": {
+   "build": "golpe",
+   "label": "Golpe letal",
+   "mark": "alvo",
+   "mod": {
+    "critdmg": 0.5
+   },
+   "text": "O crítico bate 50% a mais.",
+   "tier": "raro",
+   "trait": "disciplinado"
+  },
+  "limpar_ferida": {
+   "build": "suporte",
+   "label": "Limpar a Ferida",
+   "mark": "estrela",
+   "mod": {
+    "aid_cleanse": 1
+   },
+   "text": "Gasta um ataque para apagar o veneno, a queimadura ou o sangramento que ainda causaria mais dano a um aliado.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "mare_cheia": {
+   "build": "arcano",
+   "element": "mare",
+   "label": "Maré cheia",
+   "mark": "emblema",
+   "mod": {
+    "fx": 1.6
+   },
+   "text": "A água molha e empurra 60% mais.",
+   "tier": "epico"
+  },
+  "ombro": {
+   "build": "suporte",
+   "label": "Ombro Amigo",
+   "mark": "estrela",
+   "mod": {
+    "aid_cover": 1
+   },
+   "text": "Recebe na própria vida uma parcela da pancada de um aliado próximo. Esse dano pode derrubá-lo.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "partilha_garra": {
+   "build": "suporte",
+   "label": "Partilha de Fôlego",
+   "mark": "estrela",
+   "mod": {
+    "aid_share": 1
+   },
+   "text": "Cede parte da garra gerada ao aliado próximo que está mais perto de soltar o poder.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "passo_resgate": {
+   "build": "suporte",
+   "label": "Passo de Resgate",
+   "mark": "estrela",
+   "mod": {
+    "aid_step": 1
+   },
+   "text": "Interrompe um ataque para alcançar um aliado distante com menos de 30% de vida.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "pavor": {
+   "build": "arcano",
+   "element": "sombra",
+   "label": "Pavor",
+   "mark": "emblema",
+   "mod": {
+    "fx": 1.6
+   },
+   "text": "A marca dura 60% mais.",
+   "tier": "epico"
+  },
+  "pedra": {
+   "build": "tanque",
+   "label": "Pele de pedra",
+   "mark": "ombreiras",
+   "mod": {
+    "slow": 2.0
+   },
+   "text": "A lentidão em volta dele dobra (na defesa, só no movimento; na arena, no movimento e no ataque).",
+   "tier": "comum",
+   "trait": "dorminhoco"
+  },
+  "ponta_lanca": {
+   "build": "golpe",
+   "label": "Ponta da Lança",
+   "mark": "alvo",
+   "mod": {
+    "pierce": 0.2636
+   },
+   "text": "O crítico acha a fresta: atravessa parte da defesa, da guarda e dos espinhos de quem leva. Não soma com outra fresta: vale a maior.",
+   "tier": "raro",
+   "trait": "curioso",
+   "tree_only": true
+  },
+  "provocar": {
+   "build": "tanque",
+   "label": "Provocação",
+   "mark": "ombreiras",
+   "mod": {
+    "guard": 0.05,
+    "taunt": 1
+   },
+   "text": "Os monstrinhos e os rivais vão nele primeiro, e ele segura 5% do dano.",
+   "tier": "raro",
+   "trait": "valente"
+  },
+  "raiz_funda": {
+   "build": "arcano",
+   "element": "folha",
+   "label": "Raiz funda",
+   "mark": "emblema",
+   "mod": {
+    "basic_chance": 0.4,
+    "fx": 1.5
+   },
+   "text": "O golpe enrosca o dobro de vezes, e o cipó prende mais.",
+   "tier": "epico"
+  },
+  "reserva_vida": {
+   "build": "suporte",
+   "label": "Reserva de Vida",
+   "mark": "estrela",
+   "mod": {
+    "aid_reserve": 1
+   },
+   "text": "Separa parte da própria vida máxima ao entrar. Usa a reserva uma vez na luta para socorrer um aliado que cairia.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "retomada": {
+   "build": "tanque",
+   "label": "Retomada",
+   "mark": "ombreiras",
+   "mod": {
+    "recover_control": 0.14
+   },
+   "text": "Ao sair de um atordoamento ou raiz, recupera parte da vida perdida durante o controle.",
+   "tier": "raro",
+   "trait": "disciplinado",
+   "tree_only": true
+  },
+  "ritmo_caca": {
+   "build": "golpe",
+   "label": "Ritmo de Caça",
+   "mark": "riscos",
+   "mod": {
+    "hunt_streak": 0.025
+   },
+   "text": "Acertos seguidos no mesmo alvo acumulam chance de Golpe Duplo, até três vezes. O duplo ou a troca de alvo reiniciam a sequência.",
+   "tier": "raro",
+   "trait": "arisco",
+   "tree_only": true
+  },
+  "sangria": {
+   "build": "golpe",
+   "label": "Sangria",
+   "mark": "riscos",
+   "mod": {
+    "bleed": 0.25
+   },
+   "text": "O golpe comum deixa uma ferida que sangra 25% dele em três segundos.",
+   "tier": "raro",
+   "trait": "arisco"
+  },
+  "selo_arcano": {
+   "build": "arcano",
+   "label": "Selo Arcano",
+   "mark": "testa",
+   "mod": {
+    "spell_mark": 0.12
+   },
+   "text": "O segundo poder seguido no mesmo alvo principal tem um impacto mais forte. A marca se desfaz ao reforçar o acerto.",
+   "tier": "raro",
+   "trait": "disciplinado",
+   "tree_only": true
+  },
+  "socorro": {
+   "build": "suporte",
+   "label": "Golpe de Socorro",
+   "mark": "estrela",
+   "mod": {
+    "aid_heal": 1
+   },
+   "text": "Troca um golpe pela cura do aliado com a menor porcentagem de vida. Gasta o golpe mesmo sozinho.",
+   "tier": "raro",
+   "trait": "carinhoso",
+   "tree_only": true
+  },
+  "talho_rapido": {
+   "build": "golpe",
+   "label": "Talho Rápido",
+   "mark": "riscos",
+   "mod": {
+    "bleed_cashout": 0.15
+   },
+   "text": "Um crítico adianta parte da sua Sangria e encurta a ferida na mesma proporção.",
+   "tier": "raro",
+   "trait": "disciplinado",
+   "tree_only": true
+  },
+  "transbordo": {
+   "build": "arcano",
+   "label": "Transbordo",
+   "mark": "estrela",
+   "mod": {
+    "overflow_spell": 0.2
+   },
+   "text": "Quando o poder derruba o alvo principal, parte do dano que sobrou passa para outro inimigo atingido pelo mesmo estouro.",
+   "tier": "raro",
+   "trait": "curioso",
+   "tree_only": true
+  },
+  "vastidao": {
+   "build": "arcano",
+   "label": "Vastidão",
+   "mark": "estrela",
+   "mod": {
+    "radius": 1.3
+   },
+   "text": "O poder estoura 30% mais longe.",
+   "tier": "comum",
+   "trait": "curioso"
+  },
+  "vigor": {
+   "build": "tanque",
+   "label": "Vigor",
+   "mark": "ombreiras",
+   "mod": {
+    "hp": 1.1,
+    "regen": 0.002
+   },
+   "text": "10% mais vida, e as feridas fecham devagar.",
+   "tier": "comum",
+   "trait": "guloso"
+  }
+ },
+ "petpower.TALENT_EVERY": 5,
+ "petpower.TALENT_RANKS": 3,
+ "petreunion.BASE": 10000000,
+ "petreunion.BOSS_R": 6.0,
+ "petreunion.BOSS_VEL": 60.0,
+ "petreunion.BROOD": {
+  "every": 1.6,
+  "guard": 0.5,
+  "hit": 0.03,
+  "hp": 2.5,
+  "max": 6,
+  "reach": 5.0,
+  "speed": 6.0
+ },
+ "petreunion.BROOD_R": 2.0,
+ "petreunion.DASH": [
+  8.0,
+  0.38
+ ],
+ "petreunion.DAY": 1,
+ "petreunion.DEFENSE": {
+  "avetrovao": [
+   0.0,
+   0.0
+  ],
+  "devoradorrei": [
+   0.0,
+   0.0
+  ],
+  "dragao": [
+   0.0,
+   0.0
+  ],
+  "ent": [
+   150.0,
+   0.85
+  ],
+  "escorpiao": [
+   1400.0,
+   0.72
+  ],
+  "golem": [
+   1300.0,
+   0.89
+  ],
+  "grifo": [
+   0.0,
+   0.0
+  ],
+  "kraken": [
+   0.0,
+   0.95,
+   0.75
+  ],
+  "mamute": [
+   400.0,
+   0.85
+  ],
+  "reigosma": [
+   0.0,
+   0.9,
+   0.85
+  ],
+  "saporei": [
+   270.0,
+   0.87
+  ],
+  "sombra": [
+   0.0,
+   0.86
+  ]
+ },
+ "petreunion.DOWN": 10.0,
+ "petreunion.DT": 0.2,
+ "petreunion.EAT_K": 0.005,
+ "petreunion.EAT_R": 20.0,
+ "petreunion.EAT_SECS": 2.5,
+ "petreunion.ECHO_K": 1.5,
+ "petreunion.ESCAPE": 0.55,
+ "petreunion.EVENT_HP": 1e+18,
+ "petreunion.FIELD": [
+  70.0,
+  110.0
+ ],
+ "petreunion.FIRM_K": 0.5,
+ "petreunion.FURY_DMG": 1.35,
+ "petreunion.FURY_HEAL": 1.5,
+ "petreunion.FURY_HIT": 1.2,
+ "petreunion.FURY_POWER": 0.85,
+ "petreunion.FURY_RATE": 0.8,
+ "petreunion.FURY_STEP": 1.6,
+ "petreunion.FURY_TANK": [
+  0.8,
+  0.9
+ ],
+ "petreunion.GOLPE_K": 1.5,
+ "petreunion.GUARD_K": 0.7,
+ "petreunion.GUARD_R": 18.0,
+ "petreunion.HEAL_EVERY": 5.0,
+ "petreunion.HEAL_K": 0.25,
+ "petreunion.HEAL_R": 45.0,
+ "petreunion.HEAL_SELF": 0.5,
+ "petreunion.HOUR": 16,
+ "petreunion.HOUR_BEFORE": 19,
+ "petreunion.HP": 100.0,
+ "petreunion.HP_UNIT": 7810000.0,
+ "petreunion.KEY_EVERY": 3,
+ "petreunion.KITS": {
+  "cura": {
+   "atk": [
+    2.6,
+    0.05,
+    22.0
+   ],
+   "hp": 1.0,
+   "move": "back",
+   "punch": false,
+   "reach": 24.0,
+   "speed": 3.5
+  },
+  "escudo": {
+   "atk": [
+    2.4,
+    0.04,
+    14.0
+   ],
+   "hp": 1.8,
+   "move": "front",
+   "punch": false,
+   "reach": 10.0,
+   "speed": 3.5
+  },
+  "golpe": {
+   "atk": [
+    1.2,
+    0.13,
+    0.0
+   ],
+   "hp": 0.6,
+   "move": "hunt",
+   "punch": true,
+   "reach": 8.0,
+   "speed": 9.0
+  }
+ },
+ "petreunion.LAIR_DPS": 40.0,
+ "petreunion.LAIR_MID": 100.0,
+ "petreunion.LAIR_SCALE": 0.00616,
+ "petreunion.MEDS": {
+  "remedio": 1
+ },
+ "petreunion.MOMENT_LAG": 8.0,
+ "petreunion.PAIRS": [
+  [
+   0,
+   1
+  ],
+  [
+   1,
+   2
+  ]
+ ],
+ "petreunion.PAIR_EVERY": 24.0,
+ "petreunion.PAIR_FIRST": 12.0,
+ "petreunion.PAIR_K": 0.3,
+ "petreunion.PAIR_R": 12.0,
+ "petreunion.PET_COMBO": [
+  1.2,
+  1.5
+ ],
+ "petreunion.PO": [
+  60,
+  60
+ ],
+ "petreunion.PO_K": 0.5,
+ "petreunion.PREP": 900.0,
+ "petreunion.PUNCH_K": 0.35,
+ "petreunion.PUSH": 6.0,
+ "petreunion.QUEEN_BASE": 20000000,
+ "petreunion.QUICK": {
+  "grifo": 0.75
+ },
+ "petreunion.SEEN_GAP": 2,
+ "petreunion.SEEN_MAX": 40,
+ "petreunion.SEP": 8.0,
+ "petreunion.SKILLS": {
+  "arrancada": {
+   "every": 8.0,
+   "fx": "dash",
+   "k": 0.38,
+   "label": "a arrancada",
+   "r": 0.0,
+   "secs": 0.0
+  },
+  "divide": {
+   "every": 16.0,
+   "fx": "brood",
+   "k": 0.0,
+   "label": "a ninhada",
+   "r": 0.0,
+   "secs": 3.0
+  },
+  "escuro": {
+   "bite": 0.4,
+   "bite_fx": "fome",
+   "bite_secs": 14.0,
+   "drain": 0.7,
+   "every": 7.0,
+   "fx": "hide",
+   "k": 0.0,
+   "label": "o escuro e a boca",
+   "pierce": true,
+   "r": 0.0,
+   "secs": 1.5
+  },
+  "ferrao": {
+   "close": [
+    8.0,
+    14.0,
+    0.1
+   ],
+   "every": 8.0,
+   "fx": "veneno",
+   "k": 0.06,
+   "label": "o ferrão",
+   "numb": 1.0,
+   "r": 0.0,
+   "secs": 16.0,
+   "venom": 0.2
+  },
+  "gelo": {
+   "chill": 1.3,
+   "every": 10.0,
+   "fx": "gelo",
+   "k": 0.08,
+   "label": "as pontas de gelo",
+   "r": 18.0,
+   "secs": 20.0,
+   "stun": 2.0
+  },
+  "lingua": {
+   "every": 12.0,
+   "fx": "gulp",
+   "k": 0.02,
+   "label": "a língua",
+   "r": 0.0,
+   "secs": 8.0,
+   "target": "strong"
+  },
+  "pisao": {
+   "every": 10.0,
+   "fx": "stun",
+   "k": 0.08,
+   "label": "o pisão",
+   "r": 18.0,
+   "secs": 2.0
+  },
+  "raio": {
+   "dash": 0.0,
+   "every": 9.0,
+   "fx": "raio",
+   "jolt": 0.1,
+   "k": 0.24,
+   "label": "o raio",
+   "r": 0.0,
+   "secs": 1.5
+  },
+  "raiz": {
+   "every": 9.0,
+   "fx": "root",
+   "k": 0.06,
+   "label": "as raízes",
+   "r": 20.0,
+   "secs": 2.5
+  },
+  "some": {
+   "eat": 3.5,
+   "every": 6.5,
+   "fx": "hide",
+   "k": 0.0,
+   "label": "o escuro",
+   "meal": 1.5,
+   "r": 0.0,
+   "secs": 3.5
+  },
+  "sopro": {
+   "every": 8.0,
+   "fx": "disarm",
+   "k": 0.2,
+   "label": "o sopro",
+   "r": 0.0,
+   "secs": 2.0
+  },
+  "tinta": {
+   "every": 9.0,
+   "fx": "blind",
+   "k": 0.08,
+   "label": "a tinta",
+   "r": 22.0,
+   "secs": 3.0
+  }
+ },
+ "petreunion.SLOW": 0.4,
+ "petreunion.SPLASH_R": 10.0,
+ "petreunion.STAY": 18000.0,
+ "petreunion.TAME_REF": 500.0,
+ "petreunion.TAUNT_EVERY": 12.0,
+ "petreunion.TAUNT_FOR": 8.0,
+ "petreunion.TAUNT_R": 35.0,
+ "petreunion.TEASE": 172800.0,
+ "petreunion.TELL": 2.0,
+ "petreunion.THREAT_FADE": 0.98,
+ "petreunion.TZ": -3,
+ "petreunion.WARN": 3600.0,
+ "petreunion.WEEK": 604800.0,
+ "petrupture.BASE_HP": 1.15,
+ "petrupture.BOSS_HP": {
+  "bosque": 24.2,
+  "gruta": 23.6,
+  "pedreira": 25.2,
+  "pico": 35.8,
+  "praca": 17.5,
+  "praia": 16.1,
+  "vulcao": 31.6
+ },
+ "petrupture.BREATH": 3,
+ "petrupture.EFFECT_TIME": 86400,
+ "petrupture.FINAL_HEALTH": 2.4,
+ "petrupture.PER_POINT": 0.005,
+ "petrupture.PRESENCE": 3,
+ "petrupture.PULSE": 20,
+ "petrupture.PURIFY_PRESSURE": 8,
+ "petrupture.REACTIONS": {
+  "bosque": [
+   71,
+   "regeneracao",
+   "Regeneração"
+  ],
+  "gruta": [
+   78,
+   "esquiva",
+   "Esquiva"
+  ],
+  "pedreira": [
+   75,
+   "escudos",
+   "Escudos de quatro acertos"
+  ],
+  "pico": [
+   84,
+   "protegidos",
+   "Inimigos protegidos"
+  ],
+  "praca": [
+   75,
+   "longa",
+   "Reforços tardios"
+  ],
+  "praia": [
+   66,
+   "horda",
+   "Horda"
+  ],
+  "vulcao": [
+   80,
+   "rapidos",
+   "Inimigos rápidos"
+  ]
+ },
+ "petrupture.REACTION_OFFSET": 20,
+ "petrupture.ROUND": 100,
+ "petrupture.STAY": 2400,
+ "petrupture.TEASE": 172800,
+ "petrupture.THRESHOLDS": [
+  75,
+  78,
+  81,
+  84,
+  87
+ ],
+ "petrupture.WARN": 3600,
+ "petrupture.WAVES": 15,
+ "petrupture_live.EPS": 1e-06,
+ "petrupture_live.HOLD_LIMIT": 3,
+ "petsessions.EVENT_BASE": 5000000,
+ "petsessions.HORN_STAY": 3600.0,
+ "petsessions.MAX_STAY": 43200.0,
+ "petsessions.MIN_STAY": 600.0,
+ "petsessions.PAST": 120.0,
+ "petsessions.POWER_MAX": 10.0,
+ "petsessions.POWER_MIN": 0.1,
+ "petsupport.HEAL_EVERY": [
+  0,
+  6,
+  5,
+  4,
+  4,
+  3
+ ],
+ "petsupport.PATHS": {
+  "10": {
+   "dupla_confianca": [
+    "aid_bond",
+    "Dupla de Confiança",
+    "O primeiro aliado curado recebe 30% mais cura sua. Os demais recebem 20% menos enquanto durar a aliança."
+   ]
+  },
+  "20": {
+   "cupula_emergencia": [
+    "aid_dome",
+    "Cúpula de Emergência",
+    "Segura a bolha por até seis segundos, até a primeira pancada em alguém protegido. Enquanto espera, deixa de gerar garra."
+   ]
+  },
+  "30": {
+   "tomar_frente": [
+    "aid_front",
+    "Tomar a Frente",
+    "Ao alcançar alguém com Passo de Resgate, provoca por dois segundos o inimigo que o atacava, se ele aceitar provocação."
+   ]
+  },
+  "50": {
+   "mare_socorro": [
+    "aid_tide",
+    "Maré de Socorro",
+    "Destina 70% do golpe de cura ao mais ferido e 30% ao segundo. A segunda parte se perde quando só há um ferido."
+   ]
+  },
+  "60": {
+   "chamado_volta": [
+    "aid_call",
+    "Chamado de Volta",
+    "Gasta um poder para cortar 30% do tempo restante de retorno de um aliado. Uma vez por queda, enquanto o modo permitir voltar."
+   ],
+   "ultimo_de_pe": [
+    "aid_last",
+    "Último de Pé",
+    "Se a reserva for insuficiente, gasta a própria vida para completar o salvamento, uma vez na luta."
+   ]
+  }
+ },
+ "petsupport.SHIELD_EVERY": [
+  0,
+  3,
+  3,
+  3,
+  2,
+  2
+ ],
+ "pettalents.CAP": 80,
+ "pettalents.GATES": {
+  "1": [
+   2,
+   3,
+   "Grau III"
+  ],
+  "2": [
+   3,
+   5,
+   "Graus IV e V"
+  ],
+  "3": [
+   5,
+   7,
+   "Último atributo"
+  ],
+  "4": [
+   5,
+   9,
+   "Escolha única"
+  ]
+ },
+ "pettalents.PATH_SLOTS": [
+  10,
+  20,
+  30,
+  40,
+  50,
+  60
+ ],
+ "pettalents.TREE_VERSION": 5,
+ "pettalents.WEIGHTS": [
+  0.0,
+  0.7,
+  1.2,
+  1.6,
+  1.9,
+  2.2
+ ],
+ "petunique.STRENGTH": 1.5,
+ "petunique.UNIQUES": {
+  "botas_carapaca": {
+   "build": "tanque",
+   "colors": [
+    "#2a0f05",
+    "#9a3412",
+    "#fdba74",
+    "#ff5a3a"
+   ],
+   "ctx": {
+    "pve": {
+     "lives": 2
+    },
+    "pvp": {
+     "thorns": 0.06
+    }
+   },
+   "element": "brasa",
+   "kind": "botas",
+   "label": "Botas da Carapaça",
+   "lore": "Da casca do Escorpião-rei: quanto mais corre, mais dura fica.",
+   "mod": {
+    "vel_armor": 0.5
+   },
+   "res": {
+    "hp": 1.05
+   },
+   "shape": 0
+  },
+  "bracadeiras_golem": {
+   "build": "tanque",
+   "colors": [
+    "#1f2933",
+    "#475569",
+    "#94a3b8",
+    "#5ae2d2"
+   ],
+   "ctx": {
+    "pvm": {
+     "thorns": 0.1
+    },
+    "pvp": {
+     "guard": 0.05
+    }
+   },
+   "element": "rocha",
+   "kind": "luvas",
+   "label": "Braçadeiras do Golem",
+   "lore": "Arrancadas do Golem Colossal; devolvem cada pancada.",
+   "mod": {
+    "dmg": 1.06,
+    "thorns": 0.12
+   },
+   "res": {
+    "thorns": 0.05
+   },
+   "shape": 1
+  },
+  "cachecol_musgo": {
+   "build": "arcano",
+   "colors": [
+    "#132a13",
+    "#3f6212",
+    "#d9f99d",
+    "#5adc5a"
+   ],
+   "ctx": {
+    "pve": {
+     "slow": 1.15
+    },
+    "pvm": {
+     "splash": 1.08
+    }
+   },
+   "element": "folha",
+   "kind": "lenco",
+   "label": "Cachecol de Musgo",
+   "lore": "Do Pântano do Sapo-rei: o musgo se espalha longe, e o poder que cai nele cura quem soltou.",
+   "mod": {
+    "far_spell": 0.3,
+    "reach": 1.15,
+    "spell_heal": 0.08
+   },
+   "res": {
+    "regen": 0.002
+   },
+   "shape": 1
+  },
+  "capa_kraken": {
+   "build": "tanque",
+   "colors": [
+    "#0f2a2e",
+    "#0e7490",
+    "#67e8f9",
+    "#3ab4ff"
+   ],
+   "ctx": {
+    "pve": {
+     "lives": 2
+    },
+    "pvp": {
+     "chill": 0.15
+    }
+   },
+   "element": "mare",
+   "kind": "lenco",
+   "label": "Capa do Kraken",
+   "lore": "Oito pontas, e cada uma segura alguma coisa.",
+   "mod": {
+    "guard": 0.06,
+    "slow": 1.2
+   },
+   "res": {
+    "hp": 1.1
+   },
+   "shape": 2
+  },
+  "colar_lascas": {
+   "build": "golpe",
+   "colors": [
+    "#171717",
+    "#57534e",
+    "#fafaf9",
+    "#5ae2d2"
+   ],
+   "ctx": {
+    "pvm": {
+     "bleed": 0.08
+    },
+    "pvp": {
+     "critdmg": 0.15
+    }
+   },
+   "element": "rocha",
+   "kind": "amuleto",
+   "label": "Colar de Lascas",
+   "lore": "Lascas da Pedreira: cada pancada que leva, devolve no golpe seguinte.",
+   "mod": {
+    "dmg": 1.08,
+    "riposte": 0.3
+   },
+   "res": {
+    "dmg": 1.04
+   },
+   "shape": 0
+  },
+  "coroa_cinzas": {
+   "build": "arcano",
+   "colors": [
+    "#2b1a12",
+    "#7c4a2d",
+    "#f59e0b",
+    "#ff7849"
+   ],
+   "ctx": {
+    "pve": {
+     "echo": 0.12
+    },
+    "pvm": {
+     "splash": 1.1
+    }
+   },
+   "element": "brasa",
+   "kind": "elmo",
+   "label": "Coroa das Cinzas",
+   "lore": "A coroa de um rei que virou fumaça.",
+   "mod": {
+    "radius": 1.1,
+    "splash": 1.15
+   },
+   "res": {
+    "splash": 1.1
+   },
+   "shape": 2
+  },
+  "elmo_montanha": {
+   "build": "tanque",
+   "colors": [
+    "#1c1917",
+    "#57534e",
+    "#d6d3d1",
+    "#5ae2d2"
+   ],
+   "ctx": {
+    "pve": {
+     "lives": 2,
+     "taunt": 1
+    },
+    "pvm": {
+     "guard": 0.05
+    },
+    "pvp": {
+     "thorns": 0.12
+    }
+   },
+   "element": "rocha",
+   "kind": "elmo",
+   "label": "Elmo da Montanha",
+   "lore": "Talhado de um pico inteiro; pesa como ele.",
+   "mod": {
+    "guard": 0.08,
+    "hp": 1.1
+   },
+   "res": {
+    "guard": 0.04
+   },
+   "shape": 1
+  },
+  "gorro_geleira": {
+   "build": "golpe",
+   "colors": [
+    "#0c1a2b",
+    "#0e7490",
+    "#e0f7ff",
+    "#3ab4ff"
+   ],
+   "ctx": {
+    "pvm": {
+     "dmg": 1.06
+    },
+    "pvp": {
+     "chill": 0.08
+    }
+   },
+   "element": "mare",
+   "kind": "elmo",
+   "label": "Gorro da Geleira",
+   "lore": "Do pelo do Mamute de gelo: quem aguenta o frio bate com ele.",
+   "mod": {
+    "def_dmg": 0.2
+   },
+   "res": {
+    "double": 0.03
+   },
+   "shape": 0
+  },
+  "grevas_trovao": {
+   "build": "golpe",
+   "colors": [
+    "#2e2a05",
+    "#a16207",
+    "#fde047",
+    "#ffe23a"
+   ],
+   "ctx": {
+    "pve": {
+     "chain": 1
+    },
+    "pvp": {
+     "crit": 0.06,
+     "double": 0.06
+    }
+   },
+   "element": "raio",
+   "kind": "botas",
+   "label": "Grevas do Trovão",
+   "lore": "Cada passo é um estalo, e o eco chega depois.",
+   "mod": {
+    "rate": 1.15
+   },
+   "res": {
+    "chain": 1
+   },
+   "shape": 2
+  },
+  "luvas_tremor": {
+   "build": "arcano",
+   "colors": [
+    "#1c1917",
+    "#78716c",
+    "#e7e5e4",
+    "#5ae2d2"
+   ],
+   "ctx": {
+    "pvm": {
+     "splash": 1.08
+    },
+    "pvp": {
+     "disrupt": 0.1
+    }
+   },
+   "element": "rocha",
+   "kind": "luvas",
+   "label": "Luvas do Tremor",
+   "lore": "O tremor acha a rachadura: o poder também acerta em cheio.",
+   "mod": {
+    "radius": 1.08,
+    "spell_crit": 0.3
+   },
+   "res": {
+    "radius": 1.05
+   },
+   "shape": 0
+  },
+  "medalha_eclipse": {
+   "build": "arcano",
+   "colors": [
+    "#0f0a1a",
+    "#3b0764",
+    "#e9d5ff",
+    "#c45aff"
+   ],
+   "ctx": {
+    "pve": {
+     "echo": 0.1
+    },
+    "pvp": {
+     "lifesteal": 0.04
+    }
+   },
+   "element": "sombra",
+   "kind": "amuleto",
+   "label": "Medalha do Eclipse",
+   "lore": "Quando o sol some, ela brilha.",
+   "mod": {
+    "lifesteal": 0.04,
+    "splash": 1.1
+   },
+   "res": {
+    "lifesteal": 0.02
+   },
+   "shape": 2
+  },
+  "monoculo_fundo": {
+   "build": "arcano",
+   "colors": [
+    "#0b1f3a",
+    "#1d4ed8",
+    "#93c5fd",
+    "#3ab4ff"
+   ],
+   "ctx": {
+    "pve": {
+     "slow": 1.2
+    },
+    "pvp": {
+     "chill": 0.12
+    }
+   },
+   "element": "mare",
+   "kind": "oculos",
+   "label": "Monóculo do Fundo do Mar",
+   "lore": "Quem olha por ele vê a próxima onda antes dela.",
+   "mod": {
+    "every": -1,
+    "fx": 1.15,
+    "splash": 1.15
+   },
+   "res": {
+    "fx": 1.15
+   },
+   "shape": 2
+  },
+  "oculos_grifo": {
+   "build": "golpe",
+   "colors": [
+    "#1e293b",
+    "#0369a1",
+    "#e0f2fe",
+    "#ffe23a"
+   ],
+   "ctx": {
+    "pvm": {
+     "critdmg": 0.15
+    },
+    "pvp": {
+     "double": 0.05
+    }
+   },
+   "element": "raio",
+   "kind": "oculos",
+   "label": "Óculos do Grifo",
+   "lore": "Lentes do Grifo da tempestade: acham a fresta em qualquer casca.",
+   "mod": {
+    "crit": 0.06,
+    "pierce": 0.4
+   },
+   "res": {
+    "crit": 0.03
+   },
+   "shape": 0
+  },
+  "olho_tempestade": {
+   "build": "arcano",
+   "colors": [
+    "#1e1b4b",
+    "#4338ca",
+    "#fde68a",
+    "#ffe23a"
+   ],
+   "ctx": {
+    "pvm": {
+     "splash": 1.2
+    },
+    "pvp": {
+     "every": -1,
+     "splash": 1.2
+    }
+   },
+   "element": "raio",
+   "kind": "oculos",
+   "label": "Olho da Tempestade",
+   "lore": "No meio da tormenta, o silêncio que vê tudo.",
+   "mod": {
+    "echo": 0.12,
+    "radius": 1.1
+   },
+   "res": {
+    "echo": 0.05
+   },
+   "shape": 1
+  },
+  "punhos_magma": {
+   "build": "golpe",
+   "colors": [
+    "#3a0a00",
+    "#c2410c",
+    "#fdba74",
+    "#ff5a3a"
+   ],
+   "ctx": {
+    "pvm": {
+     "dmg": 1.15
+    },
+    "pvp": {
+     "critdmg": 0.25
+    }
+   },
+   "element": "brasa",
+   "kind": "luvas",
+   "label": "Punhos de Magma",
+   "lore": "Forjados no fundo do Vulcão; ainda queimam quem toca.",
+   "mod": {
+    "bleed": 0.1,
+    "dmg": 1.12
+   },
+   "res": {
+    "fx": 1.3
+   },
+   "shape": 2
+  },
+  "raiz_antiga": {
+   "build": "tanque",
+   "colors": [
+    "#1a2e05",
+    "#4d7c0f",
+    "#bef264",
+    "#5adc5a"
+   ],
+   "ctx": {
+    "pvm": {
+     "guard": 0.08
+    },
+    "pvp": {
+     "thorns": 0.1
+    }
+   },
+   "element": "folha",
+   "kind": "amuleto",
+   "label": "Coração da Raiz Antiga",
+   "lore": "Uma semente do primeiro Ent, que ainda bate.",
+   "mod": {
+    "hp": 1.1,
+    "regen": 0.004
+   },
+   "res": {
+    "regen": 0.002
+   },
+   "shape": 1
+  },
+  "sandalias_mare": {
+   "build": "arcano",
+   "colors": [
+    "#082f49",
+    "#0284c7",
+    "#bae6fd",
+    "#3ab4ff"
+   ],
+   "ctx": {
+    "pve": {
+     "slow": 1.15
+    },
+    "pvm": {
+     "fx": 1.15
+    }
+   },
+   "element": "mare",
+   "kind": "botas",
+   "label": "Sandálias da Maré Cheia",
+   "lore": "Onde pisam, a água sobe; e o poder sobe com ela.",
+   "mod": {
+    "vel_spell": 0.15
+   },
+   "res": {
+    "slow": 1.1
+   },
+   "shape": 1
+  },
+  "sandalias_vento": {
+   "build": "golpe",
+   "colors": [
+    "#14301a",
+    "#15803d",
+    "#86efac",
+    "#5adc5a"
+   ],
+   "ctx": {
+    "pve": {
+     "radius": 1.1
+    },
+    "pvp": {
+     "double": 0.1
+    }
+   },
+   "element": "folha",
+   "kind": "botas",
+   "label": "Sandálias do Vento Verde",
+   "lore": "Quem calça não pisa: flutua um dedo acima da grama.",
+   "mod": {
+    "rate": 1.1,
+    "reach": 1.1
+   },
+   "res": {
+    "rate": 1.05
+   },
+   "shape": 1
+  },
+  "veu_lua": {
+   "build": "golpe",
+   "colors": [
+    "#1a0b2e",
+    "#5b21b6",
+    "#c4b5fd",
+    "#c45aff"
+   ],
+   "ctx": {
+    "pvm": {
+     "bleed": 0.15
+    },
+    "pvp": {
+     "disrupt": 0.2
+    }
+   },
+   "element": "sombra",
+   "kind": "lenco",
+   "label": "Véu da Lua sem Nome",
+   "lore": "Tecido com a sombra de uma lua que ninguém viu nascer.",
+   "mod": {
+    "crit": 0.06,
+    "critdmg": 0.25
+   },
+   "res": {
+    "crit": 0.04
+   },
+   "shape": 0
+  },
+  "viseira_abismo": {
+   "build": "tanque",
+   "colors": [
+    "#0a0a12",
+    "#312e81",
+    "#a5b4fc",
+    "#c45aff"
+   ],
+   "ctx": {
+    "pve": {
+     "lives": 2
+    },
+    "pvm": {
+     "guard": 0.05
+    }
+   },
+   "element": "sombra",
+   "kind": "oculos",
+   "label": "Viseira do Abismo",
+   "lore": "Vidro do fundo do Abismo: parte de todo poder que o acerta volta para quem soltou.",
+   "mod": {
+    "hp": 1.06,
+    "reflect": 0.06
+   },
+   "res": {
+    "lifesteal": 0.02
+   },
+   "shape": 1
+  }
+ }
+}
