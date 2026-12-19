@@ -17364,7 +17364,7 @@ function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascenç
     <div class="petgifts">${b.traits.map(chip).join('')}</div>
     <div class="petvocation">${voc}</div>
     ${shown.length ? `<ul class="petlearned">${shown.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(t.text)}</small></span></li>${t.leans.map(l => `<li class="pettraitlean"><span>${esc(l.context_label)}: ${esc(l.text)}</span>${sign(l.sign)}</li>`).join('')}`).join('')}</ul>` : ''}
-    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Na arena e no desafio, os traços já pesam nas decisões dele, nunca no dano. Nos outros lugares, ainda não.</p>`;
+    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os traços já pesam no que ele faz em todo lugar (na arena, no desafio, na defesa, nos chefões e na expedição), nunca no dano.</p>`;
 }
 const PET_AXIS_LABEL = { coragem: 'Coragem', laco: 'Laço', disciplina: 'Disciplina', curiosidade: 'Curiosidade', emocao: 'Emoção', orgulho: 'Orgulho' };
 function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto com as respostas, as Marcas, as Paixões e a história
@@ -17372,7 +17372,7 @@ function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto 
   if (!m) return '';
   const o = m.open;
   const moves = c => c.moves.map(x => `${PET_AXIS_LABEL[x.axis] || x.axis} ${x.sign > 0 ? '+' : '−'}`).join(' · ');
-  const open = o ? `<div class="petmoment" data-pet-moment-id="${esc(o.id)}">${kvHead(esc(o.label), infoBtn('A resposta vale uma vez e não tem volta: ela muda quem ele é (os eixos) e deixa uma Marca, que tem um lado bom e um custo e já pesa nas decisões dele na arena e no desafio. Nenhuma resposta dá bônus. Se você não responder, ele decide sozinho, pelo jeito dele, quando o prazo acabar.', 'Como funciona o momento'))}
+  const open = o ? `<div class="petmoment" data-pet-moment-id="${esc(o.id)}">${kvHead(esc(o.label), infoBtn('A resposta vale uma vez e não tem volta: ela muda quem ele é (os eixos) e deixa uma Marca, que tem um lado bom e um custo e já pesa no que ele faz na luta. Nenhuma resposta dá bônus. Se você não responder, ele decide sozinho, pelo jeito dele, quando o prazo acabar.', 'Como funciona o momento'))}
     <p class="kvnote">${esc(o.what)} <b>"${esc(o.ask)}"</b></p>
     <div class="petmomentchoices">${o.choices.map(c => `<button type="button" class="btn ghost small" data-pet-moment="${esc(c.key)}"><span>${esc(c.label)}</span><small class="muted">${esc(c.says)} ${esc(moves(c))} · Marca: ${esc(c.mark)}</small></button>`).join('')}</div>
     <p class="kvnote muted">${o.hours_left > 24 ? `Faltam ${nint(Math.round(o.hours_left / 24))} dias` : `Faltam ${nint(o.hours_left)} horas`} para ele decidir sozinho.</p></div>` : '';

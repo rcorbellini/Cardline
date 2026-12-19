@@ -56,3 +56,30 @@ def test_a_trait_changes_what_he_does_in_a_duel_and_the_why_says_it_was_his_way(
     assert twin["jeito"] == 0
     assert restless["jeito"] > 0 and share(restless, "defende") < share(twin, "defende")  # o Inquieto larga a guarda
     assert loyal["jeito"] > 0 and share(loyal, "defende") > share(twin, "defende")  # o Leal sozinho segura
+
+
+def test_the_other_places_take_his_way_through_their_own_rules_never_strength():
+    def of(key):
+        return {"birth": {"traits": [key]}} if key in petbirth.TRAITS else {"moments": {"marks": {key: {"at": 0}}}}
+    for table in (petlean.DEFENSE, petlean.BOSS, petlean.TRIP):
+        for key, knobs in table.items():
+            assert key in petbirth.TRAITS or key in petmoments.MARKS, key
+            assert set(knobs) <= {"retarget", "roam", "pref", "escape", "wounded", "hours", "luck", "avoid"}, key
+    assert petlean.defense(of("teimoso"))["retarget"] > 0 > petlean.defense(of("inquieto"))["retarget"]
+    assert petlean.defense(of("leal"))["roam"] < 1 < petlean.defense(of("inquieto"))["roam"]
+    assert petlean.boss(of("cauteloso"))["pref"] > 0 > petlean.boss(of("impulsivo"))["pref"]
+    assert petlean.boss(of("oportunista"))["wounded"]
+    assert petlean.trip(of("xereta"))["hours"] > 1 > petlean.trip(of("grudento"))["hours"]
+    # um traço ajuda num lugar e custa noutro: o Teimoso insiste na defesa e não troca de alvo na arena
+    assert "sticky" in petlean.knobs(of("teimoso"))["target"]
+
+
+def test_the_wary_one_turns_back_before_the_guardian():
+    from cardline import pet
+    key = next(k for k in pet.TRIP_GUARD)
+    calm = dict.fromkeys(pet.PERSONAS, 0.0)
+    hours = pet.TRIPS[key]["hours"]
+    brave = pet.trip_plan(1, key, calm, 1, hours, None, fight=1)
+    wary = pet.trip_plan(1, key, calm, 1, hours, None, fight=1, lean=petlean.trip({"birth": {"traits": ["desconfiado"]}}))
+    assert brave["guard"] and not wary["guard"]
+    assert any("deu a volta" in line for line in wary["lines"])

@@ -57,7 +57,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower, petsessions, petsupport
+from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petlean, petpower, petsessions, petsupport
 
 DAY, HOUR, TZ = 1, 16, -3  # a terça (segunda é 0), às 16h, no horário de Brasília (UTC-3)
 # a Reunião em duas fases (11/12/2026, o dono): ela começa às 16h (era 19h), com a mesma batalha e a mesma janela de 5 h, e
@@ -319,7 +319,11 @@ def targets(con: sqlite3.Connection, rv: dict, fighters: list[dict], bros: list[
         role = choices[f["user"]]
         if role == "auto":
             r = rows.get(f["pet"])
-            role = auto_role(r["seed"], json.loads(r["state"]), f["pet"]) if r else ORDER[f["pet"] % len(ORDER)]
+            st = json.loads(r["state"]) if r else {}
+            if r and alive and petlean.boss(st)["wounded"]:  # o Oportunista larga o papel e vai no irmão mais ferido
+                out.append(min(alive, key=lambda j: (bros[j]["hp"] / max(1.0, bros[j]["hp_max"]), j)))
+                continue
+            role = auto_role(r["seed"], st, f["pet"]) if r else ORDER[f["pet"] % len(ORDER)]
         k = ORDER.index(role)
         out.append(next(j for j in (list(range(k, len(ORDER))) + list(range(k))) if j in alive) if alive else k)
     return out
@@ -1622,7 +1626,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                              petpower.combo(*els)["label"]])
                     for p in up:  # quem vê o aviso a tempo sai do raio
                         if math.hypot(p["x"] - center["x"], p["y"] - center["y"]) <= PAIR_R and not on(p, "stun") and not on(p, "root") \
-                                and rng.random() < ESCAPE * min(1.0, p["speed"] / 10) * (1 - .5 * p["brave"]):
+                                and rng.random() < ESCAPE * min(1.0, p["speed"] / 10) * (1 - .5 * p["brave"]) * p.get("escape_k", 1.0):
                             p["x"] = min(W - 2.0, max(2.0, p["x"] + PAIR_R * (1 if p["x"] >= center["x"] else -1)))
                             key(p, True)
                             log["saiu do combo"] += 1

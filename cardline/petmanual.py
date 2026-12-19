@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.7"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.8"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -193,6 +193,15 @@ Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no 
 parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
 hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
 e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
+
+**O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
+dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o
+Desconfiado trocam cedo) e o quanto ele larga o lugar à toa (o Leal e o Protetor ficam, o Inquieto e o Impulsivo saem).
+Nos **chefões**, ele muda a distância que ele guarda do chefão (o Impulsivo, o Esquentado e o Casca-grossa colam e
+apanham mais; o Cauteloso e o Desconfiado ficam longe e apanham menos) e a chance de sair do combo avisado; no Automático,
+o Oportunista larga o papel e vai no irmão mais ferido. Na **expedição**, ele muda o tempo fora (o Xereta e o Casca-grossa
+demoram, o Grudento e o Leal voltam cedo), o quanto ele acha (o Xereta e o Inquieto acham mais) e se ele encara o
+guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim).
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O

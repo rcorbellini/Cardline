@@ -1599,7 +1599,7 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
 def trip_length(row: sqlite3.Row, state: dict, key: str) -> tuple[float, str | None]:
     """Quanto a expedição dura para ele, pela personalidade: o curioso explora mais, o dorminhoco cochila no caminho, o
     sensível volta mais cedo (e traz menos). Devolve as horas e o porquê."""
-    p, base = personality(row["seed"], state), TRIPS[key]["hours"]
+    p, base = personality(row["seed"], state), TRIPS[key]["hours"] * petlean.trip(state)["hours"]  # o jeito também mexe no tempo fora
     if p["sensivel"] >= PERSONA_MIN:
         return base * .6, "sensivel"
     if p["dorminhoco"] >= PERSONA_MIN:
@@ -1658,16 +1658,19 @@ def end_share(guard: dict, after: int) -> float:
 
 
 def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: float, why: str | None,
-              looks: tuple[str, ...] = TRIP_LOOKS, egg_ok: bool = True, fight: int | None = None) -> dict:
+              looks: tuple[str, ...] = TRIP_LOOKS, egg_ok: bool = True, fight: int | None = None, lean: dict | None = None) -> dict:
     """A viagem inteira, decidida na saída pela semente: o que ele acha e em que sala, as salas (o tipo e a variante), o
     guardião e o acontecimento da personalidade. A página mostra as salas que ele já passou, e a volta entrega o que está
     aqui: o que a trouxinha mostra é o que chega. `looks` são os visuais da viagem que a conta ainda não tem; `egg_ok`, se a
-    reserva tem vaga para um ovo; `fight`, as salas que o guardião segura ele (`guard_rooms`; None: sem guardião)."""
+    reserva tem vaga para um ovo; `fight`, as salas que o guardião segura ele (`guard_rooms`; None: sem guardião); `lean`, o
+    jeito dele na expedição (`petlean.trip`: o quanto acha e se dá meia-volta no guardião)."""
     spec, plan = TRIPS[key], TRIP_ROOMS[key]
+    lean = lean or {"luck": 1.0, "avoid": False}
     rng = random.Random(f"{seed}:volta")
     scale = .6 if why == "sensivel" else 1.0  # o sensível volta mais cedo e traz menos
-    luck = (1.5 if traits.get("curioso", 0) >= PERSONA_MIN else 1.0) * (1 + TRIP_STAR * (stars - 1))
-    guard = TRIP_GUARD.get(key) if fight and why != "sensivel" else None  # o sensível dá meia-volta nele (o acontecimento)
+    luck = (1.5 if traits.get("curioso", 0) >= PERSONA_MIN else 1.0) * (1 + TRIP_STAR * (stars - 1)) * lean["luck"]
+    # o sensível dá meia-volta nele (o acontecimento), e o jeito também (o Desconfiado e o Cauteloso não encaram o guardião)
+    guard = TRIP_GUARD.get(key) if fight and why != "sensivel" and not lean["avoid"] else None
     n = max(2, round(hours * HOUR / TRIP_ROOM))
     after = 0
     if guard:
@@ -1718,6 +1721,8 @@ def trip_plan(seed: int, key: str, traits: dict[str, float], stars: int, hours: 
         lines.append("fez amizade com um bichinho selvagem: ele é carinhoso")
     if why == "sensivel":
         lines.append("se assustou e voltou mais cedo: ele é sensível")
+    if lean["avoid"] and fight and TRIP_GUARD.get(key) and why != "sensivel":
+        lines.append("farejou o guardião de longe e deu a volta: não confia no que não conhece")
     if why == "sensivel":
         event = "sensivel"
     else:
@@ -1834,7 +1839,8 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
     stashed = con.execute("SELECT COUNT(*) FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL", (row["user_id"],)).fetchone()[0]
     seed = secrets.randbits(31)
     plan = trip_plan(seed, key, personality(mover["seed"], st), MON_RARITIES[st.get("rarity", "comum")]["stars"], hours, why,
-                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now, petgear.worn(con, target)))
+                     tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now, petgear.worn(con, target)),
+                     petlean.trip(st))
     st["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": seed} | plan
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), target))
     petgoals.tick(con, row, state, "expedicao", now)
@@ -5039,6 +5045,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
     if w <= 0 or first > last:
         return False
     name, changed = row["name"], False
+    roam = petlean.defense(state)["roam"]  # o jeito (`petlean.DEFENSE`): o Inquieto larga o lugar à toa, o Leal fica
     for slot in range(first, last + 1):
         t = slot * WILL_STEP
         if asleep(state, t):
@@ -5069,7 +5076,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             continue
         roll = rng.random()
         if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place, now)) \
-                and roll < .3 * p["sensivel"] * w:  # o sensível volta para casa
+                and roll < .3 * p["sensivel"] * w * roam:  # o sensível volta para casa (o jeito: quem larga o posto à toa volta mais)
             _travel(con, row, state, "rancho", t)
             text = f"{name} voltou sozinho para o rancho: ele é sensível e {'estava triste' if state['joy'] < 30 else 'a defesa ia mal'}."
             _event(con, row, "will", text, t)
@@ -5078,7 +5085,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             changed = True
             continue
         roll = rng.random()
-        wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1)
+        wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1) * roam
         if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
             options = [k for k in PLACES if k != place and not locked_for(state, k)]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)

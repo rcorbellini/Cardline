@@ -1,6 +1,14 @@
 """As inclinações: o motor que faz os traços de nascença e as Marcas mudarem o que ele faz (o passo F5 da ficha,
 `docs/bichinho-ficha.md`), começando pela arena e pelo desafio, onde a rede decide as jogadas (`petarena.brawl`).
 
+Os outros lugares (19/12/2026, o dono escolheu "levar"): onde a rede não decide jogadas, o jeito entra pela regra do
+lugar, ainda sem mexer em força. Na **defesa** (`defense`), quantas vezes ele insiste no alvo antes de trocar e o quanto
+ele larga o posto à toa (o Teimoso insiste e fica, o Inquieto troca de alvo cedo e sai). Nos **chefões** (`boss`), a
+distância que ele guarda do chefão e a chance de sair do combo avisado (o Cauteloso fica longe e sai, o Impulsivo cola e
+cai), e o Oportunista, no Automático, vai no irmão mais ferido. Na **expedição** (`trip`), o tempo fora, o quanto ele acha
+e se ele dá meia-volta no guardião (o Xereta demora e acha mais, o Grudento volta cedo, o Desconfiado não encara o
+guardião).
+
 O dono (19/12/2026): "ele nasce com algo que esse algo no contexto de chefe pode ser bom mas no contexto de arena não",
 e nada de "+25% de dano". Por isso um traço nunca mexe num número de força: ele muda **a decisão**, de três jeitos.
 
@@ -63,6 +71,56 @@ LEANS = {
                 "nudge": [("mate", ("defende",), "ataca", .35), ("alone", ("ataca",), "defende", .15)]},
     "guardiao": {"target": "cover"},
     "primeiro_eu": {"sense": {"mate": {"vinculo": -.2}}, "nudge": [("hurt", ("ataca",), "hesita", .25)]},
+}
+# a defesa (o posto): quantas vezes a mais (ou a menos) ele insiste no alvo antes de trocar (`petdefense.RETARGET_TRIES`)
+# e o quanto ele larga o posto à toa (sai do lugar ou volta para casa quando a defesa vai mal: `pet.autonomy`)
+DEFENSE = {
+    "teimoso": {"retarget": 2, "roam": .7},
+    "impulsivo": {"retarget": -1, "roam": 1.4},
+    "paciente": {"retarget": 1, "roam": .7},
+    "desconfiado": {"retarget": -1},
+    "inquieto": {"retarget": -1, "roam": 1.6},
+    "xereta": {"retarget": -1, "roam": 1.3},
+    "protetor": {"roam": .6},
+    "brincalhao": {"roam": 1.3},
+    "exibido": {"roam": 1.3},
+    "sangue_frio": {"retarget": 1},
+    "esquentado": {"retarget": -1, "roam": 1.3},
+    "leal": {"roam": .5},
+    "casca_grossa": {"roam": .8},
+}
+# os chefões (a luta solta, `petreunion`): a distância que ele guarda do chefão (`pref`, somada; o valente cola), a chance
+# de sair do combo avisado (`escape`, vezes) e, no Automático, se ele larga o papel para ir no irmão mais ferido
+BOSS = {
+    "teimoso": {"escape": 1.15},
+    "impulsivo": {"pref": -.1, "escape": .6},
+    "paciente": {"pref": .05, "escape": 1.15},
+    "desconfiado": {"pref": .1},
+    "grudento": {"pref": .05},
+    "cauteloso": {"pref": .1, "escape": 1.3},
+    "xereta": {"escape": .85},
+    "oportunista": {"wounded": True},
+    "casca_grossa": {"pref": -.15},
+    "brincalhao": {"escape": .7},
+    "sangue_frio": {"escape": 1.3},
+    "esquentado": {"pref": -.15, "escape": .8},
+    "confiante": {"pref": -.1, "escape": .85},
+    "desacreditado": {"pref": .1},
+    "primeiro_eu": {"escape": 1.15},
+}
+# a expedição: quanto tempo ele fica fora (`hours`, vezes), o quanto ele acha (`luck`, vezes) e se ele dá meia-volta no
+# guardião (`avoid`)
+TRIP = {
+    "desconfiado": {"avoid": True},
+    "grudento": {"hours": .7},
+    "solitario": {"hours": 1.15},
+    "inquieto": {"hours": .85, "luck": 1.15},
+    "cauteloso": {"avoid": True},
+    "xereta": {"hours": 1.2, "luck": 1.3},
+    "casca_grossa": {"hours": 1.25},
+    "brincalhao": {"hours": 1.1},
+    "exibido": {"hours": .8},
+    "leal": {"hours": .8},
 }
 LEARN = {"resiliente": .5, "aprendeu_a_mudar": 1.3}  # o quanto da lição de uma derrota fica
 EQUAL = 3.0  # a mesma régua dos Momentos (`petmoments.EQUAL`): a diferença de Poder até onde o rival tem a força dele
@@ -136,3 +194,42 @@ def learn_scale(state: dict, reward: float) -> float:
     for key in sources(state):
         scale *= LEARN.get(key, 1.0)
     return scale
+
+
+def defense(state: dict) -> dict:
+    """O jeito no posto da defesa: quantas tentativas a mais no alvo (`retarget`) e o quanto ele larga o posto (`roam`)."""
+    out = {"retarget": 0, "roam": 1.0, "from": []}
+    for key in sources(state):
+        d = DEFENSE.get(key)
+        if d:
+            out["from"].append(key)
+            out["retarget"] += d.get("retarget", 0)
+            out["roam"] *= d.get("roam", 1.0)
+    return out
+
+
+def boss(state: dict) -> dict:
+    """O jeito contra os chefões: a distância (`pref`, somada), a chance de sair do combo avisado (`escape`) e se ele vai
+    no irmão mais ferido no Automático (`wounded`)."""
+    out = {"pref": 0.0, "escape": 1.0, "wounded": False, "from": []}
+    for key in sources(state):
+        b = BOSS.get(key)
+        if b:
+            out["from"].append(key)
+            out["pref"] += b.get("pref", 0.0)
+            out["escape"] *= b.get("escape", 1.0)
+            out["wounded"] |= b.get("wounded", False)
+    return out
+
+
+def trip(state: dict) -> dict:
+    """O jeito na expedição: o tempo fora (`hours`), o quanto acha (`luck`) e se dá meia-volta no guardião (`avoid`)."""
+    out = {"hours": 1.0, "luck": 1.0, "avoid": False, "from": []}
+    for key in sources(state):
+        t = TRIP.get(key)
+        if t:
+            out["from"].append(key)
+            out["hours"] *= t.get("hours", 1.0)
+            out["luck"] *= t.get("luck", 1.0)
+            out["avoid"] |= t.get("avoid", False)
+    return out

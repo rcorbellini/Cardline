@@ -88,14 +88,17 @@ INFLUENCE = (
     {"key": "defesa", "label": "Defesa dos lugares", "brain": False,
      "decides": "Nada: a rede não escolhe jogadas na defesa.",
      "nature": "O humor da hora (que sai da rede, com o temperamento) mexe nas forças do posto: o foco dá crítico, o alerta dá "
-               "ritmo, o cansado tira ritmo.",
+               "ritmo, o cansado tira ritmo. O jeito (`petlean`) muda quantas vezes ele insiste no alvo antes de trocar (o "
+               "Teimoso insiste, o Inquieto troca cedo) e o quanto ele larga o posto à toa (o Leal fica, o Inquieto sai).",
      "learned": "O costume dos cuidados muda o humor que dispara, e com ele as forças.",
      "teach": "Nenhum ensino de luta.",
      "fixed": "Para onde atirar e quando soltar o poder."},
     {"key": "chefoes", "label": "Chefões, Reunião, Rainha e covil", "brain": False,
      "decides": "Nada: a rede não entra na luta dos chefões.",
      "nature": "No Automático, o traço mais forte escolhe o papel (o valente o Golpe, o carinhoso o Curandeiro, o teimoso o "
-               "Escudo), e o valente cola no chefão enquanto o sensível fica na ponta do alcance.",
+               "Escudo), e o valente cola no chefão enquanto o sensível fica na ponta do alcance. O jeito (`petlean`) muda a "
+               "distância (o Impulsivo e o Esquentado colam, o Cauteloso e o Desconfiado ficam longe), a chance de sair do combo "
+               "avisado, e o Oportunista, no Automático, vai no irmão mais ferido.",
      "learned": "Nada do que a rede aprendeu.",
      "teach": "Nenhum.",
      "fixed": "As respostas aos momentos do chefão vêm do papel e dos talentos."},

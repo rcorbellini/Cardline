@@ -7,6 +7,7 @@ O que se espera: cada traço muda o que ele faz de um jeito que dá para ver, e 
 
     uv run python scripts/bichinho_jeitos.py              # 200 lutas por jeito e lugar
     uv run python scripts/bichinho_jeitos.py --lutas 400
+    uv run python scripts/bichinho_jeitos.py --lugares   # a defesa, os chefões e a expedição
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import arena_balance as AB  # noqa: E402
 
-from cardline import petarena, petbirth, petlean, petmoments  # noqa: E402
+from cardline import pet, petarena, petbirth, petdefense, petlean, petmoments, petreunion as R  # noqa: E402
 
 LEVEL = 60
 MOVES = ("ataca", "defende", "especial", "hesita")
@@ -33,11 +34,62 @@ def _spec(seed: int) -> dict:
                 build="equilibrado", learned={}, **AB.tree_kit("golpe", LEVEL, element="mare"))
 
 
-def _one(seed: int, lean: str | None, now: float):
+def _made(seed: int, lean: str | None):
     row, st, items = AB.make(**_spec(seed))
     st["birth"] = {"traits": [lean] if lean in petbirth.TRAITS else []}
     st["moments"] = {"marks": {lean: {"at": 0}}} if lean in petmoments.MARKS else {}
-    return petarena.fighter(row, st, items, now)
+    return row, st, items
+
+
+def _one(seed: int, lean: str | None, now: float):
+    return petarena.fighter(*_made(seed, lean), now)
+
+
+def _boss(args) -> dict:
+    """Os chefões: ele e três gêmeos contra os três irmãos, `n` rodadas da luta solta. O quanto ele apanha e cai."""
+    lean, n = args
+    trio = list(petdefense.BOSSES)[:3]
+    out = {"taken": 0.0, "falls": 0, "hp": 0.0}
+    for k in range(n):
+        now = AB.NOW + k * 600
+        pets = []
+        for j, seed in enumerate((7000 + k, 80_000 + k, 81_000 + k, 82_000 + k)):
+            row, st, items = _made(seed, lean if j == 0 else None)
+            pets.append(R.brawler(row, st, items, now, trio[0]) | {"awake": True})
+        bros = [{"k": i, "slot": i, "place": b, "key": petdefense.BOSSES[b]["key"], "label": petdefense.BOSSES[b]["label"],
+                 "element": petdefense.BOSSES[b].get("element"), "role": R.ROLE_OF[b], "hp": R.HP, "hp_max": R.HP, "alive": True,
+                 "done": None} for i, b in enumerate(trio)]
+        res = R.fight(pets, [0, 0, 0, 0], [False] * 4, bros, f"jeito:{k}", petdefense.crowd_k(4))
+        out["taken"] += res["pets"][0]["taken"]
+        out["falls"] += res["pets"][0]["falls"]
+        out["hp"] += pets[0]["hp_max"]
+    return out
+
+
+def places() -> None:
+    """A defesa e a expedição: o que o jeito muda na regra (é fixo, sem sorteio), e os chefões medidos."""
+    print("\n== Defesa e expedição: o que cada jeito muda na regra")
+    print(f"{'jeito':16} {'insiste':>8} {'larga o posto':>14} {'tempo fora':>11} {'acha':>6} {'guardião':>9}")
+    for lean in dict.fromkeys([x for x in petlean.LEANS if x in petlean.DEFENSE or x in petlean.TRIP]
+                              + [x for x in list(petlean.DEFENSE) + list(petlean.TRIP) if x not in petlean.LEANS]):
+        st = {"birth": {"traits": [lean]}} if lean in petbirth.TRAITS else {"moments": {"marks": {lean: {"at": 0}}}}
+        d, t = petlean.defense(st), petlean.trip(st)
+        print(f"{lean:16} {d['retarget']:+8d} {d['roam']:13.1f}x {t['hours']:10.2f}x {t['luck']:5.2f}x {'dá a volta' if t['avoid'] else '':>9}")
+
+
+def bosses(n: int) -> None:
+    leans = [None] + [x for x in petlean.BOSS]
+    with ProcessPoolExecutor() as pool:
+        rows = dict(zip(leans, pool.map(_boss, [(x, n) for x in leans])))
+    base = rows[None]
+    print(f"\n== Chefões (ele e três gêmeos contra os três irmãos): {n} rodadas cada")
+    print(f"{'jeito':16} {'apanhou (da vida)':>18} {'quedas por rodada':>18}")
+    for lean, r in rows.items():
+        hurt = r["taken"] / max(1.0, r["hp"])
+        line = f"{(lean or 'gêmeo sem nada'):16} {hurt:17.0%} {r['falls'] / n:18.2f}"
+        if lean:
+            line += f"   ({hurt - base['taken'] / max(1.0, base['hp']):+.0%})"
+        print(line)
 
 
 def _fights(args) -> dict:
@@ -68,7 +120,12 @@ def _fights(args) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--lutas", type=int, default=200)
+    p.add_argument("--lugares", action="store_true", help="só a defesa, os chefões e a expedição")
     a = p.parse_args()
+    if a.lugares:
+        places()
+        bosses(max(20, a.lutas // 4))
+        return
     leans = [None] + list(petlean.LEANS)
     with ProcessPoolExecutor() as pool:
         for arena in (False, True):
