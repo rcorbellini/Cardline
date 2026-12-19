@@ -52,10 +52,11 @@ WHAT = {
     "ruptura": "O muro de cada build em cada frente da Grande Ruptura com a reação da corrupção daquela frente, e sem ela entre "
                "parênteses.",
     "economia": "Uma semana de uma conta de referência por faixa (o golpe na brasa, pela árvore, com os itens da faixa) no laço "
-                "do jogo, num banco de teste: parada no muro da Praça 24 h por dia, um chamado do covil por dia, os objetivos do "
-                "dia e da semana, e a Reunião e o chefão de evento quando caem na Praça. O que entra, sai e sobra de cada "
-                "recurso por dia (a média) e na semana, e de onde vem. O cuidado e o custo das ações dos objetivos ficam de fora "
-                "(as regras em `scripts/ci/economia.py`).",
+                "do jogo, num banco de teste, com as ações do jogo: a defesa da Praça a partir do muro, a ração e o carinho de "
+                "hora em hora, a feira quando precisa, um chamado do covil por dia, três treinos e um giro por dia, a Noite da "
+                "Arena de sábado com cinco contas de referência na sala, e a Reunião e o chefão de evento quando caem na Praça. "
+                "O que entra, sai e sobra de cada recurso por dia (a média) e na semana, de onde vem e para onde vai, e o que "
+                "aconteceu na semana (as regras em `scripts/ci/economia.py`).",
 }
 TITLES = {
     "defesa": "🛡️ Builds contra cada defesa (o muro)",
