@@ -88,11 +88,8 @@ def main() -> int:
             print(f"::warning file=cardline/petmetrics.py::{note}")
 
     text = "\n".join(lines) + "\n"
-    target = os.environ.get("GITHUB_STEP_SUMMARY")
-    if target:
-        with open(target, "a", encoding="utf-8") as f:
-            f.write(text + "\n")
-    print(text)
+    import resumo  # a pasta scripts/ci entra no caminho por ser a do próprio script
+    resumo.write(text)
     return 0
 
 
