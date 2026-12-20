@@ -160,6 +160,8 @@ def set_of(item) -> str | None:
     if src in ("ferreiro", "ferreiro:aposta", "ferreiro:encomenda"):  # a encomenda antiga ainda não guardava a escolha
         return SMITH_SETS[item["seed"] % len(SMITH_SETS)]
     head, _, rest = src.partition(":")
+    if head == "noite":  # o item da Noite da Arena não é de lugar nenhum: a semente sorteia o conjunto, como no ferreiro (20/12/2026, o dono)
+        return SMITH_SETS[item["seed"] % len(SMITH_SETS)]
     if head == "ferreiro" and rest.startswith("encomenda:"):
         place = rest.partition(":")[2]
         return place if place in SETS else None

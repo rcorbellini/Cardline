@@ -288,8 +288,10 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert all(state_of(con, pid)["coins"] > before[pid] for _, pid in people[:2])
     legend = [uid for uid in fought if chests[uid][0]["night"]["legend"]]
     assert len(legend) == 1
-    item = con.execute("SELECT rarity FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
+    item = con.execute("SELECT * FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
     assert item["rarity"] == "lendario"
+    # o item da Noite não é de lugar nenhum: sai de um conjunto sorteado entre os que existem (20/12/2026, o dono)
+    assert petgear.set_of(item) in petgear.SETS and petgear.describe(item)["set"]["key"] == petgear.set_of(item)
     for u, pid in people:  # abrir de novo não paga de novo
         pet.view(con, u.id, u, now=later + HOUR)
     assert all(sum("night" in json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ?", (uid,))) == 1 for uid in fought)
