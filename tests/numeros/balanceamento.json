@@ -258,6 +258,12 @@
  "pet.FAT": 75.0,
  "pet.FED_TAU": 172800.0,
  "pet.FOOD_SPAN": 172800.0,
+ "pet.GAIN_LEVELS": [
+  1,
+  100,
+  200,
+  400
+ ],
  "pet.GAME_DONE": 0.6,
  "pet.GAME_FAIL": 0.3,
  "pet.GAME_TIME": 600.0,

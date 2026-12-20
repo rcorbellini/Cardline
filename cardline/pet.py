@@ -105,11 +105,14 @@ def level_of(xp: float) -> int:
 STAGE_LEVELS = (1, 25, 100, 200)
 STAGES = tuple((key, label, xp_for(level)) for (key, label), level in zip(
     (("filhote", "Filhote"), ("jovem", "Jovem"), ("adulto", "Adulto"), ("veterano", "Veterano")), STAGE_LEVELS))  # a fase, o nome e a experiência
-# o quanto cada nível rende nas forças, pela fase em que o nível cai, vezes o da raridade (20/12/2026, o pedido do dono:
-# "deixa assim na idade da primeira forma e conforme as formas vão passando vai ganhando menos", o veterano com 10%). O
-# filhote e o jovem (a idade da primeira forma) rendem o ganho cheio, o adulto a metade e o veterano um décimo. Quem já
-# tinha passado desses níveis guarda o que ganhou (`level_got`); os níveis novos seguem a regra de agora.
+# o quanto cada nível rende nas forças, pela faixa em que o nível cai, vezes o da raridade (20/12/2026, o pedido do dono:
+# "deixa assim na idade da primeira forma e conforme as formas vão passando vai ganhando menos", o veterano com 10%). As
+# faixas do ganho têm o nome das fases, mas são mais longas que elas (o dono: "o late game é o nível 400, o veterano
+# deveria estar por lá", o adulto no 200 e o jovem no 100): até o 199 rende o ganho cheio, do 200 ao 399 a metade e do
+# 400 em diante um décimo. As fases de verdade (as formas) seguem em `STAGE_LEVELS`. Quem já tinha passado desses níveis
+# guarda o que ganhou (`level_got`); os níveis novos seguem a regra de agora.
 LEVEL_STAGE_GAIN = {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1}
+GAIN_LEVELS = (1, 100, 200, 400)  # o nível em que começa cada faixa do ganho, na ordem de LEVEL_STAGE_GAIN
 # o quanto o treino rende, pelo nível: os degraus das fases de antes, para esticar as fases não mudar a força de ninguém
 TRAIN_YIELD = ((1, 1.2), (5, 1.0), (15, .8), (35, .5))
 XP_OLD_STAGES = (0, xp_for(5), xp_for(15), xp_for(35))  # as fases quando os níveis chegaram, para converter a experiência de antes
@@ -548,14 +551,14 @@ def aptitude(seed: int, rarity: str = "comum") -> dict[str, float]:
 
 def level_gain(rarity: str, level: int, by_stage: bool = True) -> int:
     """O que os níveis até `level` dão em cada força (o nível 1 não dá nada): cada nível rende o da raridade vezes o da
-    fase em que ele cai (`LEVEL_STAGE_GAIN`). A conta é do total, para a fração (o 1,25 do incomum, o décimo do veterano)
+    faixa em que ele cai (`LEVEL_STAGE_GAIN`, `GAIN_LEVELS`). A conta é do total, para a fração (o 1,25 do incomum, o décimo do veterano)
     não se perder nível a nível. `by_stage=False` é a conta de antes de 20/12/2026, sem a fase."""
     per = LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"]
     level = max(1, level)
     if not by_stage:
         return math.floor((level - 1) * per)
     total = 0.0
-    for (key, _, _), start, end in zip(STAGES, STAGE_LEVELS, STAGE_LEVELS[1:] + (math.inf,)):
+    for key, start, end in zip(LEVEL_STAGE_GAIN, GAIN_LEVELS, GAIN_LEVELS[1:] + (math.inf,)):
         count = min(level, end - 1) - max(2, start) + 1
         if count > 0:
             total += count * LEVEL_STAGE_GAIN[key]
@@ -565,7 +568,7 @@ def level_gain(rarity: str, level: int, by_stage: bool = True) -> int:
 def level_step(rarity: str, level: int) -> float:
     """O que o nível `level` rende em cada força, antes do arredondamento do total (a ficha mostra)."""
     return round(LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"]
-                 * LEVEL_STAGE_GAIN[[k for (k, _, _), at in zip(STAGES, STAGE_LEVELS) if level >= at][-1]], 3)
+                 * LEVEL_STAGE_GAIN[[k for k, at in zip(LEVEL_STAGE_GAIN, GAIN_LEVELS) if level >= at][-1]], 3)
 
 
 def luck(pool: int) -> float:
@@ -3645,7 +3648,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
                   "gain": level_step(state.get("rarity", "comum"), level_of(state["xp"])),
                   "by_stage": [{"stage": key, "label": label, "from": at, "gain": level_step(state.get("rarity", "comum"), at)}
-                               for (key, label, _), at in zip(STAGES, STAGE_LEVELS)], "xp": XP},
+                               for (key, label, _), at in zip(STAGES, GAIN_LEVELS)], "xp": XP},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
                    "tree_bonus": combat_stats[s] - state["stats"][s], "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2), "origin": origin[s],

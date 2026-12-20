@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -173,8 +173,8 @@ a conta.
 _As fases, a árvore, os nós de atributo e as escolhas únicas._
 
 A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
-as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida. O ganho por nível cai com a fase em que o
-nível cai: filhote 100%, jovem 100%, adulto 50% e veterano 10% do ganho cheio. O que os níveis já deram fica.
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida. O ganho por nível cai com o nível: do nível 1 ao 199, 100%, do nível 200 ao 399, 50% e do 400 em diante, 10%
+do ganho cheio. O que os níveis já deram fica.
 
 ### As fases
 Filhote no nível 1, Jovem no nível 25, Adulto no nível 100 e Veterano no nível 200. Cada fase muda o

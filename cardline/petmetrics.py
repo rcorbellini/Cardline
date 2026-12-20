@@ -69,8 +69,8 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-# 2026-12-20b: o ganho por nível cai com a fase (`pet.LEVEL_STAGE_GAIN`): cheio no filhote e no jovem, a metade no adulto e
-# um décimo no veterano. O que os níveis já deram fica (`level_got`)
+# 2026-12-20b: o ganho por nível cai com o nível (`pet.LEVEL_STAGE_GAIN`, `pet.GAIN_LEVELS`): cheio até o 199, a metade do
+# 200 ao 399 e um décimo do 400 em diante. O que os níveis já deram fica (`level_got`)
 BALANCE = "2026-12-20b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
