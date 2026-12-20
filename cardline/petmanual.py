@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.16"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -197,6 +197,14 @@ nome vira o **epíteto** dele ("o que não desiste", "o vingador").
 rivalidade esfria sem se enfrentarem e, vencida {petmoments.RESPECT_AT} vezes a mais do que perdeu, vira **respeito**; o
 amigo que o derruba muitas vezes vira rival (vale o saldo dos dois); a saudade e as Paixões dos Momentos diminuem devagar,
 sem sumir. Na arena, ele corre para cobrir o amigo que está apanhando.
+
+**As Paixões agem sozinhas:** do jovem em diante, quando ele encontra no mesmo lugar o amigo de Paixão forte (a partir de
+{_n(round(pet.GIFT_AT))}), dá a ele, por conta própria, uma comida comum da sacola, a que o amigo mais gosta (a rara, a que dá
+dia de vida e o remédio ficam para você decidir). Quando encontra o rival (a partir de {_n(round(pet.DUEL_AT))}), chama para o
+1x1. São as mesmas ações que você faz, com as mesmas regras: o presente dele é o presente do dia da sua conta para aquele
+bichinho, e o desafio dele conta nos desafios do dia. Cada uma, no máximo uma vez por dia. Quem decide é o jeito: o Laço
+alto presenteia mais vezes, o Orgulho e a Coragem altos chamam mais vezes, e o cauteloso não chama o rival bem mais forte que
+ele. O respeito (o rival que ele já venceu) não vira desafio.
 
 **O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
 ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o

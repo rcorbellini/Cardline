@@ -2174,7 +2174,12 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
-    for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
+    for (pet_id,) in con.execute("SELECT id FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
+        # a linha de agora, não a do começo da varredura: o presente e o desafio por conta própria (`_auto_gift`,
+        # `_auto_duel`) mexem no outro bichinho no meio dela
+        row = con.execute("SELECT * FROM pets WHERE id = ? AND retired_at IS NULL AND stash IS NULL", (pet_id,)).fetchone()
+        if row is None:
+            continue
         state = _open(row, now)
         name = row["name"]
         texts = []
@@ -5167,6 +5172,16 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
                 changed = True
                 continue
         roll = rng.random()
+        if place != "rancho" and _auto_gift(con, row, state, t, roll, w):  # o presente ao amigo que ele encontra
+            petbond.note_alone(state, t)
+            changed = True
+            continue
+        roll = rng.random()
+        if place != "rancho" and _auto_duel(con, row, state, t, roll, w):  # e o desafio ao rival
+            petbond.note_alone(state, t)
+            changed = True
+            continue
+        roll = rng.random()
         if p["disciplinado"] and roll < .35 * w:  # o disciplinado treina sozinho a força do talento dele
             talent = aptitude(row["seed"], state.get("rarity", "comum"))
             stat = max(STATS, key=lambda s_: (talent[s_], s_))
@@ -5210,6 +5225,113 @@ def _auto_cheer(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: flo
         return True
     return False
 
+
+
+# As relações agindo sozinhas (20/12/2026, o dono: "Essa relação pode fazer ele dar presentes sozinho sem você pedir, ele
+# escolhe um e dá quando vê o outro, 1 ao dia, igual à ação que o jogador pode fazer, mas ele faz sozinho; e o rival pode
+# chamar para o 1x1, que é a batalha que o jogador pode fazer também"). As mesmas ações do dono, com as mesmas regras (o
+# presente de cada dia em cada um, os desafios do dia da conta, a régua da saúde, só contas que o dono pode ver), e cada
+# uma no máximo uma vez por dia por conta própria. O que decide é a Paixão (`petmoments.passions`, já viva: a amizade
+# esfria sem convívio, a rivalidade vencida vira respeito) e o jeito, nunca um bônus: o Laço alto dá presente mais vezes, o
+# Orgulho e a Coragem altos chamam o rival mais vezes. O ousado chama até o rival mais forte e apanha mais; o cauteloso só
+# chama quem ele aguenta (`DUEL_CARE`).
+GIFT_CHANCE = .3  # por hora acordado no mesmo lugar, com a amizade no máximo e o Laço no meio
+GIFT_AT = 6.0  # a amizade a partir de quanto ele presenteia (o laço de Parceiros, `BOND_STEPS[0]`)
+DUEL_CHANCE = .25  # por hora acordado no mesmo lugar, com a rivalidade no máximo e o Orgulho e a Coragem no meio
+DUEL_AT = 8.0  # a rivalidade a partir de quanto ele chama (duas derrotas a mais que vitórias)
+DUEL_CARE = 1.3  # o cauteloso (Coragem < 0) não chama o rival com força acima de tanto a dele
+
+
+def _met(con: sqlite3.Connection, row: sqlite3.Row, state: dict, ties: dict, kind: str, at_least: float,
+         now: float) -> list[tuple[float, sqlite3.Row, dict]]:
+    """Os bichinhos com essa Paixão (`kind`) forte que estão agora no mesmo lugar, acordados, de contas que o dono pode
+    ver: (a Paixão, a linha, o estado), a mais forte antes."""
+    user = auth.get_user(con, row["user_id"])
+    if user is None:
+        return []
+    strong = {who: p["v"] for who, p in petmoments.passions(state, now).items() if p["kind"] == kind and p["v"] >= at_least}
+    ids = [int(k) for k, tie in ties.items() if tie.get("name") in strong and k.isdigit()]
+    seen = feed.visible(con, user) - {user.id}
+    if not ids or not seen:
+        return []
+    found = []
+    for other in con.execute(f"SELECT * FROM pets WHERE {LIVE} AND place = ? AND id IN ({','.join('?' * len(ids))})",
+                             (state["place"], *ids)).fetchall():
+        if other["user_id"] not in seen:
+            continue
+        theirs = _open(other, now)
+        if theirs["dead"] or theirs.get("trip") or asleep(theirs, now):
+            continue
+        found.append((strong[ties[str(other["id"])]["name"]], other, theirs))
+    return sorted(found, key=lambda f: (-f[0], f[1]["id"]))
+
+
+def _auto_gift(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, roll: float, w: float) -> bool:
+    """O presente por conta dele ao amigo que ele encontra: uma comida da sacola, a que o amigo mais gosta (comum: a rara
+    e a que dá dia de vida ficam para o dono decidir). O amigo come na hora, como no presente do dono, e conta como o
+    presente do dia da conta para ele. Uma vez por dia."""
+    if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'will' AND ref = ?", (row["id"], f"presente:{_day(now)}")).fetchone():
+        return False
+    have = [k for k, n in state["items"].items() if n > 0 and k in ITEMS and k != "racao" and k not in MEDS
+            and not ITEMS[k].get("rarity") and not ITEMS[k].get("days")]
+    if not have:
+        return False
+    laco = petidentity.axis(state, row["seed"], "laco")
+    for v, other, theirs in _met(con, row, state, state.get("bonds") or {}, "amizade", GIFT_AT, now):
+        if roll >= GIFT_CHANCE * min(1.0, v / petmoments.PASSION_MAX) * (1 + .6 * laco) * w:
+            return False  # a sorte desta hora é uma só: com o amigo mais querido, ou nada
+        ref = f"{row['user_id']}:{_day(now)}"
+        if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'gift' AND ref = ?", (other["id"], ref)).fetchone():
+            continue  # o dono já deu o presente de hoje para ele
+        key = max(have, key=lambda k: (taste(other["seed"], other["element"], k), k))
+        label = ITEMS[key]["label"].lower()
+        out: dict = {}
+        before = stage_of(theirs["xp"])[0]
+        theirs["items"][key] = theirs["items"].get(key, 0) + 1
+        _eat(other, theirs, key, now, out)
+        state["items"][key] -= 1
+        petgoals.tick(con, other, theirs, "cuidado", now)
+        _grow(con, other, theirs, before, now)
+        _event(con, other, "gift", f"{row['name']} deu {label} para {other['name']} sozinho. {out['text']}", now, ref)
+        _stim(theirs, "novidade", .5, now)
+        _save(con, other, theirs, now)
+        tie = state.setdefault("bonds", {}).get(str(other["id"]))
+        if tie:
+            tie["seen"] = round(now)  # o convívio: a amizade esquenta (`petmoments.passions`)
+        _event(con, row, "will", f"{row['name']} deu {label} para {other['name']} sozinho: são amigos.", now, f"presente:{_day(now)}")
+        notify.add(con, other["user_id"], "pet", f"{row['name']} deu {label} para {other['name']} por conta própria. {out['text']}",
+                   link="#/inicio/bichinho")
+        return True
+    return False
+
+
+def _power(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> float:
+    """A força que ele vê no outro: as forças da luta (com a árvore de talentos) e o que os itens somam, como na ficha."""
+    stats = pettalents.stats(state)
+    item = petgear.worn(con, row["id"])
+    extra = petgear.bonus(item, stats) if item else {}
+    return float(sum(stats[s] + extra.get(s, 0) for s in STATS))
+
+
+def _auto_duel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float, roll: float, w: float) -> bool:
+    """O desafio por conta dele ao rival que ele encontra: o mesmo 1x1 do dono (`_duel`), com as mesmas regras
+    (`_fight_block`: a saúde, os desafios do dia da conta). Uma vez por dia. O cauteloso não chama quem é bem mais forte."""
+    if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'will' AND ref = ?", (row["id"], f"desafio:{_day(now)}")).fetchone():
+        return False
+    pride, nerve = (petidentity.axis(state, row["seed"], k) for k in ("orgulho", "coragem"))
+    for v, other, theirs in _met(con, row, state, state.get("rivals") or {}, "rivalidade", DUEL_AT, now):
+        if roll >= DUEL_CHANCE * min(1.0, v / petmoments.PASSION_MAX) * max(0.0, 1 + .5 * pride + .5 * nerve) * w:
+            return False
+        if _fight_block(con, row, state, other, theirs, now):
+            continue
+        if nerve < 0 and _power(con, other, theirs, now) > DUEL_CARE * _power(con, row, state, now):
+            continue  # o cauteloso mede o perigo
+        user = auth.get_user(con, row["user_id"])
+        who = f"@{user.handle}" if user and user.handle else ((user.name if user else None) or "alguém")
+        _duel(con, row, state, other, theirs, now, who, alone=True)
+        _event(con, row, "will", f"{row['name']} chamou {other['name']} para o desafio sozinho: são rivais.", now, f"desafio:{_day(now)}")
+        return True
+    return False
 
 # --- treinar --------------------------------------------------------------------------------------
 
@@ -5675,6 +5797,19 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     block = _fight_block(con, me, mine, rival, theirs, now)
     if block:
         raise Limit(block)
+    stage = stage_of(mine["xp"])[0]
+    who = f"@{user.handle}" if user.handle else (user.name or "alguém")
+    with con:
+        battle_id = _duel(con, me, mine, rival, theirs, now, who)
+        _grow(con, me, mine, stage, now)
+        _save(con, me, mine, now)
+    return battle_id
+
+
+def _duel(con: sqlite3.Connection, me: sqlite3.Row, mine: dict, rival: sqlite3.Row, theirs: dict, now: float, who: str,
+          alone: bool = False) -> int:
+    """O desafio em si, já liberado por `_fight_block`: a luta, o placar, o aprendizado, o diário e o aviso. Grava o
+    desafiado; o desafiante, quem chama grava (o dono no `battle`, a varredura no desafio sozinho, `alone`)."""
     people = [(me, mine), (rival, theirs)]
     fighters = [petarena.fighter(r, st, petgear.worn(con, r["id"]), now) for r, st in people]
     salt = con.execute("SELECT COALESCE(MAX(id), 0) FROM pet_battles").fetchone()[0]  # o máximo, como no ciclo
@@ -5709,31 +5844,28 @@ def battle(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float | N
     why = _why(fighters, winners)
     revenge = _rivalry(me, mine, rival, theirs) if won and 1 not in winners else _rivalry(rival, theirs, me, mine) if 1 in winners and not won else None
     snaps = _snaps(fighters, stages, side)
-    who = f"@{user.handle}" if user.handle else (user.name or "alguém")
-    with con:
-        cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                          (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
-                           json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
-                                       "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why,
-                                       "sheets": _round_sheets(fighters, [(r, st, False) for r, st in people], side),
-                                       "combat": petarena.combat(replay, len(people)), "duel": 1, "pace": arena_pace(replay, len(people)),
-                                       "motor": petfighter.stage()})))
-        link = f"#/inicio/bichinho?luta={cur.lastrowid}"
-        _event(con, me, "battle", f"{me['name']} desafiou {rival['name']} e {'venceu' if won else 'perdeu'}.", now, link=link)
-        told = f"{me['name']} (de {who}) desafiou {rival['name']}, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
-        _event(con, rival, "battle", told, now, link=link)
-        _after_fight(con, fighters, side, link, now)
-        for i, (r, st) in enumerate(people):  # os Momentos Formadores: as derrotas seguidas e a grande vitória
-            other = people[1 - i][0]
-            left = replay["hp"][i] / max(1.0, replay["hp_max"][i]) if replay.get("hp") else 1.0
-            _moment_opened(con, r, petmoments.after_duel(st, fighters[i]["rating"], fighters[1 - i]["rating"], i in winners,
-                                                         other["name"], now, left, str(other["id"])), st, now)
-        if revenge:
-            _event(con, me if won else rival, "rival", revenge, now, link=link)
-        _grow(con, me, mine, stages[0], now)
-        _save(con, me, mine, now)
-        _save(con, rival, theirs, now)
-        notify.add(con, rival["user_id"], "pet", told, link=link)
+    cur = con.execute("INSERT INTO pet_battles(at, a_pet, b_pet, a_user, b_user, winner, log) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      (_iso(now), me["id"], rival["id"], me["user_id"], rival["user_id"], "a" if won else "b" if 1 in winners else "o",
+                       json.dumps({"fighters": snaps, "place": ARENA, "replay": replay, "winners": winners,
+                                   "users": sorted({r["user_id"] for r, _ in people}), "revenge": rematch, "why": why,
+                                   "sheets": _round_sheets(fighters, [(r, st, False) for r, st in people], side),
+                                   "combat": petarena.combat(replay, len(people)), "duel": 1, "pace": arena_pace(replay, len(people)),
+                                   "motor": petfighter.stage()})))
+    link = f"#/inicio/bichinho?luta={cur.lastrowid}"
+    lone = " sozinho" if alone else ""
+    _event(con, me, "battle", f"{me['name']} desafiou {rival['name']}{lone} e {'venceu' if won else 'perdeu'}.", now, link=link)
+    told = f"{me['name']} (de {who}) desafiou {rival['name']}{lone}, e {rival['name']} {'venceu' if 1 in winners else 'perdeu'}."
+    _event(con, rival, "battle", told, now, link=link)
+    _after_fight(con, fighters, side, link, now)
+    for i, (r, st) in enumerate(people):  # os Momentos Formadores: as derrotas seguidas e a grande vitória
+        other = people[1 - i][0]
+        left = replay["hp"][i] / max(1.0, replay["hp_max"][i]) if replay.get("hp") else 1.0
+        _moment_opened(con, r, petmoments.after_duel(st, fighters[i]["rating"], fighters[1 - i]["rating"], i in winners,
+                                                     other["name"], now, left, str(other["id"])), st, now)
+    if revenge:
+        _event(con, me if won else rival, "rival", revenge, now, link=link)
+    _save(con, rival, theirs, now)
+    notify.add(con, rival["user_id"], "pet", told, link=link)
     return cur.lastrowid
 
 

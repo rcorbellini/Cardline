@@ -3,6 +3,8 @@
   "coins": 30,
   "po": 1.5
  },
+ "pet.GIFT_AT": 6.0,
+ "pet.GIFT_CHANCE": 0.3,
  "pet.NECTAR_DAYS": [
   3,
   2,
