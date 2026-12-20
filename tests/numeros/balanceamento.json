@@ -2512,7 +2512,7 @@
   5,
   10
  ],
- "petlair.NEW_PART": 0.2,
+ "petlair.NEW_PART": 0.25,
  "petlair.OPEN_BELOW": 2,
  "petlair.QUEEN_ENERGY": 20,
  "petlair.QUEEN_FRAGS": 750,
@@ -2556,6 +2556,7 @@
   0.22,
   0.25
  ],
+ "petlair.REPEAT_PART": 0.125,
  "petlair.ROUNDS": 18,
  "petlair.SIEGE_K": 16.0,
  "petlair.STAY": 3600.0,

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -500,14 +500,16 @@ carapaça dele.
   cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
-  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida do seu melhor grau dá item, pó e moedas.
   O equipamento sai com 90% do nível de defesa do grau, até o teto do seu bichinho, em qualquer lugar.
 - **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
-  46: no máximo 40 por grau. Repetir
+  46: no máximo 50 por grau. Repetir
   um grau já vencido não dá experiência.
-- **O grau novo** (ainda não vencido) custa e paga 20%: a comida do chamado, e o pó, os fragmentos,
-  as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
-  custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
+- **Subir paga mais que repetir.** O grau novo (ainda não vencido) paga 25% do prêmio grande
+  inteiro: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo. O grau já
+  vencido (repetir o seu melhor, ou a primeira vitória da semana nos graus da beira) paga a metade disso,
+  12,5%, e os fragmentos de sempre. A comida do grau novo é 20% da de um chamado;
+  depois de vencido, ele come a comida inteira. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
 - Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes 0,1 (estar lá) mais
   0,4 × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
