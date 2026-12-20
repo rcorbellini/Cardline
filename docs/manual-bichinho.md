@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.17.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -675,7 +675,8 @@ com a saúde cheia: entra nos ciclos mesmo doente, e a doença não tira força 
 A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que passou.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
-**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
+**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa (toque no lugar no mapa: com o bichinho lá, o
+cartão mostra **Tocar a trombeta**; longe, leve ele antes), chama na hora um chefão de evento para todos,
 por 60 minutos, fora das horas do chefão da agenda (ou depois que ele caiu). Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
 

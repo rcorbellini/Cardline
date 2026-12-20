@@ -345,6 +345,34 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
         assert got.status_code == 200 and next(p for p in got.json()["players"] if p["me"])["ciclos"] >= 2
 
 
+def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_bichinho_token(settings, monkeypatch):
+    """A Trombeta no mapa (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum"): o
+    bichinho diz em quais lugares ela toca (`places[].horn`, os do chefão de evento) e quantas a conta guarda
+    (`arena_board.night.horns`), para o cartão do lugar mostrar o botão. Pelo token do escopo `bichinho` também."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
+    ((u, pid),) = crowd(con, "praca", ["Ana"], now)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 1, "teste")
+    monkeypatch.setattr(pet, "_ts", lambda t=None: now + 5 if t is None else float(t))
+    token, _ = auth.new_token(con, u.id, "robô", "bichinho", 30)
+    head = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(settings)) as client:
+        got = client.get("/api/pet", headers=head)
+        assert got.status_code == 200
+        p = got.json()["pet"]
+        horn = {x["key"] for x in p["places"] if x["horn"]}
+        assert horn == set(petsessions.places(petsessions.HORN)) and "praca" in horn
+        assert not {"rancho", "arena", "feira", "forte"} & horn
+        assert p["arena_board"]["night"]["horns"] == 1
+        out = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert out.status_code == 200 and "para todos" in out.json()["text"]
+        assert client.get("/api/pet", headers=head).json()["pet"]["arena_board"]["night"]["horns"] == 0
+    boss = petdefense.boss_at(now + 60)
+    assert boss and boss["place"] == "praca" and petsessions.horn_host(boss["slot"]) == u.id
+
+
 def test_the_challenger_horn_calls_an_event_boss_for_everyone_outside_the_schedule(settings):
     """A Trombeta do Desafiante (o prêmio do campeão da Noite): toca onde o ativo está e chama um chefão de evento para todos,
     por uma hora, na hora; gasta a trombeta. Não toca no meio (ou na véspera) do chefão da agenda, para nunca tirar o
