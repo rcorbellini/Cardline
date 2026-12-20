@@ -59,6 +59,7 @@ Monkeypatch o que sairia do PC:
   `--bateria NOME` roda uma; `--bateria todas` mostra quantos caem em cada. Teste novo do bichinho com nome claro
   (`test_the_lair_...`, `test_..._arena_...`) cai sozinho na bateria certa; confira com `--bateria todas` que ele não foi
   para "Bichinho: o resto".
-- **A fotografia dos números** (`tests/numeros/`): as constantes do balanceamento e da economia e a ficha do lutador das
-  builds da régua. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
+- **A fotografia dos números** (`tests/numeros/`): as constantes do balanceamento e da economia, a ficha do lutador das
+  builds da régua e o que cada prêmio paga em pontos fixos (`premios.json`, de `scripts/ci/premios.py`). Prêmio novo, ou
+  prêmio que passa a depender de algo novo (a parte do dano, o grau, o recorde), ganha o ponto dele no `premios.py`. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
   a aprovação do dono.

@@ -19,6 +19,7 @@ WHAT = {
     "balanceamento": "as constantes da luta e da progressão",
     "economia": "as constantes do que entra e sai (moedas, pó, itens, baús, prêmios e preços)",
     "fichas": "a ficha do lutador das três builds da régua da arena, em cada faixa e em cada perfil",
+    "premios": "o que cada prêmio paga em pontos fixos (o covil por grau e parte do dano, quem ajuda, a Rainha da Reunião, a Noite e a liga)",
 }
 
 
