@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -389,9 +389,9 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 - **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Cada + soma {_pct(petgear.REFINE_STAT)} no bônus das forças do item
   (o poder do item vem só do nível). Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
   {chance}. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
-  ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Depois do +{petgear.REGRESS_FROM - 1},
+  ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +{petgear.REGRESS_FROM} em diante,
   dá para marcar **"Não voltar"**: se falhar, tantas pedras de
-  proteção quanto o + que se tenta (o +16, 16; o +{petgear.REFINE_MAX}, {petgear.REFINE_MAX}) seguram o + de agora (só se gastam na falha).
+  proteção quanto o + que se tenta (o +{petgear.REGRESS_FROM}, {petgear.REGRESS_FROM}; o +{petgear.REFINE_MAX}, {petgear.REFINE_MAX}) seguram o + de agora (só se gastam na falha).
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: {cube}.
@@ -928,7 +928,7 @@ SECTIONS: list[dict] = [
      "sources": ("pet", "petdefense", "petgear", "petchest", "petreport", "petchat")},
     {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a qualidade do lendário, a forja, o elevar, o cubo, a assimilação, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
-     "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
+     "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +10 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "
      "`salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.", "sources": ("petgear", "petunique", "petlegacy", "petshop")},
     {"key": "feira", "title": "A feira", "summary": "As quatro barracas, o que cada nível abre e o ferreiro.", "body": _feira,
      "api": "`GET /api/pet/feira`. Com ele na feira: `comprar`, `vender`, `ferreiro` (o id do estoque), `investir` (a barraca), "
