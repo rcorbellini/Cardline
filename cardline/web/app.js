@@ -18190,8 +18190,77 @@ function petRuptureAgendaHtml(R) {
     <ul class="petagenda">${(E.fronts || []).map(f => `<li><button type="button" class="petagendarow${live && !f.purified ? ' live' : ''}" data-pet-event-map="${esc(f.place)}">
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
-      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
+      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul>${petRuptureLineupHtml(E)}</section>`;
   return event(active, true) + event(announced, false) + petRuptureResultCard(last);
+}
+
+// -- a escalação da Ruptura (petrupture.lineup, 20/12/2026, o pedido do dono): na prévia ou durante a edição, a ordem das
+//    frentes. Na hora, o jogo leva o ativo para a primeira que ainda não foi purificada, e de novo quando a dele for purificada.
+//    O editor guarda a ordem em montagem em `PET_LINEUP` até salvar (POST /api/pet/ruptura/escalar)
+const PET_LINEUP = { event: null, draft: null };
+function petRuptureLineupHtml(E) {
+  const L = E.lineup;
+  if (!L?.open || RO()) return '';
+  const name = S.pet?.pet?.name || 'O bichinho', live = E.status === 'active';
+  const label = place => petRuptureRoom(E, place);
+  const draft = PET_LINEUP.event === E.id ? PET_LINEUP.draft : null;
+  if (draft) {
+    return `<div class="petrupturelineup" role="group" aria-label="Escalação da Grande Ruptura">
+      <p class="kvnote">Toque nas frentes na ordem em que ${esc(name)} deve ir. Toque de novo para tirar.</p>
+      <div class="petlineupgrid">${(E.fronts || []).map(f => {
+        const i = draft.indexOf(f.place);
+        return `<button type="button" class="petlineupopt${i >= 0 ? ' on' : ''}" data-pet-lineup-pick="${esc(f.place)}" aria-pressed="${i >= 0}"${f.purified ? ' disabled' : ''}>
+          <span class="petlineupn num" aria-hidden="true">${i >= 0 ? i + 1 : ''}</span>${esc(f.label)}${f.purified ? ' <small>purificada</small>' : ''}</button>`;
+      }).join('')}</div>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-save data-write${draft.length ? '' : ' disabled'}>Salvar escalação</button>
+        ${L.order.length ? '<button type="button" class="btn ghost small" data-pet-lineup-clear data-write>Tirar escalação</button>' : ''}
+        <button type="button" class="btn ghost small" data-pet-lineup-cancel>Cancelar</button></div></div>`;
+  }
+  if (!L.order.length) {
+    return `<div class="petrupturelineup"><p class="kvnote">${esc(live
+      ? `Monte a escalação e ${name} vai agora para a primeira frente da ordem que ainda não foi purificada.`
+      : `Monte a escalação: quando a Ruptura começar, ${name} vai sozinho para a primeira frente da ordem que ainda não foi purificada.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Montar escalação</button></div></div>`;
+  }
+  const status = L.why || (live && L.last ? `Última ida pelo jogo: ${L.last.label}.` : live ? '' :
+    `Primeira parada quando começar: ${label(L.next || L.order[0])}.`);
+  return `<div class="petrupturelineup"><p class="kvnote"><b>Sua escalação:</b> ${esc(L.order.map((place, i) => `${i + 1}. ${label(place)}`).join(' › '))}</p>
+    ${status ? `<p class="kvnote">${esc(status)}${live && L.next ? ` ${esc(`Quando a frente dele for purificada, ele vai para a próxima da ordem que estiver aberta.`)}` : ''}</p>` : ''}
+    <div class="actions"><button type="button" class="btn ghost small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Mudar escalação</button></div></div>`;
+}
+
+function petRuptureLineupEvent(id) {
+  const R = S.agenda?.rupture || petRupture(S.pet?.pet);
+  return [R.active, R.announced].find(E => E && String(E.id) === String(id));
+}
+
+async function petRuptureLineupClick(hit) {
+  const edit = hit('[data-pet-lineup-edit]'), pick = hit('[data-pet-lineup-pick]');
+  if (edit) {
+    const E = petRuptureLineupEvent(edit.dataset.petLineupEdit);
+    Object.assign(PET_LINEUP, { event: E?.id ?? null, draft: E ? [...(E.lineup?.order || [])] : null });
+  } else if (pick) {
+    const place = pick.dataset.petLineupPick, d = PET_LINEUP.draft || [];
+    PET_LINEUP.draft = d.includes(place) ? d.filter(x => x !== place) : [...d, place];
+  } else if (hit('[data-pet-lineup-cancel]')) {
+    Object.assign(PET_LINEUP, { event: null, draft: null });
+  } else {
+    const button = hit('[data-pet-lineup-save]') || hit('[data-pet-lineup-clear]');
+    const order = button.matches('[data-pet-lineup-clear]') ? [] : PET_LINEUP.draft || [];
+    button.disabled = true;
+    try {
+      const result = await api('/api/pet/ruptura/escalar', json({ order }));
+      Object.assign(PET_LINEUP, { event: null, draft: null });
+      if (S.agenda?.rupture && result.rupture) S.agenda.rupture = { ...result.rupture, upcoming: S.agenda.rupture.upcoming };
+      if (result.rupture && S.pet?.pet) S.pet.pet.rupture = result.rupture;
+      if (result.message) petSay({ text: result.message });
+      await loadPet(true);
+      loadAgenda(true);
+    } catch (e) {
+      await notice(e.message);
+    } finally { button.disabled = false; }
+  }
+  renderPet();
 }
 
 async function petRuptureHold(button) {
@@ -23938,6 +24007,10 @@ $('#home-bichinho').addEventListener('click', ev => {
   const sub = hit('[data-petsub]');
   const rupture = hit('[data-pet-rupture-hold]'), ruptureReport = hit('[data-pet-rupture-report]');
   if (rupture) { petRuptureHold(rupture); return; }
+  if (hit('[data-pet-lineup-edit], [data-pet-lineup-pick], [data-pet-lineup-cancel], [data-pet-lineup-save], [data-pet-lineup-clear]')) {
+    petRuptureLineupClick(hit);
+    return;
+  }
   if (hit('[data-pet-rupture-result]')) { openRuptureReport(S.agenda?.rupture?.last || petRupture(S.pet?.pet).last); return; }
   if (ruptureReport) {
     const R = petRupture(S.pet?.pet);

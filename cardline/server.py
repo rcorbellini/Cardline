@@ -632,6 +632,10 @@ class PetRuptureHold(BaseModel):
     place: str  # a frente que pode segurar a última leva
 
 
+class PetRuptureLineup(BaseModel):
+    order: list[str] = Field(default_factory=list, max_length=7)  # as frentes, da primeira à última; vazia tira a escalação
+
+
 class PetPost(BaseModel):
     pet: int | None = None  # sem ele, o bichinho de quem entrou
     slot: int
@@ -1930,6 +1934,7 @@ def create_app(settings: Settings) -> FastAPI:
             with contextlib.closing(con()) as c:
                 with c:
                     petrupture_live.advance(c, time.time())
+                petrupture.drive(c, time.time())
                 r = pet_mod.active(c, uid)
                 return r["place"] if r else None
 
@@ -2012,6 +2017,7 @@ def create_app(settings: Settings) -> FastAPI:
         c, now, who = con(), time.time(), viewer().user
         with c:
             petrupture_live.advance(c, now)
+        petrupture.drive(c, now)
         petrupture.settle_ready(c, now, who.id)
         return pet_agenda_mod.view(c, now, who)
 
@@ -2021,6 +2027,15 @@ def create_app(settings: Settings) -> FastAPI:
         c, now, uid = con(), time.time(), me()
         with c:
             message = pet_call(petrupture_live.hold, c, uid, body.place, now)
+        return {"message": message, "rupture": petrupture.view(c, uid, now)}
+
+    @app.post("/api/pet/ruptura/escalar")
+    def pet_rupture_lineup(body: PetRuptureLineup):
+        """Salva a ordem das frentes para o ativo da conta (a lista vazia tira a escalação)."""
+        c, now, uid = con(), time.time(), me()
+        with c:
+            petrupture_live.advance(c, now)
+            message = pet_call(petrupture.lineup, c, uid, body.order, now)
         return {"message": message, "rupture": petrupture.view(c, uid, now)}
 
     @app.post("/api/pet/lair")
@@ -4335,6 +4350,7 @@ def create_app(settings: Settings) -> FastAPI:
                 petrupture.reserve(c, when)
                 with c:
                     petrupture_live.advance(c, when)
+                petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
                 if petrupture.settle_ready(c, when):
                     push_job.wake()
                 if turn % 20 == 0 and pet_mod.sweep(c):

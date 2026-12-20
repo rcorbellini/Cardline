@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.20.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -94,6 +94,10 @@ Leia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`heal
 (`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).
 Uma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor
 presente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.
+Da prévia ao fim, `POST /api/pet/ruptura/escalar` com `order` (as frentes, da primeira à última) escala o ativo: na hora do
+começo ele vai sozinho para a primeira da ordem que ainda não foi purificada, e quando a frente onde ele está é purificada,
+vai para a próxima aberta da ordem. Mudar de lugar à mão vale até a próxima purificação. `lineup` traz a sua ordem, `next`,
+a última ida (`last`) e o que impede a ida (`why`); `order: []` tira a escalação.
 
 ## Sugestões
 `POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para
@@ -244,6 +248,13 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
                                   "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
                                   "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
+    ("POST", "/api/pet/ruptura/escalar"): ("Chefões", "Escalar o bichinho nas frentes da Grande Ruptura",
+                                         "Envia `order`, as frentes da edição anunciada ou em andamento, da primeira à última. "
+                                         "No começo, o ativo vai sozinho para a primeira que ainda não foi purificada (acordando, "
+                                         "se dormia). Quando a frente onde ele está é purificada, ele vai para a próxima aberta da "
+                                         "ordem, mesmo que tenha sido levado à mão para ela. Se a ordem acabar, ele fica onde está. "
+                                         "`order` vazia tira a escalação. Devolve `message` e `rupture`, com `lineup` em "
+                                         "`announced` ou `active` (`order`, `next`, `last`, `why`, `placed_at`)."),
     ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
                                          "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
                                          "e antes de a última leva iniciar, a maioria presente pode adiá-la em 100 s. Até três "

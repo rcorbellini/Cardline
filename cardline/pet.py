@@ -2108,6 +2108,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     with con:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
+    petrupture.drive(con, now)  # a escalação da Ruptura
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
@@ -3521,6 +3522,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             petrupture_live.advance(con, now)
+        petrupture.drive(con, now, owner_id)
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:

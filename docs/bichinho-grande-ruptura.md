@@ -209,3 +209,23 @@ multiplica a vida dos inimigos por 2,4 sobre a corrupção corrente e, a partir 
 a fila em 85% do tempo de entrada e traz 50% mais monstros comuns. O primeiro evento continua no histórico
 com a régua que estava em vigor nele. O relatório usa o mesmo tipo de diálogo da Arena, com pódio
 selecionável, lista de participantes e destaques visíveis.
+
+## A escalação
+
+Pedido do dono (20/12/2026): na prévia, cada conta monta a ordem das frentes para o seu bichinho ativo, por exemplo
+Pico › Vulcão › Praça › Praia. Quando a edição começa, o jogo leva o ativo sozinho para o primeiro lugar da ordem que
+ainda não foi purificado. O dono pode mudá-lo de lugar quando quiser. Quando a frente onde ele está é purificada, o jogo
+o leva para a primeira frente da ordem que ainda está aberta, mesmo que ele tenha ido à mão para a frente que caiu.
+
+A ida é a viagem de sempre (`pet._travel`), como na escalação da Noite da Arena (`petnoite.go`), e acorda quem dorme. A
+marca fica em `state["lineup"]` da edição, por conta (`petrupture.lineup` e `petrupture.drive`), e a varredura, a agenda, a
+tela do bichinho e o aviso ao vivo levam quem tem ida pendente. As escolhas para os casos abertos:
+
+| Caso | O que acontece |
+|---|---|
+| A ordem acabou (todas purificadas) | Ele fica onde está, e a escalação diz por quê. |
+| A ordem não cobre todas as frentes | Vale só a ordem. As frentes fora dela nunca recebem o bichinho pelo jogo. |
+| O dono mudou o lugar depois do começo, antes da primeira ida | Vale a escolha do dono. |
+| Ir à mão para uma frente já purificada | O jogo não o tira de lá. |
+| Escalar ou mudar a ordem durante a edição | Quem ainda não foi levado vai na hora. Quem já está numa frente aberta fica e segue a ordem nova na próxima purificação. |
+| Expedição na hora da ida | Ele vai quando voltar. |
