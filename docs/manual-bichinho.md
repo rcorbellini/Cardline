@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -509,6 +509,9 @@ carapaça dele.
   as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
   custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
+- **Pela sua parte do dano:** quem chama leva 50% do prêmio garantido e o resto pela parte do
+  dano do bichinho na luta: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do
+  ovo. Com 0% do dano, metade; com todo o dano, o prêmio inteiro. No salto, a parte vale para cada grau do caminho.
 - Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes 0,1 (estar lá) mais
   0,4 × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
   bichinho tirou, uma vez só.

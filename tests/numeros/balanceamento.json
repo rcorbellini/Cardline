@@ -2557,6 +2557,7 @@
   0.25
  ],
  "petlair.ROUNDS": 18,
+ "petlair.SHARE_FIXED": 0.5,
  "petlair.SIEGE_K": 16.0,
  "petlair.STAY": 3600.0,
  "petlair.STEP": 10,
