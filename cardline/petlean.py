@@ -35,6 +35,8 @@ fica) e o Aprendeu a mudar desaprende mais (troca de jeito mais rápido).
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 OPENING = 8.0  # os primeiros segundos da luta, em que o Impulsivo e o Paciente pesam
 CROWD = 4  # a partir de tantos de pé na areia, o Exibido tem plateia
 HURT = .5  # abaixo de tanto da vida, ele está ferido
@@ -177,12 +179,74 @@ def sources(state: dict) -> list[str]:
     return list(birth.get("traits") or ()) + [k for k, m in marks.items() if not m.get("healed")] + oath
 
 
+# O dia e a noite (20/12/2026, o dono: "a noite e dia não ser mais algo apenas estético no jogo [...] usar os eixos
+# existentes", "lembrando de fazer um equilíbrio entre ganho e perda"). A noite é a da cena (das 19h às 6h), no horário do
+# jogo (UTC-3). Nenhuma camada nova: à noite, a Coragem, a Curiosidade, o Laço e a Emoção pesam mais; de dia, a Disciplina
+# e o Orgulho. Cada eixo tem dois lados, então todo bichinho ganha numa hora e perde noutra, e nada mexe no dano:
+# - na luta, à noite (`clock_lean`): o ousado avança mais, o cauteloso hesita; o protetor sente mais o parceiro e o
+#   independente menos; o intenso sente mais a dor e o estável menos;
+# - sozinho (`pet.autonomy`): à noite o experimentador e o independente saem mais, o apegado e o protetor ficam, e o
+#   cauteloso volta para casa; de dia o humilde fica no posto com o time e o competitivo larga mais;
+# - na expedição que sai à noite, o experimentador acha mais e o apegado menos (`trip`);
+# - à noite o intenso fica triste mais depressa e a derrota ensina mais a ele (`pet.advance`, `pet._learn_fight`);
+# - de dia, o metódico treina melhor e o impulsivo pior (`pet._ease`), e o competitivo chama o rival mais (`pet._auto_duel`).
+TZ = timezone(timedelta(hours=-3))
+NIGHT = (19, 6)  # das 19h às 6h, como a cena (`petNight` na página)
+NIGHT_K = .3  # o quanto a Coragem vira inclinação à noite, por ponto do eixo
+
+
+def is_night(ts: float | None) -> bool:
+    if ts is None:
+        return False
+    h = datetime.fromtimestamp(ts, TZ).hour
+    return h >= NIGHT[0] or h < NIGHT[1]
+
+
+def _axes(state: dict) -> dict[str, float] | None:
+    ident = state.get("identity")
+    if not ident or "seed" not in ident:
+        return None
+    from . import petidentity
+    return petidentity.axes(state, ident["seed"])
+
+
+def clock_lean(state: dict, ts: float | None) -> dict | None:
+    """O jeito que a noite dá na luta, pelos eixos de agora (no formato de `LEANS`). None de dia."""
+    if not is_night(ts):
+        return None
+    ax = _axes(state)
+    if not ax:
+        return None
+    c, laco, e = ax["coragem"], ax["laco"], ax["emocao"]
+    out: dict = {"sense": {"mate": {"vinculo": round(.2 * laco, 3)}}, "pain": round(1 + .3 * e, 3), "nudge": []}
+    if c > 0:
+        out["nudge"].append(("any", ("defende", "hesita"), "ataca", round(NIGHT_K * c, 3)))
+    elif c < 0:
+        out["nudge"].append(("any", ("ataca",), "hesita", round(NIGHT_K * -c, 3)))
+    if laco > .4:
+        out["target"] = "cover"
+    return out
+
+
+def night_roam(state: dict, ts: float) -> float:
+    """O quanto ele sai do lugar sozinho nesta hora, pelos eixos: à noite o experimentador e o independente saem mais, o
+    apegado e o protetor ficam; de dia o humilde fica no posto com o time e o competitivo sai mais."""
+    ax = _axes(state)
+    if not ax:
+        return 1.0
+    if is_night(ts):
+        return max(.2, 1 + .8 * ax["curiosidade"] - .5 * ax["laco"])
+    return max(.4, 1 + .4 * ax["orgulho"])
+
+
 def knobs(state: dict) -> dict:
-    """O jeito dele na luta, juntando os traços e as Marcas: o que soma no que ele sente (por situação), o peso da dor, como
-    escolhe o alvo e as regras que dobram. De onde veio cada coisa fica em `from`."""
+    """O jeito dele na luta, juntando os traços e as Marcas e, à noite, os eixos (`clock_lean`, pela hora do estado): o que
+    soma no que ele sente (por situação), o peso da dor, como escolhe o alvo e as regras que dobram. De onde veio cada
+    coisa fica em `from`."""
     out = {"sense": {}, "pain": 1.0, "target": [], "rules": set(), "nudge": [], "from": []}
-    for key in sources(state):
-        lean = LEANS.get(key)
+    night = clock_lean(state, state.get("at"))
+    for key in sources(state) + (["noite"] if night else []):
+        lean = night if key == "noite" else LEANS.get(key)
         if not lean:
             continue
         out["from"].append(key)
@@ -285,9 +349,14 @@ def roams(state: dict) -> float:
     return max([MAP.get(key, 1.0) for key in sources(state)] or [1.0])
 
 
-def trip(state: dict) -> dict:
-    """O jeito na expedição: o tempo fora (`hours`), o quanto acha (`luck`) e se dá meia-volta no guardião (`avoid`)."""
+def trip(state: dict, start: float | None = None) -> dict:
+    """O jeito na expedição: o tempo fora (`hours`), o quanto acha (`luck`) e se dá meia-volta no guardião (`avoid`). A
+    que sai à noite (`start`) acha mais com o experimentador e menos com o apegado (a Curiosidade)."""
     out = {"hours": 1.0, "luck": 1.0, "avoid": False, "from": []}
+    ax = _axes(state) if is_night(start) else None
+    if ax and ax["curiosidade"]:
+        out["luck"] *= max(.5, 1 + .3 * ax["curiosidade"])
+        out["from"].append("noite")
     for key in sources(state):
         t = TRIP.get(key)
         if t:

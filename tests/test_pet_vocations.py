@@ -46,6 +46,8 @@ def test_the_weather_he_was_born_to_love_or_hate_weighs_on_his_mood():
 
 
 def test_he_goes_home_alone_when_the_weather_he_hates_comes(settings, people, monkeypatch):
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
+    monkeypatch.setattr(petlean, "night_roam", lambda st, ts: 0.0)  # sem passear à toa: o que se mede é a volta pelo tempo
     con, boss, friend, third = people
     mine = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     st = state_of(con, mine)

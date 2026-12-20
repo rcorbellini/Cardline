@@ -977,6 +977,7 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
     kin = place.get("element") == element  # no lugar do elemento dele, ele sara mais depressa
     t, end = state["at"], now
     start = t
+    feel = (petlean._axes(state) or {}).get("emocao", 0.0)  # à noite o intenso fica triste mais depressa, o estável menos
     while t < end and not state["dead"]:
         dt = min(STEP, end - t)
         like = weather_feel(state, element, weather(state["place"], t))  # o tempo do lugar: gostando, a alegria cai menos e ele descansa mais
@@ -995,7 +996,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         awake = dt - asleep
         state["food"] = _clamp(state["food"] - 100 * (awake + asleep / 2) * food_k)
         state["fed"] = state.get("fed", 60.0) + (state["food"] - state.get("fed", 60.0)) * min(1.0, dt / FED_TAU)
-        state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k * (.6 if like > 0 else 1.4 if like < 0 else 1.0))
+        state["joy"] = _clamp(state["joy"] - 100 * awake * joy_k * (.6 if like > 0 else 1.4 if like < 0 else 1.0)
+                              * (1 + .3 * feel if feel and petlean.is_night(t) else 1.0))
         state["energy"] = _clamp(state["energy"] + 100 * rest_k * (1.2 if like > 0 else .85 if like < 0 else 1.0)
                                  * (awake / ENERGY_AWAKE + asleep / ENERGY_ASLEEP))
         sad = 1.0 if state["joy"] <= 0 else .5 if state["joy"] < SAD else 0.0
@@ -1889,7 +1891,7 @@ def _trip_go(con: sqlite3.Connection, row: sqlite3.Row, state: dict, arg: str | 
     seed = secrets.randbits(31)
     plan = trip_plan(seed, key, personality(mover["seed"], st), MON_RARITIES[st.get("rarity", "comum")]["stars"], hours, why,
                      tuple(k for k in TRIP_LOOKS if k not in owned), stashed < RESERVE, guard_rooms(mover, st, key, now, petgear.worn(con, target)),
-                     petlean.trip(st))
+                     petlean.trip(st, now))  # a que sai à noite: a Curiosidade pesa no quanto ele acha
     st["trip"] = {"to": key, "start": now, "end": now + hours * HOUR, "why": why, "seed": seed} | plan
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), target))
     petgoals.tick(con, row, state, "expedicao", now)
@@ -3144,6 +3146,8 @@ def _learn_fight(row: sqlite3.Row, state: dict, where: str, fighter: dict, won: 
     Duelista aprende mais)."""
     negative = petlean.learn_scale(state, -1.0) / petlean.learn_scale(state, 1.0)
     stage = stage_of(state["xp"])[0]  # a fase: o filhote aprende mais depressa e esquece mais, o veterano guarda (`petmind`)
+    if not won and petlean.is_night(now):  # à noite a derrota ensina mais ao intenso e menos ao estável (a Emoção)
+        scale *= max(.5, 1 + .3 * petidentity.axis(state, row["seed"], "emocao"))
     delta = petmind.lesson(fighter, won, scale * petlean.learn_scale(state, 1.0) * petmind.rate(stage), negative)
     mind = petmind.book(state)
     mind["habits"] = petmind.habits_after(petmind.habits(state), fighter, won)  # os Hábitos andam na hora
@@ -5162,6 +5166,16 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             petbond.note_alone(state, t)
             changed = True
             continue
+        nerve = petidentity.axis(state, row["seed"], "coragem")
+        if place != "rancho" and nerve < 0 and petlean.is_night(t) and not petdefense.holding(con, row["user_id"], place, now) \
+                and state["joy"] >= 30 and roll < .15 * -nerve * w * roam:  # o cauteloso volta para casa quando anoitece
+            _travel(con, row, state, "rancho", t)
+            text = f"{name} voltou sozinho para o rancho: anoiteceu e ele é cauteloso."
+            _event(con, row, "will", text, t)
+            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+            petbond.note_alone(state, t)
+            changed = True
+            continue
         if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place, now)) \
                 and roll < .3 * p["sensivel"] * w * roam:  # o sensível volta para casa (o jeito: quem larga o posto à toa volta mais)
             _travel(con, row, state, "rancho", t)
@@ -5173,7 +5187,7 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             continue
         roll = rng.random()
         wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1) * roam \
-            * (.5 if loves else 1.0)  # no tempo que ele adora, ele fica
+            * (.5 if loves else 1.0) * petlean.night_roam(state, t)  # no tempo que ele adora, ele fica; a hora pesa pelos eixos
         if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
             options = [k for k in PLACES if k != place and not locked_for(state, k)]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)
@@ -5343,7 +5357,8 @@ def _auto_duel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
         return False
     pride, nerve = (petidentity.axis(state, row["seed"], k) for k in ("orgulho", "coragem"))
     for v, other, theirs in _met(con, row, state, state.get("rivals") or {}, "rivalidade", DUEL_AT, now):
-        if roll >= DUEL_CHANCE * min(1.0, v / petmoments.PASSION_MAX) * max(0.0, 1 + .5 * pride + .5 * nerve) * w:
+        day = 0.0 if petlean.is_night(now) else .5 * pride  # de dia, com gente olhando, o Orgulho pesa o dobro
+        if roll >= DUEL_CHANCE * min(1.0, v / petmoments.PASSION_MAX) * max(0.0, 1 + .5 * pride + day + .5 * nerve) * w:
             return False
         if _fight_block(con, row, state, other, theirs, now):
             continue
@@ -5361,7 +5376,8 @@ def _auto_duel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: floa
 def _ease(state: dict, stat: str, focus: float, now: float) -> float:
     """O quão fácil sai o mini jogo, de 0 a 1: a prática dessa força, a força em si, o foco da rede e o cansaço."""
     tired = _clamp(1 - state["energy"] / 70, 0, 1)
-    return round(_clamp(.15 + .5 * state["skill"][stat] + .2 * min(1.0, state["stats"][stat] / 300) + .15 * focus - .15 * tired, 0, 1), 2)
+    plan = .1 * (petlean._axes(state) or {}).get("disciplina", 0.0) if not petlean.is_night(now) else 0.0  # de dia, o metódico treina melhor
+    return round(_clamp(.15 + .5 * state["skill"][stat] + .2 * min(1.0, state["stats"][stat] / 300) + .15 * focus - .15 * tired + plan, 0, 1), 2)
 
 
 def train(con: sqlite3.Connection, user_id: int, stat: str | None, solo: bool = False, now: float | None = None) -> dict:

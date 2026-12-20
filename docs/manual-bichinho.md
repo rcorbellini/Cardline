@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -209,6 +209,14 @@ traz 40% mais da expedição e, na defesa, a comida e o guaraná de cada nível 
 50% mais vezes. Em troca, luta muito pior: em mais da metade das jogadas ele larga a briga
 para catar o que caiu, não revida e sente mais a pancada; na defesa, sai do posto atrás do que brilha, e nos chefões
 quase não sai do combo avisado.
+
+**O dia e a noite:** a noite da cena (das 19h às 6h, no horário do jogo) muda o peso dos eixos. À
+noite pesam a Coragem (o ousado avança mais, o cauteloso hesita e volta para casa), a Curiosidade (o experimentador
+passeia e acha mais na expedição que sai à noite, o apegado fica no lugar), o Laço (o protetor gruda no parceiro, o
+independente sai sozinho) e a Emoção (o intenso fica triste mais depressa, sente mais a pancada e aprende mais com a
+derrota; o estável, o contrário). De dia pesam a Disciplina (o metódico treina melhor, o impulsivo pior) e o Orgulho (o
+competitivo chama o rival mais vezes e sai mais do lugar, o humilde fica com o time). Cada eixo tem dois lados: todo
+bichinho ganha numa hora e perde noutra, e nada muda o dano.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

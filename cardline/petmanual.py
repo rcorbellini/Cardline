@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -271,6 +271,14 @@ traz {_n(round((petlean.TRIP["catador"]["luck"] - 1) * 100))}% mais da expediç�
 {_n(round((petlean.LOOT["catador"] - 1) * 100))}% mais vezes. Em troca, luta muito pior: em mais da metade das jogadas ele larga a briga
 para catar o que caiu, não revida e sente mais a pancada; na defesa, sai do posto atrás do que brilha, e nos chefões
 quase não sai do combo avisado.
+
+**O dia e a noite:** a noite da cena (das {petlean.NIGHT[0]}h às {petlean.NIGHT[1]}h, no horário do jogo) muda o peso dos eixos. À
+noite pesam a Coragem (o ousado avança mais, o cauteloso hesita e volta para casa), a Curiosidade (o experimentador
+passeia e acha mais na expedição que sai à noite, o apegado fica no lugar), o Laço (o protetor gruda no parceiro, o
+independente sai sozinho) e a Emoção (o intenso fica triste mais depressa, sente mais a pancada e aprende mais com a
+derrota; o estável, o contrário). De dia pesam a Disciplina (o metódico treina melhor, o impulsivo pior) e o Orgulho (o
+competitivo chama o rival mais vezes e sai mais do lugar, o humilde fica com o time). Cada eixo tem dois lados: todo
+bichinho ganha numa hora e perde noutra, e nada muda o dano.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O

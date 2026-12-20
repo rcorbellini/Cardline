@@ -6,7 +6,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import auth, db, pet, petarena, petbehavior, petbrain
+from cardline import auth, db, pet, petarena, petbehavior, petbrain, petlean
 from cardline.config import Settings
 from cardline.server import create_app
 
@@ -65,7 +65,8 @@ def test_the_map_says_where_the_network_decides_and_the_code_agrees():
     assert brain == {"arena": True, "defesa": False, "chefoes": False, "treino": True}
 
 
-def test_a_challenge_counts_each_decision_with_why_the_rule_changed_it_and_the_teaching(settings):
+def test_a_challenge_counts_each_decision_with_why_the_rule_changed_it_and_the_teaching(settings, monkeypatch):
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
     con = db.connect(settings.db_path)
     boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
     third = auth.upsert_user(con, "outra@teste.dev", "Outra Lima")

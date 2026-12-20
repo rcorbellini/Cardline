@@ -5758,7 +5758,8 @@ function petFit(cv, H = 108) {  // a cena ocupa a largura da caixa, num número 
   if (box2.getPropertyValue('--petw') !== `${W * zoom}px`) box2.setProperty('--petw', `${W * zoom}px`);
   return { W, zoom };
 }
-const petNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
+// a noite do jogo (20/12/2026: ela pesa nos eixos, `petlean.is_night`): das 19h às 6h no horário do jogo (UTC-3), para todos
+const petNight = () => { const h = (new Date().getUTCHours() + 21) % 24; return h >= 19 || h < 6; };
 const petMidY = () => PET_H > 108 ? 150 : 66;  // o meio do chão: a plataforma e o centro da sobrevivência (na cena em pé, entre o pé do fundo e o de baixo)
 const PET_FLOOR = { get top() { return Math.max(PET_H > 108 ? (PET.layout?.key === 'praca' ? 22 : 44) : 44, PET.band || 0); }, get bottom() { return PET_H > 108 ? 254 : PET_H - 26; } };  // onde os pés podem pisar (a linha de cima do desenho fica 24 acima)
 function petCast(d, W) {  // quem aparece: o seu (ou o do perfil) e os que estão no mesmo lugar; cada um guarda onde estava

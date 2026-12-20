@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlean, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -334,7 +334,8 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
 
 # --- o tempo e a morte ----------------------------------------------------------------------------
 
-def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(settings, people):
+def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(settings, people, monkeypatch):
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
     con, boss, _, third = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     day = pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]
@@ -2715,10 +2716,11 @@ def test_the_arena_bands_the_rhythm_and_reach_but_not_the_guard_or_the_thorns():
     assert t["thorns"] > .25 and t["guard"] > .35  # os tetos de antes da guarda e dos espinhos
 
 
-def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings):
+def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings, monkeypatch):
     """A rajada guardada (10/12/2026, o relato do dono: "o primeiro que chega no range do outro evapora o outro"): o tempo até o
     próximo golpe parava de contar só quando ele batia. Andando fora do alcance, os golpes se acumulavam, e o primeiro passo no
     alcance soltava todos de uma vez. Agora o golpe fica pronto e espera: nenhum passo passa do ritmo dele."""
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     fast = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), velocidade=6000, destreza=1), T0, 1) | WELL
     duel = [petarena.fighter(row | {"id": 1, "seed": 7}, fast, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, fast, [], T0)]
