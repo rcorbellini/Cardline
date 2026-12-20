@@ -41,6 +41,8 @@
  "pet.BOOST_LIFE": 20,
  "pet.BOOST_RECOVER": 10800.0,
  "pet.BOOST_USE": 0.35,
+ "pet.BOSS_FADE": 0.55,
+ "pet.BOSS_LEARN": 0.05,
  "pet.CARE_TAU": 600.0,
  "pet.CLIMATE": {
   "abismo": {
@@ -3941,6 +3943,25 @@
  "petpower.TALENT_EVERY": 5,
  "petpower.TALENT_RANKS": 3,
  "petreunion.BASE": 10000000,
+ "petreunion.BOSS_EXPLORE": 0.12,
+ "petreunion.BOSS_MOVES": {
+  "ataca": [
+   -0.2,
+   0.6
+  ],
+  "defende": [
+   0.12,
+   1.0
+  ],
+  "especial": [
+   0.0,
+   1.0
+  ],
+  "hesita": [
+   0.08,
+   1.7
+  ]
+ },
  "petreunion.BOSS_R": 6.0,
  "petreunion.BOSS_VEL": 60.0,
  "petreunion.BROOD": {
@@ -4249,6 +4270,11 @@
  "petreunion.TAUNT_R": 35.0,
  "petreunion.TEASE": 172800.0,
  "petreunion.TELL": 2.0,
+ "petreunion.THINK_EVERY": 8.0,
+ "petreunion.THINK_FIRST": 1.0,
+ "petreunion.THINK_GAP": 0.7,
+ "petreunion.THINK_MS": 60,
+ "petreunion.THINK_SALTS": 4,
  "petreunion.THREAT_FADE": 0.98,
  "petreunion.TZ": -3,
  "petreunion.WARN": 3600.0,

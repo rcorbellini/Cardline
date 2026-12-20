@@ -53,7 +53,13 @@ TEACH_WINDOW = 48 * 3600  # até quando depois da luta
 TEACH_DAY = 3  # ensinos por dia
 TEACH_K = .25  # o tamanho do ensino, no rastro da jogada
 TEACH_REPEAT = .5  # o mesmo ensino (a mesma jogada na mesma situação, do mesmo lado) vale tanto da vez anterior
-MOVE_LABELS = {"ataca": "Avançou", "defende": "Guardou", "especial": "Cercou para o poder", "hesita": "Recuou"}  # o rascunho que passa tanto tempo sem sono firma assim mesmo (o cansaço também consolida)
+MOVE_LABELS = {"ataca": "Avançou", "defende": "Guardou", "especial": "Cercou para o poder", "hesita": "Recuou"}
+# nos chefões, cada motor é um jeito com o chefão (`petreunion.BOSS_MOVES`)
+BOSS_LABELS = {"ataca": "Colou no chefão", "defende": "Guardou distância", "especial": "Guardou o poder", "hesita": "Saiu do combo"}
+
+
+def label(where: str, move: str) -> str:
+    return (BOSS_LABELS if where == "chefoes" else MOVE_LABELS)[move]  # o rascunho que passa tanto tempo sem sono firma assim mesmo (o cansaço também consolida)
 
 
 def instinct(state: dict, seed: int) -> dict[str, float]:
@@ -291,7 +297,7 @@ def teach(state: dict, fight: str, move: int, verdict: str, now: float, stage: s
     draft(state, delta, "reprise", now, 0.0)
     f["taught"].append(move)
     m["taught"] = (m.get("taught") or [])[-30:] + [{"day": day, "move": mv["move"], "sit": mv["sit"], "sign": sign, "at": round(now)}]
-    return {"move": MOVE_LABELS[mv["move"]], "situation": SITUATIONS[mv["sit"]], "verdict": verdict, "size": round(size, 3),
+    return {"move": label(f["where"], mv["move"]), "situation": SITUATIONS[mv["sit"]], "verdict": verdict, "size": round(size, 3),
             "left_today": TEACH_DAY - len(log) - 1, "delta": delta}
 
 
@@ -301,7 +307,7 @@ def teach_view(state: dict, now: float) -> dict:
     day = int((now - 3 * 3600) // 86400)
     used = sum(1 for x in m.get("taught") or [] if x["day"] == day)
     fights = [{"id": f["id"], "label": f["label"], "at": f["at"],
-               "moves": [{"i": i, "t": mv["t"], "move": mv["move"], "label": MOVE_LABELS[mv["move"]], "sit": mv["sit"],
+               "moves": [{"i": i, "t": mv["t"], "move": mv["move"], "label": label(f["where"], mv["move"]), "sit": mv["sit"],
                           "situation": SITUATIONS[mv["sit"]], "taught": i in f["taught"]} for i, mv in enumerate(f["moves"])]}
               for f in reversed(m.get("fights") or []) if now - f["at"] < TEACH_WINDOW]
     return {"fights": fights, "left_today": max(0, TEACH_DAY - used), "per_day": TEACH_DAY}

@@ -3160,6 +3160,36 @@ def _learn_fight(row: sqlite3.Row, state: dict, where: str, fighter: dict, won: 
     petbehavior.note_learning(state, where, before, preview, reward, _ts(now), None)
 
 
+BOSS_LEARN = .05  # o que a rede aprende por rodada de chefão (100 s; a arena, .03 a cada 3 minutos)
+BOSS_FADE = .55  # e o esquecimento de cada rodada, nessa fração do da arena: por hora, o chefão esquece o mesmo que a arena
+
+
+def learn_boss(row: sqlite3.Row, state: dict, mind_: dict, stood: bool, now: float) -> None:
+    """A lição de uma rodada de chefão (`petreunion.think`, 20/12/2026, o dono: "a rede precisa aprender também nos chefes"):
+    o crédito de cada escolha da rede (o dano dado menos o levado no trecho dela), mais um pouco do resultado, que aqui é
+    terminar a rodada de pé. Os Hábitos dos chefões são à parte dos da arena (a régua do valor é outra); a rede é a mesma."""
+    f = dict(mind_)
+    f["habits"] = dict(((state.get("mind") or {}).get("boss_habits")) or {})  # os de agora: a sala guardou os da entrada
+    if not f.get("acct") and not f.get("trace"):
+        return
+    negative = petlean.learn_scale(state, -1.0) / petlean.learn_scale(state, 1.0)
+    stage = stage_of(state["xp"])[0]
+    delta = petmind.lesson(f, stood, BOSS_LEARN * petlean.learn_scale(state, 1.0) * petmind.rate(stage), negative)
+    book = petmind.book(state)
+    book["boss_habits"] = petmind.habits_after(f["habits"], f, stood)
+    before = state["learned"]
+    fade = petmind.forget(stage) * BOSS_FADE
+    preview = petmind.apply(before, delta, fade)
+    petmind.draft(state, delta, "chefoes", now, fade)
+    if not any(x["where"] == "chefoes" and now - x["at"] < 3600 for x in book.get("fights") or []):  # uma rodada por hora
+        petmind.remember(state, f, "chefoes", now, "O chefão")  # para o ensino pela reprise, sem tirar a vez das outras lutas
+    reward = BOSS_LEARN if stood else -BOSS_LEARN
+    petmetrics.learned(row["user_id"], "chefoes", before, preview, reward)
+    petbehavior.note_learning(state, "chefoes", before, preview, reward, _ts(now), None)
+    for move, n in (f.get("seen") or {}).items():  # o que a rede escolheu, contado (a régua dos chefões aprendendo)
+        petmetrics.note(row["user_id"], "rede", f"aplica:chefoes:{move}", n)
+
+
 def mind(row: sqlite3.Row, state: dict, now: float) -> dict:
     """O humor da hora em jogo (`petbrain.drive`): o que a rede, com o que ele sente agora, dá no posto da defesa. Vale
     por hora, para a defesa não mudar de rodada em rodada."""

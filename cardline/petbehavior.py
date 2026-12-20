@@ -95,14 +95,16 @@ INFLUENCE = (
      "learned": "O costume dos cuidados muda o humor que dispara, e com ele as forças.",
      "teach": "Nenhum ensino de luta.",
      "fixed": "Para onde atirar e quando soltar o poder."},
-    {"key": "chefoes", "label": "Chefões, Reunião, Rainha e covil", "brain": False,
-     "decides": "Nada: a rede não entra na luta dos chefões.",
-     "nature": "No Automático, o traço mais forte escolhe o papel (o valente o Golpe, o carinhoso o Curandeiro, o teimoso o "
-               "Escudo), e o valente cola no chefão enquanto o sensível fica na ponta do alcance. O jeito (`petlean`) muda a "
-               "distância (o Impulsivo e o Esquentado colam, o Cauteloso e o Desconfiado ficam longe), a chance de sair do combo "
-               "avisado, e o Oportunista, no Automático, vai no irmão mais ferido.",
-     "learned": "Nada do que a rede aprendeu.",
-     "teach": "Nenhum.",
+    {"key": "chefoes", "label": "Chefões, Reunião, Rainha e covil", "brain": True,
+     "decides": "O jeito com o chefão, de 8 em 8 segundos: colar, guardar distância, guardar o poder ou sair do combo.",
+     "nature": "O que ele sente na hora (a dor, a vantagem, o parceiro perto) e o temperamento. No Automático, o traço mais "
+               "forte escolhe o papel (o valente o Golpe, o carinhoso o Curandeiro, o teimoso o Escudo), e o valente cola no "
+               "chefão enquanto o sensível fica na ponta do alcance. O jeito (`petlean`) muda a distância de base (o Impulsivo e "
+               "o Esquentado colam, o Cauteloso e o Desconfiado ficam longe), a chance de sair do combo avisado, e o "
+               "Oportunista, no Automático, vai no irmão mais ferido. A Curiosidade faz ele tentar outro jeito às vezes.",
+     "learned": "As mesmas ligações da arena: o que ele aprende num lugar vale no outro.",
+     "teach": "Cada escolha vale pelo que rendeu até a próxima (o dano dado menos o levado), acima do Hábito dos chefões (à "
+              "parte do da arena); terminar a rodada de pé pesa pouco. As lições esperam o sono, como as da arena.",
      "fixed": "As respostas aos momentos do chefão vêm do papel e dos talentos."},
     {"key": "treino", "label": "Treino", "brain": True,
      "decides": "Obedecer ou teimar no treino.",

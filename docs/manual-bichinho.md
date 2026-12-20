@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -197,9 +197,9 @@ vez por jogada, e o mesmo ensino vale cada vez menos. Ensina, não programa: ent
 **O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
 dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o
 Desconfiado trocam cedo) e o quanto ele larga o lugar à toa (o Leal e o Protetor ficam, o Inquieto e o Impulsivo saem).
-Nos **chefões**, ele muda a distância que ele guarda do chefão (o Impulsivo, o Esquentado e o Casca-grossa colam e
-apanham mais; o Cauteloso e o Desconfiado ficam longe e apanham menos) e a chance de sair do combo avisado; no Automático,
-o Oportunista larga o papel e vai no irmão mais ferido. Na **expedição**, ele muda o tempo fora (o Xereta e o Casca-grossa
+Nos **chefões**, ele muda a distância de base que ele guarda do chefão (o Impulsivo, o Esquentado e o Casca-grossa colam e
+apanham mais; o Cauteloso e o Desconfiado ficam longe e apanham menos) e a chance de sair do combo avisado, e a rede escolhe
+por cima (abaixo); no Automático, o Oportunista larga o papel e vai no irmão mais ferido. Na **expedição**, ele muda o tempo fora (o Xereta e o Casca-grossa
 demoram, o Grudento, o Leal e o Caseiro voltam cedo), o quanto ele acha (o Xereta e o Inquieto acham mais) e se ele encara o
 guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim). No **rancho**, o Caseiro rende
 50% a mais no ofício e o Inquieto, 15% a menos;
@@ -223,7 +223,10 @@ Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
   temperamento muda o que ela sente, e o que ela aprendeu muda a escolha. O alvo é regra, e a regra troca a escolha em
   quatro casos: a rede quieta, o revide depois de apanhar, cercar sem garra e a guarda cansada.
 - **Na defesa**, ela não escolhe jogadas: só o humor da hora mexe nas forças do posto.
-- **Nos chefões**, ela não entra. No Automático, o traço mais forte escolhe o papel.
+- **Nos chefões**, ela escolhe o jeito com o chefão a cada 8 s: colar, guardar distância, guardar o
+  poder ou sair do combo, com a dor, a vantagem e o parceiro perto. Às vezes ele tenta outro jeito (o experimentador mais,
+  o apegado menos), e cada rodada ensina a mesma rede da arena pelo que cada escolha rendeu (o dano dado menos o levado).
+  No Automático, o traço mais forte escolhe o papel.
 - **O elogio e a bronca** ensinam só o obedecer e o teimar do último treino (por 10 minutos). Na luta,
   ela aprende pelo resultado: quem vence o desafio reforça tudo o que fez e quem perde enfraquece; na arena, só o campeão
   da rodada reforça, e os outros enfraquecem.

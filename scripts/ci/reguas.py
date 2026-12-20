@@ -60,6 +60,11 @@ WHAT = {
                 "chefão de evento quando caem na Praça. A sorte é fixa: a main e o PR jogam a mesma semana. O que entra, sai e "
                 "sobra de cada recurso por dia (a média) e na semana, de onde vem e para onde vai (a comida rara, os remédios e os "
                 "energéticos com cada fonte), e o que aconteceu na semana (as regras em `scripts/ci/economia.py`).",
+    "jeito": "O que a ficha faz o bichinho fazer, contra o gêmeo (o golpe do nível 60, itens épicos): a rede aprendendo nos "
+             "chefões (o dano e as quedas das primeiras e das últimas rodadas, contra o gêmeo que não aprende, e o que ela "
+             "escolheu), a ficha que prevê (o lado da Coragem contra o que ele fez no desafio e no chefão), o dia e a noite, os "
+             "presentes e os desafios por conta própria numa semana (pela conta das regras) e as vocações (o Caseiro, o Catador, "
+             "o Inquieto e o Xereta). As regras em `scripts/ci/jeito.py`.",
 }
 TITLES = {
     "defesa": "🛡️ Builds contra cada defesa (o muro)",
@@ -67,6 +72,7 @@ TITLES = {
     "chefoes": "👑 A força de cada chefão: evento, Reunião e fúria",
     "ruptura": "🌀 Builds na Grande Ruptura (a corrupção de cada frente)",
     "economia": "💰 A economia de cada recurso: uma semana da conta de referência",
+    "jeito": "🧠 O jeito: a rede nos chefões, a ficha que prevê, o dia e a noite, o sozinho e as vocações",
 }
 
 
@@ -245,7 +251,14 @@ def economia(folder: Path, pool) -> dict:
     return out
 
 
-MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "ruptura": ruptura, "economia": economia}
+def jeito(folder: Path, pool) -> dict:
+    _load(folder)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import jeito as J
+    return J.measure(pool)
+
+
+MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "ruptura": ruptura, "economia": economia, "jeito": jeito}
 
 
 # --- a comparação --------------------------------------------------------------------------------------------------------
@@ -282,7 +295,7 @@ def table(before: dict | None, after: dict) -> tuple[list[str], int]:
 
 
 def compare(name: str, base: str, procs: int) -> int:
-    builds = ("" if name in ("chefoes", "economia") else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
+    builds = ("" if name in ("chefoes", "economia", "jeito") else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
               "maré), nos níveis 60, 120, 200 e 400 com os itens de cada faixa.")
     report = [f"### {TITLES[name]}", "", f"_{WHAT[name]}{builds} Só informa: não trava o merge._", ""]
     after = run_measure(name, ROOT, procs)

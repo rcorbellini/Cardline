@@ -60,9 +60,11 @@ def test_the_map_says_where_the_network_decides_and_the_code_agrees():
     src = {name: (petarena.__file__.rsplit("/", 1)[0] + f"/{name}.py") for name in ("petreunion", "petlive", "petlair", "petdefense")}
     for name, path in src.items():
         text = open(path, encoding="utf-8").read()
-        assert "_brain(" not in text and "petbrain.FIGHT" not in text, f"{name} passou a usar a rede: atualize petbehavior.INFLUENCE"
+        uses = "_brain(" in text or "petbrain.FIGHT" in text or "petbrain.run(" in text
+        # desde 20/12/2026 a rede escolhe o jeito com o chefão na luta solta (`petreunion.think`); a defesa fica de fora
+        assert uses == (name == "petreunion"), f"{name} mudou onde a rede decide: atualize petbehavior.INFLUENCE"
     brain = {x["key"]: x["brain"] for x in petbehavior.INFLUENCE}
-    assert brain == {"arena": True, "defesa": False, "chefoes": False, "treino": True}
+    assert brain == {"arena": True, "defesa": False, "chefoes": True, "treino": True}
 
 
 def test_a_challenge_counts_each_decision_with_why_the_rule_changed_it_and_the_teaching(settings, monkeypatch):

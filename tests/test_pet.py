@@ -2821,13 +2821,14 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
             for place, ctx in ((petarena.ARENA, None), ("campo", "pvp")):
                 assert petarena.fighter(row, st, items, T0, place, ctx) == petfighter.arena(row, st, items, T0, place, ctx)
             lair = petreunion.brawler(row, st, items, T0, "praca", False, "covil")  # o covil: de verdade, na escala do muro
+            assert lair.pop("mind")["seed"] == row["seed"]  # a rede nos chefões: o que ela precisa para escolher (`petreunion.mind_of`)
             assert lair == petfighter.brawler(row, st, items, T0, "praca", False, "covil")
             if items:  # o item inteiro: o poder dos itens multiplica o golpe e a vida
                 real = petreunion.brawler(row, st, items, T0, "praca", False)
                 assert lair["dmg"] > real["dmg"] and lair["hp_max"] > real["hp_max"]
             for level in (True, False):
                 boss = petreunion.brawler(row, st, items, T0, "praca", level)
-                assert boss == petfighter.brawler(row, st, items, T0, "praca", level)
+                assert {k: v for k, v in boss.items() if k != "mind"} == petfighter.brawler(row, st, items, T0, "praca", level)
                 # o crítico pelas faixas, o da arena (o pacote 1, 15/12/2026; era o bruto até 75%)
                 lv_st, lv_items = petfighter.leveled(st, items) if level else (st, items)
                 raw = petfighter.fighter(row, lv_st, lv_items, T0, "praca", "arena", "pvm")
