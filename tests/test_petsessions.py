@@ -367,8 +367,8 @@ def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_b
         assert not {"rancho", "arena", "feira", "forte"} & horn
         assert p["arena_board"]["night"]["horns"] == 1
         out = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
-        assert out.status_code == 200 and "para todos" in out.json()["text"]
-        assert client.get("/api/pet", headers=head).json()["pet"]["arena_board"]["night"]["horns"] == 0
+        assert out.status_code == 200 and "para todos" in out.json()["result"]["text"]
+        assert out.json()["pet"]["arena_board"]["night"]["horns"] == 0
     boss = petdefense.boss_at(now + 60)
     assert boss and boss["place"] == "praca" and petsessions.horn_host(boss["slot"]) == u.id
 
