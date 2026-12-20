@@ -3745,6 +3745,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                 champs.setdefault(r["place"], []).append(r["name"])
         from . import petsessions
         horn_at = set(petsessions.places(petsessions.HORN))  # onde a Trombeta do Desafiante toca (o cartão do lugar no mapa mostra o botão)
+        # e por que ela não toca agora onde ele está (o botão fica desativado, com o motivo); só para quem tem trombeta
+        pet["horn_why"] = (petsessions.horn_why(con, place, now)
+                           if place in horn_at and petgear.mats(con, owner_id).get(petnoite.HORN_KEY, 0) else None)
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
                           "min": p.get("min"), "locked": locked_for(state, k) and not (visit := petdefense.event_open(con, k, now)),
                           "visit": locked_for(state, k) and visit, "region": bool(p.get("region")), "found": k in state.get("found", []),

@@ -18275,11 +18275,13 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   // a Trombeta do Desafiante (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum pra eu
   // usar"; "precisa ficar nas opções iniciais do mapa ao selecionar um lugar"): toca onde o ativo está, então o botão vem com
   // ele no lugar; longe, a linha diz para levá-lo
-  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip;
+  // quando ela não toca agora (o chefão de evento na próxima hora, a Reunião, a Ruptura), o botão fica desativado com o motivo
+  // (20/12/2026, o dono: "quando não der para tocar, dizer o motivo ... e desativar o botão")
+  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip, hornWhy = hornHere ? p.horn_why : null;
   const horn = horns && x.horn && !x.locked ? `<div class="petlootrow pethorn">${petItemImg('trombeta', 'pethornimg')}<span class="petoptname"><b>${esc(plural(horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas'))}</b>
-      <small>${esc(hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
-        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`)}</small></span>
-      ${hornHere ? '<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write>Tocar a trombeta</button>' : ''}</div>` : '';
+      <small>${esc(hornWhy || (hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
+        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`))}</small></span>
+      ${hornHere ? `<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write${hornWhy ? ' disabled' : ''}>Tocar a trombeta</button>` : ''}</div>` : '';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
     ${petRuptureFrontHtml(p, key)}

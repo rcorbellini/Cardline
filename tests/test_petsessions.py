@@ -356,7 +356,7 @@ def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_b
     now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
     ((u, pid),) = crowd(con, "praca", ["Ana"], now)
     with con:
-        petgear.give(con, u.id, petnoite.HORN_KEY, 1, "teste")
+        petgear.give(con, u.id, petnoite.HORN_KEY, 2, "teste")
     monkeypatch.setattr(pet, "_ts", lambda t=None: now + 5 if t is None else float(t))
     token, _ = auth.new_token(con, u.id, "robô", "bichinho", 30)
     head = {"Authorization": f"Bearer {token}"}
@@ -367,10 +367,15 @@ def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_b
         horn = {x["key"] for x in p["places"] if x["horn"]}
         assert horn == set(petsessions.places(petsessions.HORN)) and "praca" in horn
         assert not {"rancho", "arena", "feira", "forte"} & horn
-        assert p["arena_board"]["night"]["horns"] == 1
+        assert p["arena_board"]["night"]["horns"] == 2 and p["horn_why"] is None  # toca: o botão fica ativo
         out = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
         assert out.status_code == 200 and "para todos" in out.json()["result"]["text"]
-        assert out.json()["pet"]["arena_board"]["night"]["horns"] == 0
+        after = out.json()["pet"]
+        assert after["arena_board"]["night"]["horns"] == 1
+        # o chefão dela está aqui agora: o motivo, com a hora em que dá para tocar de novo (o botão desativado)
+        assert after["horn_why"].startswith("Tem chefão de evento agora: tente depois das ")
+        again = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert again.status_code != 200 and after["arena_board"]["night"]["horns"] == 1
     boss = petdefense.boss_at(now + 60)
     assert boss and boss["place"] == "praca" and petsessions.horn_host(boss["slot"]) == u.id
 
