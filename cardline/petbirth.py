@@ -194,11 +194,24 @@ def _pick(rng: random.Random, pool: dict, n: int, element: str, taken: set[str])
     return out
 
 
+# os traços que chegaram depois do catálogo (20/12/2026): saem num sorteio à parte, que troca o último traço do ovo, para
+# os ovos de antes continuarem iguais (somar um traço ao sorteio principal mudaria os traços de quase todos). A chance é
+# a de um traço do catálogo aparecer num ovo (~13%), dobrada no elemento dele, como no sorteio principal
+LATE = {"caseiro": .13}
+
+
 def roll(seed: int, rarity: str, element: str) -> dict:
     """O que o ovo traz: os traços, a terra natal e os tempos (onde o jeito rende é calculado depois, com o resto do
     nascimento). Sempre o mesmo para a mesma semente, raridade e elemento."""
     rng = random.Random(f"{seed}:nascimento")
-    traits = _pick(rng, TRAITS, rng.choices((2, 3, 4), COUNTS.get(rarity, COUNTS["comum"]))[0], element, set())
+    first = {k: v for k, v in TRAITS.items() if k not in LATE}
+    traits = _pick(rng, first, rng.choices((2, 3, 4), COUNTS.get(rarity, COUNTS["comum"]))[0], element, set())
+    for key, share in LATE.items():
+        late = random.Random(f"{seed}:nascimento:{key}")
+        keep = set(traits[:-1])
+        if late.random() < share * (BIAS if element in TRAITS[key][3] else 1.0) and key not in traits \
+                and not any(key in ex and keep & (ex - {key}) for ex in EXCLUDES):
+            traits = traits[:-1] + [key]
     likes, hates = rng.sample(WEATHERS, 2)
     return {"traits": traits, "home": rng.choice(HOMELANDS), "likes": likes, "hates": hates}
 
