@@ -62,6 +62,8 @@ LEANS = {
     "sangue_frio": {"rules": {"no_revenge"}},
     "esquentado": {"rules": {"long_revenge"}, "target": "attacker", "nudge": [("stung", ("defende", "hesita"), "ataca", .6)]},
     "leal": {"rules": {"alone_hesitates"}, "nudge": [("alone", ("ataca",), "defende", .25)]},
+    # o Catador larga a briga para catar: mais da metade das jogadas, não revida e sente mais a pancada
+    "catador": {"pain": 1.4, "rules": {"no_revenge"}, "nudge": [("any", ("ataca", "defende", "especial"), "hesita", .55)]},
     # as Marcas dos Momentos (`petmoments.MARKS`)
     "desacreditado": {"sense": {"equal": {"vantagem": -.15}}, "rules": {"equal_hesitates"},
                       "nudge": [("equal", ("ataca",), "hesita", .25)]},
@@ -102,6 +104,7 @@ DEFENSE = {
     "exibido": {"roam": 1.3},
     "sangue_frio": {"retarget": 1},
     "esquentado": {"retarget": -1, "roam": 1.3},
+    "catador": {"retarget": -2, "roam": 1.8},
     "leal": {"roam": .5},
     "casca_grossa": {"roam": .8},
     "juramento:guardiao": {"retarget": 1, "roam": .6},
@@ -120,6 +123,7 @@ BOSS = {
     "oportunista": {"wounded": True},
     "casca_grossa": {"pref": -.15},
     "brincalhao": {"escape": .7},
+    "catador": {"pref": -.1, "escape": .5},
     "sangue_frio": {"escape": 1.3},
     "esquentado": {"pref": -.15, "escape": .8},
     "confiante": {"pref": -.1, "escape": .85},
@@ -146,12 +150,16 @@ TRIP = {
     "exibido": {"hours": .8},
     "leal": {"hours": .8},
     "caseiro": {"hours": .75},
+    "catador": {"luck": 1.4},
     "explorador": {"hours": 1.1, "luck": 1.15},
     "juramento:andarilho": {"hours": 1.15, "luck": 1.15},
 }
 # o rancho (20/12/2026, o dono: "Tem alguma personalidade que melhora ele no rancho?"): o quanto o ofício rende com ele
 # morando lá, vezes. O Caseiro rende mais e o Inquieto, que não para quieto, menos
 RANCH = {"caseiro": 1.5, "inquieto": .85}
+# o que cai na defesa (20/12/2026, o dono: o magic find): a chance da comida do lugar, da rara e do guaraná a cada nível
+# novo, vezes. O Catador acha mais, e luta bem pior (`LEANS`, `DEFENSE`, `BOSS`)
+LOOT = {"catador": 1.5}
 # o mapa (20/12/2026, o dono: "nos mapas normais ele interage mais com mapa (vide praça [...] ela tem limite de interação,
 # esse ele poderia ter mais/mais frequente)"): o quanto mais vezes a cena da Praça sai com ele no time (`petintent`)
 MAP = {"xereta": 1.5, "inquieto": 1.2, "explorador": 1.2}
@@ -261,6 +269,14 @@ def ranch(state: dict) -> float:
     k = 1.0
     for key in sources(state):
         k *= RANCH.get(key, 1.0)
+    return k
+
+
+def loot(state: dict) -> float:
+    """O quanto mais cai para ele na defesa (`LOOT`)."""
+    k = 1.0
+    for key in sources(state):
+        k *= LOOT.get(key, 1.0)
     return k
 
 

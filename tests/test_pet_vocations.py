@@ -57,3 +57,35 @@ def test_he_goes_home_alone_when_the_weather_he_hates_comes(settings, people, mo
     assert st["place"] == "rancho"
     text = con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'will' ORDER BY id DESC", (mine,)).fetchone()[0]
     assert "detesta chuva" in text
+
+
+def test_each_loved_weather_has_a_name():
+    assert set(petbirth.WEATHER_NAMES) == set(petbirth.WEATHERS) and petbirth.WEATHER_NAMES["calor"] == "Calorento"
+    st = {"birth": {"traits": [], "found": {}, "likes": "calor", "hates": "neve", "home": "praia",
+                    "vocation": {c: 2 for c in petbirth.CONTEXTS}}}
+    view = petbirth.view(st, {"praia": {"label": "Praia"}}, {"calor": "Calor", "neve": "Neve"})
+    assert view["likes"]["name"] == "Calorento"
+
+
+def test_the_picker_finds_more_and_fights_much_worse():
+    leans = petbirth.TRAITS["catador"][2]
+    assert leans["expedicao"][0] > 0 and all(leans[c][0] < 0 for c in ("arena", "defesa", "chefoes"))
+    st = with_traits("catador")
+    assert petlean.loot(st) > 1 and petlean.trip(st)["luck"] > 1
+    assert petlean.defense(st)["roam"] > 1.5 and petlean.boss(st)["escape"] < 1
+    k = petlean.knobs(st)
+    assert "no_revenge" in k["rules"] and k["pain"] > 1 and any(to == "hesita" and p >= .5 for _, _, to, p in k["nudge"])
+
+
+def test_late_traits_keep_the_old_eggs():
+    eggs = [petbirth.roll(s, "comum", "brasa")["traits"] for s in range(2000)]
+    late = sum("catador" in t for t in eggs) / len(eggs)
+    assert .02 < late < .1  # raro
+    plain = {k: v for k, v in petbirth.LATE.items()}
+    petbirth.LATE.update({k: 0.0 for k in plain})  # sem o sorteio à parte: o ovo de antes
+    try:
+        before = [petbirth.roll(s, "comum", "brasa")["traits"] for s in range(2000)]
+    finally:
+        petbirth.LATE.update(plain)
+    changed = [a for a, b in zip(eggs, before) if a != b]
+    assert all(a[:-1] == b[:-1] and a[-1] in petbirth.LATE for a, b in zip(eggs, before) if a != b) and changed

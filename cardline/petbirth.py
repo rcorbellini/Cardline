@@ -147,6 +147,15 @@ TRAITS = {
         "expedicao": (-1, "volta cedo da trilha"),
         "defesa": (-1, "larga o posto para voltar para casa"),
     }, ("folha", "rocha")),
+    # o Catador (20/12/2026, o dono: "melhorar o magic find, ou seja ele melhora chance dos drop de item mas piora
+    # significativamente (bastante mesmo) a batalha dele de forma geral"): acha mais na expedição e na defesa
+    # (`petlean.TRIP`, `petlean.LOOT`), e larga a briga para catar (`petlean.LEANS`, `DEFENSE`, `BOSS`)
+    "catador": ("Catador", "Pega tudo o que brilha.", {
+        "expedicao": (1, "acha o dobro do que os outros acham"),
+        "arena": (-1, "larga a briga para catar o que caiu"),
+        "defesa": (-1, "sai do posto atrás do que brilha"),
+        "chefoes": (-1, "vira as costas para o chefão para pegar o que caiu"),
+    }, ("sombra", "raio")),
     "leal": ("Leal", "Segue o dono.", {
         "companhia": (1, "faz o que você pede"),
         "defesa": (1, "fica onde você mandou"),
@@ -160,6 +169,10 @@ EXCLUDES = ({"impulsivo", "paciente"}, {"impulsivo", "cauteloso"}, {"grudento", 
 BIAS = 2.0  # o elemento dobra o peso dos traços dele
 HOMELANDS = ("praia", "bosque", "pico", "gruta", "pedreira", "vulcao", "pantano", "geleira", "dunas")
 WEATHERS = ("sol", "nublado", "chuva", "tempestade", "neve", "nevoa", "calor", "vento")
+# o nome do jeito pelo tempo que ele adora (20/12/2026, o dono: "deve ser um pra cada tipo de clima mesmo [...] o calorento
+# gosta de lugar com sol"): o que ele sente com o tempo está em `pet.weather_feel`
+WEATHER_NAMES = {"sol": "Solar", "nublado": "Sombrio", "chuva": "Chuvoso", "tempestade": "Tempestuoso", "neve": "Friorento",
+                 "nevoa": "Brumoso", "calor": "Calorento", "vento": "Ventoso"}
 # o que revela um traço escondido: um contexto em que ele pesa aconteceu na vida (o estado já conta isso)
 REVEAL = {
     "arena": lambda st: st.get("wins", 0) + st.get("losses", 0) > 0,
@@ -197,7 +210,7 @@ def _pick(rng: random.Random, pool: dict, n: int, element: str, taken: set[str])
 # os traços que chegaram depois do catálogo (20/12/2026): saem num sorteio à parte, que troca o último traço do ovo, para
 # os ovos de antes continuarem iguais (somar um traço ao sorteio principal mudaria os traços de quase todos). A chance é
 # a de um traço do catálogo aparecer num ovo (~13%), dobrada no elemento dele, como no sorteio principal
-LATE = {"caseiro": .13}
+LATE = {"caseiro": .13, "catador": .06}  # o Catador é raro: luta muito pior
 
 
 def roll(seed: int, rarity: str, element: str) -> dict:
@@ -404,6 +417,6 @@ def view(state: dict, places: dict, weathers: dict) -> dict:
         "vocation": [{"key": c, "label": label, "stars": voc[c], "why": why(c)} for c, label in CONTEXTS.items()],
         "traits": [trait(k) for k in birth["traits"]],
         "home": {"key": birth["home"], "label": places.get(birth["home"], {}).get("label", birth["home"])},
-        "likes": {"key": birth["likes"], "label": weathers.get(birth["likes"], birth["likes"])},
+        "likes": {"key": birth["likes"], "label": weathers.get(birth["likes"], birth["likes"]), "name": WEATHER_NAMES.get(birth["likes"])},
         "hates": {"key": birth["hates"], "label": weathers.get(birth["hates"], birth["hates"])},
     }

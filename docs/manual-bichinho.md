@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -104,7 +104,8 @@ cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a co
 tende a render hoje: o talento de nascença, os eixos de agora, os traços, as Marcas que não sararam e o Juramento (cada
 Marca e cada Juramento soma num lugar e tira de outro). Elas mudam com a vida dele; o "i" de cada lugar diz o porquê e
 quantas estrelas ele tinha no ovo. A raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
-detesta: no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
+detesta, e o tempo que ele adora dá o nome do jeito (o Calorento adora calor, o Friorento a neve, o Chuvoso a chuva, e
+assim por diante): no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
 contrário, e ele pode voltar sozinho para o rancho (somado ao que o elemento já sente, nunca passa de um lado). Na arena e
 no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
@@ -203,7 +204,11 @@ demoram, o Grudento, o Leal e o Caseiro voltam cedo), o quanto ele acha (o Xeret
 guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim). No **rancho**, o Caseiro rende
 50% a mais no ofício e o Inquieto, 15% a menos;
 em troca, o Caseiro larga mais o posto da defesa. No **mapa**, com o Xereta no time, a cena da Praça (beber no chafariz,
-examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três.
+examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três. O **Catador**, raro, é o achador:
+traz 40% mais da expedição e, na defesa, a comida e o guaraná de cada nível novo caem
+50% mais vezes. Em troca, luta muito pior: em mais da metade das jogadas ele larga a briga
+para catar o que caiu, não revida e sente mais a pancada; na defesa, sai do posto atrás do que brilha, e nos chefões
+quase não sai do combo avisado.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O

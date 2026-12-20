@@ -17374,7 +17374,7 @@ function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascenç
     <div class="petgifts">${b.traits.map(chip).join('')}</div>
     <div class="petvocation">${voc}</div>
     ${shown.length ? `<ul class="petlearned">${shown.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(t.text)}</small></span></li>${t.leans.map(l => `<li class="pettraitlean"><span>${esc(l.context_label)}: ${esc(l.text)}</span>${sign(l.sign)}</li>`).join('')}`).join('')}</ul>` : ''}
-    <p class="kvnote">Terra natal: ${esc(b.home.label)}. Adora ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os traços já pesam no que ele faz em todo lugar (na arena, no desafio, na defesa, nos chefões e na expedição), nunca no dano.</p>`;
+    <p class="kvnote">Terra natal: ${esc(b.home.label)}. ${b.likes.name ? `É ${esc(b.likes.name)}: adora` : 'Adora'} ${esc(b.likes.label.toLowerCase())} e detesta ${esc(b.hates.label.toLowerCase())}. Os traços já pesam no que ele faz em todo lugar (na arena, no desafio, na defesa, nos chefões e na expedição), nunca no dano.</p>`;
 }
 const PET_AXIS_LABEL = { coragem: 'Coragem', laco: 'Laço', disciplina: 'Disciplina', curiosidade: 'Curiosidade', emocao: 'Emoção', orgulho: 'Orgulho' };
 function petMomentHtml(p) {  // os Momentos Formadores (`petmoments`): o aberto com as respostas, as Marcas, as Paixões e a história

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -166,7 +166,8 @@ cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a co
 tende a render hoje: o talento de nascença, os eixos de agora, os traços, as Marcas que não sararam e o Juramento (cada
 Marca e cada Juramento soma num lugar e tira de outro). Elas mudam com a vida dele; o "i" de cada lugar diz o porquê e
 quantas estrelas ele tinha no ovo. A raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
-detesta: no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
+detesta, e o tempo que ele adora dá o nome do jeito (o Calorento adora calor, o Friorento a neve, o Chuvoso a chuva, e
+assim por diante): no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
 contrário, e ele pode voltar sozinho para o rancho (somado ao que o elemento já sente, nunca passa de um lado). Na arena e
 no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
@@ -265,7 +266,11 @@ demoram, o Grudento, o Leal e o Caseiro voltam cedo), o quanto ele acha (o Xeret
 guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim). No **rancho**, o Caseiro rende
 {_n(round((petlean.RANCH["caseiro"] - 1) * 100))}% a mais no ofício e o Inquieto, {_n(round((1 - petlean.RANCH["inquieto"]) * 100))}% a menos;
 em troca, o Caseiro larga mais o posto da defesa. No **mapa**, com o Xereta no time, a cena da Praça (beber no chafariz,
-examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três.
+examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três. O **Catador**, raro, é o achador:
+traz {_n(round((petlean.TRIP["catador"]["luck"] - 1) * 100))}% mais da expedição e, na defesa, a comida e o guaraná de cada nível novo caem
+{_n(round((petlean.LOOT["catador"] - 1) * 100))}% mais vezes. Em troca, luta muito pior: em mais da metade das jogadas ele larga a briga
+para catar o que caiu, não revida e sente mais a pancada; na defesa, sai do posto atrás do que brilha, e nos chefões
+quase não sai do combo avisado.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O
