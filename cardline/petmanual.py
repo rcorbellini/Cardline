@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -227,9 +227,11 @@ def _crescer() -> str:
     paths = "; ".join(f"**{p['label']}** ({_and([o['label'] for o in p['options'].values()])})" for p in petpower.PATHS.values())
     rar = "; ".join(f"{r['label'].lower()} {r['stars']}★" + (f", +{r['days']} dias de vida" if r['days'] else "")
                     for r in pet.MON_RARITIES.values())
+    steps = _and([f"{label.lower()} {_n(round(pet.LEVEL_STAGE_GAIN[key] * 100))}%" for key, label, _ in pet.STAGES])
     return f"""\
 A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
-as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}.
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}. O ganho por nível cai com a fase em que o
+nível cai: {steps} do ganho cheio. O que os níveis já deram fica.
 
 ### As fases
 {_and([f"{label} no nível {lvl}" for (_, label, _), lvl in zip(pet.STAGES, pet.STAGE_LEVELS)])}. Cada fase muda o

@@ -284,7 +284,7 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
     assert "de Maui" in diary(con, out["pet"], "born")[0]
     # a barra das forças diz de onde veio cada ponto: o começo fica guardado; os níveis saem da conta; o resto foi investido
     assert state["born_stats"] == state["stats"]
-    grown = state | {"level": 30, "stats": {k: v + pet.level_gain(state["rarity"], 30) + 7 for k, v in state["stats"].items()}}
+    grown = state | {"level": 30, "level_got": pet.level_gain(state["rarity"], 30), "stats": {k: v + pet.level_gain(state["rarity"], 30) + 7 for k, v in state["stats"].items()}}
     origin = pet.stat_origin(con, row, grown)
     assert all(origin[k] == {"born": state["stats"][k], "level": pet.level_gain(state["rarity"], 30), "invested": 7} for k in pet.STATS)
     old = {k: v for k, v in grown.items() if k != "born_stats"}  # quem nasceu antes: o começo refeito das cartas
@@ -1124,6 +1124,33 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     opened = pet._stored(row_of(con, pet_id), T0 + 6)
     assert opened["stats"] == dict.fromkeys(pet.STATS, 100 + 60) and opened["rarity_v"] == pet.RARITY_V
     assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
+
+
+def test_the_level_gain_falls_with_each_stage_and_what_the_levels_gave_stays(settings, people):
+    # o pedido do dono (20/12/2026): cheio até a idade da primeira forma, menos a cada fase, o veterano com 10%
+    assert pet.LEVEL_STAGE_GAIN == {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1}
+    assert [pet.level_gain("comum", n) for n in (24, 25, 99, 100, 101, 199, 200, 210, 400)] == [23, 24, 98, 98, 99, 148, 148, 149, 168]
+    assert pet.level_gain("lendario", 400) == 420 and pet.level_gain("lendario", 400, by_stage=False) == 997
+    assert all(pet.level_gain(r, n) == pet.level_gain(r, n, by_stage=False) for r in pet.MON_RARITIES for n in range(1, 100))
+    assert [pet.level_step("incomum", n) for n in (1, 25, 100, 200)] == [1.25, 1.25, .625, .125]
+    # quem já tinha passado das fases guarda o que os níveis deram pela conta de antes, e os níveis novos seguem a de agora
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Velho", now=T0)
+    assert state_of(con, pet_id)["level_got"] == 0  # quem nasce agora cresce pela regra de agora desde o começo
+    stats = dict.fromkeys(pet.STATS, 400)
+    patch_state(con, pet_id, **WELL, rarity="comum", level=250, xp=pet.xp_for(260) - 1, stats=stats, born_stats=dict.fromkeys(pet.STATS, 20))
+    old = state_of(con, pet_id)
+    del old["level_got"]
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(old), pet_id))
+    opened = pet._stored(row_of(con, pet_id), T0 + 1)
+    assert opened["level_got"] == 249 and opened["stats"] == stats  # nada sai
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 2)
+    after = state_of(con, pet_id)
+    assert after["level"] == 260 and after["level_got"] == 250 and after["stats"] == dict.fromkeys(pet.STATS, 401)  # dez níveis, +1
+    assert all(o == {"born": 20, "level": 250, "invested": 131} for o in pet.stat_origin(con, row_of(con, pet_id), after).values())
+    shown = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["level"]
+    assert shown["gain"] == .1 and [(g["from"], g["gain"]) for g in shown["by_stage"]] == [(1, 1), (25, 1), (100, .5), (200, .1)]
 
 
 def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):

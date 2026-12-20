@@ -524,6 +524,12 @@
  "pet.LEVEL_A": 1.8,
  "pet.LEVEL_B": 1.75,
  "pet.LEVEL_GAIN": 1,
+ "pet.LEVEL_STAGE_GAIN": {
+  "adulto": 0.5,
+  "filhote": 1.0,
+  "jovem": 1.0,
+  "veterano": 0.1
+ },
  "pet.LIKES": {
   "brasa": {
    "calor": 1,
