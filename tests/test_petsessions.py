@@ -286,6 +286,8 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     fought = [u.id for u, _ in people[:2]]
     assert all(len(chests[uid]) == 1 for uid in fought) and chests[people[2][0].id] == []
     assert all(state_of(con, pid)["coins"] > before[pid] for _, pid in people[:2])
+    # o objetivo da semana (20/12/2026): levar o baú da Noite conta; quem não foi, não
+    assert [state_of(con, pid)["goals"]["n_week"].get("noite", 0) for _, pid in people] == [1, 1, 0]
     legend = [uid for uid in fought if chests[uid][0]["night"]["legend"]]
     assert len(legend) == 1
     item = con.execute("SELECT * FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()

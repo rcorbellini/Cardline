@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -788,12 +788,18 @@ Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbu
 _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 
 ### Os objetivos
-- **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Terminar 1 pipeline, Mandar 1 expedição e Girar a máquina no rancho 1 vez): 250 moedas e 10 de experiência cada,
+- **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Mandar 1 expedição, Girar a máquina no rancho 1 vez, Elevar o nível de 1 item, Tentar a forja 2 vezes, Lutar contra 1 chefão, Fazer 1 compra na quitanda, Fazer 1 compra no boticário e Fazer 1 compra no ferreiro): 250 moedas e 10 de experiência cada,
   e 1.000 a mais pelos três.
-- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Terminar 3 pipelines, Cuidar dele 25 vezes e Girar a máquina no rancho 5 vezes): 30 de pó cada, e uma pedra pelos três.
+- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Cuidar dele 25 vezes, Girar a máquina no rancho 5 vezes, Elevar o nível de 5 itens, Lutar contra 5 chefões, Lutar na Reunião dos Filhos e Levar o baú da Noite da Arena): 30 de pó cada, e uma pedra pelos três.
 - **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau 46 de um covil (o nível 1.050) e Viver 30 dias. Cada um vale 2 cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
+- **Os chefões** contam quando o prêmio sai, caindo ou não: o de evento, o chamado do covil (quem chamou e quem ajudou), a
+  Rainha e a Reunião dos Filhos (que conta como um chefão e também no objetivo da Reunião).
+- **A forja** conta cada tentativa do refino, dando certo ou não. **As compras** contam na barraca que vende: a quitanda
+  (as comidas, as raras e o bolo), o boticário (os remédios, os energéticos e os elixires) e o ferreiro (o estoque do dia,
+  a encomenda, a aposta, a pedra e os berrantes). O ateliê não tem objetivo.
+- **A pipeline** não conta mais nos objetivos desde 21/12: ela segue dando comida, moedas e itens ao bichinho.
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada 100 segundos, até 12 horas sem ninguém olhar.

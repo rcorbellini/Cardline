@@ -69,7 +69,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-BALANCE = "2026-12-20a"
+# 2026-12-20b: os objetivos sem a pipeline (o primeiro corte do bichinho para o aidlepets): de 21/12 em diante, o dia sorteia
+# entre elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no ferreiro, além dos de
+# antes; a semana, entre elevar itens, os chefões, a Reunião e a Noite da Arena (`petgoals.ITEMS_FROM`)
+BALANCE = "2026-12-20b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
