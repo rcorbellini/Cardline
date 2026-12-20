@@ -71,7 +71,7 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # ensina pelo crédito de cada jogada e pelos Instintos (`petmind`); o Juramento Livre põe um pouco de teimosia (`pet.OATH_FREE`)
 # 2026-12-19b: a herança da ficha v2: a Saudade de quem veio antes (`petlegacy.SAUDADE`) e o aprendido de luta do Mestre
 # (`petlegacy.MESTRE_SHARE`); nenhuma força muda
-BALANCE = "2026-12-20"
+BALANCE = "2026-12-20b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

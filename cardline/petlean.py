@@ -96,6 +96,7 @@ DEFENSE = {
     "desconfiado": {"retarget": -1},
     "inquieto": {"retarget": -1, "roam": 1.6},
     "xereta": {"retarget": -1, "roam": 1.3},
+    "caseiro": {"roam": 1.4},
     "protetor": {"roam": .6},
     "brincalhao": {"roam": 1.3},
     "exibido": {"roam": 1.3},
@@ -144,9 +145,16 @@ TRIP = {
     "brincalhao": {"hours": 1.1},
     "exibido": {"hours": .8},
     "leal": {"hours": .8},
+    "caseiro": {"hours": .75},
     "explorador": {"hours": 1.1, "luck": 1.15},
     "juramento:andarilho": {"hours": 1.15, "luck": 1.15},
 }
+# o rancho (20/12/2026, o dono: "Tem alguma personalidade que melhora ele no rancho?"): o quanto o ofício rende com ele
+# morando lá, vezes. O Caseiro rende mais e o Inquieto, que não para quieto, menos
+RANCH = {"caseiro": 1.5, "inquieto": .85}
+# o mapa (20/12/2026, o dono: "nos mapas normais ele interage mais com mapa (vide praça [...] ela tem limite de interação,
+# esse ele poderia ter mais/mais frequente)"): o quanto mais vezes a cena da Praça sai com ele no time (`petintent`)
+MAP = {"xereta": 1.5, "inquieto": 1.2, "explorador": 1.2}
 LEARN = {"resiliente": .5, "aprendeu_a_mudar": 1.3, "dono_do_caminho": 1.2}  # o quanto da lição de uma derrota fica
 LEARN_ALL = {"juramento:duelista": 1.3}  # o quanto de toda lição de luta fica (a vitória e a derrota)  # o quanto da lição de uma derrota fica
 EQUAL = 3.0  # a mesma régua dos Momentos (`petmoments.EQUAL`): a diferença de Poder até onde o rival tem a força dele
@@ -246,6 +254,19 @@ def boss(state: dict) -> dict:
             out["escape"] *= b.get("escape", 1.0)
             out["wounded"] |= b.get("wounded", False)
     return out
+
+
+def ranch(state: dict) -> float:
+    """O quanto o ofício do rancho rende com ele (`RANCH`)."""
+    k = 1.0
+    for key in sources(state):
+        k *= RANCH.get(key, 1.0)
+    return k
+
+
+def roams(state: dict) -> float:
+    """O quanto mais vezes ele mexe no mapa (`MAP`): o maior dos traços e das Marcas, não o produto."""
+    return max([MAP.get(key, 1.0) for key in sources(state)] or [1.0])
 
 
 def trip(state: dict) -> dict:

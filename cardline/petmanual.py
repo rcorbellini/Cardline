@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
+from . import petbehavior, petbond, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -166,7 +166,9 @@ cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a co
 tende a render hoje: o talento de nascença, os eixos de agora, os traços, as Marcas que não sararam e o Juramento (cada
 Marca e cada Juramento soma num lugar e tira de outro). Elas mudam com a vida dele; o "i" de cada lugar diz o porquê e
 quantas estrelas ele tinha no ovo. A raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
-detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
+detesta: no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
+contrário, e ele pode voltar sozinho para o rancho (somado ao que o elemento já sente, nunca passa de um lado). Na arena e
+no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
 **Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta: as **derrotas
 seguidas** ({petmoments.STREAK} desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
@@ -259,8 +261,11 @@ Desconfiado trocam cedo) e o quanto ele larga o lugar à toa (o Leal e o Proteto
 Nos **chefões**, ele muda a distância que ele guarda do chefão (o Impulsivo, o Esquentado e o Casca-grossa colam e
 apanham mais; o Cauteloso e o Desconfiado ficam longe e apanham menos) e a chance de sair do combo avisado; no Automático,
 o Oportunista larga o papel e vai no irmão mais ferido. Na **expedição**, ele muda o tempo fora (o Xereta e o Casca-grossa
-demoram, o Grudento e o Leal voltam cedo), o quanto ele acha (o Xereta e o Inquieto acham mais) e se ele encara o
-guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim).
+demoram, o Grudento, o Leal e o Caseiro voltam cedo), o quanto ele acha (o Xereta e o Inquieto acham mais) e se ele encara o
+guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim). No **rancho**, o Caseiro rende
+{_n(round((petlean.RANCH["caseiro"] - 1) * 100))}% a mais no ofício e o Inquieto, {_n(round((1 - petlean.RANCH["inquieto"]) * 100))}% a menos;
+em troca, o Caseiro larga mais o posto da defesa. No **mapa**, com o Xereta no time, a cena da Praça (beber no chafariz,
+examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três.
 
 Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
 - **Na arena e no desafio**, ela escolhe o jeito a cada {_n(petarena.DECIDE)} s: avançar, guardar, cercar ou recuar. O

@@ -493,6 +493,16 @@ def weather(place: str, ts: float) -> str:
 def weather_like(element: str | None, w: str) -> int:
     """1 quando o elemento gosta do tempo, -1 quando não gosta, 0 no resto."""
     return LIKES.get(element or "", {}).get(w, 0)
+
+
+def weather_feel(state: dict, element: str | None, w: str) -> int:
+    """O que ele sente com o tempo: o do elemento e o dele, de nascença (20/12/2026, o dono: "o que lida melhor na chuva
+    ou no clima específico, faz ele melhorar quando tá nisso ou piorar em um clima contrário"). O tempo que ele adora
+    (`birth.likes`) soma um, o que ele detesta (`birth.hates`) tira um, e o total fica entre -1 e 1. Pesa no humor e no
+    descanso (`advance`) e no que ele decide sozinho (`autonomy`), nunca no dano."""
+    birth = state.get("birth") or {}
+    own = 1 if birth.get("likes") == w else -1 if birth.get("hates") == w else 0
+    return max(-1, min(1, weather_like(element, w) + own))
 CAUSES = {"fome": "de fome", "tristeza": "de tristeza", "velhice": "de velhice"}
 
 
@@ -969,7 +979,7 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
     start = t
     while t < end and not state["dead"]:
         dt = min(STEP, end - t)
-        like = weather_like(element, weather(state["place"], t))  # o tempo do lugar: gostando, a alegria cai menos e ele descansa mais
+        like = weather_feel(state, element, weather(state["place"], t))  # o tempo do lugar: gostando, a alegria cai menos e ele descansa mais
         if t + dt > state["born"] + state["span"]:
             dt = max(0.0, state["born"] + state["span"] - t)
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
@@ -5140,6 +5150,18 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             changed = True
             continue
         roll = rng.random()
+        sky = weather(place, t)
+        hates = (state.get("birth") or {}).get("hates") == sky  # o tempo que ele detesta, de nascença
+        loves = (state.get("birth") or {}).get("likes") == sky
+        if place != "rancho" and hates and not petdefense.holding(con, row["user_id"], place, now) \
+                and state["joy"] >= 30 and roll < .2 * w * roam:  # o tempo que ele detesta o manda para casa
+            _travel(con, row, state, "rancho", t)
+            text = f"{name} voltou sozinho para o rancho: ele detesta {WEATHERS[sky].lower()}."
+            _event(con, row, "will", text, t)
+            notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho")
+            petbond.note_alone(state, t)
+            changed = True
+            continue
         if place != "rancho" and (state["joy"] < 30 or petdefense.holding(con, row["user_id"], place, now)) \
                 and roll < .3 * p["sensivel"] * w * roam:  # o sensível volta para casa (o jeito: quem larga o posto à toa volta mais)
             _travel(con, row, state, "rancho", t)
@@ -5150,7 +5172,8 @@ def autonomy(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float)
             changed = True
             continue
         roll = rng.random()
-        wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1) * roam
+        wander = (.12 * p["curioso"] + .1 * p["arisco"] + (.06 if state["joy"] < 40 else 0)) * w * (0 if p["sereno"] else 1) * roam \
+            * (.5 if loves else 1.0)  # no tempo que ele adora, ele fica
         if state["energy"] >= WANDER_ENERGY and roll < wander:  # o curioso e o arisco saem sozinhos do lugar (cansado, não)
             options = [k for k in PLACES if k != place and not locked_for(state, k)]
             home = next((k for k, v in PLACES.items() if v.get("element") == row["element"]), None)

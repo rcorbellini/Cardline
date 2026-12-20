@@ -140,6 +140,13 @@ TRAITS = {
         "chefoes": (-1, "persegue quem o acertou e sai do plano"),
         "defesa": (-1, "sai do posto para revidar"),
     }, ("brasa",)),
+    # o Caseiro (20/12/2026, o dono: "Tem alguma personalidade que melhora ele no rancho?"): rende mais no ofício do rancho
+    # (`petlean.RANCH`), mas fica menos fora na expedição e larga o posto da defesa para voltar
+    "caseiro": ("Caseiro", "Gosta de casa.", {
+        "companhia": (1, "fica perto e cuida do rancho"),
+        "expedicao": (-1, "volta cedo da trilha"),
+        "defesa": (-1, "larga o posto para voltar para casa"),
+    }, ("folha", "rocha")),
     "leal": ("Leal", "Segue o dono.", {
         "companhia": (1, "faz o que você pede"),
         "defesa": (1, "fica onde você mandou"),
@@ -149,7 +156,7 @@ TRAITS = {
 }
 # os opostos não nascem juntos
 EXCLUDES = ({"impulsivo", "paciente"}, {"impulsivo", "cauteloso"}, {"grudento", "solitario"}, {"inquieto", "paciente"},
-            {"sangue_frio", "esquentado"}, {"leal", "solitario"}, {"desconfiado", "brincalhao"}, {"teimoso", "leal"})
+            {"sangue_frio", "esquentado"}, {"leal", "solitario"}, {"desconfiado", "brincalhao"}, {"teimoso", "leal"}, {"caseiro", "inquieto"})
 BIAS = 2.0  # o elemento dobra o peso dos traços dele
 HOMELANDS = ("praia", "bosque", "pico", "gruta", "pedreira", "vulcao", "pantano", "geleira", "dunas")
 WEATHERS = ("sol", "nublado", "chuva", "tempestade", "neve", "nevoa", "calor", "vento")

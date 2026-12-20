@@ -1,6 +1,7 @@
 """As intenções entre levas da Praça. A oferta e o efeito pertencem à rodada da conta.
 
-Sem limite por dia: a cena sai em ~1 de cada 3 rodadas, e o ganho de cada uma é pequeno. Com a Praça aberta 24 h, a
+Sem limite por dia: a cena sai em ~1 de cada 3 rodadas (até metade com o Xereta no time, `petlean.MAP`), e o ganho de
+cada uma é pequeno. Com a Praça aberta 24 h, a
 energia fica em ~20% da recuperação natural (menos de um guaraná por dia), e a saciedade e a alegria só caem mais
 devagar, sem parar de cair (pedido do dono, 04/12/2026; números do `bichinho-design`)."""
 from __future__ import annotations
@@ -9,7 +10,7 @@ import random
 import sqlite3
 from datetime import datetime
 
-from . import auth, pet, petdefense, petreunion
+from . import auth, pet, petdefense, petlean, petreunion
 
 MARGIN = 2.0
 SHORT = 12.0
@@ -75,17 +76,26 @@ def _weights(habits: dict, state: dict) -> dict:
     trait = lambda key: min(traits.get(key, 0), 1)  # noqa: E731
     return {"beber": 1 + .5 * act("agua", 2.1) + .5 * tired,
             "comer": 1 + .25 * act("forragear", 1.8) + .25 * trait("guloso") + .5 * hungry,
-            "examinar": 1 + .25 * act("explorar", 1.2) + .25 * trait("curioso") + .5 * max(sad, hungry),
+            "examinar": 1 + .25 * act("explorar", 1.2) + .25 * trait("curioso") + .5 * max(sad, hungry)
+                        + .5 * ("xereta" in petlean.sources(state)),  # o Xereta mete o focinho em tudo
             "oferecer": 1 + .5 * trait("carinhoso") + .5 * act("social", 2.1),
             "borboleta": 1 + .25 * act("brincar", 2.3) + .25 * trait("curioso") + .5 * sad,
             "folha": 1 + .5 * trait("sereno") + .5 * trait("curioso")}
 
 
+CHANCE = 1 / 3  # a cena sai em ~1 de cada 3 rodadas
+CHANCE_MAX = .5  # com o Xereta no time (`petlean.MAP`), até metade das rodadas
+
+
 def _pick(con, user_id, since, fighters, left, now):
     rng = random.Random(f"praca-intencao:{user_id}:{since}")
-    if rng.random() >= 1 / 3 or left < MIN_ACTION["folha"]:
+    roll = rng.random()
+    if roll >= CHANCE_MAX or left < MIN_ACTION["folha"]:
         return None
     states = _team_states(con, fighters, now)
+    # o jeito (20/12/2026, o dono: "ele interage mais com o mapa"): o Xereta no time faz a cena sair mais vezes
+    if roll >= min(CHANCE_MAX, CHANCE * max([petlean.roams(st) for _, st in states.values()] or [1.0])):
+        return None
     choices, weights = [], []
     for actor, (row, state) in states.items():
         for kind, weight in _weights(pet.habits(row, state, now), state).items():
