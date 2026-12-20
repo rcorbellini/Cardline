@@ -31572,7 +31572,7 @@ $('#view-fila').addEventListener('click', async ev => {
 // ---- os chefões do painel (Admin → Chefões): chamar o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze, na
 // hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão). Para os testes e a calibragem ----
 let bossTimer = null;
-const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura' };  // cabe no celular (o nome inteiro fica no title)
+const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura', hora: 'Hora' };  // cabe no celular (o nome inteiro fica no title)
 const BOSS_STATUS = { agendada: 'Agendada', acontecendo: 'Acontecendo', acabou: 'Acabou', cancelada: 'Cancelada' };
 const powerText = k => `×${String(+(+k).toFixed(2)).replace('.', ',')}`;
 async function loadBossPanel() {
@@ -31592,7 +31592,8 @@ function bossFormHtml() {
   return `<form class="panel kv formrows" id="boss-form">
       ${setRow('Chefão', `<span class="seg" role="group" aria-label="Qual chefão">${v.kinds.map(k =>
         `<button type="button" data-boss-kind="${k.key}" aria-pressed="${k.key === kind.key}" title="${esc(k.label)}">${BOSS_SHORT[k.key] || esc(k.label)}</button>`).join('')}</span>`)}
-      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
+      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.')
+        : kind.key === 'hora' ? setNote('Todos os chefões de evento ao mesmo tempo, um em cada lugar. Uma Hora por dia, sem passar da meia-noite; a do domingo, às 21h, já está na agenda.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
         `<option value="${esc(p.key)}"${p.key === f.place ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`)}
       ${setRow('Quando', `<span class="seg" role="group" aria-label="Quando começa">${[[true, 'Agora'], [false, 'Marcar']].map(([k, label]) =>
         `<button type="button" data-boss-now="${k}" aria-pressed="${f.now === k}">${label}</button>`).join('')}</span>
@@ -31611,7 +31612,7 @@ function bossFormHtml() {
 function bossItemHtml(i) {
   const live = i.status === 'acontecendo', soon = i.status === 'agendada';
   return `<li class="bossrow"><span class="rinfo">
-      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
+      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : i.kind === 'hora' ? ` · ${nint((i.bosses || []).length)} lugares` : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
         <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
       <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.kind === 'reuniao' ? (i.queen ? ' · com Rainha' : ' · Rainha só com oferenda') : ''}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
       <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>
