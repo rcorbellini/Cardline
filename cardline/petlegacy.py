@@ -38,10 +38,9 @@ LINEAGE_LEVELS = (15, 35, 100)
 CATCHUP = .7  # o dobro de experiência até 70% do nível do último que se foi
 CATCHUP_FULL = .85  # e até 85%, se ele cumpriu todos os marcos da vida (19/11/2026, a despedida como estratégia)
 # o que passa ao sucessor da ficha v2 (a proposta, seção 7.5: nunca a personalidade inteira): a Saudade de quem veio antes
-# (uma Paixão, `petmoments`), o nível que ele vai querer passar (o momento Passou de quem veio antes) e, se o antecessor
-# escolheu ser Mestre no fim da vida, parte do que ele aprendeu na luta
+# (uma Paixão, `petmoments`) e o nível que ele vai querer passar (o momento Passou de quem veio antes). Nada do jeito nem do
+# aprendido de luta passa (20/12/2026, o dono: "cada um tem o seu próprio comportamento, sem herança de personalidade")
 SAUDADE = 8  # a Paixão de saudade do antecessor, de 0 a 20
-MESTRE_SHARE = .3  # o quanto do aprendido de luta do Mestre passa ao próximo
 MEMORY = 3  # quantos talentos do último que se foi o próximo pode escolher para nascer sabendo (a lembrança)
 PLUS_K = .03  # cada "+" da fusão: 3% nas forças
 FUSE_K = 7  # fragmentos de chefões por estrela dos dois
@@ -165,14 +164,9 @@ def birth(con: sqlite3.Connection, user_id: int, state: dict) -> None:
     if gone:  # a ficha v2: o que fica de quem veio antes (nunca a personalidade inteira)
         row, st = gone
         state["heir_of"] = {"id": row["id"], "name": row["name"], "level": pet.level_of(st.get("xp", 0))}
-        from . import petbrain, petmoments
+        from . import petmoments
         m = petmoments.book(state)
         m["passions"][row["name"]] = {"kind": "saudade", "v": SAUDADE, "since": round(state.get("born", 0.0))}
-        marks = (st.get("moments") or {}).get("marks") or {}
-        if "mestre" in marks:
-            state["learned"] = {k: round(v * MESTRE_SHARE, 3) for k, v in (st.get("learned") or {}).items()
-                                if k.split(">")[-1] in petbrain.FIGHT and abs(v * MESTRE_SHARE) >= .005}
-            state["heir_of"]["mestre"] = True
 
 
 # --- a fusão --------------------------------------------------------------------------------------

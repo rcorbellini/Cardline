@@ -44,7 +44,7 @@ MARK_MOTTOS = {
     "calejado": "Já apanhei de gente maior.", "traumatizado": "Melhor não arriscar.", "explorador": "Quero ver o que tem lá.",
     "cacador_de_gigantes": "Quanto maior, mais perto.", "respeita_gigantes": "Gigante se enfrenta de longe.",
     "dono_do_caminho": "O meu caminho é meu.", "herdeiro": "Eu carrego o nome de quem veio antes.",
-    "mestre": "O que eu sei não morre comigo.", "sereno": "Cada dia é o bastante.", "ultima_chama": "Enquanto der, eu vou.",
+    "perto_dos_seus": "O que resta é com os meus.", "sereno": "Cada dia é o bastante.", "ultima_chama": "Enquanto der, eu vou.",
 }
 AXIS_MOTTOS = {
     "coragem": ("Antes de ir, eu olho.", "Primeiro eu vou, depois eu penso."),
@@ -144,7 +144,7 @@ def biography(state: dict, seed: int, name: str, places: dict) -> list[dict]:
         hidden = len(birth["traits"]) - len(first)
         rest = "" if not hidden else " e com um traço que ainda não mostrou" if hidden == 1 else f" e com {hidden} traços que ainda não mostrou"
         heir = state.get("heir_of") or {}
-        after = f" Veio depois de {heir['name']}{', o Mestre, e trouxe um pouco do que ele aprendeu' if heir.get('mestre') else ''}." if heir else ""
+        after = f" Veio depois de {heir['name']}." if heir else ""
         out.append({"at": born, "kind": "nasceu",
                     "text": f"{name} saiu do ovo com a terra natal em {home}: {_and(first) if first else 'sem nada à vista'}{rest}.{after}"})
         for key, at in sorted(birth["found"].items(), key=lambda kv: kv[1]):

@@ -89,7 +89,8 @@ MARKS = {
                         "Às vezes larga o que dava certo.", None),
     "herdeiro": ("Herdeiro", "virtude", "Luta pelo nome de quem veio antes: não foge do mais forte.",
                  "Carrega o peso: insiste quando devia sair.", None),
-    "mestre": ("Mestre", "virtude", "O que ele aprendeu passa um pouco para o próximo.", "Fica mais no posto, longe da aventura.", None),
+    "perto_dos_seus": ("Perto dos seus", "virtude", "No fim da vida, fica com o time: cobre quem está do lado.",
+                       "Fica mais no posto, longe da aventura.", None),
     "sereno": ("Sereno", "virtude", "Ferido, mantém a calma: a dor pesa menos.", "Menos fome de vitória.", None),
     "ultima_chama": ("A última chama", "virtude", "Vai com tudo enquanto pode, mesmo ferido.", "Cai mais vezes.", None),
 }
@@ -114,7 +115,7 @@ EPITHETS = {
     "resiliente": "o que não desiste", "confiante": "o destemido", "guardiao": "o guardião", "do_time": "o do time",
     "ousado": "o ousado", "prudente": "o prudente", "arrogante": "o arrogante", "jurou_revanche": "o vingador",
     "abnegado": "o abnegado", "calejado": "o calejado", "explorador": "o explorador", "aprendeu_a_mudar": "o que se reinventa",
-    "cacador_de_gigantes": "o caçador de gigantes", "herdeiro": "o herdeiro", "mestre": "o mestre", "ultima_chama": "a última chama",
+    "cacador_de_gigantes": "o caçador de gigantes", "herdeiro": "o herdeiro", "perto_dos_seus": "o companheiro", "ultima_chama": "a última chama",
 }
 
 # o catálogo: o nome, o conflito (nas palavras dele), o que aconteceu e as respostas, cada uma com o que ela diz, os eixos
@@ -201,7 +202,7 @@ MOMENTS = {
         "ask": "O que fica de mim?",
         "what": "{name} sente que a vida está perto do fim.",
         "choices": {
-            "ensinar": ("Ensinar o que sabe", "O que você aprendeu fica com o próximo.", {"laco": .1, "disciplina": .05}, "mestre"),
+            "ficar": ("Ficar perto dos seus", "O tempo que resta é com quem está do lado.", {"laco": .1, "disciplina": .05}, "perto_dos_seus"),
             "aproveitar": ("Aproveitar cada dia", "Sem pressa e sem medo.", {"emocao": -.15}, "sereno"),
             "tudo": ("Ir com tudo", "Enquanto der, vale.", {"coragem": .15, "orgulho": .05}, "ultima_chama"),
         },

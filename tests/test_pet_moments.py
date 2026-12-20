@@ -258,7 +258,7 @@ def test_passing_the_predecessor_and_the_end_of_life_open_once():
     assert m["open"] is None and m["lapsed"][0]["kind"] == "fim" and not any(e["kind"] == "fim" for e in m["log"])
 
 
-def test_the_successor_misses_the_one_before_and_the_master_passes_part_of_what_he_learned(tmp_path):
+def test_the_successor_misses_the_one_before_and_inherits_nothing_of_how_he_fought(tmp_path):
     from cardline import petlegacy
     con = db.connect(Settings(root=tmp_path, admin_email="dono@teste.dev").db_path)
     boss = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
@@ -266,7 +266,7 @@ def test_the_successor_misses_the_one_before_and_the_master_passes_part_of_what_
     st = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (old,)).fetchone()[0])
     st["xp"] = pet.xp_for(40)
     st["learned"] = {"dor>hesita": .5, "fome>pede": .4}
-    petmoments.book(st)["marks"]["mestre"] = {"at": T0, "from": "fim:1"}
+    petmoments.book(st)["marks"]["perto_dos_seus"] = {"at": T0, "from": "fim:1"}
     petmoments.book(st)["open"] = {"id": "x:1", "kind": "rival", "at": T0, "until": T0 + 3 * DAY, "ctx": {"rival": "Breu"}}
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), old))
@@ -275,10 +275,11 @@ def test_the_successor_misses_the_one_before_and_the_master_passes_part_of_what_
     assert gone["moments"]["open"] is None and gone["moments"]["lapsed"][0]["why"] == "salão"  # ninguém escolhe por ele
     heir = pet.hatch(con, boss.id, None, "Neto", now=T0 + 2)
     new = json.loads(con.execute("SELECT state FROM pets WHERE id = ?", (heir,)).fetchone()[0])
-    assert new["heir_of"]["name"] == "Bibi" and new["heir_of"]["level"] == 40 and new["heir_of"]["mestre"]
+    assert new["heir_of"]["name"] == "Bibi" and new["heir_of"]["level"] == 40
+    assert "mestre" not in new["heir_of"]
     assert new["moments"]["passions"]["Bibi"]["kind"] == "saudade"
-    # do Mestre, só parte do que ele aprendeu na luta (nunca o resto da personalidade)
-    assert new["learned"] == {"dor>hesita": pytest.approx(.5 * petlegacy.MESTRE_SHARE)}
+    # nada do jeito nem do que ele aprendeu na luta passa (cada um tem o seu)
+    assert not new.get("learned")
 
 
 def test_the_answer_counts_once_even_with_two_calls_at_the_same_time(tmp_path):

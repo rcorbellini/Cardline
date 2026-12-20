@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.4. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.5. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -123,8 +123,8 @@ mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. S
 ele: fica na história que passou sem resposta.
 
 **O que passa ao próximo:** nunca a personalidade inteira. O bichinho que nasce depois de outro traz a **Saudade** dele
-(uma Paixão) e vai querer passar do nível a que ele chegou. Se o de antes escolheu **ensinar o que sabe** no fim da vida
-(a Marca Mestre), o próximo nasce com 30% do que ele aprendeu na luta.
+(uma Paixão) e vai querer passar do nível a que ele chegou. Nada do jeito nem do que ele aprendeu na luta passa: cada
+um tem o seu.
 
 Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** (10 desafios contra quem é mais
 forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** (5 derrotas seguidas: recua

@@ -12,7 +12,7 @@ critérios de aceite, não uma arquitetura fechada, e a ordem de entrega é dela
 | 2 (P0) | Baseline e régua D; metas e prazo de decisão antes de avançar | **O baseline e a régua estão aqui** (seção 3). As metas são do dono (seção 5). |
 | 3 (P0) | Personalidade, crédito por ação, memória, contexto, plasticidade, ensino assíncrono | **Feita no PR #1** (19/12/2026), menos o crédito por habilidade, que espera a etapa 0: a ficha (`petidentity`, `petbirth`, `petbond`), o jeito em cada lugar (`petlean`), o crédito por jogada, os Instintos, os Hábitos, o sono, a fase no aprendizado e o ensino pela reprise (`petmind`). Medidas: a régua D (D2, D5, D7) e a régua da vida (D3, D4, D6, D8, D9: `scripts/bichinho_regua_vida.py`). |
 | 4 (P0 dos marcos) | Protótipo dos Momentos Formadores | **Feita no PR #1**: catorze Momentos com Marcas de dois lados, o Juramento, as Paixões, a resposta única (`pet_moments`, a migração 96) e o momento que passa sem resposta. Falta o "falhar com uma habilidade", que espera as habilidades no motor. |
-| 5 (P1) | Biografia e aposentadoria | **Feita no PR #1**: a biografia e a Assinatura (`petsignature`), a Saudade e o Mestre para o sucessor (`petlegacy.birth`); a aposentadoria guarda a ficha inteira. O D12 (descartar e sortear contra criar) depende da economia dos ovos e ficou de fora. |
+| 5 (P1) | Biografia e aposentadoria | **Feita no PR #1**: a biografia e a Assinatura (`petsignature`), a Saudade para o sucessor (`petlegacy.birth`; sem herança de jeito, a pedido do dono em 20/12); a aposentadoria guarda a ficha inteira. O D12 (descartar e sortear contra criar) depende da economia dos ovos e ficou de fora. |
 
 Fora do escopo, como a proposta pede: as expedições, o conteúdo dos aposentados, o chat social e a economia.
 

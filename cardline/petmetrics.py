@@ -69,9 +69,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-19a: a Rede Neural v2 (o PR #1): os traços e as Marcas mudam a decisão em cada lugar, nunca o dano (`petlean`); a luta
 # ensina pelo crédito de cada jogada e pelos Instintos (`petmind`); o Juramento Livre põe um pouco de teimosia (`pet.OATH_FREE`)
-# 2026-12-19b: a herança da ficha v2: a Saudade de quem veio antes (`petlegacy.SAUDADE`) e o aprendido de luta do Mestre
-# (`petlegacy.MESTRE_SHARE`); nenhuma força muda
-BALANCE = "2026-12-20d"
+# 2026-12-19b: a herança da ficha v2: a Saudade de quem veio antes (`petlegacy.SAUDADE`); nenhuma força muda
+# 2026-12-20e: sem herança de jeito (o Mestre virou Perto dos seus, que cobre o time na vida dele)
+BALANCE = "2026-12-20e"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

@@ -74,6 +74,7 @@ LEANS = {
     "do_time": {"sense": {"mate": {"vinculo": .15}, "alone": {"vantagem": -.05}},
                 "nudge": [("mate", ("defende",), "ataca", .35), ("alone", ("ataca",), "defende", .15)]},
     "guardiao": {"target": "cover"},
+    "perto_dos_seus": {"target": "cover", "sense": {"mate": {"vinculo": .1}}},
     "primeiro_eu": {"sense": {"mate": {"vinculo": -.2}}, "nudge": [("hurt", ("ataca",), "hesita", .25)]},
     "ousado": {"pain": .8, "nudge": [("hurt", ("hesita",), "ataca", .35)]},
     "prudente": {"nudge": [("hurt", ("ataca",), "hesita", .3)]},
@@ -93,7 +94,7 @@ LEANS = {
 # a defesa (o posto): quantas vezes a mais (ou a menos) ele insiste no alvo antes de trocar (`petdefense.RETARGET_TRIES`)
 # e o quanto ele larga o posto à toa (sai do lugar ou volta para casa quando a defesa vai mal: `pet.autonomy`)
 DEFENSE = {
-    "mestre": {"roam": .7},
+    "perto_dos_seus": {"roam": .7},
     "teimoso": {"retarget": 2, "roam": .7},
     "impulsivo": {"retarget": -1, "roam": 1.4},
     "paciente": {"retarget": 1, "roam": .7},

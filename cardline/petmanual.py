@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -185,8 +185,8 @@ mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. S
 ele: fica na história que passou sem resposta.
 
 **O que passa ao próximo:** nunca a personalidade inteira. O bichinho que nasce depois de outro traz a **Saudade** dele
-(uma Paixão) e vai querer passar do nível a que ele chegou. Se o de antes escolheu **ensinar o que sabe** no fim da vida
-(a Marca Mestre), o próximo nasce com {_n(round(petlegacy.MESTRE_SHARE * 100))}% do que ele aprendeu na luta.
+(uma Paixão) e vai querer passar do nível a que ele chegou. Nada do jeito nem do que ele aprendeu na luta passa: cada
+um tem o seu.
 
 Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** ({petmoments.HARD_FIGHTS} desafios contra quem é mais
 forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** ({petmoments.LOSS_RUN} derrotas seguidas: recua

@@ -260,7 +260,7 @@ MARK_FIT = {
     "respeita_gigantes": {"chefoes": (1, "sai do combo"), "arena": (-1, "de longe, demora a derrubar")},
     "dono_do_caminho": {"arena": (1, "tenta o próprio jeito"), "companhia": (-1, "não segue ninguém")},
     "herdeiro": {"arena": (1, "não foge do mais forte"), "chefoes": (-1, "insiste quando devia sair")},
-    "mestre": {"companhia": (1, "ensina o que sabe"), "expedicao": (-1, "fica mais no posto")},
+    "perto_dos_seus": {"companhia": (1, "cobre quem está do lado"), "expedicao": (-1, "fica mais no posto")},
     "sereno": {"chefoes": (1, "ferido, mantém a calma"), "arena": (-1, "menos fome de vitória")},
     "ultima_chama": {"arena": (1, "vai com tudo"), "chefoes": (-1, "cai mais vezes")},
 }
