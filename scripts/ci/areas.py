@@ -72,7 +72,7 @@ def main() -> int:
     for path in photos:
         old = subprocess.run(["git", "show", f"{base}:{path}"], cwd=ROOT, capture_output=True, text=True)
         before = json.loads(old.stdout) if old.returncode == 0 else {}
-        if before and path.endswith(("balanceamento.json", "fichas.json")):
+        if before and path.endswith(("balanceamento.json", "fichas.json", "premios.json")):
             renewed.append(path)
         after = json.loads((ROOT / path).read_text(encoding="utf-8")) if (ROOT / path).exists() else {}
         diff = numeros.differences(before, after, limit=25)

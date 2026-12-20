@@ -25,8 +25,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
 3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
    `--bateria todas` lista as 13 de `tests/baterias.py`).
-   Mudou um número ou uma fórmula do bichinho (o balanceamento ou a economia de qualquer recurso)? O teste
-   `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
+   Mudou um número ou uma fórmula do bichinho (o balanceamento, a economia de qualquer recurso ou o que um prêmio paga)?
+   O teste `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
    (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
