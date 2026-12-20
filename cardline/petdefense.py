@@ -2520,7 +2520,7 @@ def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: li
     for mate, n in sorted(res.get("mates", {}).items()):  # o laço com quem fez combo junto
         tie = bonds.setdefault(str(mate), {"name": names.get(mate, "?"), "combos": 0})
         before = pet.bond_level(tie["combos"])
-        tie.update(name=names.get(mate, tie["name"]), combos=tie["combos"] + n)
+        tie.update(name=names.get(mate, tie["name"]), combos=tie["combos"] + n, seen=round(at))  # `seen`: a amizade esquenta
         after = pet.bond_level(tie["combos"])
         if after > before:
             pet._event(con, row, "bond", f"{row['name']} e {tie['name']} agora são {pet.bond_label(after).lower()}: o combo dos dois sai mais forte.", at)

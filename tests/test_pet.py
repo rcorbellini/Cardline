@@ -3202,7 +3202,7 @@ def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
     team = [dict(fire, pet=pet_id, name="Fogo"), dict(bolt, pet=99, name="Trovão")]
     with con:
         petdefense._combos(con, row, mine, team, {"combos": {"brasa+raio": 12}, "combo_pets": {}, "mates": {99: 12}}, "praca", T0)
-    assert mine["bonds"]["99"] == {"name": "Trovão", "combos": 12} and pet.bond_level(12) == 2
+    assert mine["bonds"]["99"] == {"name": "Trovão", "combos": 12, "seen": T0} and pet.bond_level(12) == 2  # `seen`: a amizade esquenta
     assert "agora são parceiros" in diary(con, pet_id, "bond")[-1]
     assert petdefense.fighter(row, mine, None, T0, True, "praca")["bonds"] == {99: 2}
     patch_state(con, pet_id, bonds=mine["bonds"])  # (a conta da defesa grava o estado; aqui, o teste grava)

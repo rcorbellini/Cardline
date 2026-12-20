@@ -509,30 +509,74 @@ def view(state: dict, name: str, now: float) -> dict:
         out["marks"].append({"key": key, "label": label, "kind": kind, "good": good, "cost": cost, "cure": cure,
                              "healed": bool(mk.get("healed")), "at": mk["at"]})
     for who, p in sorted(passions(state).items(), key=lambda kv: -kv[1]["v"]):
-        word = {"rivalidade": "Rivalidade com", "saudade": "Saudade de"}.get(p["kind"], "Amizade por")
-        out["passions"].append({"kind": p["kind"], "label": f"{word} {who}", "who": who, "value": p["v"], "max": PASSION_MAX,
-                                "famous": p["v"] >= FAMOUS})
+        word = {"rivalidade": "Rivalidade com", "saudade": "Saudade de", "respeito": "Respeito por"}.get(p["kind"], "Amizade por")
+        out["passions"].append({"kind": p["kind"], "label": f"{word} {who}", "who": who, "value": round(p["v"]), "max": PASSION_MAX,
+                                "famous": p["v"] >= FAMOUS, "cooling": p.get("cooling", False), "turned": p.get("turned", False)})
     out["epithet"] = epithet(state)
     return out
 
 
-def passions(state: dict) -> dict[str, dict]:
-    """As Paixões por quem ele conhece: as guardadas pelos Momentos e as que já vinham dos laços (os combos juntos: 6 por
-    nível) e dos rivais (4 por derrota a mais que vitória). Pelo nome, com o maior valor."""
-    out = {who: dict(p) for who, p in ((state.get("moments") or {}).get("passions") or {}).items()}
+# as relações vivas (19/12/2026, o dono: "aquelas relações também são voláteis?"): a amizade esfria sem convívio e esquenta
+# de novo quando eles voltam a lutar juntos; a rivalidade esfria sem se enfrentarem e, vencida muitas vezes, vira respeito;
+# a amizade que o derruba muitas vezes vira rivalidade; a saudade e as Paixões dos Momentos diminuem devagar, sem sumir
+WARM_GRACE = 7  # dias juntos de folga antes de a amizade começar a esfriar
+COOL_DAYS = 21  # e em quantos dias, depois da folga, ela esfria até o piso
+FRIEND_FLOOR = .3  # o que fica de uma amizade antiga
+RIVAL_COOL = 60  # a rivalidade sem se enfrentarem cai pela metade em tantos dias, e para aí
+RESPECT_AT = 3  # vitórias a mais que as derrotas contra o mesmo que viram respeito
+LONG_FLOOR = .4  # o que fica da saudade e das Paixões dos Momentos
+LONG_DAYS = 60  # e em quantos dias elas chegam lá
+
+
+def _cool(days: float, grace: float, span: float, floor: float) -> float:
+    return max(floor, min(1.0, 1 - (days - grace) / span)) if days > grace else 1.0
+
+
+def passions(state: dict, now: float | None = None) -> dict[str, dict]:
+    """As Paixões por quem ele conhece, vivas: a amizade dos laços (6 por nível) esfria sem convívio; a rivalidade (4 por
+    derrota a mais que vitória) esfria sem se enfrentarem e, vencida, vira respeito; quando os dois existem pelo mesmo, vale o
+    saldo (a amizade que o derruba vira rivalidade); as dos Momentos e a saudade diminuem devagar. Pelo nome. `now`: sem ele,
+    a hora do estado."""
+    now = state.get("at", 0.0) if now is None else now
+    day = lambda t: max(0.0, (now - (t or now)) / DAY)  # noqa: E731
+    friend: dict[str, dict] = {}
     for tie in (state.get("bonds") or {}).values():
         level = sum(tie.get("combos", 0) >= n for n in BOND_STEPS)
         if level and tie.get("name"):
-            p = out.setdefault(tie["name"], {"kind": "amizade", "v": 0})
-            if p["kind"] == "amizade":
-                p["v"] = max(p["v"], min(PASSION_MAX, 6 * level))
+            k = _cool(day(tie.get("seen")), WARM_GRACE, COOL_DAYS, FRIEND_FLOOR)
+            v = min(PASSION_MAX, 6 * level) * k
+            if v > friend.get(tie["name"], {}).get("v", 0):
+                friend[tie["name"]] = {"v": v, "cooling": k < 1}
+    rival: dict[str, dict] = {}
+    respect: dict[str, float] = {}
     for g in (state.get("rivals") or {}).values():
+        if not g.get("name"):
+            continue
         debt = g.get("lost", 0) - g.get("won", 0)
-        if debt > 0 and g.get("name"):
-            p = out.setdefault(g["name"], {"kind": "rivalidade", "v": 0})
-            if p["kind"] == "rivalidade":
-                p["v"] = max(p["v"], min(PASSION_MAX, 4 * debt))
-    return out
+        if debt > 0:
+            k = max(.5, 1 - day(g.get("at")) / RIVAL_COOL)
+            rival[g["name"]] = {"v": min(PASSION_MAX, 4 * debt) * k, "cooling": k < 1}
+        elif -debt >= RESPECT_AT:
+            respect[g["name"]] = min(PASSION_MAX, 4 * -debt)
+    out: dict[str, dict] = {}
+    for who in set(friend) | set(rival):  # o saldo: a amizade que o derruba muitas vezes vira rivalidade
+        net = friend.get(who, {}).get("v", 0) - rival.get(who, {}).get("v", 0)
+        if net > 0:
+            out[who] = {"kind": "amizade", "v": net, "cooling": friend[who]["cooling"], "turned": who in rival}
+        elif net < 0:
+            out[who] = {"kind": "rivalidade", "v": -net, "cooling": rival[who]["cooling"], "turned": who in friend}
+    for who, v in respect.items():
+        if who not in out:
+            out[who] = {"kind": "respeito", "v": v, "cooling": False, "turned": True}
+    for who, p in ((state.get("moments") or {}).get("passions") or {}).items():  # as dos Momentos e a saudade
+        k = _cool(day(p.get("since")), 0 if p["kind"] == "saudade" else 14, LONG_DAYS, LONG_FLOOR)
+        v = p["v"] * k
+        cur = out.get(who)
+        if cur is None or (cur["kind"] == p["kind"] and v > cur["v"]):
+            out[who] = {"kind": p["kind"], "v": v, "cooling": k < 1, "turned": False}
+        elif cur["kind"] == p["kind"]:
+            cur["v"] = min(PASSION_MAX, cur["v"] + v / 2)
+    return {who: {**p, "v": round(p["v"], 1)} for who, p in out.items() if p["v"] >= .5}
 
 
 def friends(state: dict, at_least: float = 8) -> set[str]:

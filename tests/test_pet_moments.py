@@ -196,7 +196,7 @@ def test_passions_come_from_bonds_and_rivals_and_strong_friends_are_covered():
     st["bonds"] = {"5": {"name": "Musgo", "combos": 12}}
     st["rivals"] = {"6": {"name": "Breu", "lost": 2, "won": 0}}
     p = petmoments.passions(st)
-    assert p["Musgo"] == {"kind": "amizade", "v": 12} and p["Breu"] == {"kind": "rivalidade", "v": 8}
+    assert (p["Musgo"]["kind"], p["Musgo"]["v"], p["Breu"]["kind"], p["Breu"]["v"]) == ("amizade", 12, "rivalidade", 8)
     assert petmoments.friends(st) == {"Musgo"}
 
 
@@ -302,3 +302,35 @@ def test_the_answer_counts_once_even_with_two_calls_at_the_same_time(tmp_path):
     con.execute("DELETE FROM pet_moments")
     pet.moment(con, boss.id, "persistir", now=T0 + 700)
     assert [tuple(r) for r in con.execute("SELECT choice, by FROM pet_moments")] == [("persistir", "dono")]
+
+
+def test_friendship_cools_without_company_and_warms_again():
+    st = fresh()
+    st["bonds"] = {"5": {"name": "Musgo", "combos": 12, "seen": T0}}
+    assert petmoments.passions(st, T0 + 5 * DAY)["Musgo"]["v"] == 12  # dentro da folga
+    cool = petmoments.passions(st, T0 + 20 * DAY)["Musgo"]
+    assert cool["v"] < 12 and cool["cooling"]
+    assert petmoments.passions(st, T0 + 90 * DAY)["Musgo"]["v"] == pytest.approx(12 * petmoments.FRIEND_FLOOR)  # nunca some
+    assert "Musgo" not in petmoments.friends(st | {"at": T0 + 90 * DAY})  # e deixa de ser amigo que ele corre para cobrir
+    st["bonds"]["5"]["seen"] = T0 + 89 * DAY  # lutaram juntos de novo
+    assert petmoments.passions(st, T0 + 90 * DAY)["Musgo"]["v"] == 12
+
+
+def test_a_beaten_rival_becomes_respect_and_a_friend_who_beats_him_becomes_a_rival():
+    st = fresh()
+    st["rivals"] = {"6": {"name": "Breu", "lost": 1, "won": 4, "at": T0}}
+    assert petmoments.passions(st, T0)["Breu"]["kind"] == "respeito"
+    st["bonds"] = {"7": {"name": "Gota", "combos": 3, "seen": T0}}  # amizade de 6
+    st["rivals"]["8"] = {"name": "Gota", "lost": 3, "won": 0, "at": T0}  # e ela o derrubou 3 vezes: rivalidade de 12
+    gota = petmoments.passions(st, T0)["Gota"]
+    assert gota["kind"] == "rivalidade" and gota["v"] == 6 and gota["turned"]
+    # sem se enfrentarem, a rivalidade esfria até a metade (12 → 6), e a amizade até o piso (6 → 1,8)
+    assert petmoments.passions(st, T0 + 90 * DAY)["Gota"]["v"] == pytest.approx(6 - 6 * petmoments.FRIEND_FLOOR)
+
+
+def test_missing_the_one_before_fades_slowly_but_never_goes():
+    st = fresh()
+    petmoments.book(st)["passions"]["Bibi"] = {"kind": "saudade", "v": 8, "since": T0}
+    assert petmoments.passions(st, T0)["Bibi"]["v"] == 8
+    assert 8 * petmoments.LONG_FLOOR < petmoments.passions(st, T0 + 30 * DAY)["Bibi"]["v"] < 8
+    assert petmoments.passions(st, T0 + 365 * DAY)["Bibi"]["v"] == pytest.approx(8 * petmoments.LONG_FLOOR)

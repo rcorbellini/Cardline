@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.19.15"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.19.16"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -192,7 +192,11 @@ de pesar: o Desacreditado com uma vitória difícil, o Arrogante perdendo para a
 nome vira o **epíteto** dele ("o que não desiste", "o vingador").
 
 **As Paixões:** o que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de
-{petmoments.FAMOUS}, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.
+{petmoments.FAMOUS}, a Paixão fica famosa. Elas mudam com a vida: a amizade esfria quando eles passam mais de
+{petmoments.WARM_GRACE} dias sem lutar juntos (até {_n(round(petmoments.FRIEND_FLOOR * 100))}% do que era) e esquenta quando voltam; a
+rivalidade esfria sem se enfrentarem e, vencida {petmoments.RESPECT_AT} vezes a mais do que perdeu, vira **respeito**; o
+amigo que o derruba muitas vezes vira rival (vale o saldo dos dois); a saudade e as Paixões dos Momentos diminuem devagar,
+sem sumir. Na arena, ele corre para cobrir o amigo que está apanhando.
 
 **O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
 ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o

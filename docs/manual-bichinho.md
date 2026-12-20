@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.16. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -130,7 +130,11 @@ de pesar: o Desacreditado com uma vitória difícil, o Arrogante perdendo para a
 nome vira o **epíteto** dele ("o que não desiste", "o vingador").
 
 **As Paixões:** o que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de
-16, a Paixão fica famosa. Na arena, ele corre para cobrir o amigo que está apanhando.
+16, a Paixão fica famosa. Elas mudam com a vida: a amizade esfria quando eles passam mais de
+7 dias sem lutar juntos (até 30% do que era) e esquenta quando voltam; a
+rivalidade esfria sem se enfrentarem e, vencida 3 vezes a mais do que perdeu, vira **respeito**; o
+amigo que o derruba muitas vezes vira rival (vale o saldo dos dois); a saudade e as Paixões dos Momentos diminuem devagar,
+sem sumir. Na arena, ele corre para cobrir o amigo que está apanhando.
 
 **O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
 ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o

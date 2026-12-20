@@ -5832,7 +5832,7 @@ def _after_fight(con: sqlite3.Connection, fighters: list[dict], side: list[int],
         for mate, n in sorted(f["combos"].items()):
             tie = f["state"].setdefault("bonds", {}).setdefault(str(mate), {"name": names[mate], "combos": 0})
             before = bond_level(tie["combos"])
-            tie.update(name=names[mate], combos=tie["combos"] + n)
+            tie.update(name=names[mate], combos=tie["combos"] + n, seen=round(now))  # `seen`: a amizade esquenta (`petmoments.passions`)
             if bond_level(tie["combos"]) > before:
                 _event(con, f["row"], "bond", f"{f['row']['name']} e {names[mate]} agora são {bond_label(bond_level(tie['combos'])).lower()}:"
                                               " o combo dos dois sai mais forte.", now, link=link)
@@ -6466,11 +6466,11 @@ def _rivalry(winner: sqlite3.Row, won_state: dict, loser: sqlite3.Row, lost_stat
     """Quem perde guarda quem venceu como rival (eles se provocam quando se encontram); quem vence um rival que já tinha
     se vinga, fica mais contente, e o diário conta. Devolve a frase da vingança."""
     grudge = lost_state.setdefault("rivals", {}).setdefault(str(winner["id"]), {"name": winner["name"], "lost": 0, "won": 0})
-    grudge.update(name=winner["name"], lost=grudge["lost"] + 1)
+    grudge.update(name=winner["name"], lost=grudge["lost"] + 1, at=round(lost_state.get("at", 0.0)))  # `at`: a rivalidade esfria sem se enfrentarem
     mine = won_state.setdefault("rivals", {}).get(str(loser["id"]))
     if not mine:
         return None
-    mine.update(name=loser["name"], won=mine["won"] + 1)
+    mine.update(name=loser["name"], won=mine["won"] + 1, at=round(won_state.get("at", 0.0)))
     won_state["joy"] = _clamp(won_state["joy"] + 8)
     return f"{winner['name']} se vingou de {loser['name']}, o rival dele!"
 
