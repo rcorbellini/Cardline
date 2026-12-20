@@ -97,3 +97,32 @@ def test_the_sheet_shows_what_he_was_born_for(settings):
     assert first["best_at"] and [v["key"] for v in first["vocation"]] == list(petbirth.CONTEXTS)
     assert all(0 <= v["stars"] <= 5 for v in first["vocation"])
     assert first == again
+
+
+def test_where_he_does_well_today_follows_his_life_and_says_why():
+    from cardline import petmoments
+    seed = 21
+    st = born(seed)
+    st["birth"]["found"] = {t: T0 for t in st["birth"]["traits"]}  # todos à vista, para os nomes no porquê
+    apt = pet.aptitude(seed, "comum")
+    first = petbirth.today(st, seed, apt)
+    assert all(first[c]["stars"] == first[c]["born"] and first[c]["change"] == 0 for c in first)  # no ovo, igual ao nascimento
+    assert any(w["from"] == "talento" for w in first["arena"]["why"])
+    # a vida muda a nota: o Juramento Andarilho e a Marca Explorador puxam a expedição e tiram da defesa
+    petmoments.book(st)["marks"]["explorador"] = {"at": T0, "from": "padrão"}
+    petmoments.swear(st, "andarilho", "adulto", T0)
+    later = petbirth.today(st, seed, apt)
+    assert later["expedicao"]["value"] == pytest.approx(first["expedicao"]["value"] + .2)
+    assert later["defesa"]["value"] == pytest.approx(first["defesa"]["value"] - .2)
+    assert {w["from"] for w in later["expedicao"]["why"]} >= {"marca", "juramento"}
+    # a Marca que sarou deixa de pesar
+    st["moments"]["marks"]["explorador"]["healed"] = T0
+    assert petbirth.today(st, seed, apt)["expedicao"]["value"] == pytest.approx(first["expedicao"]["value"] + .1)
+
+
+def test_every_mark_and_oath_helps_somewhere_and_costs_somewhere():
+    from cardline import petmoments
+    assert set(petbirth.MARK_FIT) == set(petmoments.MARKS) and set(petbirth.OATH_FIT) == set(petmoments.OATHS)
+    for fit in list(petbirth.MARK_FIT.values()) + list(petbirth.OATH_FIT.values()):
+        signs = {s for s, _ in fit.values()}
+        assert signs == {1, -1}

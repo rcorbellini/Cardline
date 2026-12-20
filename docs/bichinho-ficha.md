@@ -143,6 +143,10 @@ Como todo traço ajuda em algum lugar, quase nenhum ovo nasce ruim em tudo (uns 
 contextos de luta e com estrelas na coleção vai para a vitrine e para o Monstrodex como personagem, e isso vale. A
 leitura nunca trava o que ele pode virar: viver contra ela é o caminho de um Momento raro (seção 5.1) e de um Epíteto.
 
+
+**Desde 19/12/2026 (o dono: "precisa ser algo volátil"), as estrelas seguem a vida** (`petbirth.today`): a mesma conta, com
+os eixos de agora, as Marcas que não sararam e o Juramento, cada um somando 0,1 num lugar e tirando 0,1 de outro. As do ovo
+ficam guardadas para a comparação ("▲ 1 desde o ovo"), e o "i" de cada lugar lista o que somou e o que tirou.
 ## 4. Parte II: a Criação (o Vínculo)
 
 É como o jogador joga com ele, todo dia. Muda devagar e sempre.

@@ -3720,7 +3720,8 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "mind": {k: v for k, v in mind(row, state, now).items() if k in ("label", "text", "top")},
         "temper": [{"key": t, "label": petbrain.TRAIT_LABELS[t], "value": v} for t, v in petidentity.temper(state, row["seed"]).items()],
         "identity": petidentity.view(state, row["seed"], stage_of(state["xp"])[0], bool(row["retired_at"])),
-        "birth": petbirth.view(state, PLACES, WEATHERS),
+        "birth": petbirth.view(state, PLACES, WEATHERS) | ({"today": petbirth.today(state, row["seed"], aptitude(row["seed"], state.get("rarity", "comum")))}
+                                                          if state.get("birth") else {}),
         "moments": petmoments.view(state, row["name"], now) | {"oath": petmoments.oath_view(state, stage_of(state["xp"])[0])},
         "signature": petsignature.view(state, row["seed"], row["name"], PLACES),
         "mind_day": petmind.view(state) | {"teach": petmind.teach_view(state, now)},

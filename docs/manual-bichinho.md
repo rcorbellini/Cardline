@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.19.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.19.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -101,7 +101,9 @@ puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo
 ele muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha noutro (o Teimoso segura o posto na defesa e não troca
 de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele vive um lugar em que pesam. As estrelas de
 cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
-tende a render, com o porquê; a raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
+tende a render hoje: o talento de nascença, os eixos de agora, os traços, as Marcas que não sararam e o Juramento (cada
+Marca e cada Juramento soma num lugar e tira de outro). Elas mudam com a vida dele; o "i" de cada lugar diz o porquê e
+quantas estrelas ele tinha no ovo. A raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
 detesta. Na arena e no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
 
 **Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta: as **derrotas

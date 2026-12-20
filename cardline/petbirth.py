@@ -201,6 +201,107 @@ def _n(apt: dict[str, float], extra: float, *stats: str) -> float:
     return sum(min(1.0, max(0.0, apt[s] - extra - .6)) for s in stats) / len(stats)
 
 
+# --- onde ele rende hoje (19/12/2026, o dono: "precisa ser algo volátil": ele nasce tendendo para algo, mas o que muda nele o
+# deixa melhor para um lugar e pior para outro). A mesma conta do nascimento, com os eixos de agora, as Marcas que não
+# sararam e o Juramento, e o porquê de cada nota. Continua leitura: nada aqui muda o que ele faz.
+# o que cada Marca e cada Juramento pesa em cada lugar (como os traços: de dois lados, nunca bônus)
+MARK_FIT = {
+    "resiliente": {"arena": (1, "não larga o que funciona"), "chefoes": (-1, "insiste no que não dá certo")},
+    "aprendeu_a_mudar": {"arena": (1, "tenta outro jeito"), "defesa": (-1, "troca de plano cedo")},
+    "desacreditado": {"companhia": (1, "não se mete em briga à toa"), "arena": (-1, "hesita contra iguais")},
+    "confiante": {"arena": (1, "encara o mais forte"), "chefoes": (-1, "subestima o perigo")},
+    "pe_no_chao": {"defesa": (1, "não se ilude"), "arena": (-1, "custa a crer que pode mais")},
+    "do_time": {"companhia": (1, "luta pelos que estão junto"), "arena": (-1, "sozinho, rende menos")},
+    "guardiao": {"defesa": (1, "cobre quem está caindo"), "arena": (-1, "larga o alvo")},
+    "primeiro_eu": {"arena": (1, "não se arrisca à toa"), "companhia": (-1, "os aliados contam menos com ele")},
+    "ousado": {"arena": (1, "vai até o fim"), "chefoes": (-1, "não sabe parar")},
+    "prudente": {"chefoes": (1, "sabe a hora de recuar"), "arena": (-1, "larga luta que ia ganhar")},
+    "arrogante": {"chefoes": (1, "entra sem medo"), "arena": (-1, "subestima quem parece fraco")},
+    "jurou_revanche": {"arena": (1, "não recua contra o rival"), "defesa": (-1, "esquece o posto pelo rival")},
+    "desapegado": {"companhia": (1, "não carrega derrota"), "arena": (-1, "não guarda o que aprendeu com o rival")},
+    "abnegado": {"companhia": (1, "cobre o aliado até o fim"), "arena": (-1, "cai mais vezes")},
+    "calejado": {"chefoes": (1, "cansa o mais forte de longe"), "arena": (-1, "demora a partir para cima")},
+    "traumatizado": {"chefoes": (1, "sai cedo do combo"), "arena": (-1, "recua cedo, ferido")},
+    "explorador": {"expedicao": (1, "acha mais nas longas"), "defesa": (-1, "fica fora mais tempo")},
+    "cacador_de_gigantes": {"chefoes": (1, "chega perto do chefão maior"), "defesa": (-1, "corre atrás do grande")},
+    "respeita_gigantes": {"chefoes": (1, "sai do combo"), "arena": (-1, "de longe, demora a derrubar")},
+    "dono_do_caminho": {"arena": (1, "tenta o próprio jeito"), "companhia": (-1, "não segue ninguém")},
+    "herdeiro": {"arena": (1, "não foge do mais forte"), "chefoes": (-1, "insiste quando devia sair")},
+    "mestre": {"companhia": (1, "ensina o que sabe"), "expedicao": (-1, "fica mais no posto")},
+    "sereno": {"chefoes": (1, "ferido, mantém a calma"), "arena": (-1, "menos fome de vitória")},
+    "ultima_chama": {"arena": (1, "vai com tudo"), "chefoes": (-1, "cai mais vezes")},
+}
+OATH_FIT = {
+    "guardiao": {"defesa": (1, "fica no posto"), "expedicao": (-1, "não gosta de sair")},
+    "duelista": {"arena": (1, "vencer de frente"), "companhia": (-1, "pensa na própria luta")},
+    "cacador": {"chefoes": (1, "vive para os chefões"), "defesa": (-1, "larga o posto pelo chefão")},
+    "andarilho": {"expedicao": (1, "quer conhecer o mundo"), "defesa": (-1, "não para no posto")},
+    "companheiro": {"companhia": (1, "estar com os outros"), "arena": (-1, "luta pelos outros, não pelo título")},
+    "livre": {"expedicao": (1, "decide sozinho para onde ir"), "companhia": (-1, "obedece menos")},
+}
+# os eixos que cada lugar lê, com o peso (a mesma conta de `scores`)
+AXIS_FIT = {"arena": (("coragem", .2), ("orgulho", .15)), "defesa": (("disciplina", .2),), "chefoes": (("coragem", .15), ("laco", .1)),
+            "expedicao": (("curiosidade", .35),), "companhia": (("laco", .45), ("orgulho", -.15))}
+TALENT_FIT = {"arena": (.4, ("forca", "velocidade", "destreza")), "defesa": (.45, ("defesa", "vida")),
+              "chefoes": (.4, ("inteligencia", "vida")), "expedicao": (.2, ("velocidade",))}
+STAT_WORDS = {"forca": "força", "velocidade": "velocidade", "destreza": "destreza", "defesa": "defesa", "vida": "vida",
+              "inteligencia": "inteligência"}
+
+
+def today(state: dict, seed: int, apt: dict[str, float]) -> dict:
+    """Onde o jeito dele rende hoje: a nota de cada lugar com os eixos de agora (`petidentity`), as Marcas que não sararam e
+    o Juramento, as estrelas de hoje e as do ovo, e o porquê (cada parte com o quanto somou ou tirou). Os traços escondidos
+    entram na conta sem nome."""
+    from . import petidentity, petmoments
+    birth = state.get("birth")
+    if not birth:
+        return {}
+    axes = petidentity.axes(state, seed)
+    base = scores(apt, axes, state.get("rarity", "comum"), birth["traits"], bool(state.get("shiny")), state.get("quirks") or {})
+    m = state.get("moments") or {}
+    marks = [k for k, mk in (m.get("marks") or {}).items() if not mk.get("healed")]
+    oath = (m.get("oath") or {}).get("key")
+    x = TALENT_EXTRA.get(state.get("rarity", "comum"), 0.0)
+    out = {}
+    for c, label in CONTEXTS.items():
+        why = []
+        if c in TALENT_FIT:
+            w, stats_ = TALENT_FIT[c]
+            words = [STAT_WORDS[s] for s in stats_]
+            why.append({"from": "talento", "label": f"Talento em {', '.join(words[:-1]) + ' e ' + words[-1] if len(words) > 1 else words[0]}",
+                        "delta": round(w * _n(apt, x, *stats_), 3)})
+        if c == "expedicao":
+            why.append({"from": "talento", "label": "Talento em vida", "delta": round(.15 * _n(apt, x, "vida"), 3)})
+        for axis, w in AXIS_FIT.get(c, ()):
+            v = axes[axis]
+            name, low, high = next((a[1], a[2], a[3]) for a in petidentity.AXES if a[0] == axis)
+            if abs(v) >= .05:
+                why.append({"from": "eixo", "label": f"{name}: {high if v > 0 else low}", "delta": round(w * v / 2, 3)})
+        for t in birth["traits"]:
+            if c in TRAITS[t][2]:
+                sign, text = TRAITS[t][2][c]
+                seen = t in birth["found"]
+                why.append({"from": "traco", "label": f"{TRAITS[t][0]}: {text}" if seen else "Um traço que ele ainda não mostrou",
+                            "delta": .1 * sign})
+        value = base[c]
+        for k in marks:
+            if c in MARK_FIT.get(k, {}):
+                sign, text = MARK_FIT[k][c]
+                value += .1 * sign
+                why.append({"from": "marca", "label": f"Marca {petmoments.MARKS[k][0]}: {text}", "delta": .1 * sign})
+        if oath and c in OATH_FIT.get(oath, {}):
+            sign, text = OATH_FIT[oath][c]
+            value += .1 * sign
+            why.append({"from": "juramento", "label": f"Juramento {petmoments.OATHS[oath][0]}: {text}", "delta": .1 * sign})
+        if c == "colecao":
+            why = [{"from": "ovo", "label": "A raridade, o brilho e os olhos de duas cores", "delta": round(base[c], 3)}]
+        why = [w for w in why if abs(w["delta"]) >= .005]
+        now = stars(c, value)
+        out[c] = {"label": label, "stars": now, "born": birth["vocation"][c], "change": now - birth["vocation"][c],
+                  "value": round(value, 3), "why": sorted(why, key=lambda w: -abs(w["delta"]))}
+    return out
+
+
 def scores(apt: dict[str, float], axes: dict[str, float], rarity: str, traits: list[str], shiny: bool,
            quirks: dict) -> dict[str, float]:
     """Como o jeito de nascença tende a se sair em cada contexto, de 0 a perto de 1 (o que vira as estrelas): a leitura dos

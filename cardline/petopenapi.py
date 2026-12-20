@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.19.14"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.19.15"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -133,7 +133,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "`leans`, `sign` +1 se ajuda e −1 se atrapalha; nenhum é bônus; os escondidos vêm com `hidden` e só os "
                           "contextos que os revelam em `reveal`), onde o jeito rende (`vocation`, de 0 a 5 estrelas na arena, na "
                           "defesa, nos chefões, na expedição, na companhia e na coleção, com o porquê em `why`, e o resumo em "
-                          "`best_at`), a terra natal (`home`) e os tempos (`likes`, `hates`). Os Momentos Formadores ficam em "
+                          "`best_at`), onde ele rende hoje (`today`, por lugar: as estrelas de agora em `stars`, as do ovo em `born`, a "
+                          "diferença em `change` e o porquê em `why`, cada parte com o quanto somou em `delta`: o talento, os "
+                          "eixos de agora, os traços, as Marcas e o Juramento), a terra natal (`home`) e os tempos (`likes`, `hates`). Os Momentos Formadores ficam em "
                           "`pet.moments`: o aberto (`open`, com o que aconteceu em `what`, o conflito em `ask`, as respostas em "
                           "`choices`, cada uma com os eixos que move em `moves` e a Marca que deixa, e as horas que faltam em "
                           "`hours_left`), a história (`log`, com `by` = `dono` ou `ele`), as Marcas (`marks`, cada uma com o lado "

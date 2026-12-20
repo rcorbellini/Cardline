@@ -17359,8 +17359,18 @@ function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascenç
     ? `<span class="kindchip pettrait hidden">Traço escondido · aparece em ${esc(petAnd(t.reveal.map(x => x.toLowerCase())))}</span>`
     : `<span class="kindchip pettrait" title="${esc(t.text)}">${esc(t.label)}</span>`;
   const shown = b.traits.filter(t => !t.hidden);
-  const voc = b.vocation.map(v => `<div><span>${esc(v.label)}</span>${stars(v.stars)}${v.why.length ? `<small class="muted">${v.why.map(w => `${esc(w.trait)} ${w.sign > 0 ? '+' : '−'}`).join(' · ')}</small>` : ''}</div>`).join('');
-  return `${kvHead(`O jeito dele rende mais em ${esc(b.best_at.toLowerCase())}`, infoBtn('Ele nasce com traços de personagem, não com bônus. Cada traço muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha em outro: o Teimoso segura o posto na defesa e não troca de alvo na arena. As estrelas são a leitura de como o jeito dele tende a se sair em cada lugar. Os traços escondidos aparecem quando ele vive um lugar em que pesam.', 'Como lemos o nascimento'))}
+  const t = b.today || {};  // onde ele rende hoje (`petbirth.today`): muda com a vida; o "i" diz o porquê
+  const pts = d => `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)}`;
+  const voc = b.vocation.map(v => {
+    const now = t[v.key];
+    if (!now) return `<div><span>${esc(v.label)}</span>${stars(v.stars)}</div>`;
+    const moved = now.change ? `<small class="${now.change > 0 ? 'up' : 'down'}">${now.change > 0 ? '▲' : '▼'} ${nint(Math.abs(now.change))} desde o ovo</small>` : '';
+    const why = now.why.length ? now.why.map(w => `${w.label} (${pts(w.delta)})`).join('. ') + '.' : 'Nada pesa aqui ainda.';
+    return `<div><span>${esc(v.label)}</span>${stars(now.stars)}${moved}${infoBtn(`${why} Nasceu com ${now.born} ${now.born === 1 ? 'estrela' : 'estrelas'} aqui.`, `Por que ${now.stars} em ${v.label.toLowerCase()}`)}</div>`;
+  }).join('');
+  const best = Object.values(t).length ? Object.entries(t).filter(([k]) => k !== 'colecao').sort((a, b2) => b2[1].value - a[1].value)[0] : null;
+  const head = best ? `Hoje o jeito dele rende mais em ${esc(best[1].label.toLowerCase())}` : `O jeito dele rende mais em ${esc(b.best_at.toLowerCase())}`;
+  return `${kvHead(head, infoBtn('Ele nasce com traços de personagem, não com bônus. Cada traço muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha em outro: o Teimoso segura o posto na defesa e não troca de alvo na arena. As estrelas são a leitura de como o jeito dele tende a se sair em cada lugar hoje: o talento de nascença, os eixos de agora, os traços, as Marcas e o Juramento. Elas mudam com a vida dele, e o "i" de cada lugar diz o porquê. Os traços escondidos aparecem quando ele vive um lugar em que pesam.', 'Como lemos onde ele rende'))}
     <div class="petgifts">${b.traits.map(chip).join('')}</div>
     <div class="petvocation">${voc}</div>
     ${shown.length ? `<ul class="petlearned">${shown.map(t => `<li><span>${esc(t.label)} <small class="muted">${esc(t.text)}</small></span></li>${t.leans.map(l => `<li class="pettraitlean"><span>${esc(l.context_label)}: ${esc(l.text)}</span>${sign(l.sign)}</li>`).join('')}`).join('')}</ul>` : ''}
