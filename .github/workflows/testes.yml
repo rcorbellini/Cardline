@@ -3,7 +3,8 @@
 # resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões, a Grande Ruptura e a economia) são checks,
 # com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
 # `uv run -q pytest -q --bateria arena` roda uma só. Num PR que mexe no bichinho, cada régua (e a fotografia dos números)
-# também comenta no PR, conforme termina (`scripts/ci/comentar.py`): o PR de um fork comenta pela `comentarios.yml`.
+# comenta no PR, conforme termina, só as linhas em que algum número mudou (`scripts/ci/comentar.py`): o PR de um fork comenta
+# pela `comentarios.yml`.
 name: Testes
 
 on:
@@ -38,16 +39,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - name: Avisar no PR que a fotografia está sendo conferida
-        if: ${{ github.event_name == 'pull_request' }}
-        run: python3 scripts/ci/comentar.py areas --medindo
       - uses: ./.github/actions/preparar
       - name: O que o PR toca e o que muda na fotografia dos números
         id: medir
         env:
           CI_COMENTARIO: ${{ runner.temp }}/comentario.md
         run: uv run python scripts/ci/areas.py --base HEAD^1
-      - name: Comentar a fotografia no PR
+      - name: Comentar no PR o que mudou na fotografia
         if: ${{ always() && github.event_name == 'pull_request' }}
         run: >-
           python3 scripts/ci/comentar.py areas --arquivo "${{ runner.temp }}/comentario.md"
@@ -112,16 +110,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - name: Avisar no PR que a régua está medindo
-        if: ${{ github.event_name == 'pull_request' }}
-        run: python3 scripts/ci/comentar.py ${{ matrix.chave }} --medindo
       - uses: ./.github/actions/preparar
       - name: "Medir a main de antes e o PR: ${{ matrix.titulo }}"
         id: medir
         env:
           CI_COMENTARIO: ${{ runner.temp }}/comentario.md
         run: uv run python ${{ matrix.comando }}
-      - name: Comentar a tabela no PR
+      - name: Comentar no PR o que mudou
         if: ${{ always() && github.event_name == 'pull_request' }}
         run: >-
           python3 scripts/ci/comentar.py ${{ matrix.chave }} --arquivo "${{ runner.temp }}/comentario.md"
