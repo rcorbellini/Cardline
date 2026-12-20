@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -431,7 +431,8 @@ e o poder, quando sai, toma o lugar do golpe. O que muda é o chefão: o jeito, 
 
 ### O chefão de evento
 A cada 6 horas um chefão aparece num lugar do mapa e fica até 3 horas ou até cair.
-**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Trombeta, a Reunião, a Noite da Arena e os
+Todo domingo à noite, na Hora dos Chefes, vêm todos de uma vez, cada um no lugar dele (a seção dela conta como funciona).
+**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Trombeta, a Reunião, a Noite da Arena, a Hora dos Chefes e os
 chefões chamados no covil que estão no campo. O que tem o selo **Experimental** é uma sessão da equipe para validar o jogo: a
 potência dela pode deixar o chefão mais forte ou mais fraco, e o prêmio sai igual.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
@@ -615,6 +616,34 @@ arca dela, no lugar:
 - Se ela for embora de pé, o ovo sai da chocadeira como veio, sem prêmio da Rainha.
 
 **Pelo token:** `POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`. `POST /api/pet/reuniao/oferenda` (sem corpo) oferece as doze relíquias; `reunion.offering` diz quem ofereceu e `reunion.offer` se a sua conta pode.
+
+## A Hora dos Chefes
+
+_Todo domingo à noite: todos os chefões de evento ao mesmo tempo, a rota e o baú._
+
+Todo domingo, das 21h à meia-noite (horário de Brasília), é a **Hora dos Chefes**: os 12 chefões de evento
+chegam juntos, cada um no lugar dele (a fronteira também, e ela abre para quem ainda não tem o nível), e ficam as
+3 horas da Hora ou até cair. Cada um é o chefão de evento de sempre, nivelado, com os golpes e o momento dele, e
+paga a quem bateu o prêmio de sempre do chefão de evento. O chefão de evento comum que cairia nessa janela não vem.
+
+**A preparação:** dois dias antes, a Hora aparece em **Lugares → Eventos**, com os 12 chefões e os lugares, e a rota abre.
+Monte a rota do ativo: a ordem dos lugares em que você quer que ele bata. Na hora, ele acorda, sai sozinho de onde estiver e vai ao
+primeiro chefão de pé da rota; quando ele cai, vai ao próximo; quando a rota acaba (ou a Hora), volta para onde estava (ou
+para o rancho, se o lugar não abre mais para ele). Mandar o ativo para outro lugar com a mão durante a Hora tira a rota: ele
+fica onde você deixar. Uma hora antes, o aviso chega no sino.
+
+**Dividir a sala é o jogo:** a regra da multidão vale em cada lugar, então o time espalhado derruba mais chefões nas três
+horas do que todo mundo junto num só.
+
+**A recompensa:** quando a Hora acaba (ou quando o último cai), quem bateu em algum chefão que caiu leva o **baú da Hora**,
+na Praça: 1000 moedas mais até 2000 pela parte do dano da conta na Hora inteira, o pó de
+meio chamado do covil no grau do seu recorde mais o da parte, e uma pedra de proteção (as moedas nunca ficam abaixo de
+1,25 vez o que a defesa da conta daria nas três horas). Cada chefão que caiu com a sua conta batendo vale
+16,67% de chance de um ovo do raro para cima, com um cristal de memória: 6 quedas, o ovo é certo. Um item
+é sorteado entre quem bateu, com o peso das quedas; se todos os 12 chefões caírem (a **Hora cheia**, a meta de todos
+juntos), ele sai lendário.
+
+**Pelo token:** A Hora em `GET /api/pet/eventos` (`hora`: quando, os chefões e os lugares, a vida de cada um na de agora, `mine` com as quedas e a parte da conta, e a rota do ativo em `route`). `/api/pet/act`: `rota_hora` com os lugares na ordem, separados por vírgula (`vulcao,pico,praca`), e `sem_rota_hora` tira a rota.
 
 ## A Arena e a liga
 

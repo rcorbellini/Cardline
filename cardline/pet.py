@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petfighter, petnoite, petreport, pettalents
+from . import petfighter, pethora, petnoite, petreport, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -2114,7 +2114,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         name = row["name"]
         texts = []
         fight = not state["dead"] and (state["place"] in petdefense.OF or will(state) > 0 or bool(state.get("trip"))
-                                       or _trip_due(con, row["user_id"], now))  # há o que fazer
+                                       or _trip_due(con, row["user_id"], now) or pethora.pending(state, now))  # há o que fazer
         if not state["dead"]:
             old = (now - state["born"]) > WARN_AGE * state["span"]
             checks = (("fome", state["food"] < WARN_FOOD, f"{name} está com fome. Sem comida ele adoece."),
@@ -2147,11 +2147,13 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
                 petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
                 visit_home(con, row, state, now)  # e o da visita à fronteira
                 market_home(con, row, state, now)  # e o esquecido na feira
+                pethora.guide(con, row, state, now)  # a rota da Hora dos Chefes
                 autonomy(con, row, state, now)  # a personalidade age sozinha mesmo sem ninguém olhando
                 if state["place"] in petdefense.OF:  # a defesa do lugar anda (e os amigos ajudam na hora certa)
                     petdefense.advance(con, row, state, now)
                 petdefense.collect_boss(con, row, state, now)
                 petrupture.settle(con, row, state, now)
+                pethora.settle(con, row, state, now)  # o baú da Hora dos Chefes, mesmo sem a conta abrir
                 _grow(con, row, state, before, now)
                 # o lugar vai junto: quem sai sozinho na varredura muda de lugar, e a lista de quem está em cada lugar lê a coluna
                 if not con.execute("UPDATE pets SET state = ?, updated_at = ?, place = ? WHERE id = ? AND state = ?",
@@ -2166,6 +2168,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     sent += petrupture.settle_missing(con, now)
     sent += petreunion.warn(con, now)  # a Reunião dos Filhos começa em uma hora: o aviso no sino e no celular
     sent += petnoite.warn(con, now)  # e a Noite da Arena
+    sent += pethora.warn(con, now)  # e a Hora dos Chefes
     petnoite.drive(con, now)  # a ida e a volta dos escalados (a rodada da Arena também chama, a cada 30 s)
     arena_round(con, now)  # a rodada da arena de quem está lá (sem aviso: fica no diário)
     with con:  # as métricas: o resumo de cada chefão que acabou, o que a rede fez desde a última gravação e a foto do dia
@@ -3573,12 +3576,14 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             moved |= petcall.home(con, row, state, now)  # o bichinho volta quando acaba o chamado
             moved |= visit_home(con, row, state, now)  # e o da visita à fronteira
             moved |= market_home(con, row, state, now)  # e o esquecido na feira
+            moved |= pethora.guide(con, row, state, now)  # a rota da Hora dos Chefes: o próximo chefão de pé, ou a volta
             moved |= autonomy(con, row, state, now)  # o que a personalidade fez sozinha desde a última vez
             defense, fought = petdefense.advance(con, row, state, now)  # a defesa do lugar anda até agora
             helped = petdefense.collect(con, row, state, now)  # a ajuda na defesa dos outros vira moedas
             helped |= petdefense.collect_boss(con, row, state, now)  # o prêmio do chefão de evento
             helped |= petleague.settle(con, row, state, now)  # o prêmio da liga dos dias que passaram
             helped |= petnoite.settle(con, row, state, now)  # o baú da Noite da Arena que acabou
+            helped |= pethora.settle(con, row, state, now)  # e o da Hora dos Chefes
             moved |= _grow(con, row, state, before, now)  # o nível que a defesa, a ajuda ou o treino sozinho no campo trouxeram
             if moved or fought or helped or _element(row, state) != row["element"] or fresh or gift:
                 with petmetrics.source("defesa" if fought else petmetrics.src()):  # o fluxo anota na gravação: o que a defesa rendeu é dela
@@ -4646,6 +4651,12 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             if fought:
                 out["round"] = fought[-1]
         return out
+    if action in ("rota_hora", "sem_rota_hora"):  # a rota do ativo na Hora dos Chefes (os lugares, separados por vírgula)
+        with con:
+            text = pethora.set_route(con, row, state, arg, now) if action == "rota_hora" else pethora.clear_route(state, now)
+            out.update(pose="happy", text=text)
+            _save(con, row, state, now)
+        return out
     if action == "arena_morador":  # pôr um morador na Arena ou trazê-lo de volta ("ir:12", "voltar:12")
         verb, _, pid = (arg or "").partition(":")
         try:
@@ -4938,6 +4949,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             out.update(pose="angry", fx={"kind": "teima"}, text=f"{name} empacou e não quis ir: ele é teimoso. Um carinho antes ajuda.")
         else:
             here = state["place"]
+            pethora.manual(state, now)  # na Hora dos Chefes, quem manda com a mão tira a rota
             _travel(con, row, state, arg, now)
             out.update(pose="walk", fx={"kind": "ir", "arg": arg}, text=f"{name} voltou para o rancho." if arg == "rancho" else
                        f"{name} foi para {_to(arg)}.")
@@ -4946,7 +4958,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                 out["text"] = (f"{name} foi para {_to(arg)} na Reunião dos Filhos: a fronteira abre para ele até os três caírem ou irem "
                                f"embora, e aí ele volta para {_to(here)}.")
             elif visit:
-                boss = petdefense.boss_at(now)
+                boss = petdefense.boss_here(now, arg)
                 state["visit"] = {"place": arg, "slot": boss["slot"], "until": boss["end"], "from": here}
                 out["text"] = (f"{name} foi para {_to(arg)} na visita {petdefense.boss_the(boss, before='de')}: a fronteira abre para ele até o "
                                f"chefão cair ou ir embora, e aí ele volta para {_to(here)}.")

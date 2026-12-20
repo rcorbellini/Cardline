@@ -1942,19 +1942,45 @@ def event_place(slot: int) -> str:
 
 def boss_at(ts: float) -> dict | None:
     """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo.
-    O da sessão do painel do administrador (`petsessions`) vem no lugar do comum, com a potência dela."""
-    from . import petreunion, petsessions
+    O da sessão do painel do administrador (`petsessions`) vem no lugar do comum, com a potência dela.
+
+    Na Hora dos Chefes (`pethora`, 20/12/2026), há um chefão de evento em cada lugar: aqui vem o primeiro da lista (com
+    `hora`), e quem procura o de um lugar lê `boss_here`; quem precisa de todos, `event_bosses`."""
+    from . import pethora, petreunion, petsessions
     if (s := petsessions.event_at(ts)) is not None:
         return {"slot": petsessions.event_slot(s), "place": s["place"], "start": s["start"], "end": s["end"], "power": s["power"],
                 "session": s["id"], **BOSSES[s["place"]]}
+    if (h := pethora.at(ts)) is not None:
+        return pethora.bosses(h)[0]
     slot = int(ts // BOSS_EVERY)
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY or petreunion.replaces(slot):  # na janela da Reunião dos Filhos, o comum não vem
+        return None
+    if pethora.replaces(slot):  # nem na da Hora dos Chefes
         return None
     if petsessions.event_over(start, start + BOSS_STAY, horn=False):  # nem na janela de uma sessão do painel
         return None
     place = event_place(slot)
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
+
+
+def boss_here(ts: float, place: str | None) -> dict | None:
+    """O chefão de evento que está em `place` em `ts` (None se ele está em outro lugar, ou não há). Na Hora dos Chefes, o
+    desse lugar."""
+    from . import pethora
+    boss = boss_at(ts)
+    if boss is not None and boss.get("hora") is not None:
+        return pethora.boss_in(ts, place) if place else None
+    return boss if boss is not None and boss["place"] == place else None
+
+
+def event_bosses(ts: float) -> list[dict]:
+    """Todos os chefões de evento de agora: um só no dia a dia, um por lugar na Hora dos Chefes."""
+    from . import pethora
+    boss = boss_at(ts)
+    if boss is not None and boss.get("hora") is not None and (h := pethora.at(ts)) is not None:
+        return pethora.bosses(h)
+    return [boss] if boss else []
 
 
 def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
@@ -1963,8 +1989,8 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
     from . import petreunion
     if petreunion.live(con, place, at):
         return True
-    boss = boss_at(at)
-    if boss is None or boss["place"] != place:
+    boss = boss_here(at, place)
+    if boss is None:
         return False
     done = boss_life(con, boss)["done"]
     return done is None or done > at
@@ -2038,8 +2064,8 @@ def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
 
 def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão que está neste lugar nessa hora: o de evento, se for a vez dele aqui; senão, o chamado no covil."""
-    boss = boss_at(at)
-    if boss is not None and boss["place"] == place:
+    boss = boss_here(at, place)
+    if boss is not None:
         called = called_at(con, place, at)  # o de evento que já caiu dá a vez ao chamado depois dele
         return called if called is not None and called["start"] >= (boss_life(con, boss)["done"] or math.inf) else boss
     return called_at(con, place, at)
@@ -2050,9 +2076,7 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
     das Doze com a forma de agora). Quem já caiu sai do mapa."""
     out: dict[str, dict] = {}
     places = {r["place"] for r in con.execute("SELECT DISTINCT place FROM pet_bosses WHERE owner IS NOT NULL AND t0 <= ? AND t1 > ?", (at, at))}
-    ev = boss_at(at)
-    if ev is not None:
-        places.add(ev["place"])
+    places |= {ev["place"] for ev in event_bosses(at)}  # na Hora dos Chefes, um em cada lugar
     settle(con, places, at)
     for place in places:
         boss = present(con, place, at)
@@ -2303,8 +2327,8 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     bichinho de quem olha está e desde quando: se ele chegou tão perto da queda que a primeira rodada dele veio depois,
     a página explica por que ele não bateu. O chefão chamado no covil do lugar de quem olha vem no lugar do de evento de
     longe (é ele que está no campo), com `called`: o grau e de quem foi o chamado."""
-    boss = boss_at(now)
     spot = here[0] if here else place  # onde o bichinho de quem olha está
+    boss = boss_here(now, spot) or boss_at(now)  # na Hora dos Chefes, o do lugar dele
     settle(con, (spot, boss["place"] if boss else None), now)
     mine_here = called_at(con, spot, now) if spot else None
     if mine_here is not None and (boss is None or boss["place"] != spot or fallen(con, boss)):

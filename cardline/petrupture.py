@@ -154,8 +154,10 @@ def reserved(con: sqlite3.Connection, t0: float, t1: float, place: str | None = 
 
 
 def _calendar_conflict(con: sqlite3.Connection, start: float, end: float) -> str | None:
-    from . import petdefense, petnoite, petreunion
+    from . import petdefense, pethora, petnoite, petreunion
 
+    if pethora.hours(start, end):
+        return "A Hora dos Chefes cruza esse horário. Escolha outra hora."
     if con.execute("SELECT 1 FROM pet_sessions WHERE cancelled = 0 AND t0 < ? AND t1 > ? LIMIT 1",
                    (end, start)).fetchone():
         return "Já tem outra sessão nesse horário. Escolha outra hora."

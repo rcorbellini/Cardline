@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-20",
+    "changes": [
+      "Nova: a Hora dos Chefes. Todo domingo, das 21h à meia-noite, todos os chefões de evento chegam juntos, cada um no lugar dele, e cada um paga o prêmio de sempre a quem bateu.",
+      "Monte a rota do ativo em Lugares → Eventos, desde dois dias antes: na hora, ele vai sozinho ao primeiro chefão de pé, passa ao próximo quando ele cai e volta no fim.",
+      "No fim, quem ajudou a derrubar algum chefão leva o baú da Hora, na Praça: moedas e pó pela parte do dano, uma pedra, a chance de um ovo a cada queda e um item sorteado, lendário se todos caírem."
+    ]
+  },
+  {
     "date": "2026-12-18",
     "changes": [
       "A Praia ganhou maré animada, um barco na areia e um coqueiro que deixa ver o bichinho passando por trás.",

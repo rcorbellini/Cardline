@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.20.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -80,8 +80,11 @@ bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
 ## Os eventos e os chefões no campo
 `GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares
-(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,
-com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.
+(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena, a Hora dos Chefes e os chefões chamados no
+covil, com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.
+Na Hora dos Chefes (`kind` = `hora`, todo domingo das 21h à meia-noite), há um chefão de evento em cada lugar ao mesmo tempo: o item
+traz os doze em `bosses[]`, cada um com `place`. O bloco `hora` traz a de agora ou a próxima, a rota do ativo (`route`, montada com
+a ação `rota_hora`) e, na de agora, as quedas e a parte da conta (`mine`).
 A Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três
 caírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a
 fonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os
@@ -243,6 +246,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. "
                                   "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
                                   "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
+                                  "`hora` traz a Hora dos Chefes de agora ou a próxima: `starts_at`, `ends_at`, `live`, `open` (a rota já "
+                                  "pode ser montada), `places[]` (o lugar e o chefão de cada um), `route` (a rota do ativo, ou null) e, na "
+                                  "de agora, `bosses[]` com `hp_pct` e `down` e `mine` com `falls` e `share`. Em `now` e `next`, a Hora vem "
+                                  "com `kind` = `hora` e os doze em `bosses[]`, cada um com `place`. "
                                   "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
     ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
                                          "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
@@ -439,6 +446,12 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
                 "vale mais). O morador escalado não começa expedição que volte depois do começo. Escalar durante a Noite manda na "
                 "hora. A escala fica em `pet.arena_board.night.lineup`."),
     "desescalar": ("lugares", "—", "Tira a escala da Noite da Arena (antes dela, ou de quem não pôde ir). Quem já está lutando fica até o fim."),
+    "rota_hora": ("lugares", "os lugares na ordem, separados por vírgula (`vulcao,pico,praca`)",
+                  "Monta a rota do ativo na Hora dos Chefes (a anunciada, desde 48 h antes, ou a de agora): na hora, ele sai sozinho de "
+                  "onde estiver e vai ao primeiro chefão de pé da rota, passa ao próximo quando ele cai e, quando a rota ou a Hora acaba, "
+                  "volta para onde estava (ou para o rancho). Só os lugares de chefão de evento (`hora.places[].place` na agenda). Mandar o "
+                  "ativo com `ir` durante a Hora tira a rota. A rota fica em `hora.route` de `GET /api/pet/eventos`."),
+    "sem_rota_hora": ("lugares", "—", "Tira a rota do ativo na Hora dos Chefes: ele fica onde você deixar."),
 }
 
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
