@@ -4593,6 +4593,12 @@ def test_the_lair_pays_more_for_climbing_a_new_tier_than_for_repeating_one(setti
         assert new["xp"] > 0 and again["xp"] == 0  # a experiência segue só no grau novo
         assert again["frags"] == whole["frags"] and new["frags"] == math.ceil(whole["frags"] / 4)  # os fragmentos de sempre
     assert petlair.prize(268, petlair.NEW_PART)["po"] == 126 and petlair.prize(268, petlair.REPEAT_PART)["po"] == 63
+    # o bônus da semana soma sobre o grau novo (a ideia 77 do dono): a pedra, a relíquia e o ovo nunca valem menos que repetir a beira
+    for t in (5, 20, 100, 268):
+        new, again = petlair.prize(t, petlair.NEW_PART), petlair.prize(t, petlair.REPEAT_PART)
+        assert again["week"] == 1.0 and new["week"] == 1 + petlair.NEW_PART
+        assert again["stone"] == petlair.prize(t)["stone"] <= new["stone"] <= 1.0  # o já vencido, inteira, como antes
+    assert petlair.relic_chance(268) * petlair.prize(268, petlair.NEW_PART)["week"] == .3125  # contra os 25% da beira repetida
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, **WELL)
     with con:  # o melhor é o 10
@@ -4614,6 +4620,7 @@ def test_the_lair_pays_more_for_climbing_a_new_tier_than_for_repeating_one(setti
     tiers = {t["tier"]: t for t in view["tiers"]}
     assert tiers[12]["cost"] == petlair.cost("praca", 12, petlair.COST_PART) and tiers[11]["cost"] == petlair.cost("praca", 11)
     assert tiers[12]["po"] > tiers[11]["po"] and tiers[12]["xp"] > 0 == tiers[11]["xp"]
+    assert tiers[12]["relic"] > tiers[11]["relic"] == petlair.relic_chance(11) and tiers[12]["egg"] > tiers[11]["egg"] == petlair.EGG_CHANCE
 
 
 def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(settings, people):

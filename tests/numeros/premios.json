@@ -233,8 +233,9 @@
  "covil · quem chama · grau novo 141 · 0% do dano": {
   "bolsa: moedas": 362,
   "experiência": 50,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 15,
+  "material pedra": 1,
   "material po": 83,
   "moedas": 362,
   "ovo": false,
@@ -244,8 +245,9 @@
  "covil · quem chama · grau novo 141 · 100% do dano": {
   "bolsa: moedas": 362,
   "experiência": 50,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 15,
+  "material pedra": 1,
   "material po": 83,
   "moedas": 362,
   "ovo": false,
@@ -255,8 +257,9 @@
  "covil · quem chama · grau novo 141 · 40% do dano": {
   "bolsa: moedas": 362,
   "experiência": 50,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 15,
+  "material pedra": 1,
   "material po": 83,
   "moedas": 362,
   "ovo": false,
@@ -268,6 +271,7 @@
   "experiência": 50,
   "itens": 0,
   "material frag:reigosma": 7,
+  "material pedra": 1,
   "material po": 55,
   "moedas": 160,
   "ovo": false,
@@ -279,6 +283,7 @@
   "experiência": 50,
   "itens": 0,
   "material frag:reigosma": 7,
+  "material pedra": 1,
   "material po": 55,
   "moedas": 160,
   "ovo": false,
@@ -290,6 +295,7 @@
   "experiência": 50,
   "itens": 0,
   "material frag:reigosma": 7,
+  "material pedra": 1,
   "material po": 55,
   "moedas": 160,
   "ovo": false,
@@ -365,8 +371,9 @@
  "covil · quem chama · o melhor grau 141 · 0% do dano": {
   "bolsa: moedas": 181,
   "experiência": 0,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 58,
+  "material pedra": 1,
   "material po": 41,
   "moedas": 181,
   "ovo": false,
@@ -376,8 +383,9 @@
  "covil · quem chama · o melhor grau 141 · 100% do dano": {
   "bolsa: moedas": 181,
   "experiência": 0,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 58,
+  "material pedra": 1,
   "material po": 41,
   "moedas": 181,
   "ovo": false,
@@ -387,8 +395,9 @@
  "covil · quem chama · o melhor grau 141 · 40% do dano": {
   "bolsa: moedas": 181,
   "experiência": 0,
-  "itens": 1,
+  "itens": 2,
   "material frag:reigosma": 58,
+  "material pedra": 1,
   "material po": 41,
   "moedas": 181,
   "ovo": false,
@@ -400,6 +409,7 @@
   "experiência": 0,
   "itens": 0,
   "material frag:reigosma": 26,
+  "material pedra": 1,
   "material po": 27,
   "moedas": 80,
   "ovo": false,
@@ -411,6 +421,7 @@
   "experiência": 0,
   "itens": 0,
   "material frag:reigosma": 26,
+  "material pedra": 1,
   "material po": 27,
   "moedas": 80,
   "ovo": false,
@@ -422,6 +433,7 @@
   "experiência": 0,
   "itens": 0,
   "material frag:reigosma": 26,
+  "material pedra": 1,
   "material po": 27,
   "moedas": 80,
   "ovo": false,
@@ -435,6 +447,7 @@
   "po": 20,
   "repeat": 1,
   "stone": 0.35,
+  "week": 1.0,
   "xp": 0
  },
  "covil · tabela do grau 1 · grau novo": {
@@ -443,7 +456,8 @@
   "part": 0.25,
   "po": 5,
   "repeat": 1,
-  "stone": 0.087,
+  "stone": 0.438,
+  "week": 1.25,
   "xp": 5
  },
  "covil · tabela do grau 10": {
@@ -453,6 +467,7 @@
   "po": 56,
   "repeat": 3,
   "stone": 0.44,
+  "week": 1.0,
   "xp": 0
  },
  "covil · tabela do grau 10 · grau novo": {
@@ -461,7 +476,8 @@
   "part": 0.25,
   "po": 14,
   "repeat": 3,
-  "stone": 0.11,
+  "stone": 0.55,
+  "week": 1.25,
   "xp": 14
  },
  "covil · tabela do grau 141": {
@@ -471,6 +487,7 @@
   "po": 331,
   "repeat": 29,
   "stone": 0.8,
+  "week": 1.0,
   "xp": 0
  },
  "covil · tabela do grau 141 · grau novo": {
@@ -479,7 +496,8 @@
   "part": 0.25,
   "po": 83,
   "repeat": 29,
-  "stone": 0.2,
+  "stone": 1.0,
+  "week": 1.25,
   "xp": 50
  },
  "covil · tabela do grau 60": {
@@ -489,6 +507,7 @@
   "po": 219,
   "repeat": 13,
   "stone": 0.8,
+  "week": 1.0,
   "xp": 0
  },
  "covil · tabela do grau 60 · grau novo": {
@@ -497,7 +516,8 @@
   "part": 0.25,
   "po": 55,
   "repeat": 13,
-  "stone": 0.2,
+  "stone": 1.0,
+  "week": 1.25,
   "xp": 50
  },
  "liga · 0 pontos · 0 da Arena": {
