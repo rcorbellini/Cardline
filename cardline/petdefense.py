@@ -21,7 +21,8 @@
 - **O chefão de evento:** a cada seis horas, um chefão aparece num lugar (o mesmo para todo mundo) por três horas, com
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele, na
   luta solta (`petlive`, `petreunion.fight`; o cerco, o time batendo dos postos, saiu em 14/12/2026). Quando ele cai, quem
-  bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
+  bateu recebe (moedas pelo recorde da conta na defesa do lugar e pela parte do dano, experiência pela parte, o bolo e o
+  visual do chefão, que não se vende; `event_prize`), quando o dono
   olhar, logo depois da queda (`BOSS_SETTLE`): a rodada ao vivo grava a parte de todos quando fecha, e a parte é desse
   total; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
@@ -1843,6 +1844,17 @@ SIEGE_U = (16.0, 38.0, 60.0, 82.0, 27.0, 49.0, 71.0, 93.0)  # onde cada posto fi
 BOSS_SETTLE = 0.0  # a espera do prêmio depois da queda. Era 1.200 s (20 min), para a varredura andar a defesa de todos e o dano
 # de cada um entrar na conta. Desde a luta ao vivo (`petlive`), a rodada fecha de uma vez para todo mundo, e a queda é
 # marcada nesse fechamento: o dano de todos já está contado. O prêmio sai na hora (08/12/2026, o dono)
+# o prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio pelo maior lvl do local do evento e também fazer a fração
+# por participação algo semelhante ao que fizemos com covil"). Antes: 60 + 240 × a parte em moedas e 60 de experiência, iguais
+# em qualquer nível. Meia hora a 40 minutos de chefão (com as levas paradas no lugar) pagava 85 a 97 moedas, contra mais de mil
+# de uma hora subindo a defesa no nível 300. Agora as moedas cheias (com todo o dano) valem `EVENT_HOURS` horas da defesa subindo
+# no recorde da conta no lugar do evento (`defense_hour`), e a conta leva `EVENT_FIXED` delas garantida e o resto pela parte do
+# dano (a regra do covil, `event_cut`). A experiência segue a mesma parte sobre o dobro da de antes (`EVENT_XP`): a da defesa não
+# cresce com o nível (um por nível), então ela só escala com a participação. Nunca menos que o prêmio de antes (`EVENT_FLOOR`)
+EVENT_HOURS = 2.0
+EVENT_FIXED = .5
+EVENT_XP = 120
+EVENT_FLOOR = (60, 240, 60)  # as moedas de antes (a base e o quanto a parte soma) e a experiência de antes
 BOSS_LOOKS = ("rastro_chefao",)  # a coroa do chefão saiu com os chapéus (03/12/2026)
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -2178,6 +2190,32 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
                            link="#/inicio/bichinho?aba=lugares")
 
 
+def defense_hour(worth: int) -> int:
+    """As moedas de uma hora da defesa subindo um nível por rodada (`LEVEL_TIME`) no nível `worth` (o recorde mais o começo da
+    fronteira), pela conta de `_reward`, sem o troféu da Arena nem a Grande Ruptura."""
+    return round(3600 / LEVEL_TIME) * (1 + min(max(0, worth), COIN_TOP) // 10)
+
+
+def event_worth(con: sqlite3.Connection, user_id: int, place: str) -> int:
+    """O nível que o prêmio do chefão de evento lê: o maior nível que a conta já venceu na defesa do lugar do evento (o recorde
+    de lá), mais o começo da fronteira, como a moeda da defesa daquele lugar (`_reward`)."""
+    return load(con, user_id, place)["best"] + REGIONS.get(place, {}).get("start", 0)
+
+
+def event_cut(share: float) -> float:
+    """A parte do prêmio do chefão de evento pela parte do dano (`share`, de 0 a 1): `EVENT_FIXED` garantida e o resto pelo dano."""
+    return EVENT_FIXED + (1 - EVENT_FIXED) * min(1.0, max(0.0, share))
+
+
+def event_prize(worth: int, share: float) -> dict:
+    """As moedas e a experiência do chefão de evento para quem bateu (`collect_boss`): as `EVENT_HOURS` horas da defesa no nível
+    `worth` e a `EVENT_XP`, vezes a parte pelo dano (`event_cut`), nunca menos que o prêmio fixo de antes (`EVENT_FLOOR`)."""
+    k = event_cut(share)
+    base, by_share, xp = EVENT_FLOOR
+    return {"coins": max(base + round(by_share * share), round(EVENT_HOURS * defense_hour(worth) * k)),
+            "xp": max(xp, round(EVENT_XP * k)), "cut": round(k, 3)}
+
+
 def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo e o visual do
     chefão (o néctar saiu daqui em 17/11/2026: com tantos chefões, ele deixava de ser raro). O que foi embora sem cair
@@ -2240,7 +2278,9 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
                 changed = True
                 continue
-            coins, xp = 60 + round(240 * share), 60
+            worth = event_worth(con, row["user_id"], hit["place"])  # o recorde da conta no lugar do evento
+            pz = event_prize(worth, share)
+            coins, xp = pz["coins"], pz["xp"]
             state["coins"] += coins
             petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
             state["xp"] += xp
@@ -2270,10 +2310,11 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             pos, of = petchest.rank(con, hit["slot"], row["user_id"])
             petchest.boss(con, row["user_id"], hit["place"], "chefao", now, {
                 "boss": BOSSES[hit["place"]]["key"], "label": label, "share": round(share, 3), "place_rank": pos, "of": of, "combos": hit["combos"],
-                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
+                "coins": coins, "xp": xp, "worth": worth, "cut": pz["cut"], "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
                 "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
-                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
+                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}. As moedas seguem o seu recorde {there} "
+                       f"(nível {worth}) e {round(pz['cut'] * 100)}% do prêmio cheio: metade garantida e a outra metade pela parte do dano.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
             if hit["owner"] is not None and hit["tier"] == 0:

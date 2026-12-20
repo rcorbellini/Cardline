@@ -69,7 +69,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-BALANCE = "2026-12-20a"
+# 2026-12-20c: o prêmio do chefão de evento escala com o recorde da conta na defesa do lugar e com a parte do dano
+# (`petdefense.event_prize`): as moedas cheias valem duas horas da defesa subindo no recorde, metade garantida e metade pela
+# parte; a experiência vai de 60 a 120 pela mesma parte. Antes, 60 + 240 × a parte em moedas e 60 de experiência fixos
+BALANCE = "2026-12-20c"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

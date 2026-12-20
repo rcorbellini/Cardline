@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -443,6 +443,16 @@ encerra antes do tempo (a lista acima diz como). As respostas: o tanque (quem pr
 da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
 10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+
+**O prêmio**, para quem bateu, sai na queda. As moedas cheias valem 2 horas da defesa subindo
+no seu recorde do lugar do evento (o maior nível que você venceu lá, mais o começo da fronteira; do nível
+300 em diante, 1.116 moedas por hora). Você leva
+50% delas garantidas e o resto pela parte do dano: com 12% do dano no recorde
+300, 1.250 moedas. A experiência vai de
+60 a 120, pela mesma parte. As moedas nunca
+ficam abaixo de 60 + 240 × a sua parte. Vêm também um bolo de
+festa, uma cápsula da máquina do rancho, uma pedra de proteção, os fragmentos da relíquia dele (3 + 12 × a sua parte) e,
+na primeira vez, o visual do chefão.
 
 **O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.

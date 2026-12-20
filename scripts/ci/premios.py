@@ -13,7 +13,8 @@ Os pontos:
   o que entra na arca (as moedas, a experiência, o pó, os fragmentos, a pedra, o item, a relíquia, o ovo) e na bolsa;
 - o covil, a tabela do grau (`petlair.prize`, com a parte do grau novo) e o pó de quem ajuda (`petlair.help_po`);
 - a Rainha da Reunião, para cada parte do dano (`petreunion._queen_pay`, com a conta no recorde de três níveis de defesa);
-- a Noite da Arena (`petnoite.prize`) e a liga (`petleague.prize`).
+- a Noite da Arena (`petnoite.prize`) e a liga (`petleague.prize`);
+- o chefão de evento, para quem bateu, pelo recorde da conta no lugar e pela parte do dano (`petdefense.event_prize`).
 """
 
 from __future__ import annotations
@@ -137,9 +138,19 @@ def night_and_league() -> dict:
     return out
 
 
+def event_boss() -> dict:
+    """O chefão de evento, para quem bateu: as moedas e a experiência, pelo recorde da conta no lugar e pela parte do dano."""
+    from ci_norm import norm
+
+    from cardline import petdefense
+
+    return {f"chefão de evento · recorde {worth} · {round(share * 100)}% do dano": norm(petdefense.event_prize(worth, share))
+            for worth in (0, 50, 100, 300, 1000) for share in (0.0, 0.12, 0.4, 1.0)}
+
+
 def prizes() -> dict:
     try:
-        return {**lair_caller(), **lair_tables(), **reunion_queen(), **night_and_league()}
+        return {**lair_caller(), **lair_tables(), **reunion_queen(), **night_and_league(), **event_boss()}
     finally:
         while FOLDERS:
             shutil.rmtree(FOLDERS.pop(), ignore_errors=True)

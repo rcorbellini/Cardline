@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -500,6 +500,16 @@ encerra antes do tempo (a lista acima diz como). As respostas: {answers}. Na Gos
 da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
 {_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+
+**O prêmio**, para quem bateu, sai na queda. As moedas cheias valem {_n(petdefense.EVENT_HOURS)} horas da defesa subindo
+no seu recorde do lugar do evento (o maior nível que você venceu lá, mais o começo da fronteira; do nível
+{_n(petdefense.COIN_TOP)} em diante, {_n(petdefense.defense_hour(petdefense.COIN_TOP))} moedas por hora). Você leva
+{_pct(petdefense.EVENT_FIXED)} delas garantidas e o resto pela parte do dano: com 12% do dano no recorde
+{_n(petdefense.COIN_TOP)}, {_n(petdefense.event_prize(petdefense.COIN_TOP, .12)["coins"])} moedas. A experiência vai de
+{_n(round(petdefense.EVENT_XP * petdefense.EVENT_FIXED))} a {_n(petdefense.EVENT_XP)}, pela mesma parte. As moedas nunca
+ficam abaixo de {_n(petdefense.EVENT_FLOOR[0])} + {_n(petdefense.EVENT_FLOOR[1])} × a sua parte. Vêm também um bolo de
+festa, uma cápsula da máquina do rancho, uma pedra de proteção, os fragmentos da relíquia dele (3 + 12 × a sua parte) e,
+na primeira vez, o visual do chefão.
 
 **O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.

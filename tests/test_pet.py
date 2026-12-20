@@ -3679,6 +3679,64 @@ def test_the_event_boss_comes_for_everyone_and_pays_who_hit_it(settings, people,
     assert f"No fim, o Kraken foi embora com {left}% da vida." in diary(con, theirs, "boss")[-1]  # o relato bate com o aviso
 
 
+def test_the_event_boss_prize_follows_the_record_of_the_place_and_the_share_of_the_damage(settings, people, monkeypatch):
+    """O prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio por o maior lvl do local do evento e também fazer a
+    fração por participação algo semelhante ao que fizemos com covil"): as moedas cheias valem `EVENT_HOURS` horas da defesa
+    subindo no recorde da conta no lugar do evento, metade garantida e metade pela parte do dano; a experiência segue a mesma
+    parte. Nunca menos que o prêmio fixo de antes. O recorde de outro lugar não conta."""
+    # a tabela: no nível 300, uma hora subindo a defesa rende 36 rodadas de 31 moedas
+    assert petdefense.defense_hour(300) == 1116 and petdefense.defense_hour(5000) == 1116 and petdefense.defense_hour(0) == 36
+    assert petdefense.event_cut(0) == .5 and petdefense.event_cut(.12) == pytest.approx(.56) and petdefense.event_cut(1) == 1
+    assert petdefense.event_cut(2) == 1 and petdefense.event_cut(-1) == .5
+    # a Bibi: 10% a 15% do dano no recorde 300 levam mais que uma hora de defesa no mesmo nível
+    for share in (.10, .12, .15):
+        assert petdefense.event_prize(300, share)["coins"] > petdefense.defense_hour(300)
+    assert petdefense.event_prize(300, .12) == {"coins": round(2 * 1116 * .56), "xp": round(120 * .56), "cut": .56}
+    assert petdefense.event_prize(300, 1)["coins"] == 2 * 1116 and petdefense.event_prize(300, 1)["xp"] == 120
+    # quem bate mais leva mais, no mesmo nível; quem tem o recorde maior leva mais, com a mesma parte
+    assert petdefense.event_prize(300, .14)["coins"] > petdefense.event_prize(300, .10)["coins"]
+    assert petdefense.event_prize(300, .14)["xp"] > petdefense.event_prize(300, .10)["xp"]
+    assert petdefense.event_prize(100, .12)["coins"] < petdefense.event_prize(200, .12)["coins"] < petdefense.event_prize(300, .12)["coins"]
+    # o piso: o recorde baixo (ou nenhum) paga as moedas de antes; a experiência só segue a parte (a da defesa não cresce com o nível)
+    assert petdefense.event_prize(0, .12) == {"coins": 60 + round(240 * .12), "xp": round(120 * .56), "cut": .56}
+    assert petdefense.event_prize(0, 0)["xp"] == 60
+    # a conta: o recorde dela na Praça (onde o chefão caiu) manda; o do Vulcão, não
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    with con:
+        for place, best in (("praca", 300), ("vulcao", 2000)):
+            d = petdefense.load(con, boss_user.id, place, T0)
+            d.update(level=best, best=best)
+            petdefense.store(con, d, T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 1000, 1000, ?, ?)",
+                (fixed["slot"], fixed["place"], petdefense._iso(fixed["start"]), petdefense._iso(fixed["end"])))
+    with con:
+        boss_hit(con, row_of(con, mine), "praca", 120.0, 2, T0 + 60)
+        boss_hit(con, row_of(con, theirs), "praca", 880.0, 9, T0 + 120)
+    assert petdefense.boss_life(con, fixed)["done"] == T0 + 120
+    before = state_of(con, mine)
+    with con:
+        st = state_of(con, mine)
+        assert petdefense.collect_boss(con, row_of(con, mine), st, T0 + 121)
+        pet._save(con, row_of(con, mine), st, T0 + 121)
+    after = state_of(con, mine)
+    want = petdefense.event_prize(300, .12)
+    assert after["coins"] - before["coins"] == want["coins"] and after["xp"] - before["xp"] == want["xp"]
+    chest = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'chefao'", (boss_user.id,)).fetchone()[0])
+    assert (chest["coins"], chest["xp"], chest["worth"], chest["cut"]) == (want["coins"], want["xp"], 300, .56)
+    told = diary(con, mine, "boss")[-2]
+    assert "12% do dano" in told and "recorde da Praça (nível 300)" in told and "56% do prêmio cheio" in told
+    # quem não tem recorde na Praça leva o piso, com a parte dele
+    with con:
+        st = state_of(con, theirs)
+        coins = st["coins"]
+        petdefense.collect_boss(con, row_of(con, theirs), st, T0 + 121)
+    assert st["coins"] - coins == petdefense.event_prize(0, .88)["coins"] == 60 + round(240 * .88)
+
+
 def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(settings, people, monkeypatch):
     con, boss_user, friend, third = people
     mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
