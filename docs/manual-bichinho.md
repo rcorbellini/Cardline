@@ -292,8 +292,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   quando: ele some depois de aberto.
 
 ### O conjunto de cada lugar
-O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4 e 6 peças do mesmo conjunto vestidas dão
-bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
+O item que cai na defesa ou no covil de um lugar é do **conjunto** dele (o da Noite da Arena sai de um conjunto sorteado),
+e 2, 4 e 6 peças do mesmo conjunto vestidas dão bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
 
 ### O boletim
 O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas, as que pararam no seu muro (com o porquê das
@@ -657,7 +657,8 @@ Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem 
 recorde mais o da parte, e uma pedra de proteção. As moedas nunca ficam abaixo de 1,25 vez o que a defesa
 da conta daria nas duas horas (a média dos 7 dias antes): mesmo o último do placar sai ganhando de quem
 ficou defendendo. Um item é sorteado entre quem levou o baú, com o peso dos ciclos lutados: ficar a Noite inteira dá mais
-chance, seja qual for a força. Ele é lendário quando a Noite soma pelo menos 5.000 pontos (todas as contas
+chance, seja qual for a força. Ele não é de lugar nenhum, então sai de um conjunto sorteado entre os
+13 que existem. Ele é lendário quando a Noite soma pelo menos 5.000 pontos (todas as contas
 juntas: uma Noite cheia passa, duas ou três contas sozinhas não); abaixo disso, sai com as chances de sempre. Dois dias
 antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma
 hora antes, o aviso chega no sino.
