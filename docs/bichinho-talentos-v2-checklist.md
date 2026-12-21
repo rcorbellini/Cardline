@@ -13,22 +13,22 @@ Enquanto a chave estiver desligada (`petskills.ON = False`), nada daqui muda o j
 
 | Grupo | Itens | ✅ | 🔶 | ⬜ / ⏸️ | 🟦 |
 |---|---|---|---|---|---|
-| **I · Identidade das builds (o eixo)** | 12 | 4 | 7 | 1 | |
-| R · Reconciliação e fatos | 3 | 3 | | | |
+| **I · Identidade das builds (o eixo)** | 12 | 5 | 6 | 1 |  |
+| R · Reconciliação e fatos | 3 | 3 |  |  |  |
 | G · Contrato da garra (P0) | 10 | 10 |  |  |  |
-| H · Cada habilidade | 11 | 10 |  | 1 |  |
-| N · Rede neural (anotado: vai para o refactory da rede) | 8 | | | 8 | |
-| A · Arena e progressão (P0) | 8 | 6 | 1 | 1 |  |
+| H · Cada habilidade | 11 | 11 |  |  |  |
+| N · Rede neural (anotado: vai para o refactory da rede) | 8 |  |  | 8 |  |
+| A · Arena e progressão (P0) | 8 | 8 |  |  |  |
 | D · Detector (P0) | 3 | 3 |  |  |  |
-| P · Defesa e chefões (P0) | 5 | | | 5 | |
-| C · Continuidade entre gerações (P0) | 10 | 8 | 1 | 1 | |
-| B · Jogo de verdade (régua B) | 3 | 2 | 1 | | |
-| V · Diversidade e escolhas | 5 | 4 |  | 1 |  |
-| L · Legibilidade e contrato | 5 | 2 | | 3 | |
-| M · Migração e legado (P0) | 5 | 2 | | 3 | |
-| X · Ativação | 3 | | | 3 | |
-| E · Raridade e patrimônio | 2 | 1 | | 1 | |
-| EB · Economia (iniciativa B, em paralelo) | 6 | 1 | | 5 | |
+| P · Defesa e chefões (P0) | 5 | 3 | 1 | 1 |  |
+| C · Continuidade entre gerações (P0) | 10 | 9 | 1 |  |  |
+| B · Jogo de verdade (régua B) | 3 | 2 | 1 |  |  |
+| V · Diversidade e escolhas | 5 | 5 |  |  |  |
+| L · Legibilidade e contrato | 5 | 4 |  | 1 |  |
+| M · Migração e legado (P0) | 5 | 5 |  |  |  |
+| X · Ativação | 3 | 3 |  |  |  |
+| E · Raridade e patrimônio | 2 | 1 |  | 1 |  |
+| EB · Economia (iniciativa B, em paralelo) | 6 | 1 |  | 5 |  |
 
 ## A ordem de ataque
 
@@ -64,7 +64,7 @@ proposta inicial, para o dono validar depois da primeira medida.
 | I9 | A identidade é **perceptível** para quem joga | Na página (o bloco Na Ficha, L1, no ar), na reprise (o que a habilidade fez, L3) e no jogo de verdade: as contas sintéticas jogam a v2 e dizem se as builds parecem diferentes | 🔶 L1 no ar; o resto espera a v2 |
 | I10 | A identidade nos três campos | A arena, a defesa (o muro por jeito de leva: hoje "o muro não vê a build", que espera a etapa 3 do motor único) e os chefões | ❌ A mistura dos lugares (`53aad1a`, atrás da chave) só derruba o tanque (as Dunas 1.665 → 1.397; o Abismo já era assim). Na defesa o dano sai do item e as builds matam igual: o contra do golpe e do arcano espera a etapa 3 do motor único |
 | I11 | Decidido pelo dono (16/12): **uma regra só, o lugar é que se ajusta.** Quando o contra de uma build não aparece num contexto (a defesa, um chefão), não se cria regra do lugar nem se mexe no talento para aquele lugar: confere-se que o lugar usa a mesma regra do `petfighter` e ajusta-se o próprio lugar (as levas, a casca, a esquiva, a regeneração e o imune dos monstrinhos, a composição) | 🔶 A regra foi conferida e a mistura medida (a régua C não estaciona: 70% · 67% · 864 níveis por dia). Falta a etapa 3 do motor único |
-| I12 | Decidido pelo dono (16/12): **o modelo da garra na v2.** Com mais coisa gastando garra, o golpe e a garra precisam se desligar cada vez mais. O Foco pode encher a garra mais depressa ou aumentar quanto de garra o bichinho guarda (o "segundo poder" era a ideia de outro talento). Desenhar o modelo antes de mexer no Foco e no Lançador | 🔶 Regra da v2 (`ab83722`), com o contrato refeito (271 testes). O golpe > arcano em 63% no 400 e 34% no 220 fica aceito pelo dono (16/12: "ok se no 400 equilibra"). A fazer (o dono aprovou): a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se perder |
+| I12 | Decidido pelo dono (16/12): **o modelo da garra na v2.** Com mais coisa gastando garra, o golpe e a garra precisam se desligar cada vez mais. O Foco pode encher a garra mais depressa ou aumentar quanto de garra o bichinho guarda (o "segundo poder" era a ideia de outro talento). Desenhar o modelo antes de mexer no Foco e no Lançador | ✅ A garra guarda até dois poderes; a sobra acima do teto, só o Meteoro (o dono, 21/12). Medido: igual à garra perdida (62,8% · 34,3%), porque o poder comum gasta a garra antes do teto; a sobra em todo estouro dava 50,1% e o arcano soberano (`docs/bichinho-talentos-v2-rodada5-combate.md`) |
 
 ## R · Reconciliação e fatos (§2, §3.1, §15 passo 1)
 
@@ -152,7 +152,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | A4 | Separar os três efeitos do Atirador (a posição, o recuo sem perder o ritmo, a escolha do alvo) e isolar a Carapaça a 70% | ✅ Feito (`0341fc5`): só a escolha do alvo. O recuo valia uns 6 pontos contra o tanque e 5 contra o arcano; sem ele, a distância do golpe cai de 0,82 para 0,77 do alcance, e no 310 o tanque vence o golpe em 92% |
 | A5 | O Brado e a Investida mantêm contrajogo? O Atirador anula quem protege os amigos? | ✅ O Atirador não anula o Brado (a chamada é lida antes da escolha do alvo). O Brado e a Investida ficam neutros no placar e têm contrajogo: o alcance de 24 do puxão e o teto de 2 s do atordoamento |
 | A6 | Ler como a arena de seis e a liga escolhem quem entra, quem luta com quem e a classificação | ✅ A arena e os desafios não olham nível nem equipamento: entram juntos os que se veem como amigos. No ciclo, quem não é o campeão aprende −0,03 (`docs/bichinho-talentos-v2-regua-c.md` §11) |
-| A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ⬜ Liberado pelo C1. Medir junto o aprendizado para trás de quem perde por diferença de poder (vai com o N2) |
+| A7 | O sucessor contra o iniciante, contra o adulto e contra outro sucessor, e os grupos mistos, na primeira semana | ✅ A v2 não muda a estrutura (74 de 78 duelos iguais). O sucessor veterano vencer todos é da arena de hoje: vai com o N2/N8 (o dono, 21/12) (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
 | A8 | Os confrontos quase certos (acima de 90%) resolvidos ou justificados | ✅ Decidido pelo dono (16/12): aceitar. Os pares acima de 90% (17–43% de cada lado) são todos a favor do triângulo, e o lado fraco tem resposta na própria build (`2d25020`) |
 
 ## D · Detector (P0, §5.4)
@@ -167,11 +167,11 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 
 | ID | O quê | Estado |
 |---|---|---|
-| P1 | As habilidades na defesa e nos chefões: a mesma habilidade nos três campos (a regra do motor único) | ⬜ Rodada 5 |
-| P2 | A imunidade: nenhuma regressão, um comportamento previsível e a explicação na página e na API. Se inviabilizar uma build ou o farm herdado, vira bloqueador | ⬜ |
+| P1 | As habilidades na defesa e nos chefões: a mesma habilidade nos três campos (a regra do motor único) | ✅ As nove saem na defesa e nos chefões pelo motor único (`petskills.FIELDS`, `petfighter._skill`), com testes (`docs/bichinho-talentos-v2-rodada5-combate.md`) |
+| P2 | A imunidade: nenhuma regressão, um comportamento previsível e a explicação na página e na API. Se inviabilizar uma build ou o farm herdado, vira bloqueador | ✅ Seguem a regra do protegido; a frase entra no bestiário. Golpe e arcano 0,98–1,00; o tanque cai até 5 pontos, viável (`docs/bichinho-talentos-v2-rodada5-combate.md`) |
 | P3 | A classificação das fontes de dano (golpe, poder, dano da defesa, reflexo, sangria, Avatar, combo). É a direção para a etapa 3 do motor único, não para a v2 | ⬜ |
-| P4 | Os chefões em grupo: o mesmo tamanho e o mesmo orçamento, trocando uma vaga de build. A chance de vencer, a duração, quem sobrevive e o prêmio; o papel de cada build além do dano | ⬜ |
-| P5 | O chefão que cai em segundos não tem janela para o tanque | ⬜ |
+| P4 | Os chefões em grupo: o mesmo tamanho e o mesmo orçamento, trocando uma vaga de build. A chance de vencer, a duração, quem sobrevive e o prêmio; o papel de cada build além do dano | 🔶 Medido: o tanque segura 50% dos golpes (eram 41%); o prêmio passa a ser pela participação (50/30/20, o dono, 21/12; `docs/bichinho-reuniao-participacao.md`). 🔶 O arcano da v2 furou 13 alvos de identidade em 6 chefões: o dono decidiu acertar o arcano sem mexer nos chefões (21/12, agente em `v2-arcano`) |
+| P5 | O chefão que cai em segundos não tem janela para o tanque | ✅ O tanque tem janela (a 1ª habilidade entre 2 e 9 s; a 1ª queda mais cedo aos 21 s) (`docs/bichinho-talentos-v2-rodada5-combate.md`) |
 
 ## C · Continuidade entre gerações (P0, §3, régua C)
 
@@ -180,7 +180,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | C1 | Os casos G0 a G8 (o adulto, o recém-chegado, o 50, o 120 e o 200, o fim da volta rápida, a maturidade, a troca de identidade, a troca pela reserva, três vidas seguidas), no motor de hoje e na v2 | ✅ G0–G5 nas 9 contas ativas, G6–G7 em 4, G8 nas 3 veteranas, no motor de hoje. O sucessor de nível 1 com os itens passa a defesa com 93% da chance do antecessor (82%–100%) e derruba 98%–100% dos chamados do covil (`docs/bichinho-talentos-v2-regua-c.md` §2; `scripts/bichinho_geracoes.py casos`). A régua mede a chance de passar logo acima do nível da conta, não o muro: o muro do mesmo bichinho foi de 1.015 a 4.129 só trocando a semente |
 | C2 | As métricas: o farm retido, o conteúdo retido, o tempo de recuperação, a expansão do patrimônio, o valor da especialização, a dependência de ajuda, a observabilidade | 🔶 Medidos o farm retido por recurso, o conteúdo, a recuperação, a expansão, a especialização e a ajuda (`docs/bichinho-talentos-v2-regua-c.md`). Falta a observabilidade das habilidades (espera o N4) |
 | C3 | Três transições ou mais, vidas curtas, frequências de 2, 6, 24 e 96 interações por dia | ✅ Três vidas seguidas a 400, 1.000 e 2.500 de experiência por dia, com uma vida curta no meio; 2, 6, 24 e 96 interações por dia (`docs/bichinho-talentos-v2-regua-c.md` §7) |
-| C10 | O caminho do rancho, que o dono lembrou (15/12): o que está morrendo vai para o rancho e para as expedições, e um do rancho, que já subiu de nível lá, vira o principal. Medir esse caminho como a sucessão típica: o nível com que ele chega, a herança e a lembrança (que ficam as do dia em que nasceu, achado da rodada 1) e o farm nos primeiros dias | ⬜ |
+| C10 | O caminho do rancho, que o dono lembrou (15/12): o que está morrendo vai para o rancho e para as expedições, e um do rancho, que já subiu de nível lá, vira o principal. Medir esse caminho como a sucessão típica: o nível com que ele chega, a herança e a lembrança (que ficam as do dia em que nasceu, achado da rodada 1) e o farm nos primeiros dias | ✅ A v2 não muda o caminho do rancho (−3 a +2 pontos); o que pesa é de hoje (o morador nasce sem a volta rápida) (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
 | C4 | A troca de identidade: o mesmo galho com outro elemento, outro galho com o mesmo elemento, os dois, outra raridade, a promoção de quem mora no rancho | ✅ Trocar elemento ou raridade não muda o farm; trocar o galho custa 0 a 15 pontos (`docs/bichinho-talentos-v2-regua-c.md` §4) |
 | C5 | O primeiro bichinho de uma conta sem legado | ✅ O novato sem legado: muro 20 no nível 1, 610 no 50, 2.239 no 220 (ordem de grandeza; `docs/bichinho-talentos-v2-regua-c.md` §5) |
 | C6 | O teto do item novo: as cinco perguntas da §3.3 (quanto tempo até o combustível útil, quanto dos drops serve, se o resto compensa, se atrapalha mudar de build, se a volta rápida basta) | ✅ As cinco perguntas da §3.3 respondidas (`docs/bichinho-talentos-v2-regua-c.md` §6). O teto morde quem tem o patrimônio perto dele em qualquer geração: os veteranos já ganham 0,3 a 1,6 combustível por dia |
@@ -203,7 +203,7 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | V1 | As variantes de cada build têm alternativa coerente (o golpe veloz, crítico, anti-esquiva, híbrido defensivo; o arcano de frequência, área, controle, híbrido resistente; o tanque de proteção, reflexo, defesa no ataque, híbrido arcano) | ✅ Com a trava do grau III, o híbrido defensivo encolheu pela metade (o golpe sem o Certeiro contra o tanque: 70% → 50%; o puro, 26%) e empata no ciclo: é alternativa coerente, sem mandar |
 | V2 | As pedras são escolha, não pedágio | ✅ Nenhuma pedra é pedágio. O Atirador e a Muralha são escolha de verdade (−0,17 e −0,14 no ciclo sem elas). A Execução, o Bastião, o Lançador e a Sobrecarga perdem para o Vigor |
 | V3 | A contagem dos pontos para as pedras e a habilidade, com os talentos herdados (a lembrança) | ✅ Com o G7: uma conta só; o talento herdado é um grau e conta como tal |
-| V4 | Do 1 ao 49: farm e escolhas úteis para o sucessor e para quem começa do zero | ⬜ Liberado pelo C1: no motor de hoje o farm do começo é dos itens (C9); falta medir com a v2 |
+| V4 | Do 1 ao 49: farm e escolhas úteis para o sucessor e para quem começa do zero | ✅ Do 1 ao 49 o farm não depende do talento; a v2 sobe o piso da arena, sem escolha nova antes do 50 (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
 | V5 | A faixa pessoal e tirar a potência reduzida só dos talentos de identidade (avaliar) | ✅ Resposta: não. Sem a potência reduzida nos talentos de identidade, o poder do arcano sobe 54%, o triângulo vai a 73 · 61 · 87 e quatro arcanos ficam soberanos |
 
 ## L · Legibilidade e contrato (§4.3, entrega 1)
@@ -213,8 +213,8 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 | L1 | Na página e na API: o valor do texto, o valor de verdade, o contexto e o quanto o próximo ponto rende | ✅ No ar em 15/12 (`9edc17c`, a entrega 1): o bloco Na Ficha no detalhe do talento, hoje e com o próximo grau, e `GET /api/pet/talentos/valor` (escopo `bichinho`, OpenAPI 2026.12.15.2). Teste: `test_each_talent_shows_what_it_really_moves_in_the_sheet`; nos 9 bichinhos vivos a resposta sai sem erro |
 | L2 | Dizer quando a faixa, a imunidade, o teto ou a potência reduzida limitam um talento | ✅ No ar em 15/12 (`9edc17c`): a faixa do crítico (o custo do próximo ponto acima de 50%); a imunidade no porquê do muro (`wall.shut_out`) e na leva protegida, com o nome dele (quem não tem elemento não recebe: o protegido sai da roda). O teto e a potência reduzida aparecem no número da Ficha, sem frase própria (fica para o L5) |
 | L3 | A reprise mostra o que a habilidade fez e, quando der, por que não saiu | ⏸️ O porquê de não ter saído vai com o refactory da rede (N4); a marca do que a habilidade fez entra na reprise com o X1 |
-| L4 | O contrato das automações: escolher a habilidade, o refazer, as opções, os pré-requisitos (pelo token do escopo `bichinho`, no OpenAPI) | ⏸️ X |
-| L5 | Mínimo para ligar: a descrição bate com a mecânica, e os valores essenciais aparecem | ⏸️ X |
+| L4 | O contrato das automações: escolher a habilidade, o refazer, as opções, os pré-requisitos (pelo token do escopo `bichinho`, no OpenAPI) | ✅ A ação `habilidade`, a pedra-chave e o refazer grátis no contrato; testado pelo token do escopo `bichinho` |
+| L5 | Mínimo para ligar: a descrição bate com a mecânica, e os valores essenciais aparecem | ✅ O manual diz a árvore nova com os números de `petskills`; a página mostra a garra e a recarga de cada habilidade |
 
 ## M · Migração e legado (P0, §15 passo 5)
 
@@ -222,17 +222,17 @@ antes; os que guardam um comportamento que já estava certo passam nos dois.
 |---|---|---|
 | M1 | A versão da árvore: a 5 já é a do Elixir do esquecimento; a v2 será a **6**, sem mexer na migração da 5 | ✅ Decidido no código (a 6 ainda não existe) |
 | M2 | O refazer da v2: desde 14/12 o refazer é o Elixir do esquecimento (400 mil, um por semana). A árvore muda debaixo de quem joga, então precisa de um refazer gratuito, uma vez | ✅ Decidido pelo dono (15/12): refazer **automático** na `TREE_VERSION` 6, uma vez (a implementação entra no M3) |
-| M3 | Guardar os pontos, a lembrança, a fusão, as variantes, os elixires, as escolhas únicas e os itens; migração que roda duas vezes sem estrago; os talentos fundidos e os que saem resgatados; o refazer sem prêmio duplicado | ⬜ |
-| M4 | A lembrança e a fusão com os talentos que saem (a lembrança filtra por `TALENTS`) | ⬜ |
-| M5 | Os testes da morte, da aposentadoria, da promoção, da herança dos itens, do farm e do legado | ⬜ |
+| M3 | Guardar os pontos, a lembrança, a fusão, as variantes, os elixires, as escolhas únicas e os itens; migração que roda duas vezes sem estrago; os talentos fundidos e os que saem resgatados; o refazer sem prêmio duplicado | ✅ `d23256d`: 60 fichas vivas, 0 inválidas, idempotente; o refazer grátis uma vez (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
+| M4 | A lembrança e a fusão com os talentos que saem (a lembrança filtra por `TALENTS`) | ✅ A lembrança e a fusão traduzem na leitura (`pettalents.remembered`) (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
+| M5 | Os testes da morte, da aposentadoria, da promoção, da herança dos itens, do farm e do legado | ✅ O teste da vida inteira com a v2 ligada (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
 
 ## X · Ativação (§15, passos 6 e 7)
 
 | ID | O quê | Estado |
 |---|---|---|
-| X1 | A página, a API, a reprise, o manual, a arte, o contrato das automações e o `BALANCE` | ⬜ |
-| X2 | Ligar por partes só se a parte for segura. A árvore sozinha deu 57 · 85 · 79 no 400: **não ligar a árvore antes das habilidades** sem medir de novo | ⬜ |
-| X3 | O critério de ligar, a observação e a volta atrás. Desligar não apaga o patrimônio nem invalida a árvore de ninguém | ⬜ |
+| X1 | A página, a API, a reprise, o manual, a arte, o contrato das automações e o `BALANCE` | ✅ A página (a habilidade, as pedras, o refazer grátis; conferida no celular e no computador), a API, o manual e o contrato (`a1b0ce2`, `162e926`, `bf1ff42`). ⬜ O `BALANCE` e a fotografia dos números, no PR |
+| X2 | Ligar por partes só se a parte for segura. A árvore sozinha deu 57 · 85 · 79 no 400: **não ligar a árvore antes das habilidades** sem medir de novo | ✅ O dono (21/12): liga junto, tudo de uma vez (`petskills.PUBLISHED`) |
+| X3 | O critério de ligar, a observação e a volta atrás. Desligar não apaga o patrimônio nem invalida a árvore de ninguém | ✅ Liga, converte, desliga, liga: nada se perde (teste); `petskills.disable()` é a volta atrás (`docs/bichinho-talentos-v2-rodada6-migracao.md`) |
 
 ## E · Raridade e patrimônio (§11)
 
