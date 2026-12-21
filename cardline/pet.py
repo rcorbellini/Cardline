@@ -5308,7 +5308,7 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só), cada um com a cor dele
     return {"items": items, "cap": petgear.chest(con, user_id), "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), stamp) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
-            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
+            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK, "regress": petgear.REGRESS_FROM},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
             "gems": [{"element": e, "label": ELEMENTS[e]["label"], "of": petgear.OF_ELEMENT[e], "food": RARE_OF[e], "food_label": ITEMS[RARE_OF[e]]["label"],
                       "have": (state.get("items") or {}).get(RARE_OF[e], 0) if state else 0} for e in petgear.GEMS],  # a pedra do lendário: a comida rara de cada elemento

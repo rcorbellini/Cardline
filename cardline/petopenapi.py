@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.1"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -408,7 +408,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
     "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
     "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),
-    "forjar": ("equipamento", "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +16 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
+    "forjar": ("equipamento", "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +10 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
                "Refina o item (+1); pode falhar."),
     "desmontar": ("equipamento", "`ID` ou `ID,ID,ID`", "Desmonta em moedas e pó."),
     "elevar": ("equipamento", "o id do item", "Sobe o nível do item, com pó."),
