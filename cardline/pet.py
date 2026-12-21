@@ -1454,11 +1454,15 @@ def _respec(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) 
     name = row["name"]
     if not pettalents.spent(state) and not state.get("paths"):
         raise ValueError(f"{name} ainda não aprendeu nenhum talento: não há o que refazer.")
-    if not petgear.take(con, row["user_id"], petshop.ESQUECER, 1, "refazer"):
+    # a troca da árvore (a v2, `pettalents._to_v2`) dá um refazer grátis, uma vez na vida de cada bichinho: ele vem antes do elixir
+    free = bool(state["talent_tree"].pop("free_v2", None))
+    if not free and not petgear.take(con, row["user_id"], petshop.ESQUECER, 1, "refazer"):
         raise ValueError("Você não tem Elixir do esquecimento. O boticário vende um por semana.")
     pettalents.reset(state)
     state["paths"], state["path_due"] = {}, []
     _paths_due(con, row, state, now)
+    if free:
+        return f"{name} usou o refazer grátis da árvore nova: os pontos voltaram para gastar e as escolhas únicas abrem de novo."
     return f"{name} bebeu o Elixir do esquecimento: os pontos da árvore voltaram para gastar e as escolhas únicas abrem de novo."
 
 
@@ -1560,7 +1564,8 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             _choose_path(con, row, state, arg, out)
         elif action == "lembranca":
             memory = state.get("memory") or {}
-            if arg not in (memory.get("options") or []) or arg not in petpower.TALENTS or petpower.TALENTS[arg].get("element", row["element"]) != row["element"]:
+            if (arg not in (memory.get("options") or []) or pettalents.remembered(arg or "") != arg
+                    or petpower.TALENTS[arg].get("element", row["element"]) != row["element"]):
                 raise ValueError("Essa lembrança não está entre as disponíveis para a natureza do seu bichinho.")
             if pettalents.spent(state) >= max(1, pettalents.earned(level)) or state["talents"].count(arg) >= 2:
                 raise ValueError("Para aplicar a lembrança, deixe um ponto livre e escolha um talento abaixo do grau II.")
@@ -2093,6 +2098,21 @@ def _bury(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> str:
     return text
 
 
+def _tree_sweep(con: sqlite3.Connection) -> int:
+    """Converte a árvore dos bichinhos vivos (o ativo, a reserva e o rancho) para a versão que vale agora, quando a chave da
+    v2 liga ou desliga (`pettalents.version`). Quem é aberto converte na hora (`_upgrade`); a varredura pega os que ninguém
+    abre, como os moradores que lutam na Noite da Arena pela ficha guardada. O salão fica como está (a lembrança e a fusão
+    traduzem na leitura). Só grava se a ficha não mudou entre ler e escrever."""
+    n = 0
+    target = pettalents.version()
+    for pid, raw in con.execute("SELECT id, state FROM pets WHERE retired_at IS NULL AND json_extract(state, '$.talent_tree') IS NOT NULL"
+                                " AND json_extract(state, '$.talent_tree.version') != ?", (target,)).fetchall():
+        state = json.loads(raw)
+        pettalents.migrate(state)
+        n += con.execute("UPDATE pets SET state = ? WHERE id = ? AND state = ?", (json.dumps(state), pid, raw)).rowcount
+    return n
+
+
 def sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     """A varredura (`_sweep`), com o que o tempo faz sozinho contando como "tempo" no fluxo (a defesa e o chefão põem a
     origem deles por cima)."""
@@ -2109,6 +2129,8 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
+    with con:
+        _tree_sweep(con)
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
         name = row["name"]
@@ -3543,7 +3565,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             if _plaza_changed(con, row):
                 return view(con, owner_id, viewer, now)
             raw = json.loads(row["state"])
-            fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != pettalents.TREE_VERSION
+            fresh = raw.get("v") != 2 or "body" not in raw or (raw.get("talent_tree") or {}).get("version") != pettalents.version()
             gift = _starter(con, row, now)
             moved = absorb(con, row, state, now)
             moved |= _stash_nectar(con, row, state)  # o néctar de antes vai para a conta
@@ -3704,7 +3726,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["goals"] = petgoals.view(row, state, now, petgoals.can_travel(con, owner_id))  # os objetivos de hoje, da semana e da vida
         memory = state.get("memory") or {}
         memory_options = [{"key": k, "label": petpower.TALENTS[k]["label"], "text": petpower.TALENTS[k]["text"]}
-                          for k in memory.get("options") or [] if k in petpower.TALENTS
+                          for k in memory.get("options") or [] if pettalents.remembered(k) == k
                           and petpower.TALENTS[k].get("element", row["element"]) == row["element"]]
         pet["memory"] = {"from": memory["from"], "options": memory_options} if memory_options else None
         pet["farewell"] = farewell_view(con, owner_id, state)  # a prévia da despedida: o que ele deixa se for agora

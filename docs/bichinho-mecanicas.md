@@ -201,6 +201,15 @@ a regra de um lendário pode virar talento (e o contrário) antes de nascer uma 
 > contra um cruzado, a arena de seis, o muro por jeito de leva, os chefões e o detector da combinação soberana). Com as
 > habilidades e duas correções (o Atirador do golpe escolhe o alvo; a Carapaça estoura com 70%), o triângulo do 400 fica em 67%
 > · 78% · 73% e nenhuma combinação lidera dois campos.
+>
+> **A troca da árvore (21/12/2026, atrás da mesma chave; `docs/bichinho-talentos-v2-rodada6-migracao.md`).** Com a v2 ligada,
+> cada árvore viva converte uma vez para a `TREE_VERSION` 6 (`pettalents._to_v2`, na leitura e na varredura): os graus dos
+> fundidos vão para o talento que ficou, até o V, com os nós que ele pede; os do Aparo e do Alento voltam livres; a trava do
+> grau III vale também para a árvore que já existe (o talento de outro galho sem 20 pontos no galho volta ao II); as escolhas
+> únicas, as variantes, a lembrança, a herança e os itens ficam; e quem tinha investido ganha **um refazer grátis na vida**
+> (`free_v2`, antes do Elixir do esquecimento). Desligar devolve as pedras e volta à 5 (`_from_v2`). O salão não muda: a
+> lembrança e a fusão traduzem o talento que saiu na leitura (`pettalents.remembered`). Nenhum recurso novo: o refazer grátis
+> é o mesmo refazer, uma vez.
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
