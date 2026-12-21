@@ -42,7 +42,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petgoals, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -2236,7 +2236,10 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     from . import petreunion
     for hit in found:
         if hit["slot"] >= petreunion.BASE:  # um irmão da Reunião dos Filhos: o prêmio dele (e o de quem bateu nos três)
-            changed |= petreunion.settle(con, row, state, hit, now)
+            if petreunion.settle(con, row, state, hit, now):
+                changed = True
+                petgoals.tick(con, row, state, "chefao", now)  # os objetivos (20/12/2026): a Reunião conta como um chefão
+                petgoals.tick(con, row, state, "reuniao", now)
             continue
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
@@ -2285,6 +2288,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                                f": num grau já vencido, os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
                 pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+                petgoals.tick(con, row, state, "chefao", now)  # o chamado do covil (quem chamou e quem ajudou)
                 changed = True
                 continue
             worth = event_worth(con, row["user_id"], hit["place"])  # o recorde da conta no lugar do evento
@@ -2341,6 +2345,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             continue
         pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+        petgoals.tick(con, row, state, "chefao", now)  # lutou contra o chefão de evento: conta caindo ou não (bater é participar)
         changed = True
     petreunion.chronicle_support(con, row, now)
     return changed

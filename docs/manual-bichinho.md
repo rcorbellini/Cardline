@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.21.7. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.10. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -518,15 +518,21 @@ carapaça dele.
   cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
-  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida do seu melhor grau dá item, pó e moedas.
   O equipamento sai com 90% do nível de defesa do grau, até o teto do seu bichinho, em qualquer lugar.
 - **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
-  46: no máximo 40 por grau. Repetir
+  46: no máximo 50 por grau. Repetir
   um grau já vencido não dá experiência.
-- **O grau novo** (ainda não vencido) custa e paga 20%: a comida do chamado, e o pó, os fragmentos,
-  as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
-  custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
+- **Subir paga mais que repetir.** O grau novo (ainda não vencido) paga 25% do prêmio grande
+  inteiro: o pó, os fragmentos, as moedas, a experiência e a chance do item. O grau já vencido (repetir o seu melhor, ou a
+  primeira vitória da semana nos graus da beira) paga a metade disso, 12,5%, e os fragmentos de
+  sempre. A pedra, a relíquia e o ovo (o bônus da semana) saem com 20% da chance cheia no grau já
+  vencido e 25% no grau novo, então abrir um grau novo nunca vale menos que repetir. A comida do grau novo é 20% da de um chamado;
+  depois de vencido, ele come a comida inteira. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos 3 primeiros chamados do dia de cada chefão.
+- **Pela sua parte do dano:** quem chama leva 50% do prêmio garantido e o resto pela parte do
+  dano do bichinho na luta: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do
+  ovo. Com 0% do dano, metade; com todo o dano, o prêmio inteiro. No salto, a parte vale para cada grau do caminho.
 - Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes 0,1 (estar lá) mais
   0,4 × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
   bichinho tirou, uma vez só.
@@ -808,12 +814,18 @@ Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbu
 _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 
 ### Os objetivos
-- **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Terminar 1 pipeline, Mandar 1 expedição e Girar a máquina no rancho 1 vez): 250 moedas e 10 de experiência cada,
+- **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Mandar 1 expedição, Girar a máquina no rancho 1 vez, Elevar o nível de 1 item, Tentar a forja 2 vezes, Lutar contra 1 chefão, Fazer 1 compra na quitanda, Fazer 1 compra no boticário e Fazer 1 compra no ferreiro): 250 moedas e 10 de experiência cada,
   e 1.000 a mais pelos três.
-- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Terminar 3 pipelines, Cuidar dele 25 vezes e Girar a máquina no rancho 5 vezes): 30 de pó cada, e uma pedra pelos três.
+- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Cuidar dele 25 vezes, Girar a máquina no rancho 5 vezes, Elevar o nível de 5 itens, Lutar contra 5 chefões e Lutar na Reunião dos Filhos): 30 de pó cada, e uma pedra pelos três.
 - **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau 46 de um covil (o nível 1.050) e Viver 30 dias. Cada um vale 2 cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
+- **Os chefões** contam quando o prêmio sai, caindo ou não: o de evento, o chamado do covil (quem chamou e quem ajudou), a
+  Rainha e a Reunião dos Filhos (que conta como um chefão e também no objetivo da Reunião).
+- **A forja** conta cada tentativa do refino, dando certo ou não. **As compras** contam na barraca que vende: a quitanda
+  (as comidas, as raras e o bolo), o boticário (os remédios, os energéticos e os elixires) e o ferreiro (o estoque do dia,
+  a encomenda, a aposta, a pedra e os berrantes). O ateliê não tem objetivo.
+- **A pipeline** não conta mais nos objetivos desde 28/12: ela segue dando comida, moedas e itens ao bichinho.
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada 100 segundos, até 12 horas sem ninguém olhar.
