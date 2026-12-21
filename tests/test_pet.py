@@ -8865,3 +8865,95 @@ def test_the_arena_spends_the_surplus_on_the_power(skills_on):
         petarena.brawl([me, foe], [0, 1], T0, 5)
         return foe["hp"]
     assert left(1.0) < left(0.0)
+
+
+def _boss_room(build: str, key: str | None, others: tuple = ("golpe", "arcano", "tanque"), place: str = "praia") -> list[dict]:
+    room = []
+    for n, (b, sk) in enumerate([(build, key)] + [(o, None) for o in others]):
+        room.append(petreunion.brawler(ROW | {"id": n + 1, "seed": 7 + n}, _skilled(b, 30, sk), [], T0, place, True) | {"awake": True, "auto_k": 0})
+    return room
+
+
+def _bro(place: str, k: int) -> dict:
+    s = petdefense.BOSSES[place]
+    return {"k": k, "place": place, "key": s["key"], "label": s["label"], "element": s.get("element"), "role": petreunion.ROLE_OF[place],
+            "hp": petreunion.HP, "hp_max": petreunion.HP, "alive": True}
+
+
+def test_the_skill_enters_the_defense_and_boss_sheets_only_with_the_key_on():
+    """O P1 (a regra do motor único): a habilidade entra na ficha da defesa e na dos chefões pelo lutador, com a mesma conta da
+    arena. Com a chave desligada, as duas fichas não ganham campo nenhum."""
+    from cardline import petskills
+    st = _skilled("golpe", 30, "tiro")
+    assert "skill" not in petdefense.fighter(ROW, st, [], T0, True, "praca")
+    assert "skill" not in petreunion.brawler(ROW, st, [], T0, "praia", True)
+    petskills.enable(("habilidades",))
+    try:
+        d, b, a = (petdefense.fighter(ROW, st, [], T0, True, "praca"), petreunion.brawler(ROW, st, [], T0, "praia", False),
+                   petarena.fighter(ROW, st, [], T0))
+        assert d["skill"]["key"] == b["skill"]["key"] == a["skill"]["key"] == "tiro"
+        assert d["skill"]["k"] == b["skill"]["k"] == a["skill"]["k"]  # os números são os mesmos: a ficha é uma só
+    finally:
+        petskills.ON = False
+        petskills.LIVE.clear()
+
+
+@pytest.mark.parametrize("key", ["furia", "tiro", "cambalhota", "leque", "meteoro", "avatar", "investida", "brado", "carapaca"])
+def test_each_skill_fires_in_the_defense_and_against_the_bosses(skills_on, key):
+    """O P1: cada uma das nove sai na defesa e nos chefões, no Automático (pronta e na ocasião dela, `petskills.FIELDS`). O Leque
+    pede dois alvos: contra um chefão sozinho não sai, mas sai na Reunião; a Cambalhota e a Carapaça pedem quem chegue nele: no
+    Forte (o caminho) ninguém chega no posto."""
+    build = skills_on.SKILLS[key]["build"]
+    room = _boss_room(build, key)
+    trio = [next(x for x, r in petreunion.ROLE_OF.items() if r == role) for role in petreunion.ORDER]
+    reuniao = petreunion.fight([dict(p) for p in room], [0] * 4, [False] * 4, [_bro(p, k) for k, p in enumerate(trio)], f"t:{key}", 1.0,
+                               record=True)
+    assert reuniao["log"]["hab:" + key] >= 1
+    assert any(s[1] == 0 and s[2] == key for s in reuniao["replay"]["skills"]) or key == "meteoro" and reuniao["replay"]["skills"]
+    evento = petreunion.fight([dict(p) for p in room], [0] * 4, [False] * 4, [_bro("praia", 0)], f"t:{key}", 1.0,
+                              event=petreunion.solo_event("praia", {"keys": []}, 1, False))
+    if key == "leque":
+        assert evento["log"]["hab:leque"] == 0  # um chefão sozinho, sem crias: o Leque espera
+    elif key in ("furia", "tiro", "meteoro", "avatar", "investida"):
+        assert evento["log"]["hab:" + key] >= 1
+    for place in ("praca", "forte"):
+        f = petdefense.fighter(ROW, _skilled(build, 30, key) | {"place": place}, [], T0, True, place)
+        uses = petdefense.simulate(place, 60, [f], seed="t")["skill_uses"][0]
+        assert (uses.get(key, 0) >= 1) == (place == "praca" or key not in ("cambalhota", "carapaca"))
+
+
+def test_the_v2_garra_never_banks_above_two_powers_in_the_defense_and_bosses(skills_on, monkeypatch):
+    """A garra da v2 nos três campos (o P1): na defesa e nos chefões ela também para no teto de dois poderes (o que passa vira a
+    sobra ou se perde), e a garra cheia solta dois poderes no mesmo golpe. Antes, ali, a sobra crescia sem teto."""
+    seen = _garra_seen(monkeypatch)
+    f = petdefense.fighter(ROW, _skilled("arcano", 30, "leque") | {"place": "praca"}, [], T0, True, "praca")
+    f["gain"] = 3.0 * f["every"]
+    petdefense.simulate("praca", 60, [f], record=True, seed="t")
+    room = _boss_room("arcano", "avatar")
+    room[0]["gain"] = 3.0 * room[0]["every"]
+    petreunion.fight(room, [0] * 4, [False] * 4, [_bro("praia", 0)], "t", 1.0, record=True,
+                     event=petreunion.solo_event("praia", {"keys": []}, 1, False))
+    assert seen and all(-1e-9 <= charge <= 2 * cost + 1e-9 for charge, cost in seen)
+
+
+def test_the_investida_stun_on_a_boss_has_the_arena_cap(skills_on):
+    """O chefão atordoado pela Investida segue a regra do atordoado da arena: até 2 s, e de novo logo depois dura a metade (dois
+    tanques não o prendem para sempre). Medido pelo tempo em que o chefão deixa de bater numa luta com quatro tanques."""
+    room = _boss_room("tanque", "investida", others=("tanque", "tanque", "tanque"))  # os quatro com a Investida (a primeira do cardápio)
+    res = petreunion.fight([dict(p) for p in room], [0] * 4, [False] * 4, [_bro("praia", 0)], "t", 1.0, record=True,
+                           event=petreunion.solo_event("praia", {"keys": []}, 1, False))
+    jumps, stunned = res["log"]["hab:investida"], res["log"]["chefão atordoado"]
+    assert jumps >= 4 and 0 < stunned < petarena.CAPS["stun"] * jumps  # o teto e o retorno decrescente: menos que 2 s por salto
+    assert stunned < .5 * res["t"]  # e o chefão passa a maior parte da luta solto
+
+
+@pytest.mark.parametrize("build", ["golpe", "arcano", "tanque"])
+def test_every_defense_place_runs_with_the_v2_skills(skills_on, build):
+    """A rodada da defesa com a v2 ligada, em todo lugar e com o chefão (que atordoa e cega os postos): nenhum estado da habilidade
+    toma o nome de uma regra do lugar (o "hold" da garra apagava o atordoado do chefão)."""
+    for k, place in enumerate(petdefense.SURVIVAL + petdefense.FORTS):
+        key = skills_on.menu(build)[k % 3]
+        f = petdefense.fighter(ROW, _skilled(build, 30, key) | {"place": place}, [], T0, True, place)
+        for level in (20, 1_500):  # o chefão do lugar vem a cada dez níveis
+            res = petdefense.simulate(place, level, [f], seed="t")
+            assert res["time"] > 0 and "skill_uses" in res

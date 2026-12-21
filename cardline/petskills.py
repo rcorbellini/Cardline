@@ -81,6 +81,29 @@ SKILLS = {
                          "que bateu nela 15% do que ele pôs, onde ele estiver."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
+# a mesma habilidade nos três campos (o P1 dos talentos v2, a regra do motor único: os números vêm da ficha, `sheet`, pelo
+# `petfighter`). Na arena a rede decide (o "especial" e a ocasião); na defesa e nos chefões não há rede no meio da luta, então ela
+# sai no Automático: pronta (a garra e a recarga) e na ocasião dela, a de cada campo, escrita aqui (a página e o manual leem)
+FIELDS = {
+    "furia": {"defesa": "Igual: cinco acertos seguidos no mesmo monstrinho.",
+              "chefoes": "Igual: cinco acertos seguidos no mesmo chefão (a cria não conta)."},
+    "tiro": {"defesa": "Igual: o tiro não erra (nem no esquivo) e sempre crita.",
+             "chefoes": "Igual: sai sempre que está pronto."},
+    "cambalhota": {"defesa": "Sai quando um monstrinho chega para morder: quem mordia perde a mordida. No Forte ninguém chega no posto: não sai.",
+                   "chefoes": "Sai quando um chefão o alcança: salta para longe dele."},
+    "leque": {"defesa": "Abre com dois ou mais monstrinhos ao alcance.",
+              "chefoes": "Abre com dois ou mais alvos ao alcance (os irmãos da Reunião, as crias); contra um chefão sozinho, não sai."},
+    "meteoro": {"defesa": "Igual: cai no ponto do monstrinho; quem andou sai de baixo.",
+                "chefoes": "Igual: cai no ponto do chefão (e pega as crias e o irmão do lado)."},
+    "avatar": {"defesa": "Igual: cada golpe vira um estouro em volta do monstrinho.",
+               "chefoes": "Igual: cada golpe vira um estouro em volta do chefão."},
+    "investida": {"defesa": "Salta até o monstrinho (no Forte, o posto fica) e atordoa quem está em volta dele.",
+                  "chefoes": "Salta até o chefão e o atordoa (até 2 s; de novo logo depois, dura a metade)."},
+    "brado": {"defesa": "Quando mordem o time: quem está perto morde só nele por três segundos. No Forte, com dois ou mais ao alcance, eles param por ele (quem voa, não).",
+              "chefoes": "Quando um chefão bate num amigo perto dele: os chefões em volta vêm nele por três segundos."},
+    "carapaca": {"defesa": "Quando mordem nele: devolve a cada um a parte dele. No Forte ninguém chega no posto: não sai.",
+                 "chefoes": "Quando um chefão vem nele: devolve a cada chefão a parte dele."},
+}
 MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)
 
 # as candidatas (a revisão 2 dos talentos, §16: "o Ferrão deve ser uma das primeiras hipóteses de teste para o golpe"). Ficam fora do

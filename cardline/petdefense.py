@@ -41,7 +41,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlegacy, petlook, petmetrics, petpower, petreport, petskills, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -980,6 +980,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             tracks.append(one)
 
     blindk = [.5] * len(posts)  # o quanto erra quem está de tinta (metade; a tinta do Kraken, mais)
+    # as habilidades da v2 (`petskills`, desligadas no jogo; o P1 dos talentos v2): a ficha do lutador, a garra da v2 e o Automático
+    # (cada uma sai pronta e na ocasião dela neste campo, `petskills.FIELDS`). O estado fica aqui, fora da ficha (a ficha serve a
+    # muitas rodadas). Sem habilidade, nada daqui
+    skilled = any(f.get("skill") for _, f in posts)
+    model = petskills.garra_model()  # a garra da v2 vale para todos, com ou sem habilidade (o dono, 16/12/2026, a opção 1)
+    sks = [{"skill": f.get("skill"), "sk_ready": 0.0, "sk_mode": None, "sk_until": 0.0, "sk_hits": 0, "sk_tgt": None, "sk_sure": False,
+            "sk_crit": False, "shell": None, "shell_by": {}, "surplus": 0.0, "tguard": (0.0, 0.0), "stance": "especial", "hits": 0.0,
+            "lost": 0.0, "uses": Counter()} if model or skilled else None for _, f in posts]
+    meteors: list[list] = []  # [hora da queda, posto, o ponto (um monstrinho de mentira, para `mdist`)]
+    skill_log: list[list] = []
     def slow_at(m: dict) -> float:
         slow = max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
         return min(.75, slow * 1.5) if m.get("rush") else slow
@@ -1042,8 +1052,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         live = standing() if live is None else live
         if not live:
             return
-        taunt = [i for i in live if posts[i][1].get("taunt")]
-        i = min(taunt or live, key=lambda j: (pdist(j, m), j))
+        called = m.get("called")  # o Brado (a v2): quem chamou leva a mordida enquanto o chamado dura
+        if called and called[0] > t and called[1] in live:
+            i = called[1]
+        else:
+            taunt = [i for i in live if posts[i][1].get("taunt")]
+            i = min(taunt or live, key=lambda j: (pdist(j, m), j))
         if support.active:
             guards = [j for j in live if fronts[j] and fronts[j][0] == i and fronts[j][1] > t]
             if guards:
@@ -1052,8 +1066,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         bulk = m["minion"] * BOSS_BITE * m.get("bite_k", 1.0) if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
         if m.get("rush"):
             bulk *= 1.25
-        dmg = bulk * ATK_K * (1 - f.get("guard", 0.0) + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
+        st = sks[i]
+        extra = st["tguard"][1] if st and t < st["tguard"][0] else 0.0  # a pedra da Investida, o Brado (a v2)
+        dmg = bulk * ATK_K * max(0.0, 1 - f.get("guard", 0.0) - extra + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
         dmg = protected(i, dmg)
+        sh = st["shell"] if st else None
+        if sh and t < sh[0] and sh[2] < sh[1]:  # a Carapaça segura até o teto, e guarda quem mordeu (a volta)
+            held = min(dmg, sh[1] - sh[2])
+            sh[2] += held
+            dmg -= held
+            st["shell_by"][m["id"]] = st["shell_by"].get(m["id"], 0.0) + held
         php[i] -= dmg
         pst[i]["recebido"] += dmg
         if php[i] > 0:
@@ -1321,6 +1343,28 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             powers.append([round(t, 1), j, round(target["x"], 1), f["element"] or "neutro", hops, second, f["spice"] if second else 0.0])
 
+    def skill_fire(j: int, target: dict, near: list[dict], k: float, avatar: bool = False) -> None:
+        """O poder de quem tem habilidade (a v2): `k` poderes de uma vez (dois na garra cheia; o Leque em vários alvos, cada um
+        menor; o estouro do Avatar, num raio menor), mais a sobra da garra (o I12). O mesmo `fire` de todos, com o tamanho dele."""
+        st, f = sks[j], posts[j][1]
+        keep_s, keep_r = f["splash"], f.get("radius", 1.0)
+        extra = petskills.take_surplus(st) * keep_s
+        mode = st["sk_mode"] if t < st["sk_until"] else None
+        if mode == "leque" and not avatar:
+            sk = st["skill"]
+            others = sorted((m for m in near if m is not target and m["hp"] > 0), key=lambda m: (mdist(m, target), m["id"]))[:sk["targets"] - 1]
+            f["splash"] = keep_s * k * sk["k"] + extra
+            for m in [target] + others:
+                fire(j, m)
+                f["splash"] = keep_s * k * sk["k"]
+            skill_log.append([round(t, 1), j, "leque", 1 + len(others)])
+        else:
+            f["splash"] = keep_s * k + extra
+            if avatar:
+                f["radius"] = keep_r * st["skill"]["radius"]
+            fire(j, target)
+        f["splash"], f["radius"] = keep_s, keep_r
+
     def together(group: list[int], target: dict) -> None:
         """O combo: o estouro maior, com a soma de quem soltou, e o efeito do par de elementos."""
         els = [posts[j][1]["element"] for j in group]
@@ -1357,6 +1401,110 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
+    def skill_use(i: int, target: dict, near: list[dict], add: float) -> bool | str:
+        """A habilidade de quem está no posto `i` sai no Automático: pronta (a garra, a recarga, sem modo aberto) e na ocasião dela
+        neste campo (`petskills.FIELDS`). Devolve se ela tomou o lugar do golpe deste passo, ou "modo" (o modo abriu e o golpe segue,
+        já sem a garra dele, que entrou aqui)."""
+        st, f = sks[i], posts[i][1]
+        sk = st["skill"]
+        key_ = sk["key"]
+        if t < st["sk_ready"] or hits[i] + add < sk["garra"] - 1e-9 or (st["sk_mode"] and t < st["sk_until"]):
+            return False
+        bitten = [m for m in active if m["hp"] > 0 and m.get("bite") is not None and pdist(i, m) <= SURV_STOP + 1e-6] if surv else []
+        close = bitten if surv else [m for m in near if pdist(i, m) <= f["reach"] * .35]
+        if key_ == "furia" and not (st["sk_tgt"] == target["id"] and st["sk_hits"] >= sk["hits"] and hits[i] >= sk["spend"]):
+            return False
+        if key_ == "leque" and len(near) < 2:
+            return False  # um alvo só: o Leque espera os espalhados
+        if key_ == "cambalhota" and not close:
+            return False  # ninguém colado nele
+        if key_ == "brado" and not (len(near) >= 2 if not surv else any(m.get("bite") is not None for m in active if m["hp"] > 0)):
+            return False  # no caminho, dois ou mais ao alcance; na sobrevivência, alguém mordendo o time
+        if key_ == "carapaca" and not bitten:
+            return False  # ninguém mordendo ele (no caminho, ninguém chega no posto: a Carapaça não sai)
+        hits[i] += add - sk["garra"]
+        st["sk_ready"] = t + sk["cd"]
+        st["uses"][key_] += 1
+        if record:
+            petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], hits[i] + sk["garra"])
+        if key_ in petskills.MODES:
+            st["sk_mode"], st["sk_until"] = key_, t + sk["dur"]
+            skill_log.append([round(t, 1), i, key_, 0])
+            return "modo"
+        if key_ == "tiro":
+            st["sk_sure"] = True
+            cool[i] = max(cool[i], sk["aim"])
+            return True
+        if key_ == "cambalhota":  # salta para longe: quem mordia perde a mordida, e o golpe seguinte crita
+            for m in close:
+                if m.get("bite") is not None:
+                    m["bite"] = SURV_BITE
+            st["sk_crit"] = True
+            skill_log.append([round(t, 1), i, key_, len(close)])
+            return True
+        if key_ == "meteoro":
+            meteors.append([t + sk["delay"], i, {"x": target["x"], "lane": target.get("lane", 0)}])
+            return True
+        if key_ == "investida":  # vira pedra e atordoa quem está em volta do alvo (no caminho, o posto não sai do lugar)
+            if hunt:
+                spots[i] = pos(target)
+            st["tguard"] = (t + sk["guard_dur"], sk["guard"])
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and mdist(m, target) <= sk["radius"]]
+            for m in got:
+                hurt(m, f["dmg"] * sk["k"] * _edge(f, m) * (1 - min(.8, m["armor"])), i, 0)
+                if not shielded(m, i):
+                    mark(m, "stun", t + sk["stun"])
+            skill_log.append([round(t, 1), i, key_, len(got)])
+            return True
+        if key_ == "brado":  # chama: quem está ao alcance para por ele (e, na sobrevivência, morde nele), e ele segura mais
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and pdist(i, m) <= (sk["reach"] if surv else f["reach"])]
+            for m in got:
+                m["called"] = (t + sk["taunt"], i)
+                if not surv and not m["fly"]:
+                    mark(m, "root", t + sk["taunt"])
+            st["tguard"] = (t + sk["taunt"], sk["guard"])
+            skill_log.append([round(t, 1), i, key_, len(got)])
+            return True
+        if key_ == "carapaca":
+            st["shell"] = [t + sk["dur"], sk["cap"] * php_max[i], 0.0]
+            st["shell_by"] = {}
+            skill_log.append([round(t, 1), i, key_, 0])
+            return True
+        return False
+
+    def skill_tick() -> None:
+        """O Meteoro que cai, a Carapaça que devolve, o modo que acaba."""
+        for mt in [mt for mt in meteors if t >= mt[0] - 1e-6]:
+            meteors.remove(mt)
+            i = mt[1]
+            st, f = sks[i], posts[i][1]
+            if not f["awake"] or (surv and pdown[i] is not None):
+                continue
+            sk = st["skill"]
+            size = f["splash"] * petpower.POWER_K * (sk["k"] + petskills.take_surplus(st))  # a sobra da garra: o Meteoro maior (o I12)
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and mdist(m, mt[2]) <= petpower.POWER_RADIUS * f.get("radius", 1.0) * sk["radius"]]
+            for m in got:
+                hurt(m, size * _edge(f, m), i, 2)
+            if got:
+                effects(petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0)), mt[2] | {"id": -1},
+                        petpower.POWER_RADIUS * f.get("radius", 1.0) * sk["radius"], f["splash"], i, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
+            skill_log.append([round(t, 1), i, "meteoro", len(got)])
+        for i, st in enumerate(sks):
+            if not st or not st["skill"]:
+                continue
+            sh = st["shell"]
+            if sh and (t >= sh[0] or sh[2] >= sh[1]):  # a Carapaça acaba e devolve a cada um que mordeu a parte dele
+                st["shell"] = None
+                by, st["shell_by"] = st["shell_by"], {}
+                got = [m for m in active if m["hp"] > 0 and by.get(m["id"])]
+                for m in got:
+                    hurt(m, by[m["id"]] * float(petpower.V2.get("casca_volta", st["skill"].get("back", 0.0))), i, 9)
+                skill_log.append([round(t, 1), i, "carapaca", len(got), round(sh[2])])
+            if st["sk_mode"] == "furia" and hits[i] < st["skill"]["spend"]:
+                st["sk_until"] = min(st["sk_until"], t)
+            if st["sk_mode"] and t >= st["sk_until"]:
+                st["sk_mode"] = None
+
     changes = iter(corruption)
     change = next(changes, None)
     scale = 1.0
@@ -1383,6 +1531,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
             spawn(dict(queue[nxt], fresh=True), queue[nxt].get("x0", 0.0), t)
             nxt += 1
+        if skilled:
+            skill_tick()
         if nxt >= len(queue) and not active:
             break
         for m in active:  # andar (parado de atordoado ou preso; mais devagar molhado ou na lentidão em volta de um posto)
@@ -1580,7 +1730,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 cool[i] = 0.0
                 continue
             target = attack_target(i, near)
-            cool[i] += 1.0 / f["rate"]
+            st = sks[i]
+            mode = st["sk_mode"] if st and t < st["sk_until"] else None
+            cool[i] += 1.0 / (f["rate"] * (st["skill"]["rate"] if mode == "furia" else 1.0))  # a Fúria bate mais rápido
             # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): cada golpe enche `gain`, e `hits` guarda o que falta para o
             # próximo poder (a sobra fica)
             add = f.get("gain", 1.0)
@@ -1594,9 +1746,31 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     for j in friends:
                         if hits[j] != before_hits[j]:
                             petpower.record_charge(charge_tracks[j], t, hits[j], capacity[j])
+            used = st and st["skill"] and skill_use(i, target, near, add)  # a habilidade (a v2) toma o lugar do golpe, com a garra dele
+            if used is True:
+                continue
+            if used == "modo":
+                add, mode = 0.0, st["sk_mode"]
+            if st and mode == "furia" and st["sk_tgt"] != target["id"]:  # trocou de alvo: a fúria acaba
+                st["sk_until"], mode = t, None
             charged = hits[i] + add
-            power_now = charged >= f["every"] - 1e-9
-            hits[i] = max(0.0, charged - f["every"]) if power_now else charged
+            many = 1  # os poderes deste golpe (a garra da v2: até dois)
+            if st:
+                if model:  # a garra da v2 (o I12): o teto de dois poderes, e o que passa vira a sobra do próximo estouro
+                    st["hits"] = charged
+                    st["lost"] += petskills.overflow(st, petskills.ceiling(st, f["every"]), f["every"], "hits")
+                    charged = st["hits"]
+                waiting = petskills.holds_power(st, t)
+                power_now = charged >= f["every"] - 1e-9 and not waiting
+                hits[i] = max(0.0, charged - f["every"]) if power_now else charged
+                if power_now and model == 1 and hits[i] >= f["every"] - 1e-9:  # o poder sai pela garra: o segundo no mesmo golpe
+                    hits[i] -= f["every"]
+                    many = 2
+                if mode == "furia":  # a Fúria: cada golpe gasta a garra, e o poder não sai
+                    hits[i] = max(0.0, hits[i] - st["skill"]["spend"])
+            else:
+                power_now = charged >= f["every"] - 1e-9
+                hits[i] = max(0.0, charged - f["every"]) if power_now else charged
             if power_now:  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
                 if record:
                     petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], charged)
@@ -1624,7 +1798,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         remember_block(i, target, blocked)
                     target = chosen
                 for j in group:
-                    fire(j, target)
+                    if sks[j] and j == i:
+                        skill_fire(j, target, near, many)
+                    else:
+                        fire(j, target)
                 if len(group) >= 2:
                     together(group, target)
                     for j in group:
@@ -1644,8 +1821,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             original_target = target
             if retarget_tries[i] and shielded(target, i):
                 target = retarget(i, target, near)
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
-                    or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
+            if mode == "avatar":  # o Avatar: o golpe vira um estouro do elemento em volta do alvo, e o poder espera
+                skill_fire(i, target, near, max(st["skill"]["k"], st["skill"].get("floor", 0.0) * add / f["every"]), avatar=True)
+                continue
+            sure = bool(st) and st["sk_sure"]
+            if not sure and ((target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i])
+                             or (f.get("miss") and rng.random() < f["miss"])):  # desviou, ou ele (de tinta ou frustrado) errou
+                if st:
+                    st["sk_hits"] = 0  # o erro quebra a sequência da Fúria
                 talent_memory[i].pop("streak", None)
                 if not MISS_GARRA or (not INK_GARRA and t < blind[i]):  # o erro sem garra: o golpe não conta para o poder
                     hits[i] -= add
@@ -1657,13 +1840,23 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 petpower.record_charge(charge_tracks[i], t, hits[i], f["every"])
             if retarget_tries[i] and target is original_target:
                 remember_block(i, target, shielded(target, i))
-            crit = rng.random() < f["crit"]
+            if st:
+                st["sk_hits"], st["sk_tgt"] = (st["sk_hits"] + 1, target["id"]) if st["sk_tgt"] == target["id"] else (1, target["id"])
+            crit = (sure or st["sk_crit"] or rng.random() < f["crit"]) if st else rng.random() < f["crit"]
+            if st:
+                st["sk_crit"] = False
             crack = on(target, "crack")
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
             base = _edge(f, target) * (1 - armor * (CRIT_PIERCE * (1 - min(1.0, f.get("pierce", 0.0))) if crit else 1))  # o lendário e a Ponta da Lança furam mais
             dmg = f["dmg"] * base * (2 + f.get("critdmg", 0.0) if crit else 1)
+            if sure:  # o Tiro certeiro
+                dmg *= st["skill"]["k"]
+                st["sk_sure"] = False
+                skill_log.append([round(t, 1), i, "tiro", 1])
+            elif mode == "furia":
+                dmg *= st["skill"]["k"]
             blow = dmg
             if (support.openings or f.get("aid_open")) and not shielded(target, i):
                 blow = support.hit(i, target["id"], t, dmg, partners(i))
@@ -1738,6 +1931,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "falls_by": falls_by,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first, "shut_out": dict(shut_out),
            "mates": dict(mates), "fort": fort, "survival": surv, "bosses": [b.summary(t) for b in tallies]}
+    if skilled or model:  # as habilidades e a garra da v2: os usos de cada posto, a garra perdida no teto e a sobra que virou estouro (a régua)
+        out["skill_uses"] = [dict(st["uses"]) if st else {} for st in sks]
+        out["garra_lost"] = [round(st["lost"], 2) if st else 0.0 for st in sks]
+        out["surplus_out"] = [round(st.get("surplus_out", 0.0), 2) if st else 0.0 for st in sks]
+        if record:
+            out["skills"] = skill_log
     if support.active:
         for j, amount in enumerate(support.credit):
             if amount:
