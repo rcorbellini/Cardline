@@ -653,28 +653,24 @@ def _lineup_go(con: sqlite3.Connection, event: sqlite3.Row, state: dict, uid: in
             mark["done"] = [*mark.get("done", []), was]
         _lineup_save(con, event["id"], uid, mark)
         return 0
-    if st["dead"]:
-        mark.update(placed=now, why=f"{row['name']} não pode mais lutar.")
-        _lineup_save(con, event["id"], uid, mark)
-        return 0
-    if st.get("trip"):
-        mark["why"] = f"{pet.away_text(row['name'], st['trip'])} Ele vai para {pet._to(target)} quando voltar."
-        _lineup_save(con, event["id"], uid, mark)
-        return 0
     if petnoite.holding(st, now):
         mark["why"] = petnoite.held_text(row["name"], st)
         _lineup_save(con, event["id"], uid, mark)
         return 0
-    if target == was:
+    if target == was and not st["dead"] and not st.get("trip"):
         mark.update(placed=mark.get("placed") or now, why=None)
         _lineup_save(con, event["id"], uid, mark)
         return 0
-    woke = pet.asleep(st, now)
-    if woke:  # como na Noite da Arena: a escalação acorda, porque dormindo ele não defende
-        st["sleep_until"] = now
-    if was == pet.SHOP:
-        st.pop("shopping", None)
-    pet._travel(con, row, st, target, now)
+    went = pet.go_alone(con, row, st, target, now)  # a ida sozinha de sempre, a mesma da Noite da Arena (acorda e viaja)
+    if went["blocked"] == "dead":
+        mark.update(placed=now, why=f"{row['name']} não pode mais lutar.")
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    if went["blocked"] == "trip":
+        mark["why"] = f"{pet.away_text(row['name'], st['trip'])} Ele vai para {pet._to(target)} quando voltar."
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    woke = went["woke"]
     pet._save(con, row, st, now)
     first = mark["order"].index(target) == 0
     why = "o primeiro da sua escalação" if first else "o próximo da sua escalação que ainda não foi purificado"
