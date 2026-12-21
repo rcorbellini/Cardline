@@ -2322,7 +2322,8 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             pz = event_prize(worth, share, held, hitters)
             coins, xp = pz["coins"], pz["xp"]
             state["coins"] += coins
-            petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
+            from . import pethora  # o chefão da Hora dos Chefes paga igual, com a origem dele no fluxo (o painel separa o ouro da Hora)
+            petgear.flow(con, row["user_id"], "moedas", coins, pethora.SRC_BOSSES if pethora.of_slot(hit["slot"]) else "chefao_lugar")
             state["xp"] += xp
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
             state["capsules"] = state.get("capsules", 0) + 1

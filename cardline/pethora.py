@@ -53,7 +53,8 @@ EGG_STEP = 1 / 6  # a chance do ovo por queda em que a conta bateu: seis chefõe
 CRYSTALS = 1  # o cristal vem junto com o ovo
 CHEST_PLACE = "praca"  # onde o baú da Hora fica
 MARK = "hora"  # a rota no estado do ativo: {"start", "end", "route", "at"} + {"from"} (saiu) + {"off"} (o dono mexeu) + {"back"}
-SRC = "hora"
+SRC = "hora"  # o baú da Hora no fluxo (`pet_flow.src`)
+SRC_BOSSES = "hora_chefoes"  # as moedas dos chefões da Hora no fluxo: o mesmo prêmio do chefão de evento, com a origem da Hora
 LINK = "#/inicio/bichinho?aba=eventos"
 
 

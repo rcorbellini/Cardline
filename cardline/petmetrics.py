@@ -236,7 +236,9 @@ def summarize_bosses(con: sqlite3.Connection, now: float) -> int:
         from . import petreunion
         bro = petreunion.of_slot(b["slot"])  # um irmão da Reunião: o lugar da linha é o da Reunião, o chefão é o irmão
         bro = bro if bro and bro[1] < len(petreunion.ORDER) else None
-        ctx = "reuniao_rainha_fim" if queen and b["owner"] is None else "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None else "reuniao_fim" if bro else "evento_fim"
+        from . import pethora
+        ctx = ("reuniao_rainha_fim" if queen and b["owner"] is None else "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None
+               else "reuniao_fim" if bro else "hora_fim" if pethora.of_slot(b["slot"]) else "evento_fim")
         key = ("rainha" if queen else petdefense.BOSSES[bro[0]["trio"][bro[1]]]["key"] if bro
                else petdefense.BOSSES.get(b["place"], {}).get("key", b["place"]))
         fight(con, ctx, b["place"], key, b["tier"] or 0, b["owner"], None, b["done"] is not None, end - start, b["hp_max"], {

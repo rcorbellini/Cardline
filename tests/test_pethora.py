@@ -227,3 +227,34 @@ def test_the_boss_hour_shows_in_the_event_agenda_and_blocks_other_event_sessions
         petsessions.create(con, admin, "hora", "praca", t + 600, 60, 1.0, t - 60)
     with pytest.raises(petsessions.Invalid, match="nesse dia"):  # uma por dia: os chefões dela guardam o dia
         petsessions.create(con, admin, "hora", "praca", t + 2 * HOUR, 30, 1.0, t - 60)
+
+
+def test_the_boss_hour_gold_shows_apart_in_the_flow_and_in_the_panel(con, capsys):
+    """O ouro da Hora aparece à parte (o dono, 21/12/2026: "o importante é ver se as métricas de gold vão dá essa visão"): os
+    chefões dela pagam o prêmio do chefão de evento com a origem `hora_chefoes`, o baú com `hora`, o resumo da luta é
+    `hora_fim`, e a parte `hora` do painel do equilíbrio mostra quanto ela soltou e em quantos dias de moedas da conta."""
+    import importlib.util
+    from pathlib import Path
+
+    from cardline import petmetrics
+    start = hora_start()
+    h = pethora.at(start + 1)
+    a, apid = someone(con, "Ana", "vulcao", start - HOUR)
+    fall(con, h, "vulcao", start + 600, {a.id: 30.0})
+    st = state_of(con, apid)
+    with con:
+        assert petdefense.collect_boss(con, row_of(con, apid), st, start + 700)
+        put(con, apid, st)
+        pethora.settle(con, row_of(con, apid), state_of(con, apid), h["end"] + pethora.SETTLE + 1)
+        petmetrics.summarize_bosses(con, h["end"] + pethora.SETTLE + 1)
+    srcs = {r[0]: r[1] for r in con.execute("SELECT src, SUM(gain) FROM pet_flow WHERE res = 'moedas' GROUP BY src")}
+    assert srcs.get(pethora.SRC_BOSSES, 0) > 0 and srcs.get(pethora.SRC, 0) > 0 and "chefao_lugar" not in srcs
+    assert con.execute("SELECT COUNT(*) FROM pet_fights WHERE ctx = 'hora_fim'").fetchone()[0] == 1
+    path = Path(__file__).resolve().parents[1] / "scripts" / "bichinho_painel.py"
+    spec = importlib.util.spec_from_file_location("bichinho_painel", path)
+    painel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(painel)
+    con.row_factory = __import__("sqlite3").Row
+    painel.hour(con, "2000-01-01")
+    out = capsys.readouterr().out
+    assert "A Hora dos Chefes" in out and "Os chefões da Hora: 1 luta, 1 caíram" in out
