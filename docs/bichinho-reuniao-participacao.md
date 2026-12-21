@@ -154,7 +154,11 @@ três.
 - **O evento muda mais que a Reunião** para o suporte (de 5% para 20% no 400). É a correção da escala, mas é a maior mudança de
   moedas por conta.
 
-## O que o dono decide
+## O que o dono decidiu (21/12/2026)
+
+O dono: "O prêmio entendo que ok assim a regra pra todos." Ficam as três recomendações: o teto na parte média da sala,
+as fatias 50/30/20 e a mesma regra na Reunião, no chefão de evento (e na Hora dos Chefes, que soma os pontos dele), no covil
+e na Rainha. As opções que estavam na mesa:
 
 1. **O teto** (recomendado: a parte média, o de agora). A outra opção é o teto da fatia do dano média (`(1 − 0,3 − 0,2) ÷
    contas`): o tanque que não bate nunca passa de quem bate, mas o suporte perde de 6 a 7 pontos do que tem hoje (de 22% para
