@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.17.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.20.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -345,8 +345,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   quando: ele some depois de aberto.
 
 ### O conjunto de cada lugar
-O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4 e 6 peças do mesmo conjunto vestidas dão
-bônus. O conjunto segue o estilo do lugar, não o elemento: {sets}.
+O item que cai na defesa ou no covil de um lugar é do **conjunto** dele (o da Noite da Arena sai de um conjunto sorteado),
+e 2, 4 e 6 peças do mesmo conjunto vestidas dão bônus. O conjunto segue o estilo do lugar, não o elemento: {sets}.
 
 ### O boletim
 O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas, as que pararam no seu muro (com o porquê das
@@ -709,7 +709,8 @@ Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem 
 recorde mais o da parte, e uma pedra de proteção. As moedas nunca ficam abaixo de {_n(petnoite.FLOOR)} vez o que a defesa
 da conta daria nas duas horas (a média dos {petnoite.FLOOR_DAYS} dias antes): mesmo o último do placar sai ganhando de quem
 ficou defendendo. Um item é sorteado entre quem levou o baú, com o peso dos ciclos lutados: ficar a Noite inteira dá mais
-chance, seja qual for a força. Ele é lendário quando a Noite soma pelo menos {_n(petnoite.LEGEND_MIN)} pontos (todas as contas
+chance, seja qual for a força. Ele não é de lugar nenhum, então sai de um conjunto sorteado entre os
+{len(petgear.SMITH_SETS)} que existem. Ele é lendário quando a Noite soma pelo menos {_n(petnoite.LEGEND_MIN)} pontos (todas as contas
 juntas: uma Noite cheia passa, duas ou três contas sozinhas não); abaixo disso, sai com as chances de sempre. Dois dias
 antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma
 hora antes, o aviso chega no sino.
@@ -727,7 +728,9 @@ com a saúde cheia: entra nos ciclos mesmo doente, e a doença não tira força 
 A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que passou.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
-**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
+**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa (toque no lugar no mapa: com o bichinho lá, o
+cartão mostra **Tocar a trombeta**; longe, leve ele antes; quando ela não pode tocar, o botão fica desativado e o
+cartão diz o motivo e, se for o chefão de evento, a hora em que dá), chama na hora um chefão de evento para todos,
 por {_n(petsessions.HORN_STAY / 60)} minutos, fora das horas do chefão da agenda (ou depois que ele caiu). Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
 

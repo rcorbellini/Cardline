@@ -4341,6 +4341,7 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 @media (max-width: 380px) { .petcallhead, .petcallbody, .petcallfoot { padding-inline: 14px; } }
 .pethorn { display: flex; align-items: center; gap: 8px; }  /* o ícone do berrante junto do texto */
 .pethornimg { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.petlootrow.pethorn .pethornimg { width: 36px; height: 36px; }  /* a Trombeta do Desafiante no cartão do lugar */
 .kvhead .pethorn { display: inline-flex; }
 /* o berrante é o botão: o redondo grande ao lado da nota, e o desenho dentro do "Tocar" */
 .pethornrow { display: flex; align-items: center; gap: 14px; margin: 10px 0 4px; padding: 10px; border-radius: 14px; }  /* lendário: a moldura, o brilho e as faíscas vêm do .prar */

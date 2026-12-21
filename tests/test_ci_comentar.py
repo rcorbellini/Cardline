@@ -62,3 +62,30 @@ def test_a_failed_ruler_says_so_and_the_comment_is_kept_for_the_fork(tmp_path, m
     monkeypatch.setattr(sys, "argv", ["comentar.py", "ruptura", "--arquivo", str(tmp_path / "nada.md"), "--falhou", "--guardar", str(keep)])
     assert comentar.main() == 0
     assert "não terminou" in (keep / "ruptura.md").read_text() and (keep / "pr.txt").read_text() == "9"
+
+
+def test_a_ruler_with_no_change_leaves_no_comment_and_drops_the_old_one(tmp_path, monkeypatch):
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"number": 9}}))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "dono/repo")
+    monkeypatch.setattr(comentar, "touches", lambda base="HEAD^1": True)
+    dropped, posted = [], []
+    monkeypatch.setattr(comentar, "remove", lambda repo, pr, token, key: dropped.append((pr, key)) or "o comentário antigo saiu")
+    monkeypatch.setattr(comentar, "upsert", lambda *a: posted.append(a) or "criado")
+    monkeypatch.setattr(sys, "argv", ["comentar.py", "triangulo", "--arquivo", str(tmp_path / "nada.md")])
+    assert comentar.main() == 0
+    assert dropped == [(9, "triangulo")] and not posted
+
+
+def test_only_the_changed_rows_reach_the_comment(tmp_path, monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import resumo
+    summary, comment = tmp_path / "resumo.md", tmp_path / "comentario.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("CI_COMENTARIO", str(comment))
+    resumo.write("a tabela inteira")
+    assert summary.exists() and not comment.exists()
+    resumo.write("a tabela inteira", "só o que mudou")
+    assert comment.read_text() == "só o que mudou\n"

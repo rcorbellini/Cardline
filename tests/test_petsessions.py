@@ -288,8 +288,10 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert all(state_of(con, pid)["coins"] > before[pid] for _, pid in people[:2])
     legend = [uid for uid in fought if chests[uid][0]["night"]["legend"]]
     assert len(legend) == 1
-    item = con.execute("SELECT rarity FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
+    item = con.execute("SELECT * FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
     assert item["rarity"] == "lendario"
+    # o item da Noite não é de lugar nenhum: sai de um conjunto sorteado entre os que existem (20/12/2026, o dono)
+    assert petgear.set_of(item) in petgear.SETS and petgear.describe(item)["set"]["key"] == petgear.set_of(item)
     for u, pid in people:  # abrir de novo não paga de novo
         pet.view(con, u.id, u, now=later + HOUR)
     assert all(sum("night" in json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ?", (uid,))) == 1 for uid in fought)
@@ -343,6 +345,39 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     with TestClient(create_app(settings)) as client:
         got = client.get("/api/pet/arena/noite", headers={"Authorization": f"Bearer {token}"})
         assert got.status_code == 200 and next(p for p in got.json()["players"] if p["me"])["ciclos"] >= 2
+
+
+def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_bichinho_token(settings, monkeypatch):
+    """A Trombeta no mapa (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum"): o
+    bichinho diz em quais lugares ela toca (`places[].horn`, os do chefão de evento) e quantas a conta guarda
+    (`arena_board.night.horns`), para o cartão do lugar mostrar o botão. Pelo token do escopo `bichinho` também."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
+    ((u, pid),) = crowd(con, "praca", ["Ana"], now)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 2, "teste")
+    monkeypatch.setattr(pet, "_ts", lambda t=None: now + 5 if t is None else float(t))
+    token, _ = auth.new_token(con, u.id, "robô", "bichinho", 30)
+    head = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(settings)) as client:
+        got = client.get("/api/pet", headers=head)
+        assert got.status_code == 200
+        p = got.json()["pet"]
+        horn = {x["key"] for x in p["places"] if x["horn"]}
+        assert horn == set(petsessions.places(petsessions.HORN)) and "praca" in horn
+        assert not {"rancho", "arena", "feira", "forte"} & horn
+        assert p["arena_board"]["night"]["horns"] == 2 and p["horn_why"] is None  # toca: o botão fica ativo
+        out = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert out.status_code == 200 and "para todos" in out.json()["result"]["text"]
+        after = out.json()["pet"]
+        assert after["arena_board"]["night"]["horns"] == 1
+        # o chefão dela está aqui agora: o motivo, com a hora em que dá para tocar de novo (o botão desativado)
+        assert after["horn_why"].startswith("Tem chefão de evento agora: tente depois das ")
+        again = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert again.status_code != 200 and after["arena_board"]["night"]["horns"] == 1
+    boss = petdefense.boss_at(now + 60)
+    assert boss and boss["place"] == "praca" and petsessions.horn_host(boss["slot"]) == u.id
 
 
 def test_the_challenger_horn_calls_an_event_boss_for_everyone_outside_the_schedule(settings):
