@@ -1366,7 +1366,7 @@
  "petbrain.GAIN": 6.0,
  "petbrain.LATERAL": -1.1,
  "petbrain.LEARN_MAX": 1.2,
- "petbrain.N": 354,
+ "petbrain.N": 362,
  "petbrain.RATE_MAX": 90.0,
  "petbrain.REFRACTORY": 4,
  "petbrain.SIZE": {
@@ -1395,6 +1395,7 @@
   "novidade": 8,
   "obedece": 10,
   "observa": 10,
+  "ocasiao": 8,
   "passeia": 10,
   "pede": 10,
   "raridade": 8,
@@ -1409,40 +1410,41 @@
   "visita": 8
  },
  "petbrain.START": {
-  "alerta": 128,
-  "ataca": 314,
-  "brincalhao": 164,
+  "alerta": 136,
+  "ataca": 322,
+  "brincalhao": 172,
   "bronca": 32,
-  "calmo": 176,
-  "cansado": 188,
+  "calmo": 184,
+  "cansado": 196,
   "carinho": 24,
-  "cochila": 264,
+  "cochila": 272,
   "comando": 80,
   "comida": 40,
-  "curioso": 152,
-  "defende": 324,
+  "curioso": 160,
+  "defende": 332,
   "dor": 120,
-  "emburra": 274,
-  "especial": 334,
+  "emburra": 282,
+  "especial": 342,
   "falha": 64,
-  "festeja": 224,
-  "foco": 140,
+  "festeja": 232,
+  "foco": 148,
   "fome": 0,
-  "frustrado": 200,
-  "hesita": 344,
-  "murcha": 284,
+  "frustrado": 208,
+  "hesita": 352,
+  "murcha": 292,
   "novidade": 48,
-  "obedece": 294,
-  "observa": 234,
-  "passeia": 244,
-  "pede": 254,
+  "obedece": 302,
+  "observa": 242,
+  "ocasiao": 128,
+  "passeia": 252,
+  "pede": 262,
   "raridade": 56,
   "rival": 96,
   "sono": 8,
   "tedio": 16,
-  "teima": 304,
+  "teima": 312,
   "trabalho": 72,
-  "triste": 212,
+  "triste": 220,
   "vantagem": 104,
   "vinculo": 112,
   "visita": 88
@@ -1514,6 +1516,8 @@
   "('novidade', 'alerta')": 0.4,
   "('novidade', 'brincalhao')": 0.4,
   "('novidade', 'curioso')": 1.1,
+  "('ocasiao', 'ataca')": -0.3,
+  "('ocasiao', 'especial')": 1.2,
   "('raridade', 'alerta')": 0.5,
   "('raridade', 'brincalhao')": 1.3,
   "('raridade', 'curioso')": 0.5,
@@ -2589,6 +2593,8 @@
  "petlair.X_LEVEL": 1050,
  "petlive.KEEP": 172800.0,
  "petlive.L": 100.0,
+ "petlive.PART_AID": 0.2,
+ "petlive.PART_HELD": 0.3,
  "petlive.REPLAYS": 12,
  "petlive.STEP": 0.2,
  "petnoite.BACK": 691200.0,
@@ -2735,24 +2741,31 @@
   "aid_shield": 0,
   "aid_step": 0,
   "aid_tide": 0,
+  "atirador": 0.0,
   "basic_chance": 0.0,
   "bleed": 0.0,
   "bleed_cashout": 0.0,
+  "caster": 0.0,
   "chain": 0,
   "chill": 0.0,
   "crit": 0.0,
+  "crit_band": 0.0,
   "critdmg": 0.0,
   "def_dmg": 0.0,
   "disrupt": 0.0,
   "dmg": 1.0,
+  "dmg_id": 1.0,
   "double": 0.0,
   "echo": 0.0,
   "every": 0,
+  "far": 1.0,
   "far_spell": 0.0,
   "focused_spell": 0.0,
   "fx": 1.0,
   "guard": 0.0,
+  "haste": 1.0,
   "hp": 1.0,
+  "hp_id": 1.0,
   "hunt_streak": 0.0,
   "lifesteal": 0.0,
   "lives": 0,
@@ -2761,6 +2774,7 @@
   "radius": 1.0,
   "rate": 1.0,
   "reach": 1.0,
+  "reach_band": 0.0,
   "recover_control": 0.0,
   "reflect": 0.0,
   "regen": 0.0,
@@ -2772,6 +2786,8 @@
   "spell_mark": 0.0,
   "spell_pierce": 0.0,
   "splash": 1.0,
+  "splash_id": 1.0,
+  "spread": 0.0,
   "taunt": 0.0,
   "thorns": 0.0,
   "vel_armor": 0.0,
@@ -3486,7 +3502,8 @@
    "label": "Olho de águia",
    "mark": "monoculo",
    "mod": {
-    "reach": 1.3
+    "far": 1.15,
+    "reach_band": 2.0
    },
    "text": "Alcança 30% mais longe.",
    "tier": "comum",
@@ -3516,6 +3533,20 @@
    "trait": "valente",
    "tree_only": true
   },
+  "atirador": {
+   "build": "golpe",
+   "cost": 4,
+   "label": "Atirador",
+   "mark": "estrela",
+   "mod": {
+    "atirador": 1.0
+   },
+   "need": 20,
+   "text": "Escolhe o alvo: vai no mais frágil ao alcance (a vida, a guarda e os espinhos) e não cai na Provocação.",
+   "tier": "pedra",
+   "trait": "valente",
+   "tree_only": true
+  },
   "avalanche": {
    "build": "arcano",
    "element": "rocha",
@@ -3526,6 +3557,21 @@
    },
    "text": "A rachadura e o tremor duram 60% mais.",
    "tier": "epico"
+  },
+  "bastiao": {
+   "build": "tanque",
+   "cost": 4,
+   "label": "Bastião",
+   "mark": "estrela",
+   "mod": {
+    "def_dmg": 0.571429,
+    "haste": 0.792811
+   },
+   "need": 20,
+   "text": "",
+   "tier": "pedra",
+   "trait": "valente",
+   "tree_only": true
   },
   "bolha": {
    "build": "suporte",
@@ -3556,7 +3602,7 @@
    "mark": "testa",
    "mod": {
     "dmg": 0.8,
-    "splash": 1.35
+    "splash": 1.75
    },
    "text": "O poder sai 35% mais forte; o golpe comum, 20% mais fraco.",
    "tier": "comum",
@@ -3578,7 +3624,8 @@
    "label": "Golpe certeiro",
    "mark": "alvo",
    "mod": {
-    "crit": 0.1
+    "crit": 0.05,
+    "crit_band": 0.05
    },
    "text": "Dez pontos a mais de crítico.",
    "tier": "comum",
@@ -3600,7 +3647,8 @@
    "label": "Golpe duplo",
    "mark": "pulseira",
    "mod": {
-    "double": 0.2
+    "double": 0.1,
+    "hunt_streak": 0.025
    },
    "text": "Um golpe em cada cinco sai dobrado.",
    "tier": "raro",
@@ -3627,6 +3675,21 @@
    "text": "Devolve 15% do dano que leva a quem bateu.",
    "tier": "comum",
    "trait": "valente"
+  },
+  "execucao": {
+   "build": "golpe",
+   "cost": 4,
+   "label": "Execução",
+   "mark": "estrela",
+   "mod": {
+    "critdmg": 0.857143,
+    "hp": 0.860265
+   },
+   "need": 40,
+   "text": "",
+   "tier": "pedra",
+   "trait": "valente",
+   "tree_only": true
   },
   "firme": {
    "build": "golpe",
@@ -3680,7 +3743,8 @@
    "label": "Pele gelada",
    "mark": "ombreiras",
    "mod": {
-    "chill": 0.2
+    "chill": 0.2,
+    "slow": 1.4
    },
    "text": "Quem bate nele anda 20% mais devagar e bate mais devagar, por um tempo.",
    "tier": "raro",
@@ -3703,12 +3767,27 @@
    "label": "Ímpeto",
    "mark": "riscos",
    "mod": {
+    "dmg": 0.92,
     "every": 1,
-    "rate": 1.15
+    "haste": 1.2
    },
    "text": "Bate 15% mais rápido, e o poder sai um golpe depois.",
    "tier": "comum",
    "trait": "arisco"
+  },
+  "lancador": {
+   "build": "arcano",
+   "cost": 4,
+   "label": "Lançador",
+   "mark": "estrela",
+   "mod": {
+    "caster": 0.714286
+   },
+   "need": 20,
+   "text": "",
+   "tier": "pedra",
+   "trait": "valente",
+   "tree_only": true
   },
   "letal": {
    "build": "golpe",
@@ -3743,6 +3822,21 @@
    },
    "text": "A água molha e empurra 60% mais.",
    "tier": "epico"
+  },
+  "muralha": {
+   "build": "tanque",
+   "cost": 4,
+   "label": "Muralha",
+   "mark": "estrela",
+   "mod": {
+    "haste": 0.860265,
+    "reflect": 0.0428571
+   },
+   "need": 40,
+   "text": "",
+   "tier": "pedra",
+   "trait": "valente",
+   "tree_only": true
   },
   "ombro": {
    "build": "suporte",
@@ -3807,7 +3901,7 @@
    "label": "Ponta da Lança",
    "mark": "alvo",
    "mod": {
-    "pierce": 0.2636
+    "pierce": 0.22
    },
    "text": "O crítico acha a fresta: atravessa parte da defesa, da guarda e dos espinhos de quem leva. Não soma com outra fresta: vale a maior.",
    "tier": "raro",
@@ -3879,7 +3973,8 @@
    "label": "Sangria",
    "mark": "riscos",
    "mod": {
-    "bleed": 0.25
+    "bleed": 0.25,
+    "bleed_cashout": 0.1
    },
    "text": "O golpe comum deixa uma ferida que sangra 25% dele em três segundos.",
    "tier": "raro",
@@ -3895,6 +3990,21 @@
    "text": "O segundo poder seguido no mesmo alvo principal tem um impacto mais forte. A marca se desfaz ao reforçar o acerto.",
    "tier": "raro",
    "trait": "disciplinado",
+   "tree_only": true
+  },
+  "sobrecarga": {
+   "build": "arcano",
+   "cost": 4,
+   "label": "Sobrecarga",
+   "mark": "estrela",
+   "mod": {
+    "hp": 0.860265,
+    "spell_crit": 0.714286
+   },
+   "need": 40,
+   "text": "",
+   "tier": "pedra",
+   "trait": "valente",
    "tree_only": true
   },
   "socorro": {
@@ -3938,7 +4048,8 @@
    "label": "Vastidão",
    "mark": "estrela",
    "mod": {
-    "radius": 1.3
+    "radius": 1.3,
+    "spread": 0.45
    },
    "text": "O poder estoura 30% mais longe.",
    "tier": "comum",
@@ -3950,6 +4061,7 @@
    "mark": "ombreiras",
    "mod": {
     "hp": 1.1,
+    "recover_control": 0.07,
     "regen": 0.002
    },
    "text": "10% mais vida, e as feridas fecham devagar.",
@@ -4062,6 +4174,7 @@
  "petreunion.HOUR": 16,
  "petreunion.HOUR_BEFORE": 19,
  "petreunion.HP": 100.0,
+ "petreunion.HP_GARRA_V2": 1.086,
  "petreunion.HP_UNIT": 7810000.0,
  "petreunion.KEY_EVERY": 3,
  "petreunion.KITS": {
@@ -4437,6 +4550,7 @@
   50,
   60
  ],
+ "pettalents.TREE_V2": 6,
  "pettalents.TREE_VERSION": 5,
  "pettalents.WEIGHTS": [
   0.0,

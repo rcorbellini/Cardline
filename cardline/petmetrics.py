@@ -85,7 +85,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # que a regra nova não daria, para quem já jogou e quem chega depois ficarem iguais no mesmo nível
 # 2026-12-21e: a escalação da Reunião dos Filhos (`petreunion.drive`, na varredura e na agenda do servidor): o ativo escalado vai
 # sozinho para o lugar dela quando ela começa. Nenhum número muda; a presença na terça pode subir
-BALANCE = "2026-12-21e"
+# 2026-12-21f: a v2 dos talentos publicada (`petskills.PUBLISHED`): a árvore nova (fusões, pedras-chave, a trava do grau III,
+# as faixas pessoais), as habilidades da build com 10 pontos no galho, a garra que guarda dois poderes (a sobra só no Meteoro)
+# e o prêmio dos chefões em grupo pela participação (dano 50%, o que segurou 30%, o que ajudou 20%)
+BALANCE = "2026-12-21f"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
