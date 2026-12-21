@@ -88,3 +88,29 @@ def test_a_keystone_needs_all_its_points_free(settings, people, chave):
     st = state_of(con, pid)
     points = pettalents.available(st, 100)  # o 100 dá 20 pontos; 16 graus + 12 nós passam disso: zero livres
     assert "custa 4 pontos" in pettalents.stone_reason(st, "atirador", 1, min(points, 3))
+
+
+def test_the_ability_and_the_keystone_work_with_the_bichinho_token(settings, people):
+    """Pelo token do escopo `bichinho` (a regra do projeto: o que a página faz, o programa faz): ler a habilidade, escolher e
+    comprar a pedra-chave."""
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from cardline import auth
+    from cardline.server import create_app
+    con, boss, *_ = people
+    pid = _golpe(con, boss.id, ["firme"] * 5 + ["letal"] * 5 + ["impeto"] * 2, gates={"firme": FOUR, "letal": FOUR}, level=L400)
+    with con:  # o relógio do servidor é o de agora: o bichinho de teste acorda e come agora
+        st = state_of(con, pid) | {"at": time.time()}
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), pid))
+    token, _ = auth.new_token(con, boss.id, "jogador", "bichinho", 30)
+    with TestClient(create_app(settings), headers={"Authorization": f"Bearer {token}"}) as client:
+        ability = client.get("/api/pet").json()["pet"]["talents"]["ability"]
+        assert ability["unlocked"] and ability["active"] == "furia"
+        r = client.post("/api/pet/act", json={"action": "habilidade", "arg": "cambalhota"})
+        assert r.status_code == 200, r.text
+        r = client.post("/api/pet/act", json={"action": "talento", "arg": "atirador:1"})
+        assert r.status_code == 200, r.text
+    st = state_of(con, pid)
+    assert st["ability"] == "cambalhota" and "atirador" in st["talents"]
