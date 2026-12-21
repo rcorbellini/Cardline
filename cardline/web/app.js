@@ -12438,12 +12438,15 @@ function petCastAim(log, slot, time, combo = false) {
     && (combo ? event[1].includes(slot) : event[1] === slot));
 }
 async function loadDefense(force = false) {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  // a luta do chamado mostrada do começo (`petDefReprise`) segue até o tombo do chefão: o aviso ao vivo da queda não a corta
+  if (PET.def?.hold && PET.def.place === S.pet?.pet?.scene?.place && petDefTime() < PET.def.data.round) return;  // mudou de lugar: solta
   if (force) PET.defAt = 0;  // o chamado troca a luta, mesmo com uma leitura da rodada anterior em curso
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
   PET.defBusy = true;
   PET.defAt = Date.now();
+  const want = PET.reprise;  // a luta do chamado que a página acabou de fazer: se ele já caiu, o servidor manda a rodada dele
   try {
-    const r = await api('/api/pet/defense'), prev = PET.def?.data;
+    const r = await api(want ? `/api/pet/defense?reprise=${encodeURIComponent(want)}` : '/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
     // a luta ao vivo: a mesma rodada com uma ação nova (alguém entrou, saiu ou trocou o foco) tem o mesmo passado, então a
@@ -12451,6 +12454,7 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
     const same = d && PET.def && prev?.live && d.live && PET.def.place === d.place && prev.replay_since === d.replay_since;
     PET.def = !d ? null : same ? Object.assign(PET.def, { data: d, base: performance.now(), offset: d.now - d.replay_since })
       : { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place };
+    if (want && PET.reprise === want) { PET.reprise = null; petDefReprise(want); }
     petLiveCast(d);
     const p = S.pet?.pet, boss = p?.scene?.boss;
     const bossChanged = d && d.place === p?.scene.place
@@ -12465,6 +12469,22 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   if (!PET.defAt) return loadDefense();
   petLiveSync();
   if (petTab === 'lugares') renderPet();
+}
+// A luta do chamado do covil, do começo (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra derrotar,
+// ficaram tudo parado, mas a batalha aconteceu"). O chamado começa a luta na hora, e o chefão que cai em poucos segundos
+// caía antes de a página pedir a luta (ou logo depois): a cena pegava a rodada do segundo de agora, ou já as levas. Quando
+// a rodada que chega é a do chamado e ele cai nela, a cena a mostra do começo (o servidor já manda do começo a que caiu
+// antes, `defense.reprise`) e a segura até o tombo dele; depois a página busca as levas.
+// Na luta ainda de pé, só a que cai logo volta ao começo: a cena fica uns segundos atrás da de todos, e a página não troca a
+// rodada até o tombo; a luta mais longa segue ao vivo, do segundo de agora.
+const PET_REPRISE_LATE = 20, PET_REPRISE_SHORT = 30;
+function petDefReprise(key) {
+  const D = PET.def, d = D?.data;
+  if (!d?.replay?.free || d.live?.fight !== key) return;
+  const fell = d.reprise ? d.reprise.fell : d.replay.bro_downs?.[0]?.[0];
+  if (fell == null || (!d.reprise && (fell > PET_REPRISE_SHORT || D.offset > PET_REPRISE_LATE))) return;
+  Object.assign(D, { offset: 0, base: performance.now(), hold: true });
+  d.round = Math.min(d.round, fell + 3);  // o tombo (a cauda da reprise, `petlive._FALL_TAIL`)
 }
 // A luta ao vivo (05/12/2026, o dono: "ambos ver a mesma", "gosto da ideia do SSE"): com a Reunião ou um chefão no lugar,
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
@@ -18805,6 +18825,7 @@ async function petLairFight(place, tier, useCake) {
   try {
     const r = await api('/api/pet/lair', json({ place, tier, use_cake: useCake }));
     S.pet = r; PET.lairResult = r.result; PET.lairJump = null; petSay({ text: r.result.text, pose: 'happy' });
+    PET.reprise = r.result.fight || null;  // a luta dele, do começo, mesmo que ele caia antes de a defesa chegar
     loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
