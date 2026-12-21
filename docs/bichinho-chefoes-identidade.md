@@ -53,6 +53,15 @@ conferida na terça de 08/12 refeita (`noite`). Em 11/12/2026, a garra no ritmo 
 mais forte contra os chefões, e a vida subiu em todo lugar para a dificuldade voltar à de antes: a dos irmãos 10%, a de cada chefão
 de evento de 6% a 13%, a da Rainha 9% e a régua do covil 16% ("A garra no ritmo do centro nos chefões", abaixo).
 
+**O prêmio pela participação** (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte
+também"; `docs/bichinho-reuniao-participacao.md`): nenhum chefão muda, nem a luta (o mesmo sorteio, os mesmos golpes); muda
+quem leva o quê. O golpe de cada chefão que vai num bichinho enquanto esse bichinho é o alvo dele (`target`: a Provocação, o
+alvo que ele escolheu andando) passa a contar como o que esse bichinho **segurou** (`held`, em `petreunion.fight`), e a parte de
+cada conta no prêmio sai do dano, do que segurou e do que ajudou (`petlive.participation`), no evento, no covil, na Reunião e na
+Rainha. O jeito de cada chefão aparece no prêmio: contra o Golpe que caça a ameaça (a arrancada no que mais bate), quem segura é
+quem mais bate; contra o Escudo e o Curandeiro, que andam até um e ficam nele, é quem o puxou. A régua é
+`scripts/bichinho_reuniao_parte.py`.
+
 ## Os dois eixos do "tipo"
 
 O dono fala de tanque, suporte e glass cannon. No código isso está em dois eixos que nem sempre concordam:

@@ -51,7 +51,7 @@ def _br(n: int) -> str:
 
 
 def _pct(part: float, total: float) -> str:
-    """A parte do dano: quem bateu pouco aparece com "menos de 1%", e não com um 0% que parece que não bateu."""
+    """A parte da participação (o dano, o que segurou e o que ajudou, `petlive.participation`): quem ajudou pouco aparece com "menos de 1%", e não com um 0% que parece que não bateu."""
     n = int(part / total * 100 + .5)
     return f"{n}%" if n or part <= 0 else "menos de 1%"
 
@@ -106,7 +106,7 @@ def tale(con: sqlite3.Connection, slots: list[int], place: str, start: float, ti
     total = sum(w["dmg"] for w in who.values()) or 1.0
     top = [w for w in sorted(who.values(), key=lambda w: -w["dmg"])[:3] if w["dmg"] > 0]
     if len(who) > 1 and top:
-        out.append("Quem mais bateu: " + _and([f"{w['name']} ({_pct(w['dmg'], total)} do dano)" for w in top]) + ".")
+        out.append("Quem mais participou: " + _and([f"{w['name']} ({_pct(w['dmg'], total)} da participação)" for w in top]) + ".")
     falls = sorted((w for w in who.values() if w["falls"]), key=lambda w: -w["falls"])[:3]
     if len(who) > 1 and falls:
         out.append("Quem mais caiu: " + _and([f"{w['name']} ({_times(w['falls'])})" for w in falls]) + ".")
@@ -117,7 +117,7 @@ def tale(con: sqlite3.Connection, slots: list[int], place: str, start: float, ti
         out.append(f"O lendário da Rainha foi para {who.get(legend_user, {}).get('name') or 'um bichinho que estava lá'}.")
     me = who.get(user_id) if user_id is not None else None
     if me:
-        mine = f"{me['name']}: {_pct(me['dmg'], total)} do dano, {_br(me['combos'])} {'combo' if me['combos'] == 1 else 'combos'}"
+        mine = f"{me['name']}: {_pct(me['dmg'], total)} da participação, {_br(me['combos'])} {'combo' if me['combos'] == 1 else 'combos'}"
         if me["falls"] is not None:
             mine += f", caiu {_times(me['falls'])}" if me["falls"] else ", não caiu nenhuma vez"
         out.append(mine + ".")

@@ -3656,13 +3656,13 @@ def test_the_event_boss_comes_for_everyone_and_pays_who_hit_it(settings, people,
     assert after["coins"] == coins + 60 + round(240 * 700 / 1200) and after["items"]["bolo"] >= 1
     assert petgear.mats(con, boss_user.id).get("nectar", 0) == 0  # o chefão de evento não dá mais néctar (17/11/2026)
     assert "caiu" in diary(con, mine, "boss")[-2] and petlook.owned(con, boss_user.id) & set(petdefense.BOSS_LOOKS)
-    assert "58% do dano" in diary(con, mine, "boss")[-2]
+    assert "58% da participação" in diary(con, mine, "boss")[-2]
     # o relato da luta, logo depois do prêmio (05/12/2026, o dono: "deveria ser semelhante ao que fez pros três aqui [...]
     # pra qualquer outro chefe"): quantos lutaram, a queda com a hora, quem mais bateu, quem mais fez combos e a parte dele
     tale = diary(con, mine, "boss")[-1]
     assert tale.startswith("O relato da Gosmatriz na Praça") and "2 bichinhos lutaram." in tale and "A queda: a Gosmatriz às " in tale
-    assert "Quem mais bateu: Fogo (58% do dano) e Raio (42% do dano)." in tale and "Quem mais fez combos: Fogo (7) e Raio (5)." in tale
-    assert tale.endswith("Fogo: 58% do dano, 7 combos.")
+    assert "Quem mais participou: Fogo (58% da participação) e Raio (42% da participação)." in tale and "Quem mais fez combos: Fogo (7) e Raio (5)." in tale
+    assert tale.endswith("Fogo: 58% da participação, 7 combos.")
     assert view["pet"]["event"]["down"] and view["pet"]["event"]["mine"] == {"dmg": 700, "combos": 7}
     assert view["pet"]["event"]["total"] == 1200
     pet.view(con, boss_user.id, boss_user, now=settled + 100)
@@ -4516,7 +4516,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     for p_ in (pid, fid):
         [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref LIKE 'relato:%'", (p_,))]
         assert tale.startswith("O relato da Gosmatriz na Praça") and "chamado no grau I por Gota." in tale and "2 bichinhos lutaram." in tale
-        assert "Quem mais bateu: Gota (100% do dano) e Brasa (menos de 1% do dano)." in tale
+        assert "Quem mais participou: Gota (100% da participação) e Brasa (menos de 1% da participação)." in tale
     # quem chamou leva o prêmio do grau; quem ajudou, os fragmentos e o pó, com piso mesmo sem dano (09/12/2026; o grau e a
     # relíquia são de quem chamou)
     assert petgear.mats(con, friend.id).get("frag:reigosma", 0) >= 3
@@ -7324,8 +7324,8 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
     [tale] = [r["text"] for r in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND ref = ?", (pid, f"reuniao-relato:{rv['rslot']}"))]
     order = [petdefense.boss_the(petdefense.BOSSES[rv["trio"][k]]) for k in sorted(range(3), key=lambda k: downs[rv["slots"][k]])]
     assert tale.index(order[0]) < tale.index(order[1]) < tale.index(order[2]) and "Os três caíram em" in tale
-    assert "1 bichinho lutou." in tale and "Quem mais bateu" not in tale  # sozinho, sem ranking: a parte dele fecha o relato
-    assert f"O lendário da Rainha foi para {name}." in tale and f"{name}: 100% do dano" in tale
+    assert "1 bichinho lutou." in tale and "Quem mais participou" not in tale  # sozinho, sem ranking: a parte dele fecha o relato
+    assert f"O lendário da Rainha foi para {name}." in tale and f"{name}: 100% da participação" in tale
     tally = {"rslot": rv["rslot"], "falls": json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["boss_falls"][f"reuniao:{rv['rslot']}"]}
     rounds = [e["falls"] for e in json.loads(con.execute("SELECT state FROM pet_defense WHERE user_id = ? AND place = ?", (user.id, rv["place"])).fetchone()[0])["log"] if e.get("reunion")]
     assert tally["rslot"] == rv["rslot"] and max(rounds) > 0 and tally["falls"] >= sum(rounds)  # cada rodada soma, mesmo sem simular de novo
@@ -7431,11 +7431,11 @@ def test_the_reunion_egg_follows_presence_at_each_fall_and_one_legendary_goes_to
              for u in (full, part, late)}
     for uid, tale in tales.items():
         assert "3 bichinhos lutaram." in tale
-        assert f"Quem mais bateu: {names[full.id]} (50% do dano), {names[part.id]} (30% do dano) e {names[late.id]} (20% do dano)." in tale
+        assert f"Quem mais participou: {names[full.id]} (50% da participação), {names[part.id]} (30% da participação) e {names[late.id]} (20% da participação)." in tale
         assert f"Quem mais caiu: {names[full.id]} (7 vezes) e {names[part.id]} (2 vezes)." in tale
         assert f"O lendário da Rainha foi para {names[winners[0]]}." in tale
-    assert tales[part.id].endswith(f"{names[part.id]}: 30% do dano, 0 combos, caiu 2 vezes.")
-    assert tales[late.id].endswith(f"{names[late.id]}: 20% do dano, 0 combos.")  # sem a conta das rodadas, o relato não inventa
+    assert tales[part.id].endswith(f"{names[part.id]}: 30% da participação, 0 combos, caiu 2 vezes.")
+    assert tales[late.id].endswith(f"{names[late.id]}: 20% da participação, 0 combos.")  # sem a conta das rodadas, o relato não inventa
 
 
 def test_a_guaranteed_item_enters_a_full_gear_chest(settings, people):
@@ -8835,3 +8835,67 @@ def test_the_wall_counts_the_protected_that_passed_by_the_element_they_shrug_off
     assert "you" not in next(b for b in petdefense.bestiary(1_000, place) if b["key"] == "protegido")
     plain = row | {"element": "neutro"}  # o protegido sai da roda: quem não tem elemento não tem um que ele não fere
     assert "you" not in next(b for b in petdefense.bestiary(1_000, place, plain, state | {"element": "neutro"}) if b["key"] == "protegido")
+
+
+def test_the_boss_prize_goes_by_participation_damage_holding_and_helping():
+    """A participação (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte também"): a parte
+    de cada conta num chefão sai do dano, do que segurou e do que ajudou. A soma não muda (o prêmio é o mesmo, só a divisão), a
+    fatia sem ninguém volta para o dano, e quem só aguenta não passa da parte média da sala."""
+    from cardline import petlive as L
+
+    def whole(parts: dict) -> dict:
+        return {u: sum(v.values()) for u, v in parts.items()}
+
+    # só o dano: nada muda
+    only = whole(L.participation({1: 60.0, 2: 40.0}, {}, {}))
+    assert only == pytest.approx({1: 60.0, 2: 40.0})
+    # o tanque que segurou e o suporte que ajudou entram; a soma é a mesma
+    points, held, aid = {1: 50.0, 2: 30.0, 3: 15.0, 4: 5.0}, {1: 1.0, 2: 1.0, 3: 8.0}, {4: 3.0}
+    got = L.participation(points, held, aid)
+    assert sum(whole(got).values()) == pytest.approx(sum(points.values()))
+    assert set(got[3]) == set(L.PARTS) and got[3]["segurou"] > got[3]["dano"] and got[4]["ajudou"] > got[4]["dano"]
+    assert whole(got)[3] > points[3] and whole(got)[4] > points[4]  # o tanque e o suporte levam mais que pelo dano
+    assert whole(got)[1] < points[1]  # e quem mais bateu cede um pouco
+    assert all(v["segurou"] + v["ajudou"] <= sum(points.values()) / len(points) + 1e-9 for v in got.values())  # o teto
+    # sem ninguém ajudando, a fatia da ajuda volta para o dano
+    no_aid = L.participation(points, held, {})
+    assert all(v["ajudou"] == 0 for v in no_aid.values())
+    assert sum(v["dano"] for v in no_aid.values()) == pytest.approx(sum(points.values()) * (1 - L.PART_HELD))
+    # quem só aguenta (não bate): no máximo a parte média da sala, e não passa da média de quem bate
+    room = {1: 40.0, 2: 35.0, 3: 25.0, 9: 0.0}
+    tank = whole(L.participation(room, {1: 2.0, 2: 2.0, 3: 2.0, 9: 50.0}, {}))
+    assert 0 < tank[9] <= sum(room.values()) / len(room) + 1e-9
+    assert tank[9] <= sum(tank[u] for u in (1, 2, 3)) / 3 + 1e-9
+    # e, quando ele também bate, leva mais que sem bater (bater nunca tira parte)
+    hits = whole(L.participation(room | {9: 10.0}, {1: 2.0, 2: 2.0, 3: 2.0, 9: 50.0}, {}))
+    assert hits[9] / sum(hits.values()) > tank[9] / sum(tank.values())
+    # o teto: um só segurando tudo numa sala grande não passa da parte média
+    big = {u: 10.0 for u in range(1, 10)} | {99: 0.0}
+    alone = whole(L.participation(big, {99: 1.0}, {}))
+    assert alone[99] == pytest.approx(sum(big.values()) / len(big))
+
+
+def test_the_reunion_fight_counts_what_each_pet_held_from_each_brother(monkeypatch):
+    """O que cada bichinho segurou de cada irmão (`held`): o golpe que veio nele enquanto ele era o alvo do irmão, do tamanho que
+    veio (até a vida dele). Só a conta: a luta sai igual com ou sem ela (o mesmo sorteio)."""
+    from cardline import petreunion as R
+    monkeypatch.setattr(R, "HP_UNIT", 300_000.0)
+
+    def one(i: int, **kw) -> dict:
+        return {"pet": 100 + i, "user": 10 + i, "name": f"b{i}", "element": "brasa", "element2": None, "hp_max": 1000.0, "dmg": 40.0,
+                "splash": 60.0, "rate": 1.5, "reach": 18.0, "speed": 8.0, "armor": 40.0, "dex": 60.0, "crit": .1, "critdmg": 0.0, "every": 4,
+                "guard": 0.0, "thorns": 0.0, "regen": 0.0, "lifesteal": 0.0, "spell_heal": 0.0, "taunt": 0.0, "pref": .7, "brave": 0.0,
+                "awake": True} | kw
+
+    trio = ("geleira", "praca", "abismo")
+    bros = lambda: [{"k": k, "slot": k, "place": p, "key": petdefense.BOSSES[p]["key"], "label": petdefense.BOSSES[p]["label"],  # noqa: E731
+                     "element": petdefense.BOSSES[p].get("element"), "role": R.ORDER[k], "hp": R.HP, "hp_max": R.HP, "alive": True}
+                    for k, p in enumerate(trio)]
+    # o tanque cola e provoca; os outros batem de longe
+    pets = [one(0, hp_max=6000.0, armor=400.0, taunt=1.0, pref=.1, brave=1.0)] + [one(i) for i in range(1, 5)]
+    res = R.fight([dict(p) for p in pets], [0] * 5, [False] * 5, bros(), "segurou", 1.0)
+    again = R.fight([dict(p) for p in pets], [0] * 5, [False] * 5, bros(), "segurou", 1.0)
+    assert [p["dealt"] for p in res["pets"]] == [p["dealt"] for p in again["pets"]]
+    held = [sum(p["held"]) for p in res["pets"]]
+    assert held[0] > 0 and held[0] == max(held)  # quem provoca segura mais
+    assert all(sum(p["held"]) <= sum(p["took"]) + 1e-9 for p in res["pets"])  # segurar é parte do que veio nele

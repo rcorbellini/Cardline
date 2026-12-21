@@ -406,14 +406,39 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
     return petreunion.fight(a["pets"], a["aim"], a["auto"], a["bros"], salt, 1.0, row["length"], record, a["inputs"], event=a["event"])
 
 
-def _share_support(points: dict, aid: dict) -> dict:
-    """Reparte a participação existente da rodada. Cura e proteção não tiram vida extra do chefão."""
-    total, help_ = sum(points.values()), sum(aid.values())
-    if total <= 0 or help_ <= 0:
-        return points
-    # Até um quinto dos pontos pelo apoio efetivo. Um socorro pequeno dá uma parte pequena.
-    pool = min(.2, help_ / (help_ + total))
-    return {u: value * (1 - pool) + total * pool * aid.get(u, 0.0) / help_ for u, value in points.items()}
+# A participação (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte também"): a parte de
+# cada conta num chefão em três fatias. `PART_HELD` pelo que segurou (o golpe que veio nele enquanto ele era o alvo do chefão, do
+# tamanho que veio, antes da defesa: o que ele levou no lugar de um amigo), `PART_AID` pelo que ajudou (o crédito do suporte: a
+# cura, a bolha, o ombro, a abertura, `petsupport`) e o resto pelo dano. Cada fatia se divide pela parte de cada um nela; sem
+# ninguém numa fatia, ela volta para o dano. O que cada conta leva pelas duas fatias de fora do dano vale no máximo a parte média
+# da sala (1 ÷ as contas): quem só aguenta não leva mais que quem bate, e o que passa volta para o dano. A soma não muda: o
+# prêmio é o mesmo, só a divisão. Era (desde 13/12/2026, a árvore de Suporte) até um quinto pelo apoio, e o tanque não contava
+# (`docs/bichinho-reuniao-participacao.md`)
+PART_HELD, PART_AID = .3, .2
+PARTS = ("dano", "segurou", "ajudou")
+
+
+def participation(points: dict, held: dict, aid: dict) -> dict[int, dict[str, float]]:
+    """A parte de cada conta num chefão pela participação, nas três fatias (`PARTS`), na unidade dos pontos: a soma das três de
+    todas é a soma de `points`. `points`: o dano de cada uma; `held`: o que segurou dele; `aid`: o que ajudou na rodada."""
+    total = sum(points.values())
+    users = list(points)
+    if total <= 0 or not users:
+        return {u: {"dano": points[u], "segurou": 0.0, "ajudou": 0.0} for u in users}
+    cols = {}
+    for name, col, w in (("segurou", held, PART_HELD), ("ajudou", aid, PART_AID)):
+        got = {u: max(0.0, col.get(u, 0.0)) for u in users}
+        whole = sum(got.values())
+        cols[name] = {u: w * v / whole for u, v in got.items()} if whole > 0 else dict.fromkeys(users, 0.0)
+    cap = 1 / len(users)  # a parte média da sala
+    for u in users:
+        side = cols["segurou"][u] + cols["ajudou"][u]
+        if side > cap:
+            cols["segurou"][u] *= cap / side
+            cols["ajudou"][u] *= cap / side
+    rest = 1 - sum(cols["segurou"].values()) - sum(cols["ajudou"].values())  # a fatia do dano, com o que passou do teto
+    return {u: {"dano": total * rest * max(0.0, points[u]) / total, "segurou": total * cols["segurou"][u],
+                "ajudou": total * cols["ajudou"][u]} for u in users}
 
 
 def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
@@ -440,15 +465,12 @@ def free_points(a: dict, res: dict, length: float) -> dict[int, float]:
         k = petdefense.crowd_k(a["crowd"]) * length / L
         parts = {u: petdefense.free_points(d) * k for u, d in own.items()}
     out: dict[int, float] = {}  # cada parte volta para a conta dona dela (o prêmio é um por conta)
-    help_ = collections.Counter()
+    held, help_ = collections.Counter(), collections.Counter()
     for p, r in zip(a["pets"], res["pets"]):
+        held[p.get("part") or p["user"]] += sum(r.get("held", ()))
         help_[p.get("part") or p["user"]] += r.get("support", 0.0)
-    # A fração usa pontos na mesma unidade do dano, mesmo nos eventos com escala côncava.
-    if sum(own.values()) and sum(help_.values()):
-        ratio = sum(parts.values()) / sum(own.values())
-        parts = _share_support(parts, {u: value * ratio for u, value in help_.items()})
-    for key, v in parts.items():
-        out[user_of[key]] = out.get(user_of[key], 0.0) + v
+    for key, v in participation(parts, held, help_).items():  # a participação: o dano, o que segurou e o que ajudou
+        out[user_of[key]] = out.get(user_of[key], 0.0) + sum(v.values())
     return out
 
 
@@ -679,28 +701,32 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
     end = t0 + row["length"]
     B = {b["k"]: b for b in res["bros"]}
     part: dict[int, list[float]] = collections.defaultdict(lambda: [0.0] * len(petreunion.ORDER))
+    held: dict[int, list[float]] = collections.defaultdict(lambda: [0.0] * len(petreunion.ORDER))
     combat: dict[int, dict] = {}
     aid = collections.Counter()
     for p, r in zip(a["pets"], res["pets"]):
         for k, dealt in enumerate(r["dealt"]):
             if k in B and dealt > 0:
                 part[p["user"]][k] += dealt * res["net"][k] * B[k]["pts"]
-        stats = combat.setdefault(p["user"], {"taken": 0.0, "healed": 0.0, "combos": 0, "falls": 0})
+        for k, blow in enumerate(r.get("held", ())):
+            if k in B:
+                held[p["user"]][k] += blow
+        stats = combat.setdefault(p["user"], {"taken": 0.0, "healed": 0.0, "combos": 0, "falls": 0, "held": 0.0})
         if not p.get("part") or "pet" not in stats:  # o ativo da conta, quando ele luta; senão, o morador chamado
             stats["pet"] = p["pet"]
         stats["taken"] += r["taken"]
         stats["healed"] += r["healed"]
+        stats["held"] += sum(r.get("held", ()))
         aid[p["user"]] += r.get("support", 0.0)
         stats["support"] = stats.get("support", 0) + r.get("support", 0.0)
         stats["combos"] += len(r["combos"])
         stats["falls"] += r["falls"]
-    total_dmg = sum(sum(r["dealt"]) for r in res["pets"])
-    if total_dmg and sum(aid.values()):
-        for k in B:
-            points = {u: part[u][k] for u in combat}
-            ratio = sum(points.values()) / total_dmg
-            for u, value in _share_support(points, {u: v * ratio for u, v in aid.items()}).items():
-                part[u][k] = value
+    for k in B:  # a participação em cada irmão: o dano nele, o que segurou dele e o que ajudou na rodada (`participation`)
+        for u, slices in participation({u: part[u][k] for u in combat}, {u: held[u][k] for u in combat}, aid).items():
+            part[u][k] = sum(slices.values())
+            got = combat[u].setdefault("parts", dict.fromkeys(PARTS, 0.0))
+            for name, value in slices.items():
+                got[name] += value
     for k, b in B.items():
         slot = rv["slots"][k]
         con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, sync_v, peak) VALUES (?, ?, ?, ?, ?, ?, 1, 0)"
@@ -726,7 +752,8 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
         petreunion.record_combat(con, rv["rslot"], u, stats)
     petreunion.descend(con, rv)  # o último caiu dentro da janela: a Rainha das Doze desce no mesmo lugar (a fase 2)
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
-                                    **({"support": round(r["support"], 2)} if r.get("support") else {})}
+                                    **({"support": round(r["support"], 2)} if r.get("support") else {}),
+                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]}, "command": res["command"]}
 
@@ -892,7 +919,8 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
     if boss.get("reunion"):  # a Rainha da Reunião: quem estava lutando fica na presença (o ovo chocado e o sorteio) e na arca dela
         petreunion.queen_round(con, boss["slot"], a["pets"], row["t0"] + (t_c if t_c is not None else row["length"]))
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
-                                    **({"support": round(r["support"], 2)} if r.get("support") else {})}
+                                    **({"support": round(r["support"], 2)} if r.get("support") else {}),
+                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]},
             # o dano do time sai das mesmas partes arredondadas de cada um: a parte de um nunca passa do time

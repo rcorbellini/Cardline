@@ -404,7 +404,7 @@ def tell_here(con: sqlite3.Connection, user: auth.User, place: str, slot: int, w
         who = (f"@{user.handle}" if user.handle else user.name) if sees else "Alguém"
         told += pet._event(con, other, "boss", f"{who} chamou {what} {petdefense.IN[place]}, onde {other['name']} está: fica até "
                                                 f"{datetime.fromtimestamp(until).strftime('%Hh%M')}, e quem estiver lá bate junto e "
-                                                f"ganha pela parte do dano.", now, ref=f"chamado:{slot}")
+                                                f"ganha pela participação.", now, ref=f"chamado:{slot}")
     return told
 
 
@@ -546,7 +546,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     _save(con, user_id, spec["key"], r)
     where = f"no grau {roman(tier)}" if start == tier else f"no grau {roman(tier)} (um salto do {roman(start)}: {tier - start + 1} graus de uma vez)"
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu {where}, {petdefense.IN[place]}! {row['name']} "
-               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
+               f"teve {round(share * 100)}% da participação e ganhou {pet._names(got)}.", now)
 
 
 def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, place: str, tier: int, r: dict, rng: random.Random,
@@ -780,7 +780,7 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: 
     got.append("um ovo lendário, para abrir na chocadeira do rancho")
     chest["egg"] = "Um ovo lendário, para abrir na chocadeira do rancho"
     petchest.boss(con, user_id, place, "covil", now, chest)
-    pet._event(con, row, "boss", f"A Rainha das Doze caiu {petdefense.IN[place]}! {row['name']} fez {round(share * 100)}% do dano e ganhou "
+    pet._event(con, row, "boss", f"A Rainha das Doze caiu {petdefense.IN[place]}! {row['name']} teve {round(share * 100)}% da participação e ganhou "
                f"{pet._names(got)}.", now)
 
 

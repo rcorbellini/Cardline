@@ -45,7 +45,7 @@ saber em `api`). Leia antes da primeira sessão e de novo quando o `version` del
    rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da
    Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil
    onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora
-   de ficar e bater junto (quem bate ganha pela parte do dano).
+   de ficar e lutar junto (o prêmio vem pela participação: o dano, o que o bichinho segurou e o que ajudou).
 3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se
    compra na feira).
 4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao
@@ -506,8 +506,16 @@ def spec(app) -> dict:
     schemas["ReunionContribution"] = {"type": "object", "properties": {
         "name": {"type": ["string", "null"], "description": "Nome do bichinho quando visível à conta que lê."},
         "mine": {"type": "boolean", "description": "A contribuição da conta que lê."},
-        "damage": {"type": "number", "description": "Dano creditado aos três irmãos, descontada a cura deles."},
-        "damage_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fração do dano creditado ao grupo."},
+        "damage": {"type": "number", "description": "A participação creditada nos três irmãos, em pontos (o dano, descontada a cura "
+                   "deles, mais o que segurou e o que ajudou; antes de 21/12/2026, o dano e o apoio)."},
+        "damage_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "O mesmo que `share` (o nome antigo)."},
+        "share": {"type": "number", "minimum": 0, "maximum": 1, "description": "A fração da participação do grupo: a parte da conta no prêmio."},
+        "parts": {"type": ["object", "null"], "description": "O porquê de `share`, na mesma escala (as três somam `share`): `dano`, "
+                  "`segurou` (o golpe que veio no bichinho enquanto ele era o alvo do irmão) e `ajudou` (o crédito do suporte). "
+                  "Nulo nos registros de antes de 21/12/2026.",
+                  "properties": {k: {"type": "number", "minimum": 0, "maximum": 1} for k in ("dano", "segurou", "ajudou")}},
+        "held": {"type": "number", "description": "O que segurou, em vida (o tamanho do golpe que veio, antes da defesa). Ausente quando zero."},
+        "support": {"type": "number", "description": "O crédito do suporte (a cura, a bolha, o ombro, a abertura). Ausente quando zero."},
         "taken": {"type": ["number", "null"], "description": "Vida perdida após a defesa. Nulo nos registros antigos."},
         "healed": {"type": ["number", "null"], "description": "Vida recuperada pelo próprio bichinho. Nulo nos registros antigos."},
         "combos": {"type": "integer", "description": "Combos realizados (nos registros antigos, apenas os combos creditados com dano)."},

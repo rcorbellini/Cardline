@@ -38,12 +38,16 @@ luta (a regra da multidão, `petdefense.crowd_k`).
   e as três, 100%. Um lendário por Reunião (`LEGEND`) é garantido: sai para uma conta que estava presente, sorteada com o
   peso das quedas que ela viu, e entra no baú mesmo cheio. Tudo entra no fluxo com a origem "reuniao". Os números estão
   medidos em `scripts/bichinho_reuniao.py`, e a luta refeita em `scripts/bichinho_reuniao_luta.py`.
+- **A parte de cada um** (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte também"):
+  a participação em cada irmão (`petlive.participation`, a mesma do chefão de evento, do covil e da Rainha): o dano nele, o
+  que segurou dele (o golpe que veio no bichinho enquanto ele era o alvo do irmão, `held`, do tamanho que veio) e o que ajudou
+  (o crédito do suporte). A régua é `scripts/bichinho_reuniao_parte.py`.
 - **A Rainha das Doze, a fase 2** (11/12/2026, o dono; a seção "a Rainha das Doze (a fase 2)" abaixo): só com a oferenda
   das doze relíquias (12/12/2026, o dono: "ela vem só com oferenda, se não perde o especial dela"; `offer`), os três caem dentro
   da janela e ela desce no mesmo lugar `PREP` depois, com as cabeças nos filhos da noite na ordem da queda; o prêmio dela é
   à parte e só sai se ela cair, e o ovo da Reunião esquenta até lá.
 - **O relato** (`chronicle`, 05/12/2026): com o baú, o diário de cada um que lutou ganha a Reunião inteira: as quedas com
-  a hora, quem mais bateu, quem mais caiu (a conta das rodadas, `petchronicle.count_falls`), quem mais fez combos,
+  a hora, quem mais participou, quem mais caiu (a conta das rodadas, `petchronicle.count_falls`), quem mais fez combos,
   quem levou o lendário e a parte da conta.
 """
 
@@ -678,7 +682,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     cum: list[list] = []  # no chefão de evento: o dano que ele levou, menos a cura, de segundo em segundo (a vida na página e a queda)
     P: list[dict] = []
     for i, p in enumerate(pets):
-        stats = dict(i=i, aim=aim[i], auto=auto[i], hits=0, pulled=0.0, fx={}, push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], taken=0.0, starved=0.0, venom=[],
+        stats = dict(i=i, aim=aim[i], auto=auto[i], hits=0, pulled=0.0, fx={}, push=0.0, threat=0.0, dealt=[0.0, 0.0, 0.0], took=[0.0, 0.0, 0.0], held=[0.0, 0.0, 0.0], taken=0.0, starved=0.0, venom=[],
                      healed=0.0, falls=0, biggest=0.0, pulls=0, combos=[])
         if p.get("join"):  # entra depois: fica fora até o segundo dele, sem tirar nada do sorteio da sala
             P.append(dict(p, **stats, x=W / 2, y=H - 4.0, hp=0.0, down=-1e9, out=True, cd=0.0, keys=[]))
@@ -917,6 +921,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if p["down"] is not None:
                 continue
             got.append([p["i"], round(hurt(p, amount, kind, element))])
+            if 0 <= src < len(p["took"]):  # o golpe de cada irmão nele, do tamanho que veio (antes da defesa e da guarda dele, até
+                blow = min(amount * boss_k, p["hp_max"])  # a vida inteira dele), e o que segurou: o que veio enquanto ele era o alvo do
+                p["took"][src] += blow
+                bro_ = next((b for b in B if b["k"] == src), None)  # irmão (a participação, `petlive.participation`)
+                if bro_ is not None and bro_["target"] == p["i"]:
+                    p["held"][src] += blow
             if fx and p["down"] is None:
                 if fx == "push":
                     p["push"], p["fx"]["slow"] = 1.0, t + 4.0
@@ -1631,7 +1641,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
 
     out = {"t": t, "mid": mid, "log": log, "command": command, "opened": head["opened"], "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
-           "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "healed": p["healed"], "starved": p["starved"],
+           "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "took": p["took"], "held": p["held"], "healed": p["healed"], "starved": p["starved"],
                      "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
     if support.active:
         for i, stats in enumerate(out["pets"]):
@@ -1698,8 +1708,12 @@ def record_combat(con: sqlite3.Connection, rslot: int, user_id: int, round_stats
     row = con.execute("SELECT combat FROM pet_reunion WHERE rslot = ? AND user_id = ?", (rslot, user_id)).fetchone()
     previous = json.loads(row["combat"]) if row["combat"] else {}
     stats = {k: previous.get(k, 0) + round_stats[k] for k in ("taken", "healed", "combos", "falls")}
-    if round_stats.get("support") or previous.get("support"):
-        stats["support"] = previous.get("support", 0.0) + round_stats.get("support", 0.0)
+    for k in ("support", "held"):
+        if round_stats.get(k) or previous.get(k):
+            stats[k] = previous.get(k, 0.0) + round_stats.get(k, 0.0)
+    if round_stats.get("parts") or previous.get("parts"):  # a participação, desde 21/12/2026: o dano, o que segurou e o que ajudou
+        was, now_ = previous.get("parts") or {}, round_stats.get("parts") or {}
+        stats["parts"] = {k: was.get(k, 0.0) + now_.get(k, 0.0) for k in ("dano", "segurou", "ajudou")}
     stats["pet"] = round_stats["pet"]
     con.execute("UPDATE pet_reunion SET combat = ? WHERE rslot = ? AND user_id = ?", (json.dumps(stats), rslot, user_id))
 
@@ -1723,13 +1737,24 @@ def contributions(con: sqlite3.Connection, rslot: int, user_id: int, queen: bool
     for uid, player in sorted(players.items(), key=lambda entry: (-entry[1]["damage"], entry[0])):
         name = con.execute("SELECT name FROM pets WHERE id = ?", (player["pet"],)).fetchone() if uid in visible else None
         dmg = player["damage"]
+        share = dmg / total if total else 0.0
         result.append({"name": name["name"] if name else None, "mine": uid == user_id,
-                       "damage": round(dmg, 2), "damage_share": dmg / total if total else 0.0,
+                       "damage": round(dmg, 2), "damage_share": share, "share": share, "parts": shares(player.get("parts"), share),
                        "taken": round(player["taken"], 2) if "taken" in player else None,
                        **({"support": round(player["support"], 2)} if player.get("support") else {}),
+                       **({"held": round(player["held"], 2)} if player.get("held") else {}),
                        "healed": round(player["healed"], 2) if "healed" in player else None,
                        "combos": player["combos"], "falls": player.get("falls")})
     return result
+
+
+def shares(parts: dict | None, share: float) -> dict | None:
+    """A parte da conta (`share`, do prêmio de todos) aberta no porquê (`petlive.participation`): quanto dela veio do dano, do
+    que segurou e do que ajudou, na mesma escala (as três somam `share`). None nos registros de antes de 21/12/2026."""
+    whole = sum(parts.values()) if parts else 0.0
+    if not whole:
+        return None
+    return {k: share * parts.get(k, 0.0) / whole for k in ("dano", "segurou", "ajudou")}
 
 
 def was_there(spans: list, done: float | None) -> bool:
@@ -1816,7 +1841,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
                 gain, got = _pay(con, row, state, rv, k, share, h, now)
                 petchest._merge(chest, gain)
                 pet._event(con, row, "boss", f"Na Reunião dos Filhos, {petdefense.boss_the(bro_spec)} caiu {where}! {row['name']} ajudou "
-                           f"({int(share * 100 + .5)}% do dano) e ganhou {pet._names(got)}.", now)
+                           f"({int(share * 100 + .5)}% da participação) e ganhou {pet._names(got)}.", now)
             else:
                 left = int(b["hp"] / b["hp_max"] * 100 + .5) if b else 100
                 pet._event(con, row, "boss", f"A Reunião dos Filhos acabou {where}: {petdefense.boss_the(bro_spec)} voltou para a mãe com {left}% da vida.", now)
@@ -1839,7 +1864,7 @@ def _span(secs: float) -> str:
 
 def chronicle(con: sqlite3.Connection, rv: dict, user_id: int | None = None) -> str:
     """O relato da Reunião no diário de cada um que lutou (`petchronicle.tale`, o mesmo de todo chefão): as quedas dos
-    três, quem mais bateu, quem mais caiu, quem mais fez combos, quem levou o lendário e a parte da conta."""
+    três, quem mais participou, quem mais caiu, quem mais fez combos, quem levou o lendário e a parte da conta."""
     viewer = auth.get_user(con, user_id) if user_id is not None else None
     return petchronicle.tale(con, rv["slots"], rv["place"], rv["start"], f"O relato da Reunião dos Filhos {petdefense.IN[rv['place']]}",
                              f"reuniao:{rv['rslot']}", user_id, legend_user=legend_to(con, rv),
@@ -2290,7 +2315,7 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dic
                    link="#/inicio/bichinho?aba=lugares")
     petchest.boss(con, row["user_id"], rv["place"], "covil", now, chest)
     pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}, depois dos três filhos! {row['name']} "
-               + (f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}." if got else "estava na Reunião, mas não na queda dela."), now)
+               + (f"teve {round(share * 100)}% da participação e ganhou {pet._names(got)}." if got else "estava na Reunião, mas não na queda dela."), now)
     pet._event(con, row, "boss", petchronicle.boss_tale(con, q["slot"], row["user_id"]), now, ref=f"relato:{q['slot']}")
     return True
 

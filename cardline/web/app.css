@@ -3168,6 +3168,11 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petorigin .level, .petoriginkey .level { background: oklch(var(--st-l) var(--st-c) 175); }
 .petorigin .invested, .petoriginkey .invested { background: oklch(var(--st-l) var(--st-c) 250); }
 .petorigin .tree, .petoriginkey .tree { background: oklch(var(--st-l) var(--st-c) 330); }
+/* a participação na Reunião (21/12/2026): a mesma barra da origem, com as três fatias da parte no prêmio */
+.petreuparts .dano, .petreucontrib .petoriginkey .dano { background: oklch(var(--st-l) var(--st-c) 30); }
+.petreuparts .segurou, .petreucontrib .petoriginkey .segurou { background: oklch(var(--st-l) var(--st-c) 250); }
+.petreuparts .ajudou, .petreucontrib .petoriginkey .ajudou { background: oklch(var(--st-l) var(--st-c) 150); }
+.petreucontrib .petreuparts { margin-top: 4px; }
 .petstats .petoriginrow { display: block; grid-column: 1 / -1; }
 .petoriginkeys { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
 .petoriginkey { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
