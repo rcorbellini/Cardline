@@ -580,9 +580,14 @@ THINK_EVERY = 8.0  # de quanto em quanto a rede escolhe o jeito com o chefão
 THINK_FIRST = 1.0  # a primeira escolha; cada bichinho começa desencontrado (`THINK_GAP` por posição)
 THINK_GAP = .7
 THINK_MS = 60  # quanto a rede roda em cada escolha
-# a chance de ele tentar outro jeito em vez do que a rede escolheu (pela Curiosidade: o experimentador tenta mais, o apegado
-# repete o que conhece). Sem isso, o jeito que a rede quase nunca escolhe nunca é testado e nunca aprende (a régua do jeito)
-BOSS_EXPLORE = .12
+# A memória de cada chefão (21/12/2026, o dono: "aprender mais forte"): o crédito de cada trecho de 8 s é míope (contra o
+# Dragão, colar rende no trecho e custa na rodada), então ele guarda também o que cada jeito rendeu na rodada inteira contra
+# cada chefão (`pet.learn_boss`, `mind.boss_plan`). Em cada rodada ele leva um plano para cada chefão: o jeito que mais
+# rendeu, ou, com a chance da Curiosidade, outro (o que ele ainda não tentou primeiro). Em cada escolha, o plano vence a rede
+# com a chance `PLAN_K`; o resto é dela. A rodada ensina a rede pelo crédito de cada trecho e a memória pelo saldo da rodada.
+BOSS_EXPLORE = .2  # a chance de tentar outro plano, vezes 1 + a Curiosidade (o experimentador até 40%, o apegado menos)
+PLAN_K = .8
+PLAN_RATE = .3  # o quanto cada rodada move o valor do plano na memória
 # o motor da rede → o jeito com o chefão: (a distância somada ao `pref` de base, o sair do combo vezes o de base)
 BOSS_MOVES = {"ataca": (-.2, .6), "defende": (.12, 1.0), "especial": (0.0, 1.0), "hesita": (.08, 1.7)}
 
@@ -615,7 +620,14 @@ def mind_out(p: dict) -> dict:
     return {"acct": {k: round(v, 4) for k, v in p["acct"].items()}, "acct_e": {k: round(v, 4) for k, v in p["acct_e"].items()},
             "sit_v": {k: [round(v[0], 4), v[1]] for k, v in p["sit_v"].items()}, "moves": p["moves"],
             "trace": {k: round(v, 4) for k, v in top.items()}, "instinct": p.get("instinct"), "habits": p.get("habits") or {},
-            "seen": dict(p["seen"])}
+            "seen": dict(p["seen"]), "plans": {k: v for k, v in (p.get("plans") or {}).items() if v}, "value": round(round_value(p), 4)}
+
+
+def round_value(p: dict) -> float:
+    """O saldo da rodada inteira, em vidas dele, pelos Instintos (o que é recompensa para ele): o dano dado menos o levado."""
+    want = p.get("instinct") or {"dealt": 1.0, "taken": 1.0}
+    hp = max(1.0, p["hp_max"])
+    return want["dealt"] * sum(p["dealt"]) / hp - want["taken"] * p["taken"] / hp
 
 
 def mind_of(row, state: dict, now: float) -> dict:
@@ -628,7 +640,20 @@ def mind_of(row, state: dict, now: float) -> dict:
             "learned": dict(state.get("learned") or {}),
             "felt": {k: round(v, 3) for k, v in pet.senses(state, now).items()},
             "instinct": petmind.instinct(state, seed), "habits": dict(((state.get("mind") or {}).get("boss_habits")) or {}),
-            "explore": round(max(0.0, BOSS_EXPLORE * (1 + petidentity.axis(state, seed, "curiosidade"))), 3)}
+            "explore": round(max(0.0, BOSS_EXPLORE * (1 + petidentity.axis(state, seed, "curiosidade"))), 3),
+            "plan": {k: dict(v) for k, v in (((state.get("mind") or {}).get("boss_plan")) or {}).items()}}
+
+
+def plan_for(mind: dict, boss: str, salt: str) -> str | None:
+    """O plano da rodada contra o chefão `boss`: com a chance da Curiosidade (`explore`), um jeito que ele ainda não tentou
+    (ou outro qualquer, se já tentou todos); senão, o que mais rendeu entre os que ele já tentou. Sem memória e sem tentar,
+    nenhum: a rede escolhe sozinha."""
+    memory = (mind.get("plan") or {}).get(boss) or {}
+    rng = random.Random(zlib.crc32(f"plano:{mind['seed']}:{salt}:{boss}".encode()))
+    if rng.random() < mind.get("explore", 0.0):
+        fresh = [m for m in BOSS_MOVES if m not in memory]
+        return rng.choice(fresh or list(BOSS_MOVES))
+    return max(memory, key=lambda m: (memory[m][0], m)) if memory else None
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -1087,10 +1112,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         brain_salt = zlib.crc32(f"reuniao-rede:{salt}:{p['pet']}:{p['thought']}".encode()) & 0x7FFFFFFF
         move, chosen = _think(mind, felt, brain_salt)
         p["dealt_sum"], p["taken_sum"] = sum(p["dealt"]), p["taken"]
-        try_ = random.Random(brain_salt)
-        if try_.random() < mind.get("explore", 0.0):  # tenta outro jeito (a Curiosidade): o trecho ensina do mesmo jeito
-            move = try_.choice([m for m in BOSS_MOVES if m != move])
-            p["seen"]["tentou"] += 1
+        plans = p.setdefault("plans", {})
+        if g["key"] not in plans:  # o plano contra este chefão, um por rodada (a memória do chefão)
+            plans[g["key"]] = plan_for(mind, g["key"], salt)
+        if plans[g["key"]] and move != plans[g["key"]] and random.Random(brain_salt).random() < PLAN_K:
+            move = plans[g["key"]]
+            p["seen"]["plano"] += 1
         if move is None:  # a rede quieta: fica o jeito de antes, e o trecho não é dela
             petmind.drop(p, t)
             p["seen"]["quieta"] += 1
@@ -1101,6 +1128,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         chosen = chosen.get(move) or {}
         p["trace"] = petbrain.merge(p["trace"], chosen)
         petmind.segment(p, t, move, chosen, mate)
+        p["seg"]["boss"] = g["key"]
         p["seen"][move] += 1
         log[f"rede:{move}"] += 1
 

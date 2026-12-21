@@ -3943,7 +3943,7 @@
  "petpower.TALENT_EVERY": 5,
  "petpower.TALENT_RANKS": 3,
  "petreunion.BASE": 10000000,
- "petreunion.BOSS_EXPLORE": 0.12,
+ "petreunion.BOSS_EXPLORE": 0.2,
  "petreunion.BOSS_MOVES": {
   "ataca": [
    -0.2,
@@ -4129,6 +4129,8 @@
   1.2,
   1.5
  ],
+ "petreunion.PLAN_K": 0.8,
+ "petreunion.PLAN_RATE": 0.3,
  "petreunion.PO": [
   60,
   60

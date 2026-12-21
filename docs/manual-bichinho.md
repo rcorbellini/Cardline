@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -224,8 +224,9 @@ Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
   quatro casos: a rede quieta, o revide depois de apanhar, cercar sem garra e a guarda cansada.
 - **Na defesa**, ela não escolhe jogadas: só o humor da hora mexe nas forças do posto.
 - **Nos chefões**, ela escolhe o jeito com o chefão a cada 8 s: colar, guardar distância, guardar o
-  poder ou sair do combo, com a dor, a vantagem e o parceiro perto. Às vezes ele tenta outro jeito (o experimentador mais,
-  o apegado menos), e cada rodada ensina a mesma rede da arena pelo que cada escolha rendeu (o dano dado menos o levado).
+  poder ou sair do combo, com a dor, a vantagem e o parceiro perto. Ele lembra o que cada jeito rendeu na rodada inteira
+  contra cada chefão e leva o melhor como plano (contra o Dragão, por exemplo, aprende a guardar distância); às vezes
+  tenta outro (o experimentador mais, o apegado menos). Cada rodada também ensina a mesma rede da arena.
   No Automático, o traço mais forte escolhe o papel.
 - **O elogio e a bronca** ensinam só o obedecer e o teimar do último treino (por 10 minutos). Na luta,
   ela aprende pelo resultado: quem vence o desafio reforça tudo o que fez e quem perde enfraquece; na arena, só o campeão

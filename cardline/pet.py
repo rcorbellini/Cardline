@@ -3186,6 +3186,14 @@ def learn_boss(row: sqlite3.Row, state: dict, mind_: dict, stood: bool, now: flo
     reward = BOSS_LEARN if stood else -BOSS_LEARN
     petmetrics.learned(row["user_id"], "chefoes", before, preview, reward)
     petbehavior.note_learning(state, "chefoes", before, preview, reward, _ts(now), None)
+    plans = (f.get("plans") or {})
+    if plans:  # a memória do chefão: o plano da rodada vale pelo saldo da rodada inteira (`petreunion.plan_for`)
+        from . import petreunion
+        memory = book.setdefault("boss_plan", {})
+        for boss, move in plans.items():
+            seen = memory.setdefault(boss, {})
+            v, n = seen.get(move, (f["value"], 0))
+            seen[move] = [round(v + petreunion.PLAN_RATE * (f["value"] - v) if n else f["value"], 4), n + 1]
     for move, n in (f.get("seen") or {}).items():  # o que a rede escolheu, contado (a régua dos chefões aprendendo)
         petmetrics.note(row["user_id"], "rede", f"aplica:chefoes:{move}", n)
 

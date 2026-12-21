@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from cardline import pet, petbrain, petdefense, petmind, petreunion
 
 NOW = 1800000000
@@ -66,3 +68,28 @@ def test_each_move_changes_the_distance_and_the_combo_escape_on_top_of_the_ones_
         assert move in petbrain.FIGHT and -.3 <= d <= .3 and k > 0
     assert petreunion.BOSS_MOVES["ataca"][0] < 0 < petreunion.BOSS_MOVES["defende"][0]  # colar e guardar distância
     assert petreunion.BOSS_MOVES["hesita"][1] > 1 > petreunion.BOSS_MOVES["ataca"][1]  # sair do combo e ficar nele
+
+
+def test_he_remembers_what_each_way_gave_against_each_boss_and_takes_the_best_as_the_plan():
+    """A memória do chefão (21/12/2026, o dono: aprender mais forte): o plano de cada rodada é o jeito que mais rendeu na
+    rodada inteira contra aquele chefão; o que ele ainda não tentou vem primeiro, e a Curiosidade às vezes tenta outro."""
+    mind = {"seed": 5, "explore": 0.0, "plan": {}}
+    assert petreunion.plan_for(mind, "dragao", "x") is None  # sem memória e sem tentar: a rede escolhe sozinha
+    assert petreunion.plan_for(dict(mind, explore=1.0), "dragao", "x") in petreunion.BOSS_MOVES
+    mind["plan"] = {"dragao": {"ataca": [1.0, 3], "defende": [2.5, 3], "hesita": [1.2, 4]}}
+    assert all(petreunion.plan_for(mind, "dragao", f"r{k}") == "defende" for k in range(20))
+    curious = dict(mind, explore=1.0)  # quem tenta vai primeiro no que ainda não tentou
+    assert all(petreunion.plan_for(curious, "dragao", f"r{k}") == "especial" for k in range(20))
+    row, state, f = brawler(1, 3)
+    f["mind"]["explore"] = 1.0  # para ele levar um plano nesta rodada
+    res = solo([f])
+    mind_ = res["pets"][0]["mind"]
+    boss = next(iter(mind_["plans"]))
+    pet.learn_boss(row, state, mind_, True, NOW)
+    memory = state["mind"]["boss_plan"][boss]
+    assert memory[mind_["plans"][boss]] == [pytest.approx(mind_["value"], abs=1e-3), 1]
+    pet.learn_boss(row, state, dict(mind_, value=mind_["value"] + 1.0), True, NOW + 100)
+    v, n = memory[mind_["plans"][boss]]
+    assert n == 2 and v == pytest.approx(mind_["value"] + petreunion.PLAN_RATE, abs=1e-3)
+    _, _, again = brawler(1, 3, mind=state["mind"])  # a sala seguinte leva a memória
+    assert again["mind"]["plan"][boss] == memory

@@ -101,10 +101,12 @@ INFLUENCE = (
                "forte escolhe o papel (o valente o Golpe, o carinhoso o Curandeiro, o teimoso o Escudo), e o valente cola no "
                "chefão enquanto o sensível fica na ponta do alcance. O jeito (`petlean`) muda a distância de base (o Impulsivo e "
                "o Esquentado colam, o Cauteloso e o Desconfiado ficam longe), a chance de sair do combo avisado, e o "
-               "Oportunista, no Automático, vai no irmão mais ferido. A Curiosidade faz ele tentar outro jeito às vezes.",
+               "Oportunista, no Automático, vai no irmão mais ferido. A memória de cada chefão (o jeito que mais rendeu na rodada inteira) "
+               "vira o plano da rodada e vence a rede na maior parte das escolhas; a Curiosidade faz ele tentar outro plano às vezes.",
      "learned": "As mesmas ligações da arena: o que ele aprende num lugar vale no outro.",
      "teach": "Cada escolha vale pelo que rendeu até a próxima (o dano dado menos o levado), acima do Hábito dos chefões (à "
-              "parte do da arena); terminar a rodada de pé pesa pouco. As lições esperam o sono, como as da arena.",
+              "parte do da arena); terminar a rodada de pé pesa pouco. As lições esperam o sono, como as da arena. O plano aprende pelo "
+              "saldo da rodada inteira contra aquele chefão (`boss_plan`).",
      "fixed": "As respostas aos momentos do chefão vêm do papel e dos talentos."},
     {"key": "treino", "label": "Treino", "brain": True,
      "decides": "Obedecer ou teimar no treino.",

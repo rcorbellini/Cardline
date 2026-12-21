@@ -72,7 +72,8 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-19b: a herança da ficha v2: a Saudade de quem veio antes (`petlegacy.SAUDADE`); nenhuma força muda
 # 2026-12-20e: sem herança de jeito (o Mestre virou Perto dos seus, que cobre o time na vida dele)
 # 2026-12-20f: a rede escolhe e aprende nos chefões (`petreunion.BOSS_MOVES`, `pet.BOSS_LEARN`): a distância e o sair do combo
-BALANCE = "2026-12-20f"
+# 2026-12-21a: a memória de cada chefão (`petreunion.plan_for`, `PLAN_K`, `PLAN_RATE`): o plano da rodada pelo saldo da rodada
+BALANCE = "2026-12-21a"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
