@@ -139,12 +139,13 @@ def night_and_league() -> dict:
 
 
 def event_boss() -> dict:
-    """O chefão de evento, para quem bateu: as moedas e a experiência, pelo recorde da conta no lugar e pela parte do dano."""
+    """O chefão de evento, para quem bateu: as moedas e a experiência, pelo recorde da conta no lugar, pelo tempo em que ele
+    segurou o lugar (40 minutos, a mediana medida em 21/12/2026) e pela parte do dano numa sala de quatro contas."""
     from ci_norm import norm
 
     from cardline import petdefense
 
-    return {f"chefão de evento · recorde {worth} · {round(share * 100)}% do dano": norm(petdefense.event_prize(worth, share))
+    return {f"chefão de evento · recorde {worth} · {round(share * 100)}% do dano": norm(petdefense.event_prize(worth, share, 2400, 4))
             for worth in (0, 50, 100, 300, 1000) for share in (0.0, 0.12, 0.4, 1.0)}
 
 

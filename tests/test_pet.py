@@ -3681,24 +3681,32 @@ def test_the_event_boss_comes_for_everyone_and_pays_who_hit_it(settings, people,
 
 def test_the_event_boss_prize_follows_the_record_of_the_place_and_the_share_of_the_damage(settings, people, monkeypatch):
     """O prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio por o maior lvl do local do evento e também fazer a
-    fração por participação algo semelhante ao que fizemos com covil"): as moedas cheias valem `EVENT_HOURS` horas da defesa
-    subindo no recorde da conta no lugar do evento, metade garantida e metade pela parte do dano; a experiência segue a mesma
-    parte. Nunca menos que o prêmio fixo de antes. O recorde de outro lugar não conta."""
+    fração por participação algo semelhante ao que fizemos com covil"; e em 21/12: "a ideia desse PR não é aumentar a quantidade
+    de ouro que entra"): as moedas cheias são a defesa da conta no recorde do lugar pelo tempo em que o chefão segurou o lugar,
+    metade garantida e metade pela parte justa do dano (a parte vezes quem bateu). A sala toda nunca leva mais que as defesas
+    paradas. Nunca menos que o prêmio fixo de antes. O recorde de outro lugar não conta."""
     # a tabela: no nível 300, uma hora subindo a defesa rende 36 rodadas de 31 moedas
     assert petdefense.defense_hour(300) == 1116 and petdefense.defense_hour(5000) == 1116 and petdefense.defense_hour(0) == 36
     assert petdefense.event_cut(0) == .5 and petdefense.event_cut(.12) == pytest.approx(.56) and petdefense.event_cut(1) == 1
-    assert petdefense.event_cut(2) == 1 and petdefense.event_cut(-1) == .5
-    # a Bibi: 10% a 15% do dano no recorde 300 levam mais que uma hora de defesa no mesmo nível
-    for share in (.10, .12, .15):
-        assert petdefense.event_prize(300, share)["coins"] > petdefense.defense_hour(300)
-    assert petdefense.event_prize(300, .12) == {"coins": round(2 * 1116 * .56), "xp": round(120 * .56), "cut": .56}
-    assert petdefense.event_prize(300, 1)["coins"] == 2 * 1116 and petdefense.event_prize(300, 1)["xp"] == 120
+    assert petdefense.event_cut(.25, 4) == 1 and petdefense.event_cut(.125, 4) == .75 and petdefense.event_cut(-1, 4) == .5
+    # quem fez a parte dele (um quarto numa sala de quatro) leva a defesa inteira do tempo parado; nunca mais que ela
+    hour = petdefense.event_prize(300, .25, 3600, 4)
+    assert hour == {"coins": 1116, "xp": 120, "cut": 1.0}
+    for share in (.1, .25, .6, 1.0):
+        for n in (1, 3, 6):
+            assert petdefense.event_prize(300, share, 2400, n)["coins"] <= round(1116 * 2400 / 3600)
+    # a sala toda junta, em qualquer divisão do dano, leva no máximo as defesas paradas de todos
+    for parts in ((.25, .25, .25, .25), (.7, .1, .1, .1), (.97, .01, .01, .01)):
+        paid = sum(petdefense.event_prize(300, s, 2400, 4)["coins"] for s in parts)
+        assert paid <= 4 * round(1116 * 2400 / 3600)
+    # o tempo conta: o chefão que cai depressa paga menos, e o que fica além da janela não paga mais que ela
+    assert petdefense.event_prize(300, .25, 600, 4)["coins"] < petdefense.event_prize(300, .25, 2400, 4)["coins"]
+    assert petdefense.event_prize(300, .25, 10 * 3600, 4) == petdefense.event_prize(300, .25, petdefense.BOSS_STAY, 4)
     # quem bate mais leva mais, no mesmo nível; quem tem o recorde maior leva mais, com a mesma parte
-    assert petdefense.event_prize(300, .14)["coins"] > petdefense.event_prize(300, .10)["coins"]
-    assert petdefense.event_prize(300, .14)["xp"] > petdefense.event_prize(300, .10)["xp"]
-    assert petdefense.event_prize(100, .12)["coins"] < petdefense.event_prize(200, .12)["coins"] < petdefense.event_prize(300, .12)["coins"]
-    # o piso: o recorde baixo (ou nenhum) paga as moedas de antes; a experiência só segue a parte (a da defesa não cresce com o nível)
-    assert petdefense.event_prize(0, .12) == {"coins": 60 + round(240 * .12), "xp": round(120 * .56), "cut": .56}
+    assert petdefense.event_prize(300, .14, 2400, 4)["coins"] > petdefense.event_prize(300, .10, 2400, 4)["coins"]
+    assert petdefense.event_prize(100, .12, 2400, 4)["coins"] < petdefense.event_prize(300, .12, 2400, 4)["coins"]
+    # o piso: o recorde baixo (ou nenhum) paga as moedas de antes
+    assert petdefense.event_prize(0, .12, 2400, 4)["coins"] == 60 + round(240 * .12)
     assert petdefense.event_prize(0, 0)["xp"] == 60
     # a conta: o recorde dela na Praça (onde o chefão caiu) manda; o do Vulcão, não
     con, boss_user, friend, third = people
@@ -3723,18 +3731,19 @@ def test_the_event_boss_prize_follows_the_record_of_the_place_and_the_share_of_t
         assert petdefense.collect_boss(con, row_of(con, mine), st, T0 + 121)
         pet._save(con, row_of(con, mine), st, T0 + 121)
     after = state_of(con, mine)
-    want = petdefense.event_prize(300, .12)
+    want = petdefense.event_prize(300, .12, 120, 2)  # o chefão ficou 2 minutos, e duas contas bateram
+    assert want["coins"] < petdefense.defense_hour(300) and want["cut"] == .62
     assert after["coins"] - before["coins"] == want["coins"] and after["xp"] - before["xp"] == want["xp"]
     chest = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'chefao'", (boss_user.id,)).fetchone()[0])
-    assert (chest["coins"], chest["xp"], chest["worth"], chest["cut"]) == (want["coins"], want["xp"], 300, .56)
+    assert (chest["coins"], chest["xp"], chest["worth"], chest["cut"]) == (want["coins"], want["xp"], 300, .62)
     told = diary(con, mine, "boss")[-2]
-    assert "12% do dano" in told and "recorde da Praça (nível 300)" in told and "56% do prêmio cheio" in told
+    assert "12% do dano" in told and "recorde da Praça (nível 300)" in told and "62% do prêmio cheio" in told
     # quem não tem recorde na Praça leva o piso, com a parte dele
     with con:
         st = state_of(con, theirs)
         coins = st["coins"]
         petdefense.collect_boss(con, row_of(con, theirs), st, T0 + 121)
-    assert st["coins"] - coins == petdefense.event_prize(0, .88)["coins"] == 60 + round(240 * .88)
+    assert st["coins"] - coins == petdefense.event_prize(0, .88, 120, 2)["coins"] == 60 + round(240 * .88)
 
 
 def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(settings, people, monkeypatch):
@@ -7757,9 +7766,11 @@ def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
 
 
 def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settings, people, monkeypatch):
-    """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50, e depois do +15, marcada, a falha gasta tantas
-    pedras quanto o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta
-    como antes. Antes do +16 ela não vale. Do +16 em diante a regra é a mesma: o poder e as forças crescem."""
+    """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50 e, marcada, a falha gasta tantas pedras quanto
+    o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta como antes.
+    Do +16 em diante a regra é a mesma: o poder e as forças crescem. Desde 20/12/2026 (o dono: "mais um checkbox pra
+    pedra segurar também o nível", com a forja do +12 levando 80 tentativas) ela vale do +10 em diante, onde a pedra
+    da quebra também vale; antes do +10, a falha volta um, marcada ou não."""
     con, boss, *_ = people
     gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, gota, coins=10_000_000)
@@ -7771,24 +7782,40 @@ def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settin
         con.execute("UPDATE pet_gear SET refine = 6 WHERE id = ?", (item_id,))
     item = lambda: petgear.own(con, boss.id, item_id)
     stones = lambda: petgear.mats(con, boss.id)["pedra"]
+    assert petgear.REGRESS_FROM == petgear.REFINE_BREAK == 10
     assert petgear.refine_info(item())["guard"] is None
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)  # antes do +16, a falha volta um, sem gastar
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)  # antes do +10, a falha volta um, sem gastar
     assert item()["refine"] == 5 and stones() == 100
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 8 WHERE id = ?", (item_id,))
+    assert petgear.refine_info(item())["guard"] is None  # o +9 ainda não
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 9 WHERE id = ?", (item_id,))
+    assert petgear.refine_info(item())["guard"] == 10  # o +10: dez pedras
+    # o caso do dono: o +11 tentando o +12, as duas marcadas. Falhou: uma pedra segura o item, 12 seguram o +11
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 11 WHERE id = ?", (item_id,))
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 2)
+    assert item()["refine"] == 11 and stones() == 100 - 1 - 12 and "seguraram o +11" in out["text"]
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 3)  # só a da volta: o item não partiu (.99), fica no +11
+    assert item()["refine"] == 11 and stones() == 87 - 12 and "seguraram o +11" in out["text"]
+    pet.act(con, boss.id, "forjar", f"{item_id}:pedra", now=T0 + 4)  # só a da quebra: segura o item, e ele volta um
+    assert item()["refine"] == 10 and stones() == 74
     with con:
         con.execute("UPDATE pet_gear SET refine = 15 WHERE id = ?", (item_id,))
     at15 = (petgear.pct(item()), petgear.power(item()))
     monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
-    assert item()["refine"] == 16 and stones() == 100  # deu certo: nada se gasta
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 5)
+    assert item()["refine"] == 16 and stones() == 74  # deu certo: nada se gasta
     assert petgear.pct(item())["forca"] > at15[0]["forca"] and petgear.power(item()) == at15[1]  # o refino soma nas forças, nunca no poder
     assert petgear.refine_info(item())["guard"] == 17
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 3)  # as duas: uma segura o item, 17 seguram o +
-    assert item()["refine"] == 16 and stones() == 100 - 1 - 17 and "seguraram o +16" in out["text"]
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 6)  # as duas: uma segura o item, 17 seguram o +
+    assert item()["refine"] == 16 and stones() == 74 - 1 - 17 and "seguraram o +16" in out["text"]
     with con:
         con.execute("UPDATE pet_mats SET n = 10 WHERE user_id = ? AND key = 'pedra'", (boss.id,))
-    pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 4)  # sem as 17, a pedra da quebra segura e ele volta um
+    pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 7)  # sem as 17, a pedra da quebra segura e ele volta um
     assert item()["refine"] == 15 and stones() == 9
     with con:
         con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (petgear.REFINE_MAX, item_id))

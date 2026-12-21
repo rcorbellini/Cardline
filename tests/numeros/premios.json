@@ -164,93 +164,93 @@
  },
  "chefão de evento · recorde 0 · 12% do dano": {
   "coins": 89,
-  "cut": 0.56,
-  "xp": 67
+  "cut": 0.74,
+  "xp": 89
  },
  "chefão de evento · recorde 0 · 40% do dano": {
   "coins": 156,
-  "cut": 0.7,
-  "xp": 84
+  "cut": 1.0,
+  "xp": 120
  },
  "chefão de evento · recorde 100 · 0% do dano": {
-  "coins": 396,
+  "coins": 132,
   "cut": 0.5,
   "xp": 60
  },
  "chefão de evento · recorde 100 · 100% do dano": {
-  "coins": 792,
+  "coins": 300,
   "cut": 1.0,
   "xp": 120
  },
  "chefão de evento · recorde 100 · 12% do dano": {
-  "coins": 444,
-  "cut": 0.56,
-  "xp": 67
+  "coins": 195,
+  "cut": 0.74,
+  "xp": 89
  },
  "chefão de evento · recorde 100 · 40% do dano": {
-  "coins": 554,
-  "cut": 0.7,
-  "xp": 84
+  "coins": 264,
+  "cut": 1.0,
+  "xp": 120
  },
  "chefão de evento · recorde 1000 · 0% do dano": {
-  "coins": 1116,
+  "coins": 372,
   "cut": 0.5,
   "xp": 60
  },
  "chefão de evento · recorde 1000 · 100% do dano": {
-  "coins": 2232,
+  "coins": 744,
   "cut": 1.0,
   "xp": 120
  },
  "chefão de evento · recorde 1000 · 12% do dano": {
-  "coins": 1250,
-  "cut": 0.56,
-  "xp": 67
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
  },
  "chefão de evento · recorde 1000 · 40% do dano": {
-  "coins": 1562,
-  "cut": 0.7,
-  "xp": 84
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
  },
  "chefão de evento · recorde 300 · 0% do dano": {
-  "coins": 1116,
+  "coins": 372,
   "cut": 0.5,
   "xp": 60
  },
  "chefão de evento · recorde 300 · 100% do dano": {
-  "coins": 2232,
+  "coins": 744,
   "cut": 1.0,
   "xp": 120
  },
  "chefão de evento · recorde 300 · 12% do dano": {
-  "coins": 1250,
-  "cut": 0.56,
-  "xp": 67
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
  },
  "chefão de evento · recorde 300 · 40% do dano": {
-  "coins": 1562,
-  "cut": 0.7,
-  "xp": 84
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
  },
  "chefão de evento · recorde 50 · 0% do dano": {
-  "coins": 216,
+  "coins": 72,
   "cut": 0.5,
   "xp": 60
  },
  "chefão de evento · recorde 50 · 100% do dano": {
-  "coins": 432,
+  "coins": 300,
   "cut": 1.0,
   "xp": 120
  },
  "chefão de evento · recorde 50 · 12% do dano": {
-  "coins": 242,
-  "cut": 0.56,
-  "xp": 67
+  "coins": 107,
+  "cut": 0.74,
+  "xp": 89
  },
  "chefão de evento · recorde 50 · 40% do dano": {
-  "coins": 302,
-  "cut": 0.7,
-  "xp": 84
+  "coins": 156,
+  "cut": 1.0,
+  "xp": 120
  },
  "covil · quem ajuda · grau 1 · 0% do dano · pó": 2,
  "covil · quem ajuda · grau 1 · 100% do dano · pó": 10,

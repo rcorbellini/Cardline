@@ -15,7 +15,7 @@
  "pet.ARENA_LEAGUE_MAX": 5,
  "pet.ARENA_PER_POINT": 300,
  "pet.ARENA_PRESENCE": 20,
- "pet.ARENA_RULE_START": 1795480000.0,
+ "pet.ARENA_RULE_START": 1795490000.0,
  "pet.ARENA_WARN_HOUR": 18,
  "pet.BATTLES_DAY": 5,
  "pet.BONDS": [
@@ -1755,7 +1755,6 @@
   240,
   60
  ],
- "petdefense.EVENT_HOURS": 2.0,
  "petdefense.EVENT_HP_K": {
   "avetrovao": 1.059,
   "devoradorrei": 1.05,
