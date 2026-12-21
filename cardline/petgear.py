@@ -154,6 +154,9 @@ def set_of(item) -> str | None:
     """O conjunto pelo lugar de origem, pela escolha da encomenda ou pela semente da peça do ferreiro."""
     if item["kind"] == RELIC:  # a relíquia conta como uma peça do conjunto do lugar do chefão dela (sugestão #9, 23/11/2026)
         return SET_BOSS.get(_col(item, "effect"))
+    chosen = _col(item, "set_key")  # o conjunto mudado com a essência do lugar (petlate.change_set, 21/12/2026)
+    if chosen is not _MISSING and chosen in SETS:
+        return chosen
     src = _col(item, "source")
     if src is _MISSING or not src:
         return None
@@ -334,6 +337,22 @@ def roll_rarity(rng: random.Random, luck: int = 0) -> str:
 def cap(pet_level: int, now: float) -> int | None:
     """O nível mais alto em que o item nasce para um bichinho desse nível (None antes da régua nova)."""
     return CAP_K * max(1, int(pet_level)) if now >= CAP_FROM else None
+
+
+# a segurada depois do 6.000 (21/12/2026, a seção 8 da proposta do fim de jogo, `docs/bichinho-fim-de-jogo-6k.md`): o item
+# que cai acima de `LATE_FROM` vem em nível menor, só `LATE_K` de cada nível acima dele. O nível do item é o combustível do
+# elevar: com ele mais baixo no topo, a curva de força do topo achata, e quem está no meio (abaixo do 6.000) segue com o drop
+# cheio. Vale na defesa (a subida, o chefão e o muro), na encomenda e no estoque do ferreiro, no item do covil e no lendário
+# de marco. Os prêmios de evento (a Trombeta, a Reunião, a Noite da Arena, a Ruptura, a Rainha) ficam como estão: são fontes
+# escassas (o dono, 21/12/2026)
+LATE_FROM, LATE_K = 6000, .85
+
+
+def late_level(level: int | None) -> int | None:
+    """O nível em que o item cai depois do 6.000 (`LATE_K` de cada nível acima de `LATE_FROM`); abaixo, o mesmo."""
+    if level is None or level <= LATE_FROM:
+        return level
+    return LATE_FROM + int((int(level) - LATE_FROM) * LATE_K)
 
 
 # a chance de o item da defesa ou do covil de um lugar com elemento ser do tipo dele (`favored`). Era 0,5 (58% do tipo
@@ -878,7 +897,7 @@ def origin(source: str | None) -> str:
 
 def flow(con: sqlite3.Connection, user_id: int, res: str, n: int, src: str = "outro") -> None:
     """Anota `n` de `res` entrando (positivo) ou saindo (negativo) da conta, pela origem `src`, no dia de hoje."""
-    if not n or not (res in FLOW or res in FLOW_MATS or res.startswith("frag:")):
+    if not n or not (res in FLOW or res in FLOW_MATS or res.startswith(("frag:", "essencia:", "joia:"))):
         return
     con.execute("INSERT INTO pet_flow(day, user_id, res, src, gain, spend) VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(day, user_id, res, src) DO UPDATE SET gain = gain + excluded.gain, spend = spend + excluded.spend",

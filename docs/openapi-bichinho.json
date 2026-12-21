@@ -93,6 +93,7 @@
        "carinho",
        "comer",
        "comprar",
+       "conjunto",
        "cubo",
        "descansar",
        "desescalar",
@@ -238,6 +239,11 @@
       "arg": "o item da quitanda ou do boticário (`/api/pet/feira`)",
       "faz": "Só com ele na feira. Na feira, 30 minutos sem comprar fazem ele voltar sozinho para onde estava (cada compra recomeça a conta). O remédio comum tem sua própria cota de dois por dia. O forte e o tônico dividem outra cota de dois. No nível 8 do boticário, cada cota ganha uma terceira compra, pelo triplo da segunda. O preço dobra a cada compra na mesma cota. Energéticos também têm limite diário e preço crescente. A comida rara de cada elemento sai três vezes por dia (quatro no nível 9 da quitanda, oito no 10), cada uma pelo triplo da anterior (da quinta do dia em diante, o triplo de novo); `items[].daily` diz o limite do dia e `items[].left` quantas ainda há.",
       "grupo": "feira"
+     },
+     "conjunto": {
+      "arg": "`ID:LUGAR` (o lugar do fim de jogo do 6.000; o custo em `GET /api/pet/defense/late`, `essence`)",
+      "faz": "Muda o conjunto da peça para o do lugar com a essência dele (cai nas levas 6.000+ de lá). Nível, refino, efeito e pedra ficam.",
+      "grupo": "equipamento"
      },
      "cubo": {
       "arg": "o id do item",
@@ -1060,6 +1066,29 @@
     "title": "PetIntentComplete",
     "type": "object"
    },
+   "PetJewel": {
+    "properties": {
+     "jewel": {
+      "title": "Jewel",
+      "type": "string"
+     },
+     "place": {
+      "title": "Place",
+      "type": "string"
+     },
+     "tier": {
+      "title": "Tier",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "place",
+     "jewel",
+     "tier"
+    ],
+    "title": "PetJewel",
+    "type": "object"
+   },
    "PetLair": {
     "properties": {
      "place": {
@@ -1257,6 +1286,24 @@
      "mode"
     ],
     "title": "PetSpar",
+    "type": "object"
+   },
+   "PetStack": {
+    "properties": {
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "place": {
+      "title": "Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "place",
+     "n"
+    ],
+    "title": "PetStack",
     "type": "object"
    },
    "PetSwap": {
@@ -1592,7 +1639,7 @@
  "info": {
   "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para\n   outro inimigo que já esteja ao alcance.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.\n\n## Os outros bichinhos da conta (o rodízio)\n**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só\npara ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`), as forças, o equipamento e os\ntalentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,\na vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa\nmoedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao\n`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia\n(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar\nnão as renova.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. **Leia só o que é novo**: a primeira leitura traz as últimas 30 mensagens e\no `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que chegou depois. Comece pelas que têm\n`to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## Os eventos e os chefões no campo\n`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares\n(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,\ncom o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.\nA Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três\ncaírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a\nfonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os\nitens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão\naguenta e bate o dobro), e o prêmio sai igual.\n\nNa Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.\nAntes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.\nLeia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços\n(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).\nUma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor\npresente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.\n\n## Sugestões\n`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para\nnão repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.17.4"
+  "version": "2026.12.21.2"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -3732,6 +3779,187 @@
     ]
    }
   },
+  "/api/pet/defense/jewel": {
+   "post": {
+    "description": "Corpo `{place, jewel, tier}`: só quem passou do 6.000 no lugar. Gasta a joia; com uma joia lá, só uma de grau igual ou maior troca, depois da janela de quem pôs. A joia muda só as levas do 6.000 para cima (cheia no 8.000) e paga recurso escasso. Devolve o fim de jogo do lugar.\n\nO fim de jogo do 6.000: encaixa uma joia da conta na vaga do lugar (só quem passou do 6.000 nele). Gasta a joia; com\numa joia lá, só uma de grau igual ou maior troca, depois da janela de quem pôs. Devolve a joia encaixada.",
+    "operationId": "pet_defense_jewel_api_pet_defense_jewel_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetJewel"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Encaixar uma joia na vaga do lugar",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense/late": {
+   "get": {
+    "description": "Só nos lugares do primeiro corte (os outros respondem 404): `key` (a conta passou do nível 6.000 dele), `stack` e `stack_max` (as levas juntas que a conta chama e o que o recorde deixa), `jewel` (a joia da vaga de todos, com quem pôs, o grau, quando acaba e se ainda está protegida), `jewels` (as joias que a conta guarda), `catalog` e `essence` (a essência do lugar). A defesa de agora traz o mesmo em `GET /api/pet/defense`, `defense.late`.\n\nO fim de jogo do 6.000 num lugar: a chave, as levas juntas, a vaga com a joia de agora (quem pôs, o grau, quando\nacaba), as joias e a essência que a conta guarda. 404 nos lugares de fora do primeiro corte.",
+    "operationId": "pet_defense_late_api_pet_defense_late_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "place",
+      "required": true,
+      "schema": {
+       "title": "Place",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Ver o fim de jogo do 6.000 de um lugar",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
   "/api/pet/defense/post": {
    "post": {
     "description": "Só no Forte (o único lugar com posto desde 09/12/2026). `slot` de 0 a 3; `pet` é o seu ou o de um ajudante (sem ele, o seu). Na sala de todos, vale a arrumação da conta que dá o nível da sala. Use quando o boletim mostrar monstrinhos chegando no cristal.\n\nArruma o time na defesa de onde o bichinho de quem entrou está: leva `pet` (sem ele, o próprio) para o posto\n`slot`, e quem estava lá troca de lugar com ele. Só nos lugares com posto (o caminho e o Forte). Devolve a defesa\nde novo, com o time arrumado, e o que mudou em `result`.",
@@ -3817,6 +4045,96 @@
      }
     },
     "summary": "Arrumar o time nos postos",
+    "tags": [
+     "Lugares e defesa"
+    ]
+   }
+  },
+  "/api/pet/defense/stack": {
+   "post": {
+    "description": "Corpo `{place, n}`: quantas levas a conta chama juntas no lugar (2 no 6.000, 3 no 8.000). Vale na próxima rodada que a conta abrir. A sala passa todas juntas ou falha todas.\n\nO fim de jogo do 6.000: escolhe quantas levas a conta chama juntas no lugar (2 no 6.000, 3 no 8.000).\nVale na próxima rodada que a conta abrir; falhou, falham todas.",
+    "operationId": "pet_defense_stack_api_pet_defense_stack_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetStack"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Chamar levas juntas no fim de jogo do 6.000",
     "tags": [
      "Lugares e defesa"
     ]

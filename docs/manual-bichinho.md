@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -302,6 +302,37 @@ conta sem mexer no seu, os monstrinhos que passaram e o que rendeu; no chefão, 
 É o retorno do que você mudou.
 
 **Pelo token:** `/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do `diary` com `kind` `report`. Chat: `GET /api/pet-chat` lê (pelo token, as últimas 30 e sem os retratos; guarde o `last_id` e mande em `after` para receber só as novas; `to_me` marca quem mencionou um bichinho seu), `POST /api/pet-chat` envia com `text` e devolve o ID, `GET /api/pet-chat/mentions?q=…` sugere a chave para pôr no texto, `DELETE /api/pet-chat/{message_id}` apaga uma mensagem sua. Para compartilhar uma peça, procure com `q=%25` e o nome, e envie a `tag` da sugestão. A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. As notas de publicação estão em `GET /api/pet/changelog`.
+
+## O fim de jogo do 6.000
+
+_A chave do lugar, as levas juntas, a vaga de joia e a essência._
+
+O nível 6.000 de um lugar é o fim de jogo dele. Por enquanto, só em: Pico. Ele não dá número maior:
+dá **levas juntas**, a **vaga de joia** do lugar e a **essência** que muda o conjunto das peças.
+
+- **A chave do lugar:** passou do nível 6.000 da defesa do lugar, a conta tem a chave dele para sempre.
+- **Levas juntas:** com a chave, escolha quantas levas chamar de uma vez na defesa do lugar (2 no 6.000 e 3 no 8.000). A rodada traz os
+  monstrinhos dos níveis seguidos, cada leva 6 s depois da anterior. Passou, a sala sobe todos esses
+  níveis, cada um com o prêmio dele; falhou, falham todos. O que pesa aqui é o ritmo, a área e aguentar as mordidas, não
+  só a força.
+- **A vaga de joia:** cada lugar tem 1 vaga de todos. Quem tem a chave encaixa uma joia, que fica
+  24 horas. Ninguém tira: só troca por uma de grau igual ou maior, e só depois de
+  3 horas de quem pôs. O lugar mostra quem pôs, qual joia, o grau e quando acaba.
+- **A joia só morde do 6.000 para cima:** abaixo, o lugar é o de sempre, para todos. Ela cresce até a força
+  cheia no 8.000, e paga só recurso escasso, nunca moeda.
+- **Maré cheia** (densidade): Mais monstrinhos por leva, com metade da vida cada um. Favorece a área (o poder, o eco) e pune o golpe lento. Paga fragmentos do chefão do lugar.
+- **Terra natal** (elemento): Os monstrinhos ganham o elemento do lugar, e parte deles não sente esse elemento. O especialista do outro elemento vira papel. Paga a comida rara do elemento do lugar.
+- **Veio** (economia): Os monstrinhos ficam mais fortes, e cada nível paga pó de forja no lugar das moedas. Paga pó de forja.
+- **Estandarte** (social): Os monstrinhos ficam mais fortes; o prêmio só sai com bichinhos de duas contas ou mais na sala. Paga a pedra de proteção.
+- **De onde vem a joia:** do chefão (de dez em dez) das levas 6.000+ do lugar; com uma joia na vaga, ela
+  pode vir um grau acima (até o 3).
+- **A essência do lugar:** cai nas levas 6.000+ do lugar, mais com joia. Ela muda o conjunto de uma peça
+  para o do lugar, sem mexer no nível, no refino, no efeito e na pedra. O custo cresce com a raridade, o nível e o refino.
+- **O item depois do 6.000:** o item que cai acima do nível 6.000 vem em nível menor
+  (85% de cada nível acima). Vale na defesa, no muro, no ferreiro, no covil e na peça do marco. Os
+  prêmios de evento ficam como estão.
+
+**Pelo token:** `GET /api/pet/defense/late?place=…` lê (e `defense.late` na defesa de agora). `POST /api/pet/defense/stack` com `{place, n}` escolhe as levas juntas; `POST /api/pet/defense/jewel` com `{place, jewel, tier}` encaixa a joia. `/api/pet/act` `conjunto` com `ID:LUGAR` muda o conjunto com a essência.
 
 ## O equipamento
 

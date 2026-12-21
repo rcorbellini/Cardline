@@ -41,7 +41,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlate, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -666,6 +666,19 @@ def roster(place: str, level: int) -> list[dict]:
     return out
 
 
+def stacked(place: str, level: int, stack: int = 1, jewel: dict | None = None) -> list[dict]:
+    """A rodada com `stack` levas juntas (`petlate`): os monstrinhos dos níveis `level` a `level + stack - 1`, cada nível
+    entrando `petlate.STACK_GAP` segundos depois do anterior, cada um com a joia do lugar no nível dele."""
+    from . import petlate
+    out: list[dict] = []
+    for j in range(max(1, int(stack))):
+        wave = roster(place, level + j)
+        if jewel:
+            wave = petlate.apply(wave, place, level + j, jewel)
+        out += [dict(m, t=round(m["t"] + j * petlate.STACK_GAP, 2)) for m in wave] if j else wave
+    return sorted(out, key=lambda m: m["t"]) if stack > 1 else out
+
+
 def species(place: str, kind: str) -> str:
     """A espécie do monstrinho no lugar ("vulcao.gosma"), ou o tipo dele onde não há espécie própria."""
     return f"{place}.{kind}" if kind in SPECIES.get(place, {}) else kind
@@ -830,7 +843,7 @@ def hunt_limit(defense: float, wave_size: int) -> int:
 
 def simulate(place: str, level: int, fighters: list[dict], record: bool = False, seed: str | None = None, inputs: tuple | list = (),
              shared: bool = False, *, corruption: tuple | list = (), reaction: str | None = None,
-             reinforcements: float = 0.0) -> dict:
+             reinforcements: float = 0.0, stack: int = 1, jewel: dict | None = None) -> dict:
     """Uma rodada: os monstrinhos andam, cada posto bate no mais adiantado que está no alcance dele, e quem chega na casa
     tira vidas. De tantos em tantos golpes sai o poder do elemento (`petpower`), e quem do time está com o poder pela
     metade e alcança o mesmo ponto às vezes solta junto (`petpower.COMBO_CHANCE`): o combo. O chefão do lugar ataca os
@@ -841,10 +854,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
     # A luta ao vivo (`petlive`, 05/12/2026): com `shared`, a sala é de todos (nenhum posto é "o dono"): cada um tem a parte
     # dele (`by_post`), e o laço do combo é o maior entre quem soltou junto. `seed` fixa o sorteio da rodada (sem ele, o time),
     # e `inputs` traz quem entra (`(t, "entra", i)`, o posto que começou dormindo) e quem sai (`(t, "sai", i)`) no segundo
-    # dele: até lá, a luta sai igual à de sem ele
+    # dele: até lá, a luta sai igual à de sem ele. O fim de jogo do 6.000 (`petlate`, 21/12/2026): `stack` junta as levas dos
+    # níveis seguidos na mesma rodada (o botão de chamar levas), e `jewel` é a joia da vaga do lugar (só do 6.000 para cima)
     if shared:
         fighters = [dict(f) for f in fighters]  # a entrada e a saída mexem no acordado: a sala de quem chamou fica como estava
-    queue = roster(place, level)
+    queue = stacked(place, level, stack, jewel)
     if reaction or reinforcements:
         from . import petrupture
         if reinforcements:
@@ -2542,14 +2556,19 @@ def _away(d: dict) -> dict:
 
 
 def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fighters: list[dict], at: float,
-            lost: list | None = None) -> None:
+            lost: list | None = None, jewel: dict | None = None, accounts: int = 1) -> None:
     """O que um nível novo rende: moedas, às vezes a comida do lugar (e a rara), às vezes equipamento do nível dele. O
-    chefão sempre dá equipamento e comida rara. Quem ajudou ganha o crédito (uma moeda por nível, quando o dono dele olhar)."""
+    chefão sempre dá equipamento e comida rara. Quem ajudou ganha o crédito (uma moeda por nível, quando o dono dele olhar).
+    No fim de jogo do 6.000 (`petlate`), o lugar deixa a essência e às vezes uma joia, e a joia da vaga (`jewel`, com
+    `accounts` contas na sala) paga o recurso escasso dela."""
+    from . import petlate
     level, place = d["level"], d["place"]
     rng = random.Random(zlib.crc32(f"premio:{row['user_id']}:{place}:{level}".encode()))
     away = _away(d)
     worth = level + REGIONS.get(place, {}).get("start", 0)  # na fronteira, o nível rende como o de tantos acima
     coins = 1 + min(worth, COIN_TOP) // 10  # a moeda por nível para de crescer no `COIN_TOP` (a fonte não cresce sem fim)
+    if petlate.coins_off(place, level, jewel):  # o Veio troca a moeda do nível pelo pó
+        coins = 0
     from . import petrupture
     coins = petrupture.farm(con, row["user_id"], place, at, coins, "defesa", "moedas")
     state["coins"] += coins
@@ -2574,8 +2593,8 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         chest["items"][key] = chest["items"].get(key, 0) + n
     state["xp"] += pet.XP["defesa"]
     if boss or rng.random() < GEAR_DROP:
-        item = petgear.make(rng, worth, 1 if boss else 0, home if rng.random() < .5 else None, petgear.cap(pet.level_of(state["xp"]), at),
-                            petgear.favored(home))
+        item = petgear.make(rng, petgear.late_level(worth), 1 if boss else 0, home if rng.random() < .5 else None,
+                            petgear.late_level(petgear.cap(pet.level_of(state["xp"]), at)), petgear.favored(home))  # a segurada depois do 6.000
         if boss:  # a garantia: tantos chefões sem épico, e o próximo é épico
             petgear.pity(con, row["user_id"], item)
         # o baú cheio: o que virou pó (o novo ou o guardado que saiu para ele) vai no caixote e no boletim da hora, pelo nome
@@ -2608,6 +2627,14 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
         petgear.give(con, row["user_id"], "pedra", 1)
         chest["mats"]["pedra"] = 1
         pet._event(con, row, "gear", f"O chefão do nível {level} {OF[place]} deixou uma pedra de proteção (segura o item na forja).", at)
+    late = petlate.drop(con, row["user_id"], place, level, jewel, at) | petlate.pay(con, row["user_id"], place, level, jewel, accounts, at)
+    for key, n in late.items():  # o fim de jogo do 6.000: a essência, a joia e o pagamento da joia da vaga
+        if key in pet.ITEMS:  # a comida rara da Terra natal fica com o bichinho
+            state["items"][key] = state["items"].get(key, 0) + n
+            away["items"][key] = away["items"].get(key, 0) + n
+            chest["items"][key] = chest["items"].get(key, 0) + n
+        else:
+            chest["mats"][key] = chest["mats"].get(key, 0) + n
     petchest.defense(con, row["user_id"], place, at, level=level, best=d["best"], **chest)  # o chefão vencido vai no boletim da hora (petreport)
     day = datetime.fromtimestamp(at).date().isoformat()
     for f in fighters[1:]:
@@ -2637,7 +2664,8 @@ def _farm(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, round
         if rng.random() < (FARM_GEAR_CAP if top else FARM_GEAR):
             worth = d["best"] + (REGIONS.get(d["place"], {}).get("start", 0) if top else 0)  # na fronteira, como o chefão de lá
             home = pet.PLACES[d["place"]].get("element")
-            item = petgear.make(rng, worth, 0, home if rng.random() < .5 else None, top, petgear.favored(home))
+            item = petgear.make(rng, petgear.late_level(worth), 0, home if rng.random() < .5 else None, petgear.late_level(top),
+                                petgear.favored(home))  # a segurada depois do 6.000 (`petgear.late_level`)
             if top:
                 petgear.pity(con, row["user_id"], item)
             gone: list = []
@@ -2709,7 +2737,7 @@ def claim_milestone(con: sqlite3.Connection, user_id: int, place: str, level: in
         if petgear.full(con, user_id):
             raise ValueError("O baú está cheio. Libere um espaço para resgatar o prêmio da defesa.")
         rng = random.Random(f"marco:{user_id}:{place}:{level}")
-        item = petgear.uniquify(petgear.make(rng, level) | {"rarity": "lendario"})
+        item = petgear.uniquify(petgear.make(rng, petgear.late_level(level)) | {"rarity": "lendario"})  # a mesma régua depois do 6.000
         item_id = petgear.add(con, user_id, item, f"defesa:{place}:{level}:marco", now)
         gear = petgear.describe(petgear.own(con, user_id, item_id))
         slot["claimed"] = True
@@ -2869,6 +2897,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
                  "capsules": away.get("capsules", 0),
                  "gear": gear} if away and (away["levels"] or away["coins"] or away["gear"] or away.get("capsules")) else None,
         "bestiary": bestiary(shown, d["place"], row, state),
+        "late": petlate.view(con, user, user.id, d["place"], now),  # o fim de jogo do 6.000 (só nos lugares do primeiro corte)
     }, "records": records(con, user.id, now)}
     if rv:
         command = live["command"]

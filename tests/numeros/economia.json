@@ -290,6 +290,8 @@
  "petgear.GEM_FOOD": 20,
  "petgear.GEM_GUARD": 10,
  "petgear.GROWTH": 1.06,
+ "petgear.LATE_FROM": 6000,
+ "petgear.LATE_K": 0.85,
  "petgear.LEVEL_MAX": 9999,
  "petgear.LOADOUT_K": 0.08,
  "petgear.MATCH": 1.15,
@@ -840,6 +842,58 @@
  "petlair.EGG_CHANCE": 0.03,
  "petlair.QUEEN_CRYSTALS": 10,
  "petlair.STONE": 0.3,
+ "petlate.ESSENCE_DROP": 0.08,
+ "petlate.HARDER": [
+  0,
+  15,
+  30,
+  50
+ ],
+ "petlate.JEWEL_DROP": 0.15,
+ "petlate.JEWEL_GUARD": 10800.0,
+ "petlate.JEWEL_TIME": 86400.0,
+ "petlate.LATE": 6000,
+ "petlate.MARE_EXTRA": [
+  0,
+  0.5,
+  1.0,
+  1.5
+ ],
+ "petlate.PAY": {
+  "estandarte": 0.05,
+  "mare_cheia": 0.5,
+  "terra_natal": 0.25,
+  "veio": 3.0
+ },
+ "petlate.RAMP": 2000,
+ "petlate.SET_COST": {
+  "comum": 2,
+  "epico": 8,
+  "incomum": 3,
+  "lendario": 12,
+  "raro": 5
+ },
+ "petlate.SET_COST_LEVEL": 2000,
+ "petlate.SET_COST_REFINE": 10,
+ "petlate.SLOTS": 1,
+ "petlate.STACK": [
+  [
+   6000,
+   2
+  ],
+  [
+   8000,
+   3
+  ]
+ ],
+ "petlate.STACK_GAP": 6.0,
+ "petlate.TERRA_EVERY": [
+  0,
+  4,
+  3,
+  2
+ ],
+ "petlate.TIERS": 3,
  "petleague.BACK": 7,
  "petleague.CAP": 15,
  "petleague.FULL": 10,

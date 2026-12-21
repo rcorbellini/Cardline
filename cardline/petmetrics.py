@@ -69,7 +69,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-BALANCE = "2026-12-20a"
+# 2026-12-21a: o fim de jogo do 6.000 no Pico (`petlate`: as levas juntas, a joia da vaga, a essência) e a segurada no item
+# que cai depois do 6.000 (`petgear.late_level`, 85% de cada nível acima, na defesa, no ferreiro, no covil e no marco)
+BALANCE = "2026-12-21a"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

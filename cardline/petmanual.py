@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.20.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -353,6 +353,35 @@ O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas, as q
 tentativas: o time todo caiu, ou as vidas do Ovo acabaram, e em quantos segundos), as que a sala lutou no nível de outra
 conta sem mexer no seu, os monstrinhos que passaram e o que rendeu; no chefão, o dano e as quedas; na Arena, os pontos.
 É o retorno do que você mudou."""
+
+
+def _fim_de_jogo() -> str:
+    from . import petlate
+    places = _and([pet.PLACES[p]["label"] for p in petlate.PLACES])
+    stack = _and([f"{n} no {_n(lv)}" for lv, n in petlate.STACK])
+    jewels = "\n".join(f"- **{j['label']}** ({j['family']}): {j['text']} Paga {j['pays']}." for j in petlate.JEWELS.values())
+    return f"""\
+O nível {_n(petlate.LATE)} de um lugar é o fim de jogo dele. Por enquanto, só em: {places}. Ele não dá número maior:
+dá **levas juntas**, a **vaga de joia** do lugar e a **essência** que muda o conjunto das peças.
+
+- **A chave do lugar:** passou do nível {_n(petlate.LATE)} da defesa do lugar, a conta tem a chave dele para sempre.
+- **Levas juntas:** com a chave, escolha quantas levas chamar de uma vez na defesa do lugar ({stack}). A rodada traz os
+  monstrinhos dos níveis seguidos, cada leva {_n(petlate.STACK_GAP)} s depois da anterior. Passou, a sala sobe todos esses
+  níveis, cada um com o prêmio dele; falhou, falham todos. O que pesa aqui é o ritmo, a área e aguentar as mordidas, não
+  só a força.
+- **A vaga de joia:** cada lugar tem {petlate.SLOTS} vaga de todos. Quem tem a chave encaixa uma joia, que fica
+  {_h(petlate.JEWEL_TIME)}. Ninguém tira: só troca por uma de grau igual ou maior, e só depois de
+  {_h(petlate.JEWEL_GUARD)} de quem pôs. O lugar mostra quem pôs, qual joia, o grau e quando acaba.
+- **A joia só morde do {_n(petlate.LATE)} para cima:** abaixo, o lugar é o de sempre, para todos. Ela cresce até a força
+  cheia no {_n(petlate.LATE + petlate.RAMP)}, e paga só recurso escasso, nunca moeda.
+{jewels}
+- **De onde vem a joia:** do chefão (de dez em dez) das levas {_n(petlate.LATE)}+ do lugar; com uma joia na vaga, ela
+  pode vir um grau acima (até o {petlate.TIERS}).
+- **A essência do lugar:** cai nas levas {_n(petlate.LATE)}+ do lugar, mais com joia. Ela muda o conjunto de uma peça
+  para o do lugar, sem mexer no nível, no refino, no efeito e na pedra. O custo cresce com a raridade, o nível e o refino.
+- **O item depois do {_n(petgear.LATE_FROM)}:** o item que cai acima do nível {_n(petgear.LATE_FROM)} vem em nível menor
+  ({_pct(petgear.LATE_K)} de cada nível acima). Vale na defesa, no muro, no ferreiro, no covil e na peça do marco. Os
+  prêmios de evento ficam como estão."""
 
 
 def _equipamento() -> str:
@@ -926,6 +955,11 @@ SECTIONS: list[dict] = [
      "A ficha atual fica em `GET /api/pet-chat/{message_id}/items/{item_id}`. "
      "As notas de publicação estão em `GET /api/pet/changelog`.",
      "sources": ("pet", "petdefense", "petgear", "petchest", "petreport", "petchat")},
+    {"key": "fim_de_jogo", "title": "O fim de jogo do 6.000", "summary": "A chave do lugar, as levas juntas, a vaga de joia e a essência.",
+     "body": _fim_de_jogo, "api": "`GET /api/pet/defense/late?place=…` lê (e `defense.late` na defesa de agora). "
+     "`POST /api/pet/defense/stack` com `{place, n}` escolhe as levas juntas; `POST /api/pet/defense/jewel` com "
+     "`{place, jewel, tier}` encaixa a joia. `/api/pet/act` `conjunto` com `ID:LUGAR` muda o conjunto com a essência.",
+     "sources": ("petlate", "petdefense", "petgear", "petshop")},
     {"key": "equipamento", "title": "O equipamento", "summary": "Os seis tipos, a qualidade do lendário, a forja, o elevar, o cubo, a assimilação, as relíquias e o baú.",
      "body": _equipamento, "api": "`GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), "
      "`forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), "

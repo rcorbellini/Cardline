@@ -4098,6 +4098,12 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"O cubo juntou três: {label} virou {petgear.name(new)} ({info['to_label'].lower()}), no nível {info['level']}.")
         return
+    if action == "conjunto":  # o fim de jogo do 6.000 (`petlate`, 21/12/2026): "ID:lugar" muda o conjunto com a essência do lugar
+        from . import petlate
+        got = petlate.change_set(con, row["user_id"], item["id"], flag or "", time.time())
+        out.update(pose="happy", fx={"kind": "vestir"},
+                   text=f"{label} agora é do Conjunto {petgear.SETS[got['set']]['label']} ({got['spent']} de {petlate.essence_label(got['set'])}).")
+        return
     if action == "trocar_pedra":  # a pedra do lendário (05/12/2026, a ideia do dono): "ID" ou "ID:proteger"; a pedra nova é sorteada
         _gem_swap(con, row, state, item, label, flag, out)
         return
@@ -4693,7 +4699,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     if action == "dispensar_reforcos":
         return petcall.dismiss(con, row, state, now)
     trip = state.get("trip")
-    if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo", "assimilar", "comprar", "salvar_equipamento",
+    if trip and action not in ("morador", "estilo", "vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo", "conjunto", "assimilar", "comprar", "salvar_equipamento",
                                  "usar_equipamento", "apagar_equipamento"):
         raise ValueError(f"{name} está na expedição ({TRIPS[trip['to']]['label']}) e volta às "
                          f"{datetime.fromtimestamp(trip['end']).strftime('%H:%M')}.")
@@ -4744,7 +4750,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _assimilate(con, row, state, arg, out, now)
             _save(con, row, state, now)
         return out
-    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo"):  # o equipamento: dormindo também se troca
+    if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo", "conjunto"):  # o equipamento: dormindo também se troca
         _gear_act(con, row, state, action, arg, out)
         with con:
             _save(con, row, state, now)
@@ -5283,6 +5289,17 @@ def _visible(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float) 
     return row, state
 
 
+def _late_set(item) -> list[dict] | None:
+    """Os conjuntos que a essência do fim de jogo do 6.000 pode dar a esta peça (`petlate.change_set`), com o custo."""
+    from . import petlate
+    if item["kind"] == petgear.RELIC:
+        return None
+    out = [{"place": p, "label": f"Conjunto {petgear.SETS[p]['label']}", "essence": petlate.essence_key(p),
+            "essence_label": petlate.essence_label(p), "cost": petlate.set_cost(item)}
+           for p in petlate.PLACES if petgear.set_of(item) != p]
+    return out or None
+
+
 def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> dict:
     """O baú de equipamentos da conta: primeiro o que o bichinho usa, depois os mais fortes para ele."""
     stamp = _ts(now)
@@ -5295,7 +5312,8 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         fuel = petgear.fuel(con, user_id, i)
         items.append(petgear.describe(i, element) | {"elevate": petgear.elevate_info(i, fuel) if fuel else None,
                                                      "cube": petgear.cube_info(con, user_id, i),
-                                                     "assimilate": petgear.assimilate_options(con, user_id, i)})
+                                                     "assimilate": petgear.assimilate_options(con, user_id, i),
+                                                     "late_set": _late_set(i)})
     items.sort(key=lambda i: (i["id"] not in worn, -i["power"], -i["level"], i["id"]))
     wearers = ([{"id": row["id"], "name": row["name"], "active": True, "worn": worn, "color": _color(row, state)}] if row else []) + [
         {"id": r["id"], "name": r["name"], "active": False, "worn": [i["id"] for i in petgear.worn(con, r["id"])],

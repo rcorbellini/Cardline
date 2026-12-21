@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.2"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -215,6 +215,19 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                           "`round` dela."),
     ("POST", "/api/pet/defense/claim"): ("Lugares e defesa", "Resgatar a peça de um marco da defesa",
                                          "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
+    ("GET", "/api/pet/defense/late"): ("Lugares e defesa", "Ver o fim de jogo do 6.000 de um lugar",
+                                       "Só nos lugares do primeiro corte (os outros respondem 404): `key` (a conta passou do nível 6.000 "
+                                       "dele), `stack` e `stack_max` (as levas juntas que a conta chama e o que o recorde deixa), `jewel` "
+                                       "(a joia da vaga de todos, com quem pôs, o grau, quando acaba e se ainda está protegida), `jewels` (as "
+                                       "joias que a conta guarda), `catalog` e `essence` (a essência do lugar). A defesa de agora traz o mesmo "
+                                       "em `GET /api/pet/defense`, `defense.late`."),
+    ("POST", "/api/pet/defense/stack"): ("Lugares e defesa", "Chamar levas juntas no fim de jogo do 6.000",
+                                         "Corpo `{place, n}`: quantas levas a conta chama juntas no lugar (2 no 6.000, 3 no 8.000). "
+                                         "Vale na próxima rodada que a conta abrir. A sala passa todas juntas ou falha todas."),
+    ("POST", "/api/pet/defense/jewel"): ("Lugares e defesa", "Encaixar uma joia na vaga do lugar",
+                                         "Corpo `{place, jewel, tier}`: só quem passou do 6.000 no lugar. Gasta a joia; com uma joia lá, só "
+                                         "uma de grau igual ou maior troca, depois da janela de quem pôs. A joia muda só as levas do 6.000 "
+                                         "para cima (cheia no 8.000) e paga recurso escasso. Devolve o fim de jogo do lugar."),
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
                                        "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. "
                                        "Com `chest_id`, abre apenas aquele baú no lugar e só se ele for seu. A Grande Ruptura expõe "
@@ -410,6 +423,8 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "efeito": ("equipamento", "o id do item", "Troca o efeito único, com cristais."),
     "trocar_pedra": ("equipamento", "`ID` ou `ID:proteger` (o custo em `GET /api/pet/gear`, `items[].gem`; a comida rara de cada elemento em `gems`)",
                      "Troca a pedra do lendário por uma sorteada entre as outras (a ressonância segue a pedra), com a comida rara do elemento da pedra de agora, cristais e moedas; pode falhar, e sem a proteção (10 pedras) pode partir o item."),
+    "conjunto": ("equipamento", "`ID:LUGAR` (o lugar do fim de jogo do 6.000; o custo em `GET /api/pet/defense/late`, `essence`)",
+                 "Muda o conjunto da peça para o do lugar com a essência dele (cai nas levas 6.000+ de lá). Nível, refino, efeito e pedra ficam."),
     "assimilar": ("equipamento", "`RECEPTOR:DOADOR:ATRIBUTO` (as opções, com a prévia e o custo, em `GET /api/pet/gear`, `items[].assimilate`)",
                   "Passa a qualidade de um atributo de um lendário para o mesmo atributo de outro lendário do mesmo tipo, quando a do doador é maior. "
                   "O doador (fora de uso) some; o resto do receptor fica igual; não falha; gasta moedas, pó e cristais. A qualidade de cada atributo "

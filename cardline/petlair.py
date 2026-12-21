@@ -574,8 +574,9 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
                 petgoals.tick(con, row, state, "covil_x", now)
     if (big or top) and (pz["part"] >= 1 or rng.random() < pz["part"]):  # o item do grau (no grau novo, na chance da parte dele)
         item_level = level(tier) * GEAR_PERCENT // 100
-        item = petgear.make(rng, item_level, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
-                            petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
+        item = petgear.make(rng, petgear.late_level(item_level), 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
+                            petgear.late_level(petgear.cap(pet.level_of(state["xp"]), now)),  # a segurada depois do 6.000
+                            petgear.favored(pet.PLACES[place].get("element")))
         lost: list = []  # o baú cheio: o que virou pó, o novo ou o guardado que saiu para ele (a sugestão #49 da caixa)
         if (item_id := petgear.add(con, user_id, item, f"covil:{spec['key']}:{tier}", now, state, lost=lost)):
             got.append(f"{petgear.name(item)} ({petgear.RARITIES[item['rarity']]['label'].lower()})")

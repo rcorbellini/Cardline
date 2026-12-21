@@ -42,7 +42,7 @@ BALANCE_MODULES = ("pet", "petpower", "pettalents", "petfighter", "petbrain", "p
                    "petreunion", "petlive", "petnoite", "petunique", "petsupport", "petsessions", "petrupture",
                    "petrupture_live")
 ECONOMY_MODULES = ("petgear", "petshop", "petchest", "petranch", "petlegacy", "petcall", "petgoals", "petleague", "petdex",
-                   "petlook")
+                   "petlook", "petlate")  # petlate: o fim de jogo do 6.000 (a joia, a essência e o que pagam)
 # nos módulos da luta, a constante com nome de dinheiro é da economia (o preço do remédio no `pet.py`, o prêmio do covil)
 ECONOMY_NAME = re.compile(r"PRICE|COST|COIN|DUST|PRIZE|REWARD|PAY|LOOT|DROP|SELL|SHOP|CHEST|BOUNTY|FEE|GIFT|CRYSTAL|NECTAR"
                           r"|STONE|MONEY|SCRAP|POCKET|FRAGMENT|EGG")

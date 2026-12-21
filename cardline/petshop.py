@@ -261,7 +261,8 @@ def smith_top(con: sqlite3.Connection, user_id: int, top: int) -> int:
     """O nível mais alto do que o ferreiro faz (o estoque, a encomenda e a aposta): o teto do bichinho (`top`), sem
     passar do recorde da defesa da conta mais a folga."""
     record = defense_record(con, user_id)
-    return max(1, min(int(top), max(int(record * SMITH_MARGIN), record + SMITH_SLACK)))
+    level = max(1, min(int(top), max(int(record * SMITH_MARGIN), record + SMITH_SLACK)))
+    return petgear.late_level(level)  # a segurada depois do 6.000: o ferreiro segue a régua do drop (21/12/2026)
 
 
 def smith_level(rng: random.Random, top: int, worn: int | None, up: float = SMITH_UP) -> int:

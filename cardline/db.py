@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 95
+SCHEMA_VERSION = 96
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -521,7 +521,19 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     source   TEXT,              -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
     effect   TEXT,              -- o efeito único (épico e lendário), gravado desde 16/11/2026; NULL nos de antes (sai da semente)
     refine   INTEGER NOT NULL DEFAULT 0,  -- o refino da forja (+0 a +15), separado do nível
-    quality  TEXT               -- a qualidade de cada atributo do lendário, em JSON (vazio: 50 em todos)
+    quality  TEXT,              -- a qualidade de cada atributo do lendário, em JSON (vazio: 50 em todos)
+    set_key  TEXT               -- o conjunto mudado com a essência do lugar (petlate.change_set); vazio: o da origem
+);
+CREATE TABLE IF NOT EXISTS pet_place_jewels (  -- a vaga de joia de cada lugar no fim de jogo do 6.000 (petlate.py), a mesma para todos
+    place       TEXT NOT NULL,
+    slot        INTEGER NOT NULL DEFAULT 0,
+    jewel       TEXT NOT NULL,     -- a joia (petlate.JEWELS)
+    tier        INTEGER NOT NULL,  -- o grau
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,  -- quem pôs
+    placed_at   REAL NOT NULL,
+    until       REAL NOT NULL,     -- quando ela acaba
+    guard_until REAL NOT NULL,     -- até quando ninguém troca
+    PRIMARY KEY (place, slot)
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
 CREATE TABLE IF NOT EXISTS pet_lairs (  -- o covil dos chefões de cada conta (petlair.py): o melhor grau, os vencidos na semana e as tentativas do dia
@@ -1095,6 +1107,7 @@ MIGRATIONS = {
     93: lambda con: _add_column(con, "pet_bosses", "open_at", "REAL"),  # a cabeça nova da Rainha: quando ela cansou
     94: _respec_potions,  # o refazer da árvore vira o Elixir do esquecimento: um na conta de quem guardava um grátis
     95: lambda con: None,  # as tabelas da Ruptura nascem pelo SCHEMA
+    96: lambda con: _add_column(con, "pet_gear", "set_key", "TEXT"),  # o fim de jogo do 6.000 (a vaga de joia nasce pelo SCHEMA)
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

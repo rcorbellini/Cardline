@@ -252,7 +252,18 @@ def _room_waves(con: sqlite3.Connection, F: dict, t0: float, now: float, extra: 
     for u in users.values():
         u["walled"] = walled(u)
         u.pop("fail")
-    return {"fighters": fighters, "level": level, "show": show, "host": host, "users": users, "sig": sig, "key": key}
+    out = {"fighters": fighters, "level": level, "show": show, "host": host, "users": users, "sig": sig, "key": key}
+    # o fim de jogo do 6.000 (`petlate`, 21/12/2026): as levas juntas são as da conta que dá o nível (a chave dela), e a joia
+    # da vaga do lugar vale para a sala toda (ela só muda as levas do 6.000 para cima)
+    from . import petlate
+    if place in petlate.PLACES and level is not None:
+        stack = petlate.stack_of(place, petdefense.load(con, host, place, now)) if host is not None else 1
+        jewel = petlate.jewel_snapshot(con, place, t0)
+        if stack > 1:
+            out["stack"] = stack
+        if jewel:
+            out["jewel"] = jewel
+    return out
 
 
 def _room(con: sqlite3.Connection, F: dict, t0: float, now: float) -> dict:
@@ -337,7 +348,8 @@ def _args(F: dict, row: sqlite3.Row) -> dict:
                 if i is not None:
                     moves.append((e[0], "sai", i))
         out = {"fighters": fighters, "level": room["level"], "show": room.get("show", room["level"]), "users": room["users"],
-               "sig": room["sig"], "inputs": moves, "members": fighters, "waves": True}
+               "sig": room["sig"], "inputs": moves, "members": fighters, "waves": True,
+               "stack": room.get("stack", 1), "jewel": room.get("jewel")}
         if F["kind"] == "ruptura":
             out.update(held=room.get("held"), reaction=room["reaction"], reinforcements=room.get("reinforcements", 0.0),
                        corruption=[(0, room["corruption"])] + [(e[0], e[2]) for e in inputs if e[1] == "corrupcao"])
@@ -399,7 +411,8 @@ def _run(F: dict, row: sqlite3.Row, record: bool = False) -> dict:
             return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=_salt(F, row["idx"]),
                                        inputs=a["inputs"], shared=True, corruption=a["corruption"], reaction=a["reaction"],
                                        reinforcements=a["reinforcements"])
-        return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=a["sig"], inputs=a["inputs"], shared=True)
+        return petdefense.simulate(F["place"], a["level"], a["fighters"], record, seed=a["sig"], inputs=a["inputs"], shared=True,
+                                   stack=a["stack"], jewel=a["jewel"])
     salt = _salt(F, row["idx"])
     if F["kind"] == "reuniao":
         return petreunion.fight(a["pets"], a["aim"], a["auto"], a["bros"], salt, a["crowd"], row["length"], record, a["inputs"], a["command"])
@@ -740,6 +753,7 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
         return {"paused": True}
     room = json.loads(row["room"])
     level, users, sig = room["level"], room["users"], room["sig"]
+    stack = int(room.get("stack", 1) or 1)  # as levas juntas (`petlate`): passou, a sala sobe todos esses níveis de uma vez
     held = res.get("held", False)
     passed = None if held else bool(res["passed"])
     # o troféu da Arena (09/12/2026, o dono escolheu): com o campeão do dia na sala, a cada `TROPHY_EVERY` rodadas vencidas a
@@ -751,9 +765,12 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
         d = petdefense.load(con, int(u), place, end)
         mine = d["level"]  # o de agora (a sala guardou o da abertura; entre as duas, só esta rodada mexe)
         if passed and mine <= level:
-            outcome[u] = {"from": mine, "to": mine + 1, "best": d["best"], "outcome": "passou"}
-            d["best"] = max(d["best"], mine)
-            d["level"] = mine + 1
+            outcome[u] = {"from": mine, "to": mine + stack, "best": d["best"], "outcome": "passou"}
+            if stack > 1:
+                outcome[u]["stack"] = stack
+            d["best"] = max(d["best"], mine + stack - 1)
+            d["level"] = mine + stack
+            mine += stack - 1  # o troféu soma depois das levas juntas
             if trophy:
                 d["state"]["trophy_n"] = d["state"].get("trophy_n", 0) + 1
                 if d["state"]["trophy_n"] >= petdefense.TROPHY_EVERY:
@@ -807,7 +824,7 @@ def _close_waves(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, re
             if first is not None:
                 petdefense._measure(con, first, place, level, members, res, end)
     return {"waves": True, "level": level, "passed": passed, "held": held, "users": outcome, "pets": pets,
-            "names": {str(f["pet"]): f["name"] for f in members}, "team": team}
+            "names": {str(f["pet"]): f["name"] for f in members}, "team": team, "jewel": room.get("jewel"), "stack": stack}
 
 
 def credit_waves(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: dict, result: dict, ts: float,
@@ -831,9 +848,11 @@ def credit_waves(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict
     fighters = [x for x in names if x["pet"] == row["id"]] + [x for x in names if x["pet"] != row["id"]]
     if mine["outcome"] == "passou":
         team_ = fighters or [{"pet": row["id"], "user": row["user_id"]}]
-        petdefense._reward(con, row, state, dict(d, level=mine["from"], best=mine["best"]), team_, ts, lost)
-        if mine.get("extra"):  # o nível a mais do troféu da Arena, com o prêmio dele
-            petdefense._reward(con, row, state, dict(d, level=mine["from"] + 1, best=max(mine["best"], mine["from"])), team_, ts, lost)
+        # cada nível que a conta subiu rende o prêmio dele: as levas juntas (`petlate`) e o nível a mais do troféu da Arena
+        jewel, accounts = result.get("jewel"), len({p["user"] for p in pets.values()}) or 1
+        for k, lv in enumerate(range(mine["from"], mine["to"])):
+            petdefense._reward(con, row, state, dict(d, level=lv, best=max(mine["best"], lv - 1) if k else mine["best"]), team_, ts, lost,
+                               jewel=jewel, accounts=accounts)
     else:
         petdefense._farm(con, row, state, d, 1, ts, lost)
     if me and me.get("combos"):

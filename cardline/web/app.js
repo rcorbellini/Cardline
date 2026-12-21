@@ -16715,6 +16715,9 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
             + `Consome ${esc(o.donor_name)} · ${poCost(c.po)} · ${coinCost(c.coins)} · ${crystalCost(c.crystals)}. Não falha.${noPet}`,
             action(i, 'assimilar', 'Assimilar', ok), pickHtml);
         })() : '')
+        + (i.late_set || []).filter(x => (data.mats[x.essence] || 0) > 0).map(x => operation('cristal', `Mudar para o ${esc(x.label)}`,  // o fim de jogo do 6.000: a essência do lugar
+          `Nível, refino, efeito e pedra ficam. Custa ${lack(`${nint(x.cost)} de ${esc(x.essence_label)}`, data.mats[x.essence], x.cost)}.`,
+          action(i, 'conjunto', 'Mudar', (data.mats[x.essence] || 0) >= x.cost, ` data-place="${esc(x.place)}"`))).join('')
         + (i.effect ? operation('espelho', 'Trocar o efeito', `Custa ${crystalCost(data.effect_cost)}.${noPet}`,
           action(i, 'efeito', 'Trocar', (data.mats.cristal || 0) >= data.effect_cost && data.pet)) : '')
         + operation('item', 'Desmontar a peça', `Recebe ${plural(i.scrap, 'moeda', 'moedas')} e ${nint(i.scrap_po)} de pó.${noPet}`,
@@ -16869,6 +16872,11 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
         ok: 'Assimilar', danger: true })) return;
       gemArg = `${item.id}:${o.donor}:${o.stat}`;
       assim[item.id] = 0;
+    }
+    if (act.dataset.gear === 'conjunto') {  // o fim de jogo do 6.000: a essência muda o conjunto da peça
+      const x = (item.late_set || []).find(y => y.place === act.dataset.place);
+      if (!x || !await ask(`Mudar ${item.name} para o ${x.label}?`, { text: `Nível, refino, efeito e pedra ficam. Gasta ${nint(x.cost)} de ${x.essence_label}.`, ok: 'Mudar' })) return;
+      gemArg = `${item.id}:${x.place}`;
     }
     if (act.dataset.gear === 'trocar_pedra') {
       const g = item.gem, food = (data.gems || []).find(x => x.element === g.food_of), guard = gemGuard && data.mats.pedra >= g.guard;
@@ -18514,6 +18522,46 @@ function petDefensePrizesHtml(place, slots) {
     <div class="petgearslots petdefenseprizes">${cells}</div></div>`;
 }
 
+function petLateHtml(l) {  // o fim de jogo do 6.000 (petlate, 21/12/2026): a chave do lugar, as levas juntas, a vaga de joia e a essência
+  if (!l) return '';
+  const j = l.jewel, n = x => nint(x), hm = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const stackRow = l.key ? `<div><dt>Levas juntas</dt><dd><span class="petstackpick">${Array.from({ length: l.stack_max }, (_, k) => k + 1).map(k =>
+      `<button type="button" class="btn ghost small" data-pet-stack="${k}" data-place="${esc(l.place)}" aria-pressed="${k === l.stack}">${k}</button>`).join('')}</span>
+      <small>${l.stack > 1 ? `A sala chama ${n(l.stack)} levas de uma vez: passou, sobe ${n(l.stack)} níveis; falhou, falham todas.` : 'Uma leva por rodada.'}${l.stack_next ? ` ${n(l.stack_next.n)} levas no nível ${n(l.stack_next.level)}.` : ''}</small></dd></div>`
+    : `<div><dt>Chave</dt><dd>Passe do nível ${n(l.from)} aqui<small>A chave do lugar abre as levas juntas e a vaga de joia. Seu recorde aqui: ${n(l.best)}.</small></dd></div>`;
+  const jewelRow = `<div><dt>Vaga</dt><dd>${j ? `${esc(j.label)} · grau ${n(j.tier)}<small>${esc(j.text)} Paga ${esc(j.pays)}. Posta por ${esc(j.by)}, acaba às ${hm(j.until)}${j.guarded ? `; ninguém troca antes das ${hm(j.guard_until)}` : ''}.</small>`
+    : `Vazia<small>A joia só muda as levas do ${n(l.from)} para cima, cheia no ${n(l.ramp_full)}.</small>`}</dd></div>`;
+  const mine = l.key && l.jewels.length ? `<div><dt>Suas joias</dt><dd><ul class="petteam">${l.jewels.map(x => {
+    const blocked = j && (x.tier < j.tier || j.guarded);
+    return `<li>${esc(x.label)} · grau ${n(x.tier)}${x.n > 1 ? ` (${n(x.n)})` : ''} <button type="button" class="linkbtn" data-pet-jewel="${esc(x.key)}" data-tier="${x.tier}" data-place="${esc(l.place)}"${blocked ? ' disabled' : ''}>${j ? 'Trocar a da vaga' : 'Encaixar'}</button></li>`;
+  }).join('')}</ul></dd></div>` : '';
+  const essence = `<div><dt>Essência</dt><dd>${n(l.essence.n)}<small>${esc(l.essence.label)}: cai nas levas ${n(l.from)}+ daqui e muda o conjunto de uma peça no baú.</small></dd></div>`;
+  return `<details class="petmore petlate"${l.key ? ' open' : ''}><summary>Fim de jogo do ${n(l.from)}</summary>
+    <dl class="petsheet">${stackRow}${jewelRow}${mine}${essence}</dl></details>`;
+}
+
+async function petLateAct(btn) {  // as levas juntas e a joia da vaga (o fim de jogo do 6.000)
+  if (PET.lateBusy) return;
+  const place = btn.dataset.place, jewel = btn.dataset.petJewel;
+  if (jewel) {
+    const label = btn.closest('li')?.textContent.split('·')[0].trim() || jewel;
+    if (!await ask(`Encaixar ${label} na vaga?`, { text: 'A joia é gasta e fica 24 horas. Ninguém tira: só troca por uma de grau igual ou maior, depois de 3 horas.', ok: 'Encaixar' })) return;
+  }
+  PET.lateBusy = true;
+  btn.disabled = true;
+  try {
+    if (jewel) await api('/api/pet/defense/jewel', json({ place, jewel, tier: +btn.dataset.tier }));
+    else await api('/api/pet/defense/stack', json({ place, n: +btn.dataset.petStack }));
+    await loadDefense(true);
+    renderPet();
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    btn.disabled = false;
+    PET.lateBusy = false;
+  }
+}
+
 async function petClaimMilestone(btn) {
   if (PET.milestoneBusy) return;
   PET.milestoneBusy = true;
@@ -18633,6 +18681,7 @@ function petDefenseHtml(p) {  // a defesa do lugar onde ele está: o nível, o r
       : d.holding && !d.siege && !p.asleep && !p.called && !p.trip ? `<div class="petencounteracts"><button type="button" class="btn ghost small" data-call-open="defense">${petItemImg('berrante_reforco', 'pethornimg')}Chamar reforços</button></div>` : ''}
     ${d.reunion ? petCommandHtml(d.reunion) : ''}
     ${petDefensePrizesHtml(d.place, r.records?.[d.place]?.milestones ?? p.places.find(x => x.key === d.place)?.milestones)}
+    ${petLateHtml(d.late)}
     <details class="petmore"><summary>Os monstrinhos daqui</summary><ul class="petshoplist petbeasts">${beasts}</ul>
     <p class="kvnote">A cada dez níveis vem um chefão. Do nível 50 em diante as levas ganham jeitos: ${esc(petAnd(mods))}.</p>
     ${guarded?.seen && guarded.you ? `<p class="kvnote">${esc(guarded.you)}</p>` : ''}</details>
@@ -24126,6 +24175,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (hit('[data-pet-marks]')) { petMarks(hit('[data-pet-marks]').dataset.petMarks); return; }
   const milestone = hit('[data-pet-milestone]');
   if (milestone) { petClaimMilestone(milestone); return; }
+  const late = hit('[data-pet-stack], [data-pet-jewel]');
+  if (late) { petLateAct(late); return; }
   const loot = hit('[data-pet-loot]');
   if (loot) { petLootOpen(loot.dataset.petLoot, Number(loot.dataset.chestId) || null); return; }
   if (ev.target.id === 'pet-scene' && petTripOn()) return;  // a sala da expedição: os bichinhos de lá não são estes

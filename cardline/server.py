@@ -51,6 +51,7 @@ from . import botsflag, petchat, petmetrics
 from . import pet as pet_mod
 from . import petcall as petcall_mod
 from . import petdefense as pet_defense_mod
+from . import petlate as pet_late_mod
 from . import petintent as pet_intent_mod
 from . import petlair as pet_lair_mod
 from . import petnoite as pet_noite_mod
@@ -644,6 +645,17 @@ class PetIntentComplete(BaseModel):
 class PetMilestone(BaseModel):
     place: str
     level: int
+
+
+class PetStack(BaseModel):
+    place: str
+    n: int  # quantas levas a conta chama juntas (1 a o que o recorde no lugar deixa)
+
+
+class PetJewel(BaseModel):
+    place: str
+    jewel: str  # a joia (`petlate.JEWELS`)
+    tier: int  # o grau
 
 
 class PetFocus(BaseModel):
@@ -1989,6 +2001,33 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_defense_claim(body: PetMilestone):
         """Resgata a peça lendária de um nível vencido na defesa da conta."""
         return pet_call(pet_defense_mod.claim_milestone, con(), me(), body.place, body.level, time.time())
+
+    @app.post("/api/pet/defense/stack")
+    def pet_defense_stack(body: PetStack):
+        """O fim de jogo do 6.000: escolhe quantas levas a conta chama juntas no lugar (2 no 6.000, 3 no 8.000).
+        Vale na próxima rodada que a conta abrir; falhou, falham todas."""
+        c = con()
+        with c:
+            result = pet_call(pet_late_mod.set_stack, c, me(), body.place, body.n, time.time())
+        return result
+
+    @app.post("/api/pet/defense/jewel")
+    def pet_defense_jewel(body: PetJewel):
+        """O fim de jogo do 6.000: encaixa uma joia da conta na vaga do lugar (só quem passou do 6.000 nele). Gasta a joia; com
+        uma joia lá, só uma de grau igual ou maior troca, depois da janela de quem pôs. Devolve a joia encaixada."""
+        c, now = con(), time.time()
+        with c:
+            pet_call(pet_late_mod.place_jewel, c, me(), body.place, body.jewel, body.tier, now)
+        return pet_call(pet_late_mod.view, c, viewer().user, me(), body.place, now)
+
+    @app.get("/api/pet/defense/late")
+    def pet_defense_late(place: str):
+        """O fim de jogo do 6.000 num lugar: a chave, as levas juntas, a vaga com a joia de agora (quem pôs, o grau, quando
+        acaba), as joias e a essência que a conta guarda. 404 nos lugares de fora do primeiro corte."""
+        out = pet_call(pet_late_mod.view, con(), viewer().user, me(), place, time.time())
+        if out is None:
+            raise HTTPException(404, "Esse lugar ainda não tem o fim de jogo do 6.000.")
+        return out
 
     @app.post("/api/pet/chests/open")
     def pet_chest_open(body: PetChest):
