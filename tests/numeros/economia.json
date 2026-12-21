@@ -774,13 +774,33 @@
  },
  "petgear.WEIGHT": 0.233333,
  "petgoals.DAILY": {
+  "boticario": [
+   "Fazer {n} compra no boticário",
+   1
+  ],
+  "chefao": [
+   "Lutar contra {n} chefão",
+   1
+  ],
   "cuidado": [
    "Cuidar dele {n} vezes",
    4
   ],
+  "elevar": [
+   "Elevar o nível de {n} item",
+   1
+  ],
   "expedicao": [
    "Mandar {n} expedição",
    1
+  ],
+  "ferreiro": [
+   "Fazer {n} compra no ferreiro",
+   1
+  ],
+  "forja": [
+   "Tentar a forja {n} vezes",
+   2
   ],
   "girar": [
    "Girar a máquina no rancho {n} vez",
@@ -792,6 +812,10 @@
   ],
   "pipeline": [
    "Terminar {n} pipeline",
+   1
+  ],
+  "quitanda": [
+   "Fazer {n} compra na quitanda",
    1
   ],
   "treino": [
@@ -810,6 +834,10 @@
  "petgoals.LIFE_SPINS": 250,
  "petgoals.PICK": 3,
  "petgoals.WEEKLY": {
+  "chefao": [
+   "Lutar contra {n} chefões",
+   5
+  ],
   "covil": [
    "Vencer {n} graus do covil (a primeira vez na semana de cada)",
    2
@@ -818,6 +846,10 @@
    "Cuidar dele {n} vezes",
    25
   ],
+  "elevar": [
+   "Elevar o nível de {n} itens",
+   5
+  ],
   "girar": [
    "Girar a máquina no rancho {n} vezes",
    5
@@ -825,6 +857,10 @@
   "pipeline": [
    "Terminar {n} pipelines",
    3
+  ],
+  "reuniao": [
+   "Lutar na Reunião dos Filhos",
+   1
   ],
   "treino": [
    "Treinar {n} vezes",

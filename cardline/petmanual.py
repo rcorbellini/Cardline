@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.21.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.9"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -845,8 +845,8 @@ Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbu
 
 
 def _objetivos() -> str:
-    daily = _and([t.format(n=n) for t, n in petgoals.DAILY.values()])
-    weekly = _and([t.format(n=n) for t, n in petgoals.WEEKLY.values()])
+    daily = _and([petgoals.DAILY[k][0].format(n=petgoals.DAILY[k][1]) for k in petgoals.current(petgoals.DAILY)])  # sem os que saíram (a pipeline)
+    weekly = _and([petgoals.WEEKLY[k][0].format(n=petgoals.WEEKLY[k][1]) for k in petgoals.current(petgoals.WEEKLY)])
     life = _and(list(petgoals.LIFE.values()))
     return f"""\
 ### Os objetivos
@@ -856,6 +856,12 @@ def _objetivos() -> str:
 - **Da vida:** {life}. Cada um vale {petgoals.LIFE_CRYSTALS} cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
+- **Os chefões** contam quando o prêmio sai, caindo ou não: o de evento, o chamado do covil (quem chamou e quem ajudou), a
+  Rainha e a Reunião dos Filhos (que conta como um chefão e também no objetivo da Reunião).
+- **A forja** conta cada tentativa do refino, dando certo ou não. **As compras** contam na barraca que vende: a quitanda
+  (as comidas, as raras e o bolo), o boticário (os remédios, os energéticos e os elixires) e o ferreiro (o estoque do dia,
+  a encomenda, a aposta, a pedra e os berrantes). O ateliê não tem objetivo.
+- **A pipeline** não conta mais nos objetivos desde {petgoals.ITEMS_FROM[8:]}/{petgoals.ITEMS_FROM[5:7]}: ela segue dando comida, moedas e itens ao bichinho.
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada {_h(petdefense.LEVEL_TIME)}, até {_h(petdefense.CAP)} sem ninguém olhar.

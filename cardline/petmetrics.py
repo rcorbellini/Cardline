@@ -74,7 +74,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-21a: o covil paga mais por subir que por repetir (`petlair.NEW_PART` 25% do prêmio inteiro, era 20%;
 # `REPEAT_PART` 12,5% no grau já vencido, era o inteiro), o bônus da semana soma no grau novo com a base `WEEK_BASE`
 # (0,25 da chance cheia no novo, 0,2 no já vencido), e quem chama leva metade fixa e metade pela parte do dano (`SHARE_FIXED`)
-BALANCE = "2026-12-21a"
+# 2026-12-21b: os objetivos sem a pipeline (o primeiro corte do bichinho para o aidlepets): de 28/12 em diante (a semana 53),
+# o dia sorteia entre elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no
+# ferreiro, além dos de antes; a semana, entre elevar itens, os chefões e a Reunião (`petgoals.ITEMS_FROM`)
+BALANCE = "2026-12-21b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

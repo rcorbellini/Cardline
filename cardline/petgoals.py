@@ -2,7 +2,15 @@
 já morrem, o jogador já vai resetar sozinho, cada um no seu tempo"). A proposta está em `docs/bichinho-objetivos.md`.
 
 - **Hoje** (`DAILY`): três objetivos sorteados por dia (a semente da conta e do dia), do que a pessoa já faz: treinar,
-  cuidar, lutar, vencer, terminar uma pipeline e, de 21/11/2026 em diante, mandar uma expedição (só quem tem morador). Cada um paga moedas e um pouco de experiência. Nenhum paga energia.
+  cuidar, lutar, vencer, girar a máquina e, de 21/11/2026 em diante, mandar uma expedição (só quem tem morador). Cada um paga moedas e um pouco de experiência. Nenhum paga energia.
+- **Os objetivos dos itens e da feira** (20/12/2026, o dono: "parar de ter missão de rodar pipeline, troca pro algo com os
+  itens, exemplo elevar lvl de item, (...) participar dos eventos ou chefes", e "comprar item em cada casa feirante, uma pra
+  cada menos ateliê"): é o primeiro corte do bichinho para fora do cardline (o aidlepets). A pipeline sai do sorteio do dia
+  e da semana a partir de `ITEMS_FROM` (a semana que começa nele, `ITEMS_WEEK`), e entram elevar um item, tentar a forja,
+  lutar contra um chefão (o do evento, o chamado do covil, a Rainha e a Reunião contam quando o prêmio sai), comprar na
+  quitanda, no boticário e no ferreiro (o ateliê fica de fora: ele vende os baús, uma vez por conta) e, na semana, lutar
+  na Reunião dos Filhos e levar o baú da Noite da Arena. A pipeline continua dando comida e moedas ao bichinho (a
+  integração bônus), mas não conta mais nos objetivos.
 - **A semana** (`WEEKLY`): três objetivos maiores por semana (de segunda a domingo). Cada um paga pó de forja; os três
   juntos, uma pedra de proteção.
 - **A vida dele** (`LIFE`): dez marcos que contam a história daquele bichinho, cada um uma vez por vida, lidos do estado
@@ -28,10 +36,28 @@ DAILY = {
     "cuidado": ("Cuidar dele {n} vezes", 4),
     "luta": ("Lutar {n} vezes na arena", 2),
     "vitoria": ("Vencer {n} luta na arena", 1),  # o desafio vencido ou o último em pé num ciclo da Arena (07/12/2026)
-    "pipeline": ("Terminar {n} pipeline", 1),
+    "pipeline": ("Terminar {n} pipeline", 1),  # saiu do sorteio em `ITEMS_FROM` (`DAILY_UNTIL`): fica para os dias de antes
     "expedicao": ("Mandar {n} expedição", 1),  # 20/11/2026, a ideia do dono: só para quem tem morador no rancho
     "girar": ("Girar a máquina no rancho {n} vez", 1),  # 23/11/2026: a cápsula paga ou a grátis, qualquer giro conta
+    # os dos itens e da feira (20/12/2026, o dono), no lugar da pipeline
+    "elevar": ("Elevar o nível de {n} item", 1),  # o elevar do baú (o combustível some, o item sobe)
+    "forja": ("Tentar a forja {n} vezes", 2),  # cada tentativa do refino conta, dando certo ou não (a sorte não é objetivo)
+    "chefao": ("Lutar contra {n} chefão", 1),  # o do evento, o chamado do covil, a Rainha ou a Reunião: conta quando o prêmio sai
+    "quitanda": ("Fazer {n} compra na quitanda", 1),
+    "boticario": ("Fazer {n} compra no boticário", 1),
+    "ferreiro": ("Fazer {n} compra no ferreiro", 1),  # o estoque do dia, a encomenda, a aposta, a pedra e os berrantes
 }
+# a pipeline sai e os objetivos dos itens entram neste dia (e na semana que começa nele, a 52ª): antes, o sorteio é o de
+# sempre, para os objetivos de um dia (e de uma semana) não mudarem no meio dele
+# 21/12/2026, a revisão: a troca vai para a segunda 28/12, o começo da semana 53, os dois juntos. No dia 21 a semana 52
+# já tinha começado (os objetivos mudariam no meio dela), e com o dia e a semana separados a pipeline sorteada na semana
+# deixaria de contar no meio dela (`pipeline_counts` lê o dia): o teste confere que o dia é a segunda da semana
+ITEMS_FROM = "2026-12-28"
+ITEMS_WEEK = "2026-53"
+DAY_ITEMS = ("elevar", "forja", "chefao", "quitanda", "boticario", "ferreiro")  # os do dia que entram em `ITEMS_FROM`
+# sem a Noite da Arena (21/12/2026, a revisão com o dono): com ela, 58% das semanas teriam um objetivo preso a duas horas
+# do sábado, e quem joga pouco não fecha. A Reunião fica (cinco horas da terça, e o Automático luta por ele)
+WEEK_ITEMS = ("elevar", "chefao", "reuniao")  # os da semana que entram em `ITEMS_WEEK`
 # a expedição entra no sorteio do dia a partir daqui: antes, o sorteio é o de sempre, para os objetivos de um dia não
 # mudarem no meio dele
 TRAVEL_FROM = "2026-11-21"
@@ -40,12 +66,18 @@ WEEKLY = {
     "treino": ("Treinar {n} vezes", 20),
     "vitoria": ("Vencer {n} lutas na arena", 8),
     "covil": ("Vencer {n} graus do covil (a primeira vez na semana de cada)", 2),
-    "pipeline": ("Terminar {n} pipelines", 3),
+    "pipeline": ("Terminar {n} pipelines", 3),  # saiu do sorteio na semana `ITEMS_WEEK` (`WEEK_UNTIL`)
     "cuidado": ("Cuidar dele {n} vezes", 25),
     "girar": ("Girar a máquina no rancho {n} vezes", 5),  # 23/11/2026: 5 giros são 10 mil moedas de máquina na semana
+    # os dos itens e dos eventos (20/12/2026, o dono), no lugar da pipeline
+    "elevar": ("Elevar o nível de {n} itens", 5),
+    "chefao": ("Lutar contra {n} chefões", 5),
+    "reuniao": ("Lutar na Reunião dos Filhos", 1),  # a de terça (ou a do painel): conta quando o baú dela sai
 }
-WEEK_FROM = {"girar": "2026-49"}  # o giro entra no sorteio da semana a partir da 49ª (não muda a semana que está começando)
-DAILY_FROM = {"expedicao": TRAVEL_FROM, "girar": GIRO_FROM}
+WEEK_FROM = {"girar": "2026-49"} | {k: ITEMS_WEEK for k in WEEK_ITEMS}  # o giro entra a partir da 49ª (não muda a semana que está começando)
+WEEK_UNTIL = {"pipeline": ITEMS_WEEK}  # o que sai do sorteio da semana a partir dali
+DAILY_FROM = {"expedicao": TRAVEL_FROM, "girar": GIRO_FROM} | {k: ITEMS_FROM for k in DAY_ITEMS}
+DAILY_UNTIL = {"pipeline": ITEMS_FROM}  # o que sai do sorteio do dia a partir dali
 PICK = 3  # quantos por dia e por semana
 DAY_COINS, DAY_XP = 250, 10  # o prêmio de cada objetivo do dia (era 150; o dono, 19/11/2026)
 DAY_BONUS = 1_000  # as moedas a mais pelos três de hoje
@@ -92,7 +124,7 @@ def picks(user_id: int, now: float, travel: bool = True) -> tuple[list[str], lis
     no rancho (sem ele, a expedição não entra no sorteio, e o lugar dela vai para o próximo da fila)."""
     rng = random.Random(f"objetivos:{user_id}:{_day(now)}")
     today = _day(now)
-    pool = [k for k in sorted(DAILY) if DAILY_FROM.get(k, "") <= today]  # o que já está no ar hoje (o resto entra depois)
+    pool = [k for k in sorted(DAILY) if DAILY_FROM.get(k, "") <= today < DAILY_UNTIL.get(k, "9999")]  # o que está no ar hoje
     if today < TRAVEL_FROM:
         day = rng.sample([k for k in pool if k != "expedicao"], PICK)
     else:
@@ -100,8 +132,20 @@ def picks(user_id: int, now: float, travel: bool = True) -> tuple[list[str], lis
         rng.shuffle(order)
         day = [k for k in order if travel or k != "expedicao"][:PICK]
     wk = _week(now)
-    week = random.Random(f"objetivos:{user_id}:{wk}").sample([k for k in sorted(WEEKLY) if WEEK_FROM.get(k, "") <= wk], PICK)
+    week = random.Random(f"objetivos:{user_id}:{wk}").sample([k for k in sorted(WEEKLY) if WEEK_FROM.get(k, "") <= wk < WEEK_UNTIL.get(k, "9999")], PICK)
     return day, week
+
+
+def current(spec: dict) -> list[str]:
+    """Os objetivos que seguem no sorteio (sem os que já saíram, como a pipeline): o manual e a página falam destes."""
+    until = DAILY_UNTIL if spec is DAILY else WEEK_UNTIL
+    return [k for k in spec if k not in until]
+
+
+def pipeline_counts(now: float) -> bool:
+    """Se a pipeline ainda conta nos objetivos: só antes de `ITEMS_FROM`, para quem a sorteou hoje (ou na semana) poder
+    fechar. Depois, a pipeline só dá a comida e as moedas do bichinho (a integração bônus)."""
+    return _day(now) < ITEMS_FROM
 
 
 def tick(con: sqlite3.Connection, row: sqlite3.Row, state: dict, key: str, now: float, n: int = 1) -> None:

@@ -3582,13 +3582,101 @@ def test_the_expedition_joins_the_daily_draw_from_the_21st_for_who_has_residents
     tem morador. Antes, o sorteio é o de sempre: os objetivos de um dia não mudam no meio dele."""
     from datetime import datetime
     old = datetime(2026, 11, 20, 12).timestamp()
-    keys = sorted(k for k in petgoals.DAILY if k not in ("expedicao", "girar"))  # o giro entra só em 24/11
+    keys = sorted(k for k in petgoals.DAILY if k not in ("expedicao", "girar") and k not in petgoals.DAY_ITEMS)  # o giro entra só em 24/11, e os itens em 21/12
     for uid in range(1, 40):
         assert REAL_PICKS(uid, old)[0] == random.Random(f"objetivos:{uid}:2026-11-20").sample(keys, petgoals.PICK)
     days = [datetime(2026, 11, 21 + d, 12).timestamp() for d in range(9)]
     drawn = [REAL_PICKS(uid, t, True)[0] for uid in range(1, 30) for t in days]
     assert any("expedicao" in d for d in drawn) and all(len(d) == petgoals.PICK == len(set(d)) for d in drawn)
     assert not any("expedicao" in REAL_PICKS(uid, t, False)[0] for uid in range(1, 30) for t in days)
+
+
+def test_the_pipeline_leaves_the_goals_and_the_item_goals_come_in_with_the_week_53():
+    """O primeiro corte do bichinho para fora do cardline (20/12/2026, o dono: "parar de ter missão de rodar pipeline, troca
+    pro algo com os itens"): a pipeline sai do sorteio do dia e da semana em `ITEMS_FROM`, e entram os itens, os chefões e
+    as compras na feira. Antes, o sorteio é o de sempre: os objetivos de um dia (e de uma semana) não mudam no meio dele."""
+    from datetime import datetime
+    before = [datetime(2026, 12, d, 12).timestamp() for d in range(21, 28)]  # a semana 52, de 21 a 27/12
+    after = [datetime(2026, 12, 28, 12).timestamp() + d * DAY for d in range(14)]
+    # o dia da troca é a segunda que abre a semana da troca: a pipeline da semana conta até o fim dela (`pipeline_counts` lê o dia)
+    first = datetime.fromisoformat(petgoals.ITEMS_FROM)
+    assert first.weekday() == 0 and petgoals._week(first.timestamp() + 12 * 3600) == petgoals.ITEMS_WEEK
+    old = [REAL_PICKS(uid, t) for uid in range(1, 80) for t in before]
+    assert "pipeline" in {k for d, _ in old for k in d} and "pipeline" in {k for _, w in old for k in w}
+    assert not {k for d, w in old for k in d + w} & (set(petgoals.DAY_ITEMS) | set(petgoals.WEEK_ITEMS))
+    new = [REAL_PICKS(uid, t) for uid in range(1, 80) for t in after]
+    days, weeks = {k for d, _ in new for k in d}, {k for _, w in new for k in w}
+    assert "pipeline" not in days | weeks
+    assert set(petgoals.DAY_ITEMS) <= days and set(petgoals.WEEK_ITEMS) <= weeks
+    assert all(len(d) == len(set(d)) == petgoals.PICK == len(w) == len(set(w)) for d, w in new)
+    # o manual e a página falam só dos que seguem no sorteio; a pipeline conta só até o dia da troca
+    assert "pipeline" not in petgoals.current(petgoals.DAILY) + petgoals.current(petgoals.WEEKLY)
+    assert petgoals.pipeline_counts(before[-1]) and not petgoals.pipeline_counts(after[0])
+    from cardline import petmanual
+    text = petmanual._objetivos()
+    assert "Terminar" not in text and "Elevar o nível de 1 item" in text and "Lutar na Reunião dos Filhos" in text
+    assert "noite" not in petgoals.WEEKLY  # um objetivo preso às duas horas do sábado não fecha para quem joga pouco
+
+
+def test_raising_an_item_trying_the_forge_and_buying_at_each_stall_count_for_the_goals(settings, people, monkeypatch):
+    """Os objetivos dos itens e da feira (20/12/2026, o dono: "elevar lvl de item" e "comprar item em cada casa feirante,
+    uma pra cada menos ateliê"): elevar, cada tentativa da forja e a compra em cada barraca contam; o ateliê não tem."""
+    con, boss, *_ = people
+    monkeypatch.setattr(petgoals, "picks", lambda user_id, now, travel=True: (["elevar", "forja", "quitanda"], ["elevar"]))
+    monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)  # a forja dá certo (a tentativa conta de qualquer jeito)
+    pid = pet.hatch(con, boss.id, None, "Bigorna", now=T0)
+    patch_state(con, pid, **WELL, coins=1_000_000, xp=pet.xp_for(30))
+
+    def put(rarity, level):
+        return petgear.add(con, boss.id, petgear.make(random.Random(level), level) | {"rarity": rarity, "kind": "elmo"}, "teste", T0)
+    with con:
+        item, _fuel = put("raro", 20), put("comum", 40)
+        petgear.give(con, boss.id, "po", 10_000)
+    pet.act(con, boss.id, "elevar", str(item), now=T0 + 1)
+    goals = state_of(con, pid)["goals"]
+    assert goals["n_day"]["elevar"] == goals["n_week"]["elevar"] == 1 and goals["paid_day"] == ["elevar"]
+    assert goals["paid_week"] == []  # a semana pede cinco
+    pet.act(con, boss.id, "forjar", str(item), now=T0 + 2)
+    assert state_of(con, pid)["goals"]["paid_day"] == ["elevar"]  # a forja pede duas tentativas
+    pet.act(con, boss.id, "forjar", str(item), now=T0 + 3)
+    assert state_of(con, pid)["goals"]["paid_day"] == ["elevar", "forja"]
+    pet.act(con, boss.id, "ir", "feira", now=T0 + 4)
+    coins = state_of(con, pid)["coins"]
+    pet.act(con, boss.id, "comprar", "biscoito", now=T0 + 5)
+    pet.act(con, boss.id, "comprar", "remedio", now=T0 + 6)
+    pet.act(con, boss.id, "ferreiro", "0", now=T0 + 7)
+    st = state_of(con, pid)
+    assert {k: st["goals"]["n_day"].get(k) for k in ("quitanda", "boticario", "ferreiro")} == {"quitanda": 1, "boticario": 1, "ferreiro": 1}
+    assert st["goals"]["paid_day"] == ["elevar", "forja", "quitanda"]
+    spent = pet.ITEMS["biscoito"]["price"] + pet.ITEMS["remedio"]["price"] + petgear.price(pet.market(con, boss.id, now=T0 + 8)["smith"][0])
+    assert st["coins"] == coins - spent + petgoals.DAY_COINS + petgoals.DAY_BONUS  # a quitanda fechou os três de hoje
+    # cada comida e remédio tem a barraca dele; o que o ateliê vende (o baú, o rastro) não tem objetivo
+    assert {pet.stall_of(k) for k in ("pimenta", "iguaria", "bolo", pet.RARE_OF["brasa"])} == {"quitanda"}
+    assert {pet.stall_of(k) for k in ("remedio", "remedio_forte", "tonico", "guarana", "acai")} == {"boticario"}
+    assert pet.stall_of("racao") is None and "atelie" not in petgoals.DAILY
+
+
+def test_fighting_a_boss_counts_for_the_goals_when_its_prize_comes(settings, people):
+    """Lutar contra um chefão (20/12/2026, o dono: "participar dos eventos ou chefes"): conta quando o prêmio sai, caindo ou
+    não (bater é participar), uma vez por chefão."""
+    con, boss, *_ = people
+    pid = pet.hatch(con, boss.id, None, "Escudo", now=T0)
+    patch_state(con, pid, **WELL)
+    end = T0 + HOUR
+    with con:
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at, done, sync_v) VALUES (7, 'praca', 0, 100, ?, ?, ?, 1)",
+                    (petdefense._iso(T0), petdefense._iso(end), T0 + 600))  # caiu
+        con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (8, 'praca', 50, 100, ?, ?)",
+                    (petdefense._iso(T0), petdefense._iso(end)))  # foi embora de pé
+        for slot in (7, 8):
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 10, 0)", (slot, boss.id, pid))
+    for t in (end + 60, end + 120):  # pagar de novo não conta de novo
+        with con:
+            st = state_of(con, pid)
+            petdefense.collect_boss(con, row_of(con, pid), st, t)
+            pet._save(con, row_of(con, pid), st, t)
+    goals = state_of(con, pid)["goals"]
+    assert goals["n_day"]["chefao"] == goals["n_week"]["chefao"] == 2
 
 
 def test_each_place_has_its_weather_and_each_element_likes_some(settings, people, monkeypatch):
@@ -7419,6 +7507,8 @@ def test_the_reunion_brings_three_brothers_at_once_with_roles_focus_and_the_priz
         st = state_of(con, pid)
         petdefense.collect_boss(con, row_of(con, pid), st, later)
         pet._save(con, row_of(con, pid), st, later)
+    goals = state_of(con, pid)["goals"]["n_week"]  # os objetivos (20/12/2026): a Reunião conta uma vez, como um chefão e como ela
+    assert (goals.get("reuniao"), goals.get("chefao")) == (1, 1)
     flow = {r["res"]: r["gain"] for r in con.execute("SELECT res, SUM(gain) gain FROM pet_flow WHERE user_id = ? AND src = 'reuniao' GROUP BY res", (user.id,))}
     assert flow["moedas"] >= 3 * R.COINS[0] and flow["po"] >= 3 * R.PO[0] and flow["cristal"] == R.CRYSTALS
     assert state_of(con, pid)["coins"] >= before["coins"] + 3 * R.COINS[0]
