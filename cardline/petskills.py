@@ -239,15 +239,25 @@ def overflow(f: dict, top: float, every: int, key: str = "charge") -> float:
         return 0.0
     extra = (f[key] - top) / every
     f[key] = top
-    if not petpower.V2.get("sobra", 1.0 if "garra" in LIVE else 0.0):
+    mode = surplus_mode()
+    if not mode or mode == 2 and (f.get("skill") or {}).get("key") != "meteoro":
         return extra
-    keep = min(extra, max(0.0, SURPLUS_TOP - f.get("surplus", 0.0)))
+    keep = min(extra, max(0.0, petpower.V2.get("sobra_top", SURPLUS_TOP) - f.get("surplus", 0.0)))  # a régua mede outros tetos
     f["surplus"] = f.get("surplus", 0.0) + keep
     return extra - keep
 
 
-def take_surplus(f: dict) -> float:
-    """A sobra guardada sai no estouro que sai agora (em poderes, somada ao tamanho dele) e zera."""
+def surplus_mode() -> float:
+    """O jeito da sobra (`V2["sobra"]`): 0, a garra acima do teto se perde; 1, vira o próximo estouro de qualquer um; 2, só o
+    Meteoro a guarda (o Meteoro maior)."""
+    return petpower.V2.get("sobra", 1.0 if "garra" in LIVE else 0.0)
+
+
+def take_surplus(f: dict, burst: bool = False) -> float:
+    """A sobra guardada sai no estouro que sai agora (em poderes, somada ao tamanho dele) e zera. `burst`: o poder comum e o
+    estouro do Avatar, que só a levam no jeito 1."""
+    if burst and surplus_mode() != 1:
+        return 0.0
     extra = f.get("surplus", 0.0)
     if extra:
         f["surplus"] = 0.0

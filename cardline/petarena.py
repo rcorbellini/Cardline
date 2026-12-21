@@ -651,7 +651,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         focus *= pettalents.ranged(f.get("far_spell", 0.0), dist(f, fighters[target]), reach(f))  # o poder de longe (o lendário)
         restore = f.get("spell_heal", 0.0)
         spill = 0.0
-        extra = petskills.take_surplus(f) * f.get("splash0", f["splash"])  # a sobra da garra (o I12): poderes inteiros a mais neste estouro
+        extra = petskills.take_surplus(f, True) * f.get("splash0", f["splash"])  # a sobra da garra (o I12): poderes inteiros a mais neste estouro
         for j in hit:
             g = fighters[j]
             size = (f["splash"] + extra) * petpower.POWER_K * star * echo

@@ -1348,7 +1348,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         menor; o estouro do Avatar, num raio menor), mais a sobra da garra (o I12). O mesmo `fire` de todos, com o tamanho dele."""
         st, f = sks[j], posts[j][1]
         keep_s, keep_r = f["splash"], f.get("radius", 1.0)
-        extra = petskills.take_surplus(st) * keep_s
+        extra = petskills.take_surplus(st, True) * keep_s
         mode = st["sk_mode"] if t < st["sk_until"] else None
         if mode == "leque" and not avatar:
             sk = st["skill"]

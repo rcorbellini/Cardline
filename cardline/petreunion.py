@@ -1471,7 +1471,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             if amount and (support.openings or p.get("aid_open")):
                 amount = support.hit(i, ("irmao", g["k"]), t, amount, partners(i))
             if power:  # o poder (com a força do estouro da arena e o Eco do arcano), e o combo com o de outro bichinho no mesmo irmão
-                size = (p["splash"] * pk + (petskills.take_surplus(p) * p["splash0"] if model else 0.0)) * petpower.POWER_K \
+                size = (p["splash"] * pk + (petskills.take_surplus(p, True) * p["splash0"] if model else 0.0)) * petpower.POWER_K \
                     * (ECHO_K if p.get("echo") and kit_rng.random() < p["echo"] else 1.0)
                 splash = power_damage(g, size, edge, gd)
                 mate = None if solo else next((x for x in reversed(powers) if x[1] == g["k"] and x[2] != p["i"] and t - x[0] <= PET_COMBO[0]), None)
