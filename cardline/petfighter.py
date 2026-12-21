@@ -188,7 +188,15 @@ def as_defense(f: dict, owner: bool, place: str, ctx: str | None) -> dict:
             "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
             "basic_chance": m["basic_chance"], "talents": k["talents"], "bonds": k["bonds"], "hp": round(f["hp"], 3),
             "defense_stat": s["defesa"], "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
-            **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}
+            **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}, **_skill(f)}
+
+
+def _skill(f: dict) -> dict:
+    """A habilidade da v2 na ficha (o P1, a regra do motor único: a mesma conta para os três campos, `petskills.sheet`). Com a chave
+    desligada, a ficha da defesa e a dos chefões não ganham campo nenhum (o jogo de hoje, byte a byte)."""
+    if not petskills.ON:
+        return {}
+    return {"skill": petskills.sheet(f["state"], pettalents.lean(f["state"]), f["every"])}
 
 
 def as_arena(f: dict) -> dict:
@@ -217,7 +225,7 @@ def as_brawler(f: dict) -> dict:
             "guard": f["guard"], "thorns": m["thorns"], "regen": m["regen"], "lifesteal": m["lifesteal"], "spell_heal": m.get("spell_heal", 0.0),
             "taunt": m["taunt"], "echo": m["echo"], "bleed": m["bleed"], "double": m["double"], "disrupt": m["disrupt"],
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
-            "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}}
+            "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}, **_skill(f)}
 
 
 def defense(row, state: dict, items, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:

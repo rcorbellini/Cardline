@@ -81,6 +81,29 @@ SKILLS = {
                          "que bateu nela 15% do que ele pôs, onde ele estiver."},
 }
 MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("golpe", "arcano", "tanque")}
+# a mesma habilidade nos três campos (o P1 dos talentos v2, a regra do motor único: os números vêm da ficha, `sheet`, pelo
+# `petfighter`). Na arena a rede decide (o "especial" e a ocasião); na defesa e nos chefões não há rede no meio da luta, então ela
+# sai no Automático: pronta (a garra e a recarga) e na ocasião dela, a de cada campo, escrita aqui (a página e o manual leem)
+FIELDS = {
+    "furia": {"defesa": "Igual: cinco acertos seguidos no mesmo monstrinho.",
+              "chefoes": "Igual: cinco acertos seguidos no mesmo chefão (a cria não conta)."},
+    "tiro": {"defesa": "Igual: o tiro não erra (nem no esquivo) e sempre crita.",
+             "chefoes": "Igual: sai sempre que está pronto."},
+    "cambalhota": {"defesa": "Sai quando um monstrinho chega para morder: quem mordia perde a mordida. No Forte ninguém chega no posto: não sai.",
+                   "chefoes": "Sai quando um chefão o alcança: salta para longe dele."},
+    "leque": {"defesa": "Abre com dois ou mais monstrinhos ao alcance.",
+              "chefoes": "Abre com dois ou mais alvos ao alcance (os irmãos da Reunião, as crias); contra um chefão sozinho, não sai."},
+    "meteoro": {"defesa": "Igual: cai no ponto do monstrinho; quem andou sai de baixo.",
+                "chefoes": "Igual: cai no ponto do chefão (e pega as crias e o irmão do lado)."},
+    "avatar": {"defesa": "Igual: cada golpe vira um estouro em volta do monstrinho.",
+               "chefoes": "Igual: cada golpe vira um estouro em volta do chefão."},
+    "investida": {"defesa": "Salta até o monstrinho (no Forte, o posto fica) e atordoa quem está em volta dele.",
+                  "chefoes": "Salta até o chefão e o atordoa (até 2 s; de novo logo depois, dura a metade)."},
+    "brado": {"defesa": "Quando mordem um amigo: quem está perto morde só nele por três segundos. Sozinho no lugar ele já leva todas, e no Forte ninguém morde o posto: não sai.",
+              "chefoes": "Quando um chefão bate num amigo perto dele: os chefões em volta vêm nele por três segundos."},
+    "carapaca": {"defesa": "Quando mordem nele: devolve a cada um a parte dele. No Forte ninguém chega no posto: não sai.",
+                 "chefoes": "Quando um chefão vem nele: devolve a cada chefão a parte dele."},
+}
 MODES = ("furia", "leque", "avatar", "ferrao")  # as que abrem um modo por um tempo (as outras saem num golpe só)
 
 # as candidatas (a revisão 2 dos talentos, §16: "o Ferrão deve ser uma das primeiras hipóteses de teste para o golpe"). Ficam fora do
@@ -178,6 +201,68 @@ def garra_model() -> float:
     por golpe enche a garra; o teto de `GARRA_TOP` poderes para todos); 0, o de hoje. Liga com a peça "garra" da v2; a régua
     compara com `V2["garra"]` (0, 1 ou 2, a variante do teto de um poder)."""
     return petpower.V2.get("garra", 1.0 if "garra" in LIVE else 0.0)
+
+
+# o protegido (o P2 dos talentos v2): a habilidade segue a regra de sempre, a do golpe e a do poder. O protegido não sente quem tem
+# o elemento dele (`petdefense.shielded`): o que é golpe não o fere, o que é estouro pega os vizinhos dele, e o combo com um amigo
+# passa. Nada novo a decorar: a frase de cada uma vai para a leva protegida do bestiário (a página e a API, `petdefense.bestiary`)
+IMMUNE = {
+    "furia": "A Fúria não fere esse protegido: troque de alvo (a fúria acaba).",
+    "tiro": "O Tiro certeiro não fere esse protegido.",
+    "cambalhota": "A Cambalhota salta dele como de qualquer um.",
+    "leque": "O Leque vai primeiro nos outros; nesse protegido, nada.",
+    "meteoro": "O Meteoro pega quem está em volta desse protegido; nele, nada.",
+    "avatar": "O estouro do Avatar pega quem está em volta desse protegido; nele, nada.",
+    "investida": "A Investida não fere nem atordoa esse protegido; os outros em volta, sim.",
+    "brado": "O Brado não chama esse protegido.",
+    "carapaca": "A Carapaça não devolve nada a esse protegido.",
+}
+
+
+def immune_text(state: dict, lean: str | None) -> str | None:
+    """O que a habilidade dele faz no protegido que não o sente (a frase do `IMMUNE`), ou None (sem a v2 ou sem habilidade)."""
+    key = chosen(state, lean)
+    return IMMUNE[key] if key else None
+
+
+# a sobra da garra (o I12, o dono aprovou em 16/12/2026: "a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se
+# perder"). O que passa do teto de dois poderes fica guardado, até `SURPLUS_TOP` poderes, e sai somado ao próximo estouro dele: o
+# poder comum, o estouro do Avatar ou o Meteoro que cai (a mesma regra para os três, a mais legível: "o que transborda vai no
+# próximo"). O resto, acima disso, se perde (a régua conta). Peça "garra" da v2; a régua compara com `V2["sobra"] = 0`
+SURPLUS_TOP = 1.0
+
+
+def overflow(f: dict, top: float, every: int, key: str = "charge") -> float:
+    """A garra acima de `top` vira sobra (`f["surplus"]`, em poderes, até `SURPLUS_TOP`): devolve o que se perdeu, em poderes. A
+    garra fica no teto. `key` é onde o campo de luta guarda a garra (a arena, `charge`; a defesa e os chefões, `hits`)."""
+    if f[key] <= top:
+        return 0.0
+    extra = (f[key] - top) / every
+    f[key] = top
+    mode = surplus_mode()
+    if not mode or mode == 2 and (f.get("skill") or {}).get("key") != "meteoro":
+        return extra
+    keep = min(extra, max(0.0, petpower.V2.get("sobra_top", SURPLUS_TOP) - f.get("surplus", 0.0)))  # a régua mede outros tetos
+    f["surplus"] = f.get("surplus", 0.0) + keep
+    return extra - keep
+
+
+def surplus_mode() -> float:
+    """O jeito da sobra (`V2["sobra"]`): 0, a garra acima do teto se perde; 1, vira o próximo estouro de qualquer um; 2, só o
+    Meteoro a guarda (o Meteoro maior)."""
+    return petpower.V2.get("sobra", 1.0 if "garra" in LIVE else 0.0)
+
+
+def take_surplus(f: dict, burst: bool = False) -> float:
+    """A sobra guardada sai no estouro que sai agora (em poderes, somada ao tamanho dele) e zera. `burst`: o poder comum e o
+    estouro do Avatar, que só a levam no jeito 1."""
+    if burst and surplus_mode() != 1:
+        return 0.0
+    extra = f.get("surplus", 0.0)
+    if extra:
+        f["surplus"] = 0.0
+        f["surplus_out"] = f.get("surplus_out", 0.0) + extra  # a régua mede quanto da sobra virou estouro
+    return extra
 
 
 def ceiling(f: dict, every: int) -> float:

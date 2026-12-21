@@ -2,8 +2,9 @@
 
 A árvore v2 e as habilidades moram no código atrás de uma chave desligada (`cardline/petskills.py`, `ON = False`). Esta régua
 prova que, desligada, a luta é a da versão publicada: as fichas de todos os bichinhos vivos nos cinco contextos (a defesa, a
-arena, o evento nivelado, a Reunião e o covil) e umas lutas da arena reprisadas com sementes fixas (12 duplas e uma arena de
-seis, a reprise inteira num hash).
+arena, o evento nivelado, a Reunião e o covil), umas lutas da arena reprisadas com sementes fixas (12 duplas e uma arena de
+seis, a reprise inteira num hash) e, desde a rodada 5 (as habilidades na defesa e nos chefões), uma rodada da defesa de cada um dos
+mais fortes na sobrevivência e no Forte, o chefão de evento e a Reunião, também num hash.
 
 O código vem do `PYTHONPATH` (o script não põe a própria pasta no caminho), então a mesma régua roda contra a versão publicada e
 contra o branch. Os dois lados leem a mesma cópia do banco e o mesmo instante:
@@ -73,6 +74,28 @@ def cmd_gerar(a) -> None:
         fs = [petarena.fighter(*strong[k][:3], now, petarena.ARENA) for k in range(6)]
         won, replay = petarena.brawl(fs, list(range(6)), now, 4242, last=True, hunt=False)
         fights["seis"] = [won, hashlib.sha256(json.dumps(replay, sort_keys=True, default=str).encode()).hexdigest()]
+    # a defesa e os chefões (o P1 da rodada 5 pôs as habilidades nos dois campos): uma rodada da defesa de cada um dos mais fortes, em
+    # dois lugares (a sobrevivência e o Forte), e a luta dos chefões (o evento sozinho e a Reunião do trio), tudo com semente fixa
+    digest = lambda obj: hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()  # noqa: E731
+    for k, (r, st, items) in enumerate(strong):
+        for place in ("praca", "forte"):
+            f = petdefense.fighter(r, st, items, now, True, place)
+            lv = max(1, int(st.get("level", 1)) * 4)
+            fights[f"defesa{k}:{place}"] = digest(petdefense.simulate(place, lv, [f], record=True, seed=f"igual{k}"))
+    room = [petreunion.brawler(r, st, items, now, "praia", level=True) | {"awake": True, "auto_k": 0} for r, st, items in strong[:6]]
+    if room:
+        def bro(place: str, k: int) -> dict:
+            b = petdefense.BOSSES[place]
+            return {"k": k, "place": place, "key": b["key"], "label": b["label"], "element": b.get("element"),
+                    "role": petreunion.ROLE_OF[place], "hp": petreunion.HP, "hp_max": petreunion.HP, "alive": True}
+        n = len(room)
+        ev = petreunion.fight([dict(p) for p in room], [0] * n, [False] * n, [bro("praia", 0)], "igual", 1.0, record=True,
+                              event=petreunion.solo_event("praia", {"keys": []}, 1, False))
+        fights["evento"] = digest({k: v for k, v in ev.items() if k != "bros"})
+        trio = [next(x for x, r_ in petreunion.ROLE_OF.items() if r_ == role) for role in petreunion.ORDER]
+        re_ = petreunion.fight([dict(p) for p in room], [k % 3 for k in range(n)], [False] * n, [bro(p, k) for k, p in enumerate(trio)],
+                               "igual", 1.0, record=True)
+        fights["reuniao"] = digest({k: v for k, v in re_.items() if k != "bros"})
     Path(a.saida).write_text(json.dumps({"pets": len(sheets), "sheets": sheets, "fights": fights}, sort_keys=True, default=str))
     print(f"{len(sheets)} bichinhos, {len(fights)} lutas -> {a.saida}")
 
