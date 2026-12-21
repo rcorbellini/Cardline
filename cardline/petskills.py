@@ -11,7 +11,7 @@ mas que dá um efeito diferenciado, podendo ter lvl pra melhorar elas ou único 
 pressa e o longe valem inteiros), as fusões (sete talentos a menos), as pedras-chave travadas por pontos no galho e a ordem da
 régua. `enable` troca os efeitos em `petpower.TALENTS` (ligar no jogo de verdade seria a `TREE_VERSION` 5, com o refazer).
 
-**As habilidades** (`SKILLS`): o cardápio de cada build (`MENU`); o bichinho leva uma (`state["skill"]`, a escolha de quem
+**As habilidades** (`SKILLS`): o cardápio de cada build (`MENU`); o bichinho leva uma (`state["ability"]`, a escolha de quem
 joga; sem escolha, a primeira do cardápio da build dele). Cada uma gasta a garra (`cost`, em vezes o preço do poder) e tem a
 recarga dela (`cd`, em segundos). O nó é único (destrava com `NEED` pontos no galho), e os graus vêm dos talentos que já
 existem e que hoje só somavam um número (`FEED`): o Letal deixa a Fúria mais forte, a Vastidão abre o Meteoro... A rede
@@ -129,7 +129,7 @@ def chosen(state: dict, lean: str | None) -> str | None:
         return None
     if pettalents.branch_spent(state, lean) < NEED:
         return None
-    key = state.get("skill")
+    key = state.get("ability")  # a escolha de quem joga (`pet.act("habilidade")`); o `skill` do estado é o treino
     return key if key in MENU[lean] else MENU[lean][0]
 
 

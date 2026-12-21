@@ -43,6 +43,12 @@ VARIANTS = {
                  "concentrado": ("Poder concentrado", "Concentra o poder em uma área menor para aumentar o impacto.")},
 }
 DESCRIPTIONS = {
+    # as pedras-chave da árvore v2 (`petskills.STONES`; o Atirador traz o texto dele): só aparecem com a v2 ligada
+    "execucao": "O crítico bate muito mais forte, e a vida fica menor.",
+    "lancador": "Mais poderes, cada um menor: a garra enche mais depressa e o estouro encolhe.",
+    "sobrecarga": "O poder também pode acertar crítico, e a vida fica menor.",
+    "bastiao": "Parte da defesa vira força no golpe, e ele fica mais lento.",
+    "muralha": "Devolve parte do poder a quem soltou, e ele fica um pouco mais lento.",
     "duplo": "O golpe comum pode acertar duas vezes.",
     "aguia": "Aumenta o alcance dos golpes.",
     "certeiro": "Aumenta a chance de crítico.",
@@ -332,15 +338,28 @@ def gate_reason(state: dict, key: str, rank: int, stage: str, points: int) -> st
 
 
 def talent_reason(state: dict, key: str, rank: int, points: int) -> str | None:
+    if key in petskills.STONES:  # a pedra-chave: um grau só, que custa `STONE_COST` e pede pontos no galho dela
+        return stone_reason(state, key, rank, points)
     gates = state["talent_tree"]["gates"].get(key, {})
     if rank >= 3 and "1" not in gates:
         return "Escolha o primeiro nó de atributo deste talento para liberar o grau III."
     if rank >= 4 and "2" not in gates:
         return "Escolha o segundo nó de atributo deste talento para liberar os graus IV e V."
-    from . import petskills  # a trava do grau III da árvore v2 (desligada no jogo: `petskills.LIVE` vazio)
     if reason := petskills.rank_lock(state, key, rank, lean(state)):
         return reason
     return None if points else "Ganhe mais um ponto de talento."
+
+
+def stone_reason(state: dict, key: str, rank: int, points: int) -> str | None:
+    spec = petskills.STONES[key]
+    if rank > 1:
+        return f"{spec['label']} é uma pedra-chave: tem um grau só."
+    have = branch_spent(state, spec["build"])
+    if have < spec["need"]:
+        return f"{spec['label']} pede {spec['need']} pontos no galho {petpower.BUILDS[spec['build']].lower()} ({have} de {spec['need']})."
+    if points < petskills.STONE_COST:
+        return f"{spec['label']} custa {petskills.STONE_COST} pontos de talento ({points} livres)."
+    return None
 
 
 def completions(state: dict) -> int:
@@ -373,6 +392,8 @@ def buy_talent(state: dict, level: int, nature: str, arg: str | None) -> tuple[s
     grade, _, variant = tail.partition(":")
     _talent(key, nature)
     rank = state["talents"].count(key) + 1
+    if key in petskills.STONES and rank > 1:
+        raise ValueError(f"{petskills.STONES[key]['label']} já está aprendida: a pedra-chave tem um grau só.")
     if rank >= len(ROMAN):
         raise ValueError("Este talento já está no grau V. Confira o caminho para o grau único na ficha.")
     if grade != str(rank):
@@ -513,6 +534,18 @@ def view(state: dict, level: int, nature: str) -> dict:
         spent_here = 0
         for key, spec in petpower.TALENTS.items():
             if spec["build"] != build or spec.get("element", nature) != nature or not offered(key):
+                continue
+            if key in petskills.STONES:  # a pedra-chave (a árvore v2): um grau, o custo dela e os pontos que pede no galho
+                stone = petskills.STONES[key]
+                owned = bool(ranks[key])
+                reason = None if owned else stone_reason(state, key, 1, points)
+                talents.append({"key": key, "rank": int(owned), "roman": "I" if owned else "", "build": build, "tier": "pedra",
+                                "label": spec["label"], "text": description(key), "cost": petskills.STONE_COST, "need": stone["need"],
+                                "effect": effect(key, 1) if owned else None,
+                                "next": None if owned else {"rank": 1, "roman": "I", "effect": effect(key, 1), "variants": [],
+                                                            "reason": reason, "can_buy": not reason},
+                                "variants": [], "variant": None, "gates": [], "complete": owned, "inherited": 0})
+                spent_here += petskills.STONE_COST * owned
                 continue
             rank = min(ranks[key], 5)
             picked = tree["variants"].get(key)

@@ -114,7 +114,7 @@ def _make_patched(seed: int, **kw):
     st["stats"] = {s: max(1, v + extra) for s, v in st["stats"].items()}
     st["rarity"] = rarity
     if skill:
-        st["skill"] = skill
+        st["ability"] = skill
     el = kw.get("element")
     for it in items:
         if gearset:

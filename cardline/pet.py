@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auth, feed, games, notify, petart, petbrain, petcall, petchest, petdefense, petgear, petarena, petdex, petgoals, petlair, petleague, petlegacy, petlook, petmetrics, petshop, petunique, petpower, petranch, petreunion
-from . import petfighter, petnoite, petreport, pettalents
+from . import petfighter, petnoite, petreport, petskills, pettalents
 
 STATS = ("vida", "forca", "inteligencia", "destreza", "velocidade", "defesa")
 STAT_LABELS = {"vida": "Vida", "forca": "Força", "inteligencia": "Inteligência", "destreza": "Destreza",
@@ -1559,6 +1559,17 @@ def _talent_action(con: sqlite3.Connection, user_id: int, action: str, arg: str 
             else:
                 text += f" Liberou {pettalents.GATES[stage][2].lower()}."
             out["text"] = text
+        elif action == "habilidade":  # a habilidade da build (a árvore v2): trocar é livre, a escolha vale na próxima luta
+            build = pettalents.lean(state)
+            if not petskills.ON or build not in petskills.MENU:
+                raise ValueError("As habilidades chegam com a árvore nova: invista num galho de luta (golpe, arcano ou tanque).")
+            if arg not in petskills.MENU[build]:
+                raise ValueError(f"Escolha uma habilidade do galho {petpower.BUILDS[build].lower()}: "
+                                 + ", ".join(petskills.SKILLS[k]["label"] for k in petskills.MENU[build]) + ".")
+            state["ability"] = arg
+            label = petskills.SKILLS[arg]["label"]
+            out["text"] = (f"{name} vai lutar com {label}." if petskills.chosen(state, build)
+                           else f"{name} escolheu {label}: ela vale quando o galho tiver {petskills.NEED} pontos.")
         elif action == "caminho":
             _paths_due(con, row, state, now)
             _choose_path(con, row, state, arg, out)
@@ -3428,13 +3439,32 @@ def _talents_view(state: dict, nature: str) -> dict:
         status = ("ativa" if pick else "disponivel") if unlocked else ("guardada" if pick else "bloqueada")
         milestones.append({"slot": slot, "title": group["label"], "key": pick["key"] if pick else None,
                            "label": pick["label"] if pick else None, "status": status})
-    return {"tree": tree,
+    return {"tree": tree, "ability": _ability_view(state),
             "builds": [{"key": b["key"], "label": b["label"], "n": b["spent"]} for b in tree["branches"]],
             "learned": [t for b in tree["branches"] for t in b["talents"] if t["rank"]],
             "paths": paths, "path_milestones": milestones,
             "path_offer": ({"slot": pettalents.PATH_SLOTS.index(due[0]) + 1, "title": petpower.PATHS[due[0]]["label"], "more": len(due) - 1,
                             "options": [{"key": k, **{f: o[f] for f in ("label", "text")}} for k, o in petpower.PATHS[due[0]]["options"].items()]}
                            if due else None)}
+
+
+def _ability_view(state: dict) -> dict | None:
+    """A habilidade da build (a árvore v2, `petskills`): o cardápio do galho dele, a escolhida e o que falta para destravar.
+    Sem a v2 ligada, ou sem galho de luta (o suporte), None."""
+    build = pettalents.lean(state)
+    if not petskills.ON or build not in petskills.MENU:
+        return None
+    have = pettalents.branch_spent(state, build)
+    active = petskills.chosen(state, build)
+    pick = state.get("ability") if state.get("ability") in petskills.MENU[build] else None
+    options = []
+    for key in petskills.MENU[build]:
+        spec = petskills.SKILLS[key]
+        options.append({"key": key, "label": spec["label"], "text": spec["text"], "cooldown": spec["cd"], "garra": spec["cost"],
+                        "chosen": key == (pick or petskills.MENU[build][0])})
+    return {"build": build, "label": petpower.BUILDS[build], "need": petskills.NEED, "have": have, "unlocked": active is not None,
+            "active": active, "picked": pick, "options": options,
+            "reason": None if active else f"Destrava com {petskills.NEED} pontos no galho {petpower.BUILDS[build].lower()} ({have} de {petskills.NEED})."}
 
 
 ROAD = 6  # quantos marcos o caminho mostra
@@ -4637,7 +4667,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
     """Um cuidado do dono: comer, carinho, bronca, brincar (cada um com o tipo em `arg`), descansar, acordar, ir a um
     lugar ou comprar na feira (lá, com ele). Devolve o que aconteceu: a frase e a pose."""
     now = _ts(now)
-    if action in ("caminho", "talento", "atributo_talento", "refazer", "lembranca"):
+    if action in ("caminho", "talento", "atributo_talento", "refazer", "lembranca", "habilidade"):
         return _talent_action(con, user_id, action, arg, now)
     row, state = _mine(con, user_id, now)
     name = row["name"]
