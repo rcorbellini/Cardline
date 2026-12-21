@@ -1566,8 +1566,6 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                             petpower.record_charge(charge_tracks[j], t, charges[j], capacity[j])
             p["hits"] += gain  # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): a sobra fica para o próximo
             pk, solo = 1.0, False  # o tamanho do poder deste ataque, em poderes; `solo`: sem combo (o estouro do Avatar)
-            if sk and "kit" in g:
-                p["sk_hits"], p["sk_tgt"] = (p["sk_hits"] + 1, g["k"]) if p["sk_tgt"] == g["k"] else (1, g["k"])
             if model:  # a garra da v2 (o I12): o teto de dois poderes, e o que passa vira a sobra do próximo estouro
                 p["lost"] = p.get("lost", 0.0) + petskills.overflow(p, petskills.ceiling(p, p["every"]), p["every"], "hits")
             waiting = bool(sk) and petskills.holds_power(p, t)
@@ -1578,6 +1576,16 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 if model == 1 and p["hits"] >= p["every"] - 1e-9:  # o poder sai pela garra: o segundo no mesmo ataque (o teto é de dois)
                     p["hits"] -= p["every"]
                     pk = 2.0
+            if sk and "kit" in g:
+                # todo erro quebra a sequência da Fúria, de onde vier (o dono, 21/12/2026: "as regras sempre devemos priorizar
+                # ser uniformes"): o golpe que erra na tinta e o que atravessa quem sumiu no escuro zeram a contagem como o erro
+                # de sempre, e a Fúria aberta segue (o erro de sempre também não a encerra). O poder que sai no lugar do golpe
+                # acerta (a tinta e o escuro não o seguram) e conta
+                dark = g["hide"] > t and g["meal"] is None
+                if not power and (missed and not deflected or dark):
+                    p["sk_hits"] = 0
+                else:
+                    p["sk_hits"], p["sk_tgt"] = (p["sk_hits"] + 1, g["k"]) if p["sk_tgt"] == g["k"] else (1, g["k"])
             if mode == "furia":  # a Fúria: cada golpe gasta a garra, e o poder não sai
                 p["hits"] = max(0.0, p["hits"] - sk["spend"])
             elif mode == "avatar" and not missed:  # o Avatar: o golpe vira um estouro do elemento, e o poder espera

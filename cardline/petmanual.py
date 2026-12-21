@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.14"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -310,6 +310,9 @@ def _arvore_nova() -> str:
   Ela gasta a garra e tem recarga; a rede decide a hora certa (a ocasião). Trocar é livre, na aba de talentos. Os talentos
   do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
   {petskills.GARRA_TOP} poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
+- **A sequência da Fúria:** {petskills.SKILLS["furia"]["hits"]} acertos seguidos no mesmo alvo. Qualquer erro zera a conta, de
+  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra ou pelo Devorador sumidos no
+  escuro. A fúria já aberta segue: só trocar de alvo ou acabar a garra a encerram.
 - **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
   bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele."""
 

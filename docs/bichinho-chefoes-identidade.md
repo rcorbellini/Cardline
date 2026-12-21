@@ -1447,16 +1447,16 @@ antes da árvore) não é nenhum bichinho da v2: ele fica para os testes de cada
 (16 sementes). Ela passa no teste, mas só até a folga (20% da medida, ou 3 pontos; 0,15 na razão): a mudança que piora o alvo
 ainda aparece. Dois tipos:
 
-- **≈ a Fúria** (17 registradas, 15 em uso com 8 sementes): o alvo passa sem a Fúria do golpe (`SKILLS["furia"]["hits"]` impossível, as mesmas sementes) e fura com
+- **≈ a Fúria** (16 registradas, 14 em uso com 8 sementes; o "furioso" do Kraken no 400 saiu em 21/12/2026, quando todo erro passou a quebrar a sequência): o alvo passa sem a Fúria do golpe (`SKILLS["furia"]["hits"]` impossível, as mesmas sementes) e fura com
   ela. É a exceção que o dono aceitou.
-- **○ aberto** (28): o alvo fura no bichinho de verdade naquele nível, e não é pela Fúria (ou não só). Ficam com o dono, na lista
+- **○ aberto** (30 registradas, 28 em uso com 8 sementes): o alvo fura no bichinho de verdade naquele nível, e não é pela Fúria (ou não só). Ficam com o dono, na lista
   abaixo; o teste guarda que não pioram.
 
 **Os doze nos três níveis** (`--conferir`, 8 sementes; os sinais: ✓ passa, ≈ a Fúria, ○ aberto):
 
 | Chefão | O jeito | Nível 60 | Nível 120 | Nível 400 |
 |---|---|---|---|---|
-| Kraken | contra o golpe, a favor do poder (a tinta) | 9 de 10 · 1 ○ | 9 de 10 · 1 ○ | 10 de 13 · 2 ≈ · 1 ○ |
+| Kraken | contra o golpe, a favor do poder (a tinta) | 9 de 10 · 1 ○ | 9 de 10 · 1 ○ | 11 de 13 · 1 ≈ · 1 ○ |
 | Gosmatriz | contra o alvo único, a favor da área (a ninhada) | 7 de 9 · 1 ≈ · 1 ○ | 8 de 9 · 1 ○ | 11 de 14 · 2 ○ (e a terça) |
 | Sapo-rei | contra quem luta sem tanque (a língua) | 10 de 10 | 9 de 10 · 1 ≈ | 12 de 13 · 1 ○ |
 | Ent | contra o dano lento, a favor da Brasa (a seiva) | 11 de 11 | 9 de 11 · 1 ≈ · 1 ○ | 12 de 14 · 2 ○ |
@@ -1469,7 +1469,8 @@ ainda aparece. Dois tipos:
 | Escorpião | contra o golpe miúdo, a favor do forte (a carapaça) | 9 de 9 | 9 de 9 | 10 de 12 · 2 ○ |
 | Golem | contra quem bate sozinho, a favor do grupo (a casca) | 4 de 9 · 4 ≈ · 1 ○ | 6 de 9 · 1 ≈ · 2 ○ | 8 de 12 · 1 ≈ · 3 ○ |
 
-No total, **370 de 374** com as exceções (327 passam, 15 pela Fúria, 28 abertos). As que não passam ficam fora do teste: a terça
+No total, **370 de 374** com as exceções (327 passam, 15 pela Fúria, 28 abertos); desde que todo erro quebra a sequência da Fúria
+(21/12/2026), **370 de 374** (328 passam, 14 pela Fúria, 28 abertos; a seção "Todo erro quebra a sequência"). As que não passam ficam fora do teste: a terça
 de 08/12 refeita nos três irmãos daquela noite (91,5%, abaixo de 94: a mesma de antes da v2, desde 15/12) e, desde o ganho por
 fase da main, a semana da Sombra (o desvio 5,4 contra 5: as salas de verdade, com os bichinhos do banco). O teste dos alvos passa
 nos três níveis.
@@ -1485,13 +1486,12 @@ as arrancadas do Grifo na Reunião (sem a Fúria, 10,3 → 5,6: passou de ≈ a 
 
 | Chefão | O alvo | Nível | Com → sem a Fúria |
 |---|---|---|---|
-| Kraken | o arcano vale mais que o golpe (≤ 0,80) | 400 | 1,66 → 0,93 (sem a v2, 0,90): o arcano e o golpe empatam, e a Fúria põe o golpe na frente. Na escala do nível ele segue o mais longe do golpe dos doze (`razao_n` 0,31) |
-| Sombra | o arcano vale mais que o golpe (≤ 0,80) | 400 | 3,01 → 1,63; sem a v2, 0,76. Metade é a Fúria, metade a árvore da v2 no 400: sem as habilidades, o arcano sozinho nela cai de 83.554 para 39.730, e nenhuma peça sozinha o devolve. Na escala, 0,56 |
-| Sombra | na Reunião, o arcano segue à frente | 120 | 1,06 → 0,74 |
+| Kraken | o arcano vale mais que o golpe (≤ 0,80) | 400 | 1,66 → 0,93 (sem a v2, 0,90): o arcano e o golpe empatam, e a Fúria põe o golpe na frente. Na escala do nível ele segue o mais longe do golpe dos doze (`razao_n` 0,31). Desde que o erro na tinta quebra a sequência, 1,21 (`razao_n` 0,23) |
+| Sombra | o arcano vale mais que o golpe (≤ 0,80) | 400 | 3,01 → 1,63 (desde que o golpe no escuro quebra a sequência, 2,72); sem a v2, 0,76. Metade é a Fúria, metade a árvore da v2 no 400: sem as habilidades, o arcano sozinho nela cai de 83.554 para 39.730, e nenhuma peça sozinha o devolve. Na escala, 0,56 |
+| Sombra | na Reunião, o arcano segue à frente | 120 | 1,06 → 0,74 (desde que o golpe no escuro quebra a sequência, 0,87) |
 | Gosmatriz | furiosa, as crias seguram mais o golpe | 60 | na beira (78,7 contra 78,2; sem a Fúria, 79,7 contra 77,7) |
 | Grifo | o vento tira do arcano 8 pontos a mais | 60 | −7,9 → −14,7 (na Fúria o poder do golpe não sai: o vento não tem o que bloquear nele) |
 | Grifo | as arrancadas derrubam na Reunião (≥ 10) | 60 · 120 | 7,9 → 10,5 · 8,0 → 9,4 (no 400, aberto desde o ganho por fase: 6,1 → 5,6) |
-| Kraken | furioso, a tinta pega o golpe ainda mais | 400 | 29,4 contra 31,8 → 29,4 contra 23,7 (desde o ganho por fase) |
 | Dragão | o fogo triplo em quem não provoca | 400 | 69,8 → 78,8 (o limite, 87,3 e 76,0) |
 | Sapo-rei, Ent | o equilibrado: o golpe não dispara na frente (≤ 1,30) | 120 | 1,38 → 0,91 · 1,52 → 1,02 |
 | Golem | os combos (a casca, a Casca de pedra, a Reunião) | 60 · 120 · 400 | na Fúria o poder do golpe não sai, e o combo pede dois poderes: a casca 7,2 → 8,5 e 3,8 → 8,3; a Casca de pedra 3,4 → 4,2 no 60 e 4,6 → 8,5 no 400; o grupo na Reunião 10,9 → 15,2 |
@@ -1546,6 +1546,48 @@ pediu, nesse caso, o ajuste nos chefões, e não na Fúria. A proposta (para o d
 opção recomendada, só no Kraken (o erro na tinta quebra a sequência da Fúria, como o erro de sempre já quebra; fora do commit):
 a razão no evento fica 0,57 · 0,42 · **1,07** nos três níveis (com a Fúria de hoje, 0,66 · 0,70 · 1,66; sem a Fúria, 0,55 · 0,44
 · 0,96). A Fúria quase some contra o Kraken, e o resto do 400 é a árvore (sem a v2, 0,90).
+
+**Todo erro quebra a sequência** (21/12/2026, o dono: "as regras sempre devemos priorizar (quando possível) ser uniformes";
+o ponto 17). Na luta solta (`petreunion.fight`), o golpe que erra na tinta do Kraken e o que passa por quem sumiu no escuro (a
+Sombra e o Devorador) zeram a sequência da Fúria, como o erro de sempre; a Fúria aberta segue (o erro de sempre também não a
+encerra), e o poder que sai no lugar do golpe acerta e conta. A defesa do lugar já zerava na tinta, e a arena não tem tinta nem
+escuro: o triângulo no 400 (`bichinho_equilibrio.py matriz --v2 --habilidades --niveis 400 --so-triangulo`, o código da arena não
+muda) fica o mesmo, o tanque vence o golpe em 70,7% (±1,5), o golpe o arcano em 63,3% (±2,0) e o arcano o tanque em 81,4%
+(±1,7); a golpe/maré/Fúria segue entre as mais fortes (66% contra todas). O tradeoff do golpe na arena segue sem a Fúria pagar:
+fica no ponto 17.
+
+A conferência (8 sementes; antes → depois):
+
+| Chefão | A medida | Nível 60 | Nível 120 | Nível 400 |
+|---|---|---|---|---|
+| Kraken | a razão no evento (≤ 0,80) | 0,69 → 0,54 | 0,71 → 0,42 | 1,66 → 1,21 (≈, sem a Fúria 0,93) |
+| Kraken | a tinta tira do golpe (`ga:lore`, ≥ 20) | +34,7 → +41,0 | +31,5 → +47,2 | +56,2 → +64,3 |
+| Kraken | a tinta na Reunião (`ga:lore`, ≥ 10) | +18,6 → +21,8 | +19,1 → +28,7 | +21,0 → +24,9 |
+| Kraken | furioso, a tinta pega mais (a Reunião + 10) | 32,2 → 32,9 (o limite depois, 31,8) | 36,6 → 38,9 (o limite depois, 38,7) | 28,0 → 37,7 (o limite depois, 34,9): ≈ → ✓ |
+| Kraken | o trio no evento (a faixa) | 2.108 → 1.984 (1.749 a 2.367) | 4.923 → 4.248 (4.059 a 5.491) | 105.580 → 92.658 (90.749 a 122.779) |
+| Sombra | a razão no evento (≤ 0,80) | 0,62 → 0,47 | 0,75 → 0,56 | 3,00 → 2,71 (≈) |
+| Sombra | o escuro tira do golpe (`ga:lore`, ≥ 20) | +39,6 → +54,6 | +47,9 → +61,8 | +40,2 → +45,6 |
+| Sombra | o escuro na Reunião (`ga:lore`, ≥ 10) | +24,0 → +29,1 | +25,9 → +38,7 | +33,6 → +38,8 |
+| Sombra | a razão na Reunião (≤ 0,80) | 1,03 → 0,93 (○) | 1,07 → 0,88 (≈) | 3,03 → 2,70 (○) |
+| Sombra | o trio no evento (a faixa) | 3.857 → 3.788 (3.278 a 4.436) | 10.144 → 8.710 (8.084 a 10.938) | 248.367 → 216.478 (194.681 a 263.393) |
+| Devorador | a razão no evento (≥ 1,8) | 4,27 → 3,75 | 3,78 → 3,63 | 6,76 → 6,55 |
+
+O anti-golpe volta a ser do poder deles: a tinta e o escuro tiram do golpe de 5 a 16 pontos a mais, e a razão cai em todos os
+níveis. **A vida não muda:** o trio do Kraken no 400 fica 2% acima do piso com 8 sementes (92.658 contra 90.749) e 4% com 16 e
+32 (95.625 e 94.220); o da Sombra, 11%. O Devorador (o escuro de 1,5 s) quase não sente, e segue o glass cannon.
+
+O que ficou na beira: **"furioso, a tinta pega o golpe ainda mais" no 60 e no 120.** A tinta da Reunião passou a pegar o golpe
+muito mais (com 32 sementes, +15 → +24 no 60 e +22 → +32 no 120), e a fúria, que já cobria a luta de tinta, quase não mudou (33 e
+37): a fúria segue acima da Reunião, mas por 9 e 6,6 pontos, e não por 10. Com 8 sementes passa; com 32, não (33,4 contra 34,1 e
+38,5 contra 41,9). Ficou como ponto aberto nos dois níveis (○, `Excecao`), com a medida de 32 sementes: o jeito (furioso, mais
+tinta no golpe) segue, e mudar o limite é do dono (o ponto 18). No 400, onde era a exceção da Fúria, passa (34,9 contra 33,0).
+
+A sala de seis (o relatório da Reunião e da fúria, 8 sementes, o dano do trio, antes → depois): o Kraken 2.855 → 2.864, 8.368 →
+6.356 e 143.615 → 125.925 na Reunião (60, 120, 400), e 2.260 → 2.303, 5.981 → 5.847 e 119.022 → 104.131 na fúria; a Sombra
+3.397 → 2.744, 8.681 → 7.582 e 285.385 → 262.029 na Reunião, e 1.706 → 1.815, 5.786 → 4.277 e 190.022 → 164.387 na fúria. A
+Reunião fica mais dura com quem leva a Fúria (de 0,74 a 1,06 vez), e não mais fácil (a trava do dono). A terça de 08/12 refeita
+(os bichinhos de verdade daquela noite, sem a v2) não muda pela regra: as variações da `noite` e da `semana` entre uma rodada e
+outra vêm do banco de produção, que anda.
 
 **A esteira.** O check novo "🎯 O jeito de cada chefão (os alvos) nos níveis 60, 120 e 400" (`scripts/ci/reguas.py comparar
 alvos`) mede a main de antes e o PR com 8 sementes e mostra, por chefão, o total de cada nível ("9 de 10 · 1 ○") e cada alvo com a
@@ -1637,7 +1679,7 @@ pelo dono antes de virar código.
     calibragem de 07/12/2026 andou com os motores), e refazê-la é a etapa 5 do motor único (o covil inteiro,
     `docs/bichinho-motor-unico.md`).
 
-17. **A Fúria contra os chefões sem o tradeoff** (21/12/2026, "A régua dos alvos com a árvore v2"). O dono aceitou o golpe mais
+17. ~~**A Fúria contra os chefões sem o tradeoff**~~ (21/12/2026, "A régua dos alvos com a árvore v2"). O dono aceitou o golpe mais
     forte contra os chefões se ele pagar no PvP e na defesa; a Fúria não paga (o tanque a vence em 55% a 62%, a Cambalhota e o
     Tiro em 70% a 80%; na defesa as três builds matam igual). A Fúria não muda: o ajuste é nos chefões. As opções, para o dono:
     (a) **os anti-golpe quebram a sequência pelo poder deles** (recontextualizar: a tinta do Kraken e o escuro da Sombra já tiram o
@@ -1651,6 +1693,14 @@ pelo dono antes de virar código.
     doze, uma regra só, e tira a Fúria também de quem não é anti-golpe. (c) **aceitar sem o tradeoff** e registrar. A
     recomendação: (a), porque é o jeito dos dois (o poder deles contra o golpe) contra a habilidade que fura o jeito, sem mexer
     nos outros dez, e reaproveita a regra do erro que já existe. Fica a medir: a Sombra, a Reunião e a terça.
+    **Resolvido em 21/12/2026, pelo dono, com uma regra só** ("as regras sempre devemos priorizar (quando possível) ser
+    uniformes"): **todo erro quebra a sequência da Fúria, de onde vier.** É o (a) sem regra por chefão: o golpe que erra na tinta
+    (do Kraken, a única tinta que deixava o golpe errado contar) e o golpe que passa por quem sumiu no escuro (a Sombra e o
+    Devorador) zeram a contagem como o erro de sempre, e a Fúria já aberta segue, como segue no erro de sempre (só trocar de alvo
+    ou acabar a garra a encerram). O poder que sai no lugar do golpe acerta e conta. Só a luta solta mudou
+    (`petreunion.fight`: o evento, o covil, a Reunião e a Rainha); a defesa do lugar já zerava na tinta e não ataca o monstrinho
+    sumido, e a arena não tem tinta nem escuro. A medida está em "A régua dos alvos com a árvore v2" ("Todo erro quebra a
+    sequência").
 
 18. **Os pontos abertos da régua da árvore v2** (21/12/2026, a lista na seção). Vinte e seis alvos que o bichinho de verdade não
     cumpre num nível, e não pela Fúria. Uns são da medida e pedem um alvo reescrito, o que é do dono (mudar um alvo é mudar o
@@ -1660,6 +1710,10 @@ pelo dono antes de virar código.
     quem mais ameaça, que é o golpe (o sinal do alvo, contra o golpe no 400). Os outros são do jogo, para a vez de cada chefão: os
     combos do Golem com o arcano da árvore baixa, o ferrão do Escorpião com o golpe de longe do 400, a fúria do Mamute e do Ent, o
     raio da Ave no 400. E a cabeça da Rainha no 60 e no 120, com a resposta do arcano e do grupo.
+    Desde 21/12/2026 (todo erro quebra a sequência da Fúria), mais dois, do Kraken: "furioso, a tinta pega o golpe ainda mais"
+    no 60 e no 120. A tinta da Reunião passou a pegar o golpe quase tanto quanto a da fúria, que já cobria a luta de tinta (a fúria
+    +9 e +6,6 sobre a Reunião, com 32 sementes; o limite pede +10). O jeito segue; para o dono: (a) o limite da fúria medir o
+    mecanismo, como a Sombra e a Gosmatriz (o tempo da luta em tinta), ou (b) aceitar a fúria acima da Reunião sem os 10 pontos.
 
 ## O que mudou
 
@@ -1710,6 +1764,13 @@ pelo dono antes de virar código.
 - **11/12/2026:** o Mamute de gelo: 11 de 11. As pontas de gelo, separadas do pisão do Golem: o da frente atordoado, o pé de todos
   em volta no gelo (`frost`, o golpe 1,3 vez mais devagar por 20 s). Os pares de golpes da lore se acabaram na luta solta.
 - **11/12/2026:** o Grifo da tempestade: 8 de 8, sem mudar a luta; o texto do mergulho e do vento. Os doze chefões trabalhados.
+- **21/12/2026:** todo erro quebra a sequência da Fúria, de onde vier (o dono: as regras uniformes; o ponto 17 fechado). Na luta
+  solta, o golpe que erra na tinta do Kraken e o que passa pela Sombra ou pelo Devorador no escuro zeram a contagem como o erro de
+  sempre; a Fúria aberta segue. O anti-golpe volta a ser do poder deles: a razão do Kraken no evento 0,69 · 0,71 · 1,66 → 0,54 ·
+  0,42 · 1,21, a da Sombra 0,62 · 0,75 · 3,00 → 0,47 · 0,56 · 2,71. A vida não muda (o trio do Kraken no 400, 2% a 4% acima do
+  piso). Sai a exceção da Fúria do "furioso" do Kraken no 400 e entram dois pontos abertos (o mesmo alvo no 60 e no 120, ponto
+  18). A régua dos doze: 369 → 370 de 374 (o que muda no total é o roubo do Devorador na terça, que anda com o banco de
+  produção, e não a regra).
 - **11/12/2026:** a garra no ritmo do centro (a escolha do dono, uma regra dos bichinhos) chega aos chefões sem mudar peça
   nenhuma ("A garra no ritmo do centro nos chefões"). A régua da dificuldade do evento passa à base com a garra (`GARRA_K`): o
   Sapo-rei saía dela pela alta da mediana, perto do teto. A conta côncava da Reunião vê a garra (`petreunion.tame`), e a vida dos

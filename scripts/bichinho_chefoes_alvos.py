@@ -212,7 +212,8 @@ ALVOS: dict[str, list[tuple]] = {
     "kraken": [
         ("o arcano vale mais que o golpe (o anti-golpe)", "evento", "razao", "<=", .80,
          {400: furia("a Fúria sai a cada recarga contra o chefão sozinho e põe o golpe na frente; sem ela, 0,93 (sem a v2, 0,90): "
-                     "o arcano e o golpe empatam", 1.66)}),
+                     "o arcano e o golpe empatam. Desde que o erro na tinta quebra a sequência (21/12/2026), 1,66 → 1,21: a "
+                     "Fúria ainda abre entre uma tinta e outra", 1.21)}),
         # (21/12/2026) a posição na escala do nível: no 400 o golpe vence os doze, e o Kraken é o que mais o segura
         ("o anti-golpe na escala do nível: o mais longe do golpe dos doze", "evento", "razao_n", "<=", .65),
         ("a tinta tira do golpe 20 pontos a mais que do arcano", "evento", "ga:lore", ">=", 20),
@@ -224,9 +225,14 @@ ALVOS: dict[str, list[tuple]] = {
                      "(sem o Leque, 0,88); a tinta segue contra o golpe na Reunião (`ga:lore` +18)", 1.43),
           120: aberto("o Leque e a Fúria (sem a Fúria, 0,90; sem o Leque, 0,82); a tinta segue contra o golpe (+22)", 1.15),
           400: aberto("a Fúria e o Leque (sem as habilidades, 1,08; sem a v2, 0,72); a tinta segue contra o golpe (+20)", 2.19)}),
+        # (21/12/2026) todo erro quebra a sequência da Fúria, também o da tinta: a tinta da Reunião passou a pegar o golpe muito
+        # mais (+15 → +24 no 60, +22 → +32 no 120, 32 sementes), e a fúria, que já cobria a luta de tinta, quase não mudou (33 e 37):
+        # a fúria segue acima da Reunião, mas menos de 10 pontos. No 400, onde era a exceção da Fúria, passa (34,9 contra 33,0)
         ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10),
-         {400: furia("na beira desde o ganho por fase da main (o bichinho do 400 com 313 de base em cada força, eram 414): 29,4 "
-                     "contra 31,8 (16 sementes; era 33,4); sem a Fúria, 29,4 contra 23,7", 29.35)}),
+         {60: aberto("na beira desde que o erro na tinta quebra a sequência da Fúria (21/12/2026): a tinta da Reunião subiu "
+                     "mais que a da fúria; 33,4 contra 34,1 (32 sementes; a fúria +9 sobre a Reunião)", 33.4),
+          120: aberto("desde que o erro na tinta quebra a sequência da Fúria (21/12/2026): 38,5 contra 41,9 (32 sementes; a "
+                      "fúria +6,6 sobre a Reunião, que subiu de +22 para +32)", 38.5)}),
         *_rainha(),
     ],
     # Curandeiro. Contra o alvo único, a favor da área: a ninhada (o golpe num só fica nas crias, o poder em área as limpa).
@@ -258,8 +264,9 @@ ALVOS: dict[str, list[tuple]] = {
     # guarda não pode pesar mais que o escuro
     "sombra": [
         ("o arcano vale mais que o golpe", "evento", "razao", "<=", .80,
-         {400: furia("a Fúria (1,63 → 3,01), e também a árvore da v2 no 400: sem as habilidades, o arcano sozinho nela cai de "
-                     "83.554 (sem a v2) para 39.730, e nenhuma peça sozinha o devolve; sem a v2, 0,76", 3.01)}),
+         {400: furia("a Fúria (1,63 → 3,01; desde que o golpe no escuro quebra a sequência, 21/12/2026, 2,72), e também a "
+                     "árvore da v2 no 400: sem as habilidades, o arcano sozinho nela cai de 83.554 (sem a v2) para 39.730, e "
+                     "nenhuma peça sozinha o devolve; sem a v2, 0,76", 2.72)}),
         ("o anti-golpe na escala do nível: bem abaixo do chefão do meio", "evento", "razao_n", "<=", .65),
         ("o escuro tira do golpe 20 pontos a mais que do arcano", "evento", "ga:lore", ">=", 20),
         ("o escuro, e não a guarda fixa, faz dela anti-golpe", "evento", "ga:lore", ">=", ("evento", "ga:defesa")),
@@ -268,7 +275,7 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o arcano segue à frente", "reuniao", "razao", "<=", .80,
          {60: aberto("o Leque do arcano espalha o poder nos irmãos (sem ele, 0,70; sem a Fúria, 0,85); o escuro segue contra o "
                      "golpe na Reunião (`ga:lore` +24)", 1.03),
-          120: furia("sem a Fúria, 0,74", 1.06),
+          120: furia("sem a Fúria, 0,74 (com ela, 1,06; desde que o golpe no escuro quebra a sequência, 21/12/2026, 0,87)", 0.87),
           400: aberto("sem a v2 já era 1,06 com a árvore do 400; a Fúria a leva a 3,04 (sem as habilidades, 1,28)", 3.04)}),
         # (10/12/2026, o dono escolheu medir o mecanismo, sem o ruído das quedas) o tempo no escuro: na fúria, a fúria de dois
         # irmãos a deixa no escuro o tempo todo em que não come. Era `ga:lore` da fúria contra o da Reunião mais 5, que as quedas e a

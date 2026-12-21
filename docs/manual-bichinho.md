@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.21.13. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.14. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -219,6 +219,9 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
   Ela gasta a garra e tem recarga; a rede decide a hora certa (a ocasião). Trocar é livre, na aba de talentos. Os talentos
   do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
   2 poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
+- **A sequência da Fúria:** 5 acertos seguidos no mesmo alvo. Qualquer erro zera a conta, de
+  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra ou pelo Devorador sumidos no
+  escuro. A fúria já aberta segue: só trocar de alvo ou acabar a garra a encerram.
 - **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
   bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele.
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção

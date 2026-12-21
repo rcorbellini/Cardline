@@ -44,7 +44,8 @@ SKILLS = {
     "furia": {"build": "golpe", "label": "Fúria", "cost": 0.0, "cd": 10.0, "hits": 5, "dur": 6.0, "k": 1.3, "rate": 1.2, "spend": 1.0,
               "sense": "sequencia", "ref": "Frenzy (Diablo II), Enrage e Recklessness (WoW)",
               "text": "Depois de cinco acertos seguidos no mesmo alvo, entra em fúria por seis segundos: cada golpe gasta a garra e bate "
-                      "30% mais forte (e mais 8% por grau do Letal), 20% mais rápido, e o poder não sai. Trocar de alvo ou acabar a garra encerra a fúria."},
+                      "30% mais forte (e mais 8% por grau do Letal), 20% mais rápido, e o poder não sai. Qualquer erro zera a sequência, de onde vier "
+                      "(a esquiva, a tinta, o golpe que passa por quem sumiu no escuro). Trocar de alvo ou acabar a garra encerra a fúria."},
     "tiro": {"build": "golpe", "label": "Tiro certeiro", "cost": 1.0, "cd": 8.0, "aim": .8, "k": 1.8,
              "sense": "alvo_esquivo", "ref": "Guided Arrow (Diablo II), Aimed Shot (WoW)",
              "text": "Para e mira por um instante; o tiro não erra, sempre crita e bate 80% mais forte. Levar um atordoamento "
@@ -89,7 +90,8 @@ MENU = {b: tuple(k for k, s in SKILLS.items() if s["build"] == b) for b in ("gol
 # sai no Automático: pronta (a garra e a recarga) e na ocasião dela, a de cada campo, escrita aqui (a página e o manual leem)
 FIELDS = {
     "furia": {"defesa": "Igual: cinco acertos seguidos no mesmo monstrinho.",
-              "chefoes": "Igual: cinco acertos seguidos no mesmo chefão (a cria não conta)."},
+              "chefoes": "Igual: cinco acertos seguidos no mesmo chefão (a cria não conta). O golpe que erra na tinta ou passa pelo "
+                         "chefão sumido no escuro é um erro como outro: zera a sequência."},
     "tiro": {"defesa": "Igual: o tiro não erra (nem no esquivo) e sempre crita.",
              "chefoes": "Igual: sai sempre que está pronto."},
     "cambalhota": {"defesa": "Sai quando um monstrinho chega para morder: quem mordia perde a mordida. No Forte ninguém chega no posto: não sai.",

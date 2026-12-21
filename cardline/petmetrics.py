@@ -88,7 +88,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-21f: a v2 dos talentos publicada (`petskills.PUBLISHED`): a árvore nova (fusões, pedras-chave, a trava do grau III,
 # as faixas pessoais), as habilidades da build com 10 pontos no galho, a garra que guarda dois poderes (a sobra só no Meteoro)
 # e o prêmio dos chefões em grupo pela participação (dano 50%, o que segurou 30%, o que ajudou 20%)
-BALANCE = "2026-12-21f"
+# 2026-12-21g: todo erro quebra a sequência da Fúria, de onde vier (`petreunion.fight`): o golpe que erra na tinta do Kraken e o
+# que passa pela Sombra ou pelo Devorador no escuro zeram a contagem como o erro de sempre; a Fúria aberta segue. Nenhum número muda
+BALANCE = "2026-12-21g"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

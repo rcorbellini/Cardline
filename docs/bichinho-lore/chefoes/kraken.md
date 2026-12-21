@@ -106,3 +106,6 @@ Gigante, no evento, ele sobe inteiro do mar no fundo da Praia e cobre o time tod
   Reunião, a tinta vem mais vezes. A guarda continua a do manto que o golpe não acha. No desenho, quem está preso fica
   numa poça de tinta, e dela sobe a ponta de um braço dele, na cor do humor, que enrola no tornozelo com as ventosas e
   segura enquanto a tinta dura (o laço do enroscado de 03/12, agora saindo da tinta e não da onda).
+- **21/12/2026:** a tinta também quebra a Fúria. O golpe que erra na tinta é um erro como outro: zera os acertos seguidos
+  de quem vinha juntando a fúria (o dono: todo erro quebra a sequência, de onde vier). O manto que o golpe não acha volta a
+  segurar quem bate com a Fúria.
