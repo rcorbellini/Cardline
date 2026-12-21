@@ -88,14 +88,13 @@ missões que ajudam o jogador explorar as coisas no jogo, como participar dos ev
 casa feirante (uma pra cada menos ateliê)". É o primeiro corte do bichinho para fora do cardline (o aidlepets): a
 pipeline vira só a integração bônus (comida, moedas e itens para quem tem bichinho) e não conta mais nos objetivos.
 
-- **A troca é num dia marcado** (`petgoals.ITEMS_FROM`, 21/12, e a semana que começa nele, `ITEMS_WEEK`): antes dele o
+- **A troca é num dia marcado** (`petgoals.ITEMS_FROM`, a segunda 28/12, e a semana 53 que começa nele, `ITEMS_WEEK`; os dois juntos, para a pipeline sorteada na semana contar até o fim dela): antes dele o
   sorteio é o de sempre, para os objetivos de um dia e de uma semana não mudarem no meio. A pipeline fica em `DAILY` e
   `WEEKLY` para os dias de antes (`DAILY_UNTIL`, `WEEK_UNTIL`), e só conta até a troca (`pipeline_counts`).
 - **Do dia, entram:** elevar o nível de 1 item, tentar a forja 2 vezes (cada tentativa conta, dando certo ou não), lutar
   contra 1 chefão e uma compra em cada barraca: a quitanda, o boticário e o ferreiro. O ateliê fica de fora (ele vende os
   baús, uma vez por conta).
-- **Da semana, entram:** elevar 5 itens, lutar contra 5 chefões, lutar na Reunião dos Filhos e levar o baú da Noite da Arena.
+- **Da semana, entram:** elevar 5 itens, lutar contra 5 chefões, lutar na Reunião dos Filhos. A Noite da Arena ficou de fora (21/12/2026, a revisão com o dono): presa às duas horas do sábado, ela não fecha para quem joga pouco.
 - **O chefão conta quando o prêmio sai** (`petdefense.collect_boss`), caindo ou não: o de evento, o chamado do covil
-  (quem chamou e quem ajudou), a Rainha e a Reunião, que conta uma vez como chefão e uma como ela. A Noite conta quando o
-  baú dela sai (`petnoite.settle`).
+  (quem chamou e quem ajudou), a Rainha e a Reunião, que conta uma vez como chefão e uma como ela.
 - **Os prêmios** são os de sempre (250 moedas e 10 de experiência no dia, 30 de pó na semana, e os bônus dos três).

@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.20.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.6. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -327,9 +327,9 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 - **Forjar (refinar):** do +1 ao +50. Cada + soma 5% no bônus das forças do item
   (o poder do item vem só do nível). Até o +5 nunca falha; depois, a chance é
   +6 90%, +7 80%, +8 70%, +9 60%, +10 50%, +11 40%, +12 30%, +13 20%, +14 15% e do +15 ao +50 10%. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
-  (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Depois do +15,
+  (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +10 em diante,
   dá para marcar **"Não voltar"**: se falhar, tantas pedras de
-  proteção quanto o + que se tenta (o +16, 16; o +50, 50) seguram o + de agora (só se gastam na falha).
+  proteção quanto o + que se tenta (o +10, 10; o +50, 50) seguram o + de agora (só se gastam na falha).
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.
@@ -359,7 +359,7 @@ item seu que saiu para o novo entrar. Refine o que quer guardar: o item refinado
 Até 3 conjuntos salvos, para trocar tudo de uma vez (um para a defesa, outro para a Arena). Os moradores do
 rancho também vestem itens; cada item fica num bichinho só.
 
-**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID`, `ID:pedra`, `ID:volta` do +16 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
+**Pelo token:** `GET /api/pet/gear`. `/api/pet/act`: `vestir`/`tirar` (o id; `ID@MORADOR` no morador), `forjar` (`ID`, `ID:pedra`, `ID:volta` do +10 em diante, ou `ID:pedra:volta`), `elevar`, `cubo`, `assimilar` (`RECEPTOR:DOADOR:ATRIBUTO`), `efeito`, `trocar_pedra` (`ID` ou `ID:proteger`), `estrela`, `desmontar` (`ID` ou `ID,ID,ID`), `salvar_equipamento`, `usar_equipamento`, `apagar_equipamento`.
 
 ## A feira
 
@@ -469,6 +469,12 @@ de 20 ao lugar ligado, se ainda estiver em pé. As próximas levas das frentes a
 purificada, até 30%. A última tem 50% mais inimigos, recebe-os mais juntos e ativa a reação local. Ela também multiplica
 por 2,4 a vida que os inimigos teriam com a corrupção corrente. O mapa mostra os vínculos e os limiares. Com pelo menos
 13 vitórias, a maioria dos defensores pode votar para adiar a última leva em ciclos de 100 segundos, até três vezes.
+
+Desde a prévia, a agenda em **Eventos** aceita a **escalação**: a ordem das frentes para o seu bichinho ativo. Quando a
+Ruptura começa, ele vai sozinho para a primeira frente da ordem que ainda não foi purificada, acordando se estiver
+dormindo. Você pode mudá-lo de lugar quando quiser. Quando a frente onde ele está é purificada, ele volta a seguir a ordem
+e vai para a primeira que ainda está aberta. Se todas as frentes da ordem já tiverem sido purificadas, ele fica onde está.
+Mudar a ordem durante a Ruptura não tira o bichinho de uma frente ainda aberta: a ordem nova vale a partir da próxima purificação.
 
 Abra o relatório em **Eventos** para ver o pódio, tocar nos participantes e consultar destaques, ordem, pulsos e o seu
 baú. Para se classificar, contribua em pelo
@@ -676,7 +682,9 @@ com a saúde cheia: entra nos ciclos mesmo doente, e a doença não tira força 
 A saúde dele não muda por isso: ele volta com a que tinha, com o tempo que passou.
 
 **O campeão da Noite** é o 1º do placar entre quem levou o baú, e a conta guarda quantas vezes venceu. Ele leva a
-**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa, chama na hora um chefão de evento para todos,
+**Trombeta do Desafiante**, que só sai daqui: tocada num lugar de defesa (toque no lugar no mapa: com o bichinho lá, o
+cartão mostra **Tocar a trombeta**; longe, leve ele antes; quando ela não pode tocar, o botão fica desativado e o
+cartão diz o motivo e, se for o chefão de evento, a hora em que dá), chama na hora um chefão de evento para todos,
 por 60 minutos, fora das horas do chefão da agenda (ou depois que ele caiu). Quem bate nele leva o prêmio de sempre do
 chefão de evento; quem tocou leva também um item épico ou melhor, se ele cair com a conta batendo.
 
@@ -790,7 +798,7 @@ _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 ### Os objetivos
 - **Do dia** (3 sorteados entre: Treinar 3 vezes, Cuidar dele 4 vezes, Lutar 2 vezes na arena, Vencer 1 luta na arena, Mandar 1 expedição, Girar a máquina no rancho 1 vez, Elevar o nível de 1 item, Tentar a forja 2 vezes, Lutar contra 1 chefão, Fazer 1 compra na quitanda, Fazer 1 compra no boticário e Fazer 1 compra no ferreiro): 250 moedas e 10 de experiência cada,
   e 1.000 a mais pelos três.
-- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Cuidar dele 25 vezes, Girar a máquina no rancho 5 vezes, Elevar o nível de 5 itens, Lutar contra 5 chefões, Lutar na Reunião dos Filhos e Levar o baú da Noite da Arena): 30 de pó cada, e uma pedra pelos três.
+- **Da semana** (3 sorteados entre: Treinar 20 vezes, Vencer 8 lutas na arena, Vencer 2 graus do covil (a primeira vez na semana de cada), Cuidar dele 25 vezes, Girar a máquina no rancho 5 vezes, Elevar o nível de 5 itens, Lutar contra 5 chefões e Lutar na Reunião dos Filhos): 30 de pó cada, e uma pedra pelos três.
 - **Da vida:** Chegar a adulto, Chegar ao nível 50, Chegar ao nível 100, Descobrir o Abismo, Vencer 50 lutas na arena, Treinar 100 vezes, Girar a máquina no rancho 250 vezes, Despertar uma forma rara, Vencer o grau 46 de um covil (o nível 1.050) e Viver 30 dias. Cada um vale 2 cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
@@ -799,7 +807,7 @@ _Os objetivos do dia, da semana e da vida, e o ritmo do jogo._
 - **A forja** conta cada tentativa do refino, dando certo ou não. **As compras** contam na barraca que vende: a quitanda
   (as comidas, as raras e o bolo), o boticário (os remédios, os energéticos e os elixires) e o ferreiro (o estoque do dia,
   a encomenda, a aposta, a pedra e os berrantes). O ateliê não tem objetivo.
-- **A pipeline** não conta mais nos objetivos desde 21/12: ela segue dando comida, moedas e itens ao bichinho.
+- **A pipeline** não conta mais nos objetivos desde 28/12: ela segue dando comida, moedas e itens ao bichinho.
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada 100 segundos, até 12 horas sem ninguém olhar.

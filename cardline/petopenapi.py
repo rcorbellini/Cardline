@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -94,6 +94,10 @@ Leia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`heal
 (`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).
 Uma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor
 presente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.
+Da prévia ao fim, `POST /api/pet/ruptura/escalar` com `order` (as frentes, da primeira à última) escala o ativo: na hora do
+começo ele vai sozinho para a primeira da ordem que ainda não foi purificada, e quando a frente onde ele está é purificada,
+vai para a próxima aberta da ordem. Mudar de lugar à mão vale até a próxima purificação. `lineup` traz a sua ordem, `next`,
+a última ida (`last`) e o que impede a ida (`why`); `order: []` tira a escalação.
 
 ## Sugestões
 `POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para
@@ -196,7 +200,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "`replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]; o raio da Ave-trovão vem em `replay.hits` com o golpe \"raio\", em todo o time, e o choque dele, no mais frágil, é o efeito \"stun\" em `replay.fx`; o sopro do Dragão de Brasa vem em `replay.breaths`, [segundo, k, bichinho, 3 ou 1]: 3 é o fogo triplo em quem chegou perto sem provocar, 1 o fogo que quem provoca segurou; as pontas de gelo do Mamute vêm em `replay.hits` com o golpe \"gelo\", e o pé no gelo de quem estava em volta é o efeito \"frost\" em `replay.fx` (o golpe mais devagar, à parte do enrosco da Nevasca); o da frente fica com o \"stun\"); na Rainha das Doze, o chefão da reprise é a forma da fase dela, e `replay.opened` é o segundo "
                                   "em que a cabeça nova cansou nesta rodada (a resposta do time: dali em diante, sem a imunidade). O chefão da Rainha "
                                   "(`defense.boss.queen`) traz `head`: `state` (presa ou exposta), `moment`, `answer`, `answer_label`, `end`, `since` (o "
-                                  "começo da fase) e `opened_at` (quando cansou); presa, `immune` e `until` dizem a imunidade e o teto dela."),
+                                  "começo da fase) e `opened_at` (quando cansou); presa, `immune` e `until` dizem a imunidade e o teto dela. "
+                                  "`reprise` (opcional, `chefao:<slot>`: o `result.fight` de `POST /api/pet/lair`) pede a luta do chamado "
+                                  "que caiu antes de você buscar a defesa: até 100 s depois da queda, vem a rodada dela do começo, com "
+                                  "`defense.reprise` (`fight` e `fell`, o segundo da queda), `replay_since` igual a agora e `round` até o "
+                                  "tombo. Fora disso o parâmetro não muda nada."),
     ("GET", "/api/pet/ao-vivo"): ("Lugares e defesa", "A luta ao vivo (SSE)",
                                   "Um `text/event-stream` com um evento `luta` (`place`, `ver`) a cada mudança na luta do lugar "
                                   "dele: alguém chegou, saiu ou trocou o foco, ou uma rodada fechou. Busque `GET /api/pet/defense` de "
@@ -244,6 +252,13 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
                                   "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
                                   "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
+    ("POST", "/api/pet/ruptura/escalar"): ("Chefões", "Escalar o bichinho nas frentes da Grande Ruptura",
+                                         "Envia `order`, as frentes da edição anunciada ou em andamento, da primeira à última. "
+                                         "No começo, o ativo vai sozinho para a primeira que ainda não foi purificada (acordando, "
+                                         "se dormia). Quando a frente onde ele está é purificada, ele vai para a próxima aberta da "
+                                         "ordem, mesmo que tenha sido levado à mão para ela. Se a ordem acabar, ele fica onde está. "
+                                         "`order` vazia tira a escalação. Devolve `message` e `rupture`, com `lineup` em "
+                                         "`announced` ou `active` (`order`, `next`, `last`, `why`, `placed_at`)."),
     ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
                                          "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
                                          "e antes de a última leva iniciar, a maioria presente pode adiá-la em 100 s. Até três "
@@ -256,7 +271,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "informa o que saiu da sacola, incluindo `bolo` se foi gasto. "
                                 "`tier` vai até `jump` graus acima do "
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
-                                "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um)."),
+                                "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um). "
+                                "`result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta "
+                                "mesmo que ele caia antes da busca."),
     ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
                                             "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
                                             "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "
@@ -402,7 +419,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
     "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
     "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),
-    "forjar": ("equipamento", "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +16 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
+    "forjar": ("equipamento", "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +10 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
                "Refina o item (+1); pode falhar."),
     "desmontar": ("equipamento", "`ID` ou `ID,ID,ID`", "Desmonta em moedas e pó."),
     "elevar": ("equipamento", "o id do item", "Sobe o nível do item, com pó."),
@@ -528,7 +545,8 @@ def spec(app) -> dict:
                 "id": "o número do ativo", "name": "o nome", "level": "o nível", "place": "onde está", "needs": "as barras",
                 "health_band": "a faixa da saúde", "stats": "as forças; em cada uma, `origin` divide o treino permanente em `born` (o nascimento), `level` (os níveis) e `invested` (o resto), e `tree_bonus` é o que a árvore soma em combate", "coins": "as moedas", "items": "a sacola",
                 "talents": "a árvore e o que está oferecido", "gear": "o que veste", "goals": "os objetivos do dia, da semana e da vida",
-                "places": "os lugares, abertos ou não, com a defesa de cada um", "trips": "os destinos de expedição",
+                "places": "os lugares, abertos ou não, com a defesa de cada um; `horn`, se a Trombeta do Desafiante toca ali (a ação `trombeta`, com o ativo no lugar)",
+                "horn_why": "para quem guarda a Trombeta do Desafiante, com o ativo num lugar em que ela toca: por que ela não toca agora (com a hora em que dá, quando é o chefão de evento), ou null se toca", "trips": "os destinos de expedição",
                 "arena_board": "o placar da Arena do dia; `night`, a Noite da Arena de agora ou a próxima (`starts_at`, `ends_at`, `live`, "
                                "`cycles`, `presence`; durante ela, `mine` com os pontos, os ciclos e a parte, e `fighting`; `last`, os campeões da "
                                "última com a contagem de cada um; `titles`, as vitórias da conta; `horns`, as Trombetas do Desafiante guardadas; `points`, durante ela, a soma dos pontos de todas as contas, e `legend_min`, a "

@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-21",
+    "changes": [
+      "A partir da segunda 28/12, os objetivos não pedem mais pipeline: o dia passa a sortear também elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no ferreiro; a semana, elevar itens, lutar contra chefões e lutar na Reunião dos Filhos. A pipeline continua dando comida e moedas ao bichinho."
+    ]
+  },
+  {
+    "date": "2026-12-20",
+    "changes": [
+      "Na prévia da Grande Ruptura, monte a escalação do seu bichinho: a ordem das frentes. Quando a Ruptura começa, ele vai sozinho para a primeira que ainda não foi purificada. Quando a frente dele é purificada, ele segue para a próxima aberta da ordem. Você pode mudá-lo de lugar quando quiser.",
+      "Na forja, \"Não voltar\" agora aparece do +10 em diante, e não só depois do +15: se o refino falhar, as pedras de proteção seguram o + de agora (tantas quanto o + que você tenta, só na falha).",
+      "O chefão chamado no Covil que cai em poucos segundos agora aparece na cena: a luta é mostrada do começo até a queda, mesmo quando ele cai antes de a tela carregar."
+    ]
+  },
+  {
     "date": "2026-12-18",
     "changes": [
       "A Praia ganhou maré animada, um barco na areia e um coqueiro que deixa ver o bichinho passando por trás.",

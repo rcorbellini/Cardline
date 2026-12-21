@@ -224,7 +224,6 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             notify.add(con, uid, "pet", f"Sua conta foi a campeã da {LABEL} de {data['night']['day']} (a {n}ª vez): a Trombeta do Desafiante "
                        "está guardada. Toque num lugar de defesa e chame um chefão de evento para todos.", link="#/inicio/bichinho?aba=lugares")
         petchest.league(con, uid, now, data)
-        petgoals.tick(con, row, state, "noite", now)  # o objetivo da semana: levar o baú da Noite (20/12/2026, o dono)
         pet._event(con, row, "fight", f"A {LABEL} de {data['night']['day']} pagou: {pet._names(parts)}. A conta fez "
                                       f"{mine['pontos']} pontos em {mine['ciclos']} ciclos ({data['night']['rank']}º de {len(ranked)}).", now)
     return True
@@ -656,23 +655,14 @@ def go(con: sqlite3.Connection, row: sqlite3.Row, st: dict, role: str, now: floa
     from . import pet, petlive, petranch
     m = st[MARK]
     if role == "ativo":
-        if st.get("dead"):
-            m["why"] = "morreu"
+        went = pet.go_alone(con, row, st, pet.ARENA, now)  # a ida sozinha de sempre (a da Ruptura também)
+        if went["blocked"]:
+            m["why"] = "morreu" if went["blocked"] == "dead" else "está numa expedição"
             return False
-        if st.get("trip"):
-            m["why"] = "está numa expedição"
-            return False
-        woke = pet.asleep(st, now)
-        if woke:
-            st["sleep_until"] = now
-        was = st["place"]
-        origin = (st.get("shopping") or {}).get("from") or "rancho" if was == pet.SHOP else was
-        st.pop("shopping", None)
-        m.update(went=now, **{"from": origin})
+        woke, was = went["woke"], went["was"]
+        m.update(went=now, **{"from": went["origin"]})
         m.pop("why", None)
-        if was != pet.ARENA:
-            pet._travel(con, row, st, pet.ARENA, now)
-        else:
+        if not went["moved"]:
             pet.arena_join(con, row, st, False, now)
         text = (f"{row['name']} {'acordou e ' if woke else ''}saiu {pet._from(was)} para a {LABEL}" if was != pet.ARENA
                 else f"{row['name']} começou a {LABEL} na Arena")

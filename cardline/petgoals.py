@@ -49,10 +49,15 @@ DAILY = {
 }
 # a pipeline sai e os objetivos dos itens entram neste dia (e na semana que começa nele, a 52ª): antes, o sorteio é o de
 # sempre, para os objetivos de um dia (e de uma semana) não mudarem no meio dele
-ITEMS_FROM = "2026-12-21"
-ITEMS_WEEK = "2026-52"
+# 21/12/2026, a revisão: a troca vai para a segunda 28/12, o começo da semana 53, os dois juntos. No dia 21 a semana 52
+# já tinha começado (os objetivos mudariam no meio dela), e com o dia e a semana separados a pipeline sorteada na semana
+# deixaria de contar no meio dela (`pipeline_counts` lê o dia): o teste confere que o dia é a segunda da semana
+ITEMS_FROM = "2026-12-28"
+ITEMS_WEEK = "2026-53"
 DAY_ITEMS = ("elevar", "forja", "chefao", "quitanda", "boticario", "ferreiro")  # os do dia que entram em `ITEMS_FROM`
-WEEK_ITEMS = ("elevar", "chefao", "reuniao", "noite")  # os da semana que entram em `ITEMS_WEEK`
+# sem a Noite da Arena (21/12/2026, a revisão com o dono): com ela, 58% das semanas teriam um objetivo preso a duas horas
+# do sábado, e quem joga pouco não fecha. A Reunião fica (cinco horas da terça, e o Automático luta por ele)
+WEEK_ITEMS = ("elevar", "chefao", "reuniao")  # os da semana que entram em `ITEMS_WEEK`
 # a expedição entra no sorteio do dia a partir daqui: antes, o sorteio é o de sempre, para os objetivos de um dia não
 # mudarem no meio dele
 TRAVEL_FROM = "2026-11-21"
@@ -68,7 +73,6 @@ WEEKLY = {
     "elevar": ("Elevar o nível de {n} itens", 5),
     "chefao": ("Lutar contra {n} chefões", 5),
     "reuniao": ("Lutar na Reunião dos Filhos", 1),  # a de terça (ou a do painel): conta quando o baú dela sai
-    "noite": ("Levar o baú da Noite da Arena", 1),  # a de sábado: lutar os ciclos que garantem o baú (`petnoite.PRESENCE`)
 }
 WEEK_FROM = {"girar": "2026-49"} | {k: ITEMS_WEEK for k in WEEK_ITEMS}  # o giro entra a partir da 49ª (não muda a semana que está começando)
 WEEK_UNTIL = {"pipeline": ITEMS_WEEK}  # o que sai do sorteio da semana a partir dali
