@@ -4089,7 +4089,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       const grade = ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : '';
       head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
       const pct = Math.round((ch.share || 0) * 100);
-      story = `<div class="pettriphead"><b>Sua participação: ${pct}%</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : [])].join(' · '))}</small></div>
+      story = `<div class="pettriphead"><b>Sua participação: ${pct}%</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : []), ...(ch.cut ? [`${Math.round(ch.cut * 100)}% do prêmio pela sua participação`] : [])].join(' · '))}</small></div>
         <span class="petstatbar" role="meter" aria-label="Sua participação" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
     }
     return `<section class="petloot${petRar(ch.tier || 'comum')}"><div class="petloothead">${petLootImg(ch)}<span class="petoptname"><b>${esc(head[0])}</b><small>${esc(head[1])}</small></span></div>
@@ -15887,6 +15887,7 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
   const focus = R.focus_options.map(o => `<button type="button" class="petlairaff${R.focus === o.key ? ' hot' : ''}" data-pet-reufocus="${o.key}" aria-pressed="${R.focus === o.key}" title="${esc(o.text)}"><span>${esc(o.label)}</span></button>`).join('');
   return `<div class="petreunion"><p class="kvnote"><b>Reunião dos Filhos</b>: três chefões ao mesmo tempo. ${esc(when)}</p>
     ${petReunionOfferHtml(R)}
+    ${petReunionLineupHtml(R)}
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
     ${R.prize.queen ? `<p class="kvnote">A Rainha das Doze: ${esc(R.prize.queen)}.</p>` : ''}
@@ -15898,6 +15899,33 @@ function petReunionOfferHtml(R) {  // a oferenda das doze relíquias, no topo do
   if (!R.offer) return '';
   return `<div class="petreuoffer">${petIcon('reliquia')}<p><b>Rainha das Doze: sem oferenda</b>${R.offer.can ? 'Você tem as doze relíquias com todas as estrelas. Elas só vão com ela se ela cair.' : `A oferenda pede as ${R.offer.need} relíquias de chefão com todas as estrelas: você tem ${R.offer.have}. Sem oferenda, a terça é só dos três.`}</p>
     ${R.offer.can ? '<button type="button" class="btn small" data-pet-reuoffer>Oferecer as doze relíquias</button>' : ''}</div>`;
+}
+// -- a escalação da Reunião (petreunion.lineup, 21/12/2026, o pedido do dono: "pode fazer alguém perder o evento por ter
+//    esquecido de colocar no lugar"): na preparação, ao lado da oferenda e do alvo. Na hora do começo, o jogo leva o ativo
+//    para o lugar da Reunião (acorda, se dormia; da expedição, vai quando voltar). Mudar de lugar à mão depois vale.
+function petReunionLineupHtml(R) {
+  const L = R.lineup;
+  if (!L || RO() || (!L.open && !L.on)) return '';
+  const name = L.pet || 'O bichinho';
+  if (!L.on) {
+    return `<div class="petrupturelineup petreulineup"><p class="kvnote">${esc(R.now
+      ? `Escale ${name} e ele vai agora para ${R.to}, para a Reunião.`
+      : `Escale ${name}: quando a Reunião começar, ele vai sozinho para ${R.to}, mesmo se estiver dormindo.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-reulineup="on" data-write>Escalar ${esc(name)}</button></div></div>`;
+  }
+  const status = L.why || (L.last ? `O jogo levou ${name} às ${petHour(L.last.at)}. Se você mudar ele de lugar, vale a sua escolha.`
+    : R.now ? '' : `Quando a Reunião começar, ele vai sozinho para ${R.to}. Dormindo, ele acorda; numa expedição, vai quando voltar.`);
+  return `<div class="petrupturelineup petreulineup"><p class="kvnote"><b>${esc(name)} está escalado</b>${status ? ` · ${esc(status)}` : ''}</p>
+    ${L.open ? '<div class="actions"><button type="button" class="btn ghost small" data-pet-reulineup="off" data-write>Tirar escalação</button></div>' : ''}</div>`;
+}
+async function petReunionLineup(btn) {
+  btn.disabled = true;
+  try {
+    S.pet = await api('/api/pet/reuniao/escalar', json({ on: btn.dataset.petReulineup === 'on' }));
+    petSay(S.pet.result);
+    loadDefense(true);
+  } catch (e) { petSay({ text: e.message, pose: 'sad' }); }
+  renderPet();
 }
 async function petReunionOffer(btn) {
   btn.disabled = true;
@@ -17380,8 +17408,8 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <details class="petmore pethow"><summary>Como evolui</summary>
       ${p.level ? `<p class="kvnote">A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
-        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</p>` : ''}
-      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
+        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Agora, cada nível dá +${nint(p.level.gain)} em todas as forças${p.level.by_stage ? `, e o ganho cai com o nível: ${p.level.by_stage.map(g => `do nível ${nint(g.from)}, +${nint(g.gain)}`).join(', ')}` : ''}.</p>` : ''}
+      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível (cheio até o nível 199) e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
       ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
@@ -19031,13 +19059,13 @@ function petLairHtml(p) {
       <small class="petlairrisk">Se não cair em ${L.stay === 3600 ? 'uma hora' : plural(Math.round(L.stay / 3600), 'hora', 'horas')}, a comida dos ${J.grades} graus se perde.</small></div>`;
     const prize = leap || `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
-        : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
+        : [['item', t.part < 1 ? petPct(t.part) : '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
           .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
       ${again ? '' : `<small class="petlairagain">${here.element ? `O ovo é de ${esc(here.egg_element)}` : 'O ovo não tem elemento'}: ${esc(eggSay)}</small>`}
       <small class="petlairagain">${!here.won.includes(t.tier) && t.big ? 'Grau novo: os fragmentos sempre saem.'
         : fragsLeft ? `Grau já vencido: os fragmentos saem em mais ${plural(fragsLeft, 'chamado', 'chamados')} hoje.` : 'Grau já vencido: os fragmentos voltam amanhã. O grau novo sempre dá.'}</small>
       <small class="petlairagain">Repetição até segunda · ${ico('frag')}<b class="num">${nint(t.repeat)}</b>
-        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
+        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas, na metade do que paga um grau novo. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
     const rl = here.relic, need = rl.need;
     const relic = `<div class="petlairrelic">${ico('reliquia')}<span class="rowtitle"><b>${esc(rl.label)}</b>${rl.text ? infoBtn(rl.text, `Sobre a relíquia ${rl.label}`) : ''}</span>
       ${petLairStars(rl, L.stars_max)}
@@ -19057,7 +19085,7 @@ function petLairHtml(p) {
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. ${L.cake ? `Faltou rara? Ligue "Completar com bolo", ao lado do custo: cada rara que falta vale ${nint(L.cake.per_rare)} bolos de festa, e o bolo só sai se faltar. ` : ''}A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa e paga a parte dele: a comida do chamado e o prêmio grande (as quantidades e as chances); nas semanas seguintes, inteiro.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro, mas subir paga mais: o grau ainda não vencido paga o dobro de um já vencido, e a pedra, a relíquia e o ovo dele saem com uma chance maior que a do grau já vencido. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa só a parte da comida dele; nas semanas seguintes, a comida inteira. Os números são do prêmio cheio, de quem faz todo o dano: quem chama leva metade garantida e a outra metade pela parte do dano dele na luta.</p>
       ${L.jump ? `<p class="kvnote">O salto chama direto um grau mais alto, até ${nint(L.jump)} acima do seu melhor (o ×5 e o ×10 na grade). Ele come a comida de cada grau do caminho e, se o chefão cair, paga o prêmio de cada um, como se você vencesse um a um, numa arca só. Se ele não cair na hora, a comida de todos os graus foi gasta.</p>` : ''}</details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
@@ -20089,7 +20117,7 @@ function petGoalsHtml(p) {
     <div class="petgoalband"><div class="petgoalhead"><h4>A semana</h4>${count(G.week)}<small>viram na segunda</small></div>${lines(G.week, 'po')}${bonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A vida de ${esc(p.name)}</h4><span class="kindchip num">${nint(G.life_done)}/${nint(life.length)}</span></div>${medals}
       <p class="petgoalworth">${petIcon('cristal')}<span>${worth ? `Já valem <b class="num">${plural(worth, 'cristal', 'cristais')}</b> de memória na despedida` : `Cada marco vale ${plural(G.life_crystals, 'cristal', 'cristais')} de memória na despedida`}</span></p></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, girar a máquina no rancho, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, elevar e forjar os itens, enfrentar os chefões, comprar na feira), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
       <p class="kvnote">A vida: dez marcos de ${esc(p.name)}, cada um uma vez. Eles não pagam agora: cada um soma ${plural(G.life_crystals, 'cristal', 'cristais')} de memória quando ele for para o salão. Com todos, o próximo ganha a volta rápida até 85% do nível dele, em vez de 70%.</p></details></section>`;
 }
 function petMemoryHtml(p) {  // a lembrança: o bichinho novo escolhe um talento do último que se foi, uma vez só
@@ -24241,6 +24269,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (reuBtn) { petReunionFocus(reuBtn.dataset.petReufocus, reuBtn); return; }
   const reuOffer = hit('[data-pet-reuoffer]');
   if (reuOffer) { petReunionOffer(reuOffer); return; }
+  const reuLineup = hit('[data-pet-reulineup]');
+  if (reuLineup) { petReunionLineup(reuLineup); return; }
   const postsBtn = hit('[data-pet-posts]');
   if (postsBtn) { PET.arrange = postsBtn.dataset.petPosts === 'open'; PET.arrangePet = null; renderPet(); return; }
   const postPick = hit('[data-pet-postpick]');

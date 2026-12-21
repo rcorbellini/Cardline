@@ -114,7 +114,7 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida; `learned`
     dá o que ela aprendeu, ligação por ligação (a régua da personalidade, `bichinho_matriz.py`). Com `unique` (uma chave de
     `petunique.UNIQUES`), a peça daquele tipo vira o lendário único (a regra dele vale)."""
-    stats = {s: 14 + level for s in pet.STATS}
+    stats = {s: 15 + pet.level_gain("comum", level) for s in pet.STATS}  # o começo de 15 e o que os níveis dão (pela fase)
     for s, k in BUILDS[build].items():
         stats[s] += round(k * level)
     st = pet._fresh(stats, NOW, seed)

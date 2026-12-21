@@ -175,7 +175,7 @@ def _set_mat(con: sqlite3.Connection, user_id: int, key: str, n: int) -> None:
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """O prêmio das Noites que acabaram e ainda não pagaram esta conta (até `BACK` para trás), no bichinho vivo dela: as
     moedas no bolso dele, o pó e a pedra na conta, o lendário no baú de itens; o que entrou fica num baú na Arena."""
-    from . import pet, petchest, petgear, petlair
+    from . import pet, petchest, petgear, petgoals, petlair
     uid = row["user_id"]
     paid = _mat(con, uid, PAID_KEY)
     due = [n for n in nights(now - BACK, now - SETTLE) if n["end"] + SETTLE <= now and int(n["start"] // 60) > paid]

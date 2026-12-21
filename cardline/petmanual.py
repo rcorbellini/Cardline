@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -227,9 +227,18 @@ def _crescer() -> str:
     paths = "; ".join(f"**{p['label']}** ({_and([o['label'] for o in p['options'].values()])})" for p in petpower.PATHS.values())
     rar = "; ".join(f"{r['label'].lower()} {r['stars']}★" + (f", +{r['days']} dias de vida" if r['days'] else "")
                     for r in pet.MON_RARITIES.values())
+    bands = []
+    for a, b, k in zip(pet.GAIN_LEVELS, pet.GAIN_LEVELS[1:] + (None,), pet.LEVEL_STAGE_GAIN.values()):
+        if bands and bands[-1][2] == k:  # duas faixas com o mesmo ganho viram uma
+            a = bands.pop()[0]
+        bands.append((a, b, k))
+    steps = _and([(f"do nível {_n(a)} ao {_n(b - 1)}" if b else f"do {_n(a)} em diante") + f", {_n(round(k * 100))}%"
+                  for a, b, k in bands])
     return f"""\
 A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
-as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}.
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: {rar}. O ganho por nível cai com o nível: {steps}
+do ganho cheio. Quem passou do nível 200 antes dessa regra foi convertido uma vez: as forças ficaram como se ela valesse
+desde sempre, iguais às de quem chega depois no mesmo nível (o treino, os itens e a árvore não mudaram).
 
 ### As fases
 {_and([f"{label} no nível {lvl}" for (_, label, _), lvl in zip(pet.STAGES, pet.STAGE_LEVELS)])}. Cada fase muda o
@@ -534,6 +543,18 @@ da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada te
 defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
 {_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
 
+**O prêmio**, para quem bateu, sai na queda. Enquanto o chefão está no lugar, as levas param, e as moedas pagam essa
+defesa parada: as do seu recorde no lugar do evento (o maior nível que você venceu lá, mais o começo da fronteira; do nível
+{_n(petdefense.COIN_TOP)} em diante, {_n(petdefense.defense_hour(petdefense.COIN_TOP))} moedas por hora) pelo tempo em que
+ele ficou no lugar, da chegada à queda. Você leva {_pct(petdefense.EVENT_FIXED)} delas garantidas e o resto pela sua parte
+justa do dano (a sua parte vezes quantas contas bateram): quem fez a parte dele leva a defesa inteira que ficou parada.
+Com quatro contas, 12% do dano e o chefão de pé por 40 minutos no recorde {_n(petdefense.COIN_TOP)},
+{_n(petdefense.event_prize(petdefense.COIN_TOP, .12, 2400, 4)["coins"])} moedas. A experiência vai de
+{_n(round(petdefense.EVENT_XP * petdefense.EVENT_FIXED))} a {_n(petdefense.EVENT_XP)}, pela mesma parte. As moedas nunca
+ficam abaixo de {_n(petdefense.EVENT_FLOOR[0])} + {_n(petdefense.EVENT_FLOOR[1])} × a sua parte. Vêm também um bolo de
+festa, uma cápsula da máquina do rancho, uma pedra de proteção, os fragmentos da relíquia dele (3 + 12 × a sua parte) e,
+na primeira vez, o visual do chefão.
+
 **O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.
 
@@ -596,15 +617,21 @@ carapaça dele.
   cair na hora, a comida de todos os graus foi gasta.
 
 - **O prêmio grande** (item do grau, pó, pedra, relíquia, a chance de um ovo do elemento dele, fragmentos) vem na
-  primeira vitória da semana em cada grau perto do seu melhor. A repetida dá item, pó e moedas.
+  primeira vitória da semana em cada grau perto do seu melhor. A repetida do seu melhor grau dá item, pó e moedas.
   O equipamento sai com {petlair.GEAR_PERCENT}% do nível de defesa do grau, até o teto do seu bichinho, em qualquer lugar.
 - **A experiência** sai só na primeira vez que você vence cada grau, cresce com ele e para de crescer no
   {petlair.roman(petlair.x_tier())}: no máximo {petlair.prize(petlair.x_tier(), petlair.NEW_PART)["xp"]} por grau. Repetir
   um grau já vencido não dá experiência.
-- **O grau novo** (ainda não vencido) custa e paga {_pct(petlair.NEW_PART)}: a comida do chamado, e o pó, os fragmentos,
-  as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
-  custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
+- **Subir paga mais que repetir.** O grau novo (ainda não vencido) paga {_pct(petlair.NEW_PART)} do prêmio grande
+  inteiro: o pó, os fragmentos, as moedas, a experiência e a chance do item. O grau já vencido (repetir o seu melhor, ou a
+  primeira vitória da semana nos graus da beira) paga a metade disso, {_pct(petlair.REPEAT_PART)}, e os fragmentos de
+  sempre. A pedra, a relíquia e o ovo (o bônus da semana) saem com {_pct(petlair.week_odds(False))} da chance cheia no grau já
+  vencido e {_pct(petlair.week_odds(True))} no grau novo, então abrir um grau novo nunca vale menos que repetir. A comida do grau novo é {_pct(petlair.COST_PART)} da de um chamado;
+  depois de vencido, ele come a comida inteira. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
+- **Pela sua participação:** quem chama leva {_pct(petlair.SHARE_FIXED)} do prêmio garantido e o resto pela
+  participação do bichinho na luta: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do
+  ovo. Com 0% da participação, metade; com toda ela, o prêmio inteiro. No salto, a parte vale para cada grau do caminho.
 - Quem ajudou leva fragmentos pela participação e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
   {_n(petlair.HELP_PO[1])} × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
   bichinho tirou, uma vez só.
@@ -661,6 +688,13 @@ oferenda, sem relíquia).
 Cada bichinho luta como na Arena: as forças e os itens de verdade, com o Poder dos itens. O dano de cada um nos irmãos entra
 pela conta côncava do chefão de evento: quem bate mais tira mais, sem decidir sozinho, e a Reunião não depende de uma conta só.
 O poder estoura ao redor do irmão mirado e também causa dano aos irmãos e às crias dentro da área.
+
+### A escalação
+Do selo no mapa até o fim, o cartão da Reunião (no lugar dela, em **Lugares**) tem o botão **Escalar**, ao lado da oferenda e
+do foco. Escalado, o seu bichinho ativo vai sozinho para o lugar da Reunião quando ela começa, de onde estiver: dormindo, ele
+acorda; numa expedição, vai quando voltar; escalado com a Reunião em andamento, vai na hora. O lugar da fronteira que ainda
+não abriu para ele abre como na ida à mão, e ele volta para onde estava quando a Reunião acabar. O jogo o leva uma vez só: se
+você o mudar de lugar depois, vale a sua escolha. A escalação vale para uma Reunião; na seguinte, escale de novo.
 
 ### O foco
 Cada conta escolhe em quem os seus batem: **Escudo**, **Curandeiro**, **Golpe** ou **Automático** (a personalidade
@@ -873,8 +907,8 @@ Cada espécie criada e cada forma despertada entra no Monstrodex (Mais → Álbu
 
 
 def _objetivos() -> str:
-    daily = _and([t.format(n=n) for t, n in petgoals.DAILY.values()])
-    weekly = _and([t.format(n=n) for t, n in petgoals.WEEKLY.values()])
+    daily = _and([petgoals.DAILY[k][0].format(n=petgoals.DAILY[k][1]) for k in petgoals.current(petgoals.DAILY)])  # sem os que saíram (a pipeline)
+    weekly = _and([petgoals.WEEKLY[k][0].format(n=petgoals.WEEKLY[k][1]) for k in petgoals.current(petgoals.WEEKLY)])
     life = _and(list(petgoals.LIFE.values()))
     return f"""\
 ### Os objetivos
@@ -884,6 +918,12 @@ def _objetivos() -> str:
 - **Da vida:** {life}. Cada um vale {petgoals.LIFE_CRYSTALS} cristais na despedida.
 - **A vitória na arena** do dia e da semana conta o desafio vencido e o ciclo da Arena em que ele foi o último em pé (o
   morador do rancho conta para a conta).
+- **Os chefões** contam quando o prêmio sai, caindo ou não: o de evento, o chamado do covil (quem chamou e quem ajudou), a
+  Rainha e a Reunião dos Filhos (que conta como um chefão e também no objetivo da Reunião).
+- **A forja** conta cada tentativa do refino, dando certo ou não. **As compras** contam na barraca que vende: a quitanda
+  (as comidas, as raras e o bolo), o boticário (os remédios, os energéticos e os elixires) e o ferreiro (o estoque do dia,
+  a encomenda, a aposta, a pedra e os berrantes). O ateliê não tem objetivo.
+- **A pipeline** não conta mais nos objetivos desde {petgoals.ITEMS_FROM[8:]}/{petgoals.ITEMS_FROM[5:7]}: ela segue dando comida, moedas e itens ao bichinho.
 
 ### O relógio do jogo
 - A defesa: uma rodada a cada {_h(petdefense.LEVEL_TIME)}, até {_h(petdefense.CAP)} sem ninguém olhar.

@@ -105,6 +105,15 @@ def level_of(xp: float) -> int:
 STAGE_LEVELS = (1, 25, 100, 200)
 STAGES = tuple((key, label, xp_for(level)) for (key, label), level in zip(
     (("filhote", "Filhote"), ("jovem", "Jovem"), ("adulto", "Adulto"), ("veterano", "Veterano")), STAGE_LEVELS))  # a fase, o nome e a experiência
+# o quanto cada nível rende nas forças, pela faixa em que o nível cai, vezes o da raridade (20/12/2026, o pedido do dono:
+# "deixa assim na idade da primeira forma e conforme as formas vão passando vai ganhando menos", o veterano com 10%). As
+# faixas do ganho têm o nome das fases, mas são mais longas que elas (o dono: "o late game é o nível 400, o veterano
+# deveria estar por lá", o adulto no 200 e o jovem no 100): até o 199 rende o ganho cheio, do 200 ao 399 a metade e do
+# 400 em diante um décimo. As fases de verdade (as formas) seguem em `STAGE_LEVELS`. Quem já tinha passado desses níveis
+# foi convertido uma vez (`GAIN_V`, em `_upgrade`): as forças ficam como se a regra de agora valesse desde sempre.
+LEVEL_STAGE_GAIN = {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1}
+GAIN_LEVELS = (1, 100, 200, 400)  # o nível em que começa cada faixa do ganho, na ordem de LEVEL_STAGE_GAIN
+GAIN_V = 2  # a versão do ganho por nível: quem está numa antes é convertido uma vez em `_upgrade`
 # o quanto o treino rende, pelo nível: os degraus das fases de antes, para esticar as fases não mudar a força de ninguém
 TRAIN_YIELD = ((1, 1.2), (5, 1.0), (15, .8), (35, .5))
 XP_OLD_STAGES = (0, xp_for(5), xp_for(15), xp_for(35))  # as fases quando os níveis chegaram, para converter a experiência de antes
@@ -456,6 +465,18 @@ STALLS = {
     "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também."},
     "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
+
+
+def stall_of(item: str) -> str | None:
+    """A barraca que vende a comida ou o remédio `item` (a quitanda ou o boticário), para o objetivo da compra. O ferreiro
+    e o ateliê vendem por outras ações."""
+    if item in STALLS["quitanda"]["items"] or item in RARE_OF.values() or item == "bolo":
+        return "quitanda"
+    if item in STALLS["boticario"]["items"] or item in MEDS or item in ENERGY_ITEMS:
+        return "boticario"
+    return None
+
+
 TRAIN_PLACE = "campo"  # o campo de treino: lá ele treina à toa e com amigos; o treino pedido é onde ele está (desde 03/12/2026)
 DRILL_EVERY, DRILLS = 3 * HOUR, 4  # no campo, parado, ele repete sozinho o último treino: um a cada tanto, até tantos por visita
 TOGETHER_K, TOGETHER_MAX = .1, 2  # treinar com amigos acordados no campo rende tanto a mais por amigo, até tantos
@@ -541,10 +562,26 @@ def aptitude(seed: int, rarity: str = "comum") -> dict[str, float]:
     return {s: round(rng.uniform(.6, 1.6) + extra, 2) for s in STATS}
 
 
-def level_gain(rarity: str, level: int) -> int:
-    """O que os níveis até `level` deram em cada força (o nível 1 não dá nada). A conta é do total, para a fração do
-    incomum (1,25 por nível) não se perder nível a nível."""
-    return math.floor((max(1, level) - 1) * LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"])
+def level_gain(rarity: str, level: int, by_stage: bool = True) -> int:
+    """O que os níveis até `level` dão em cada força (o nível 1 não dá nada): cada nível rende o da raridade vezes o da
+    faixa em que ele cai (`LEVEL_STAGE_GAIN`, `GAIN_LEVELS`). A conta é do total, para a fração (o 1,25 do incomum, o décimo do veterano)
+    não se perder nível a nível. `by_stage=False` é a conta de antes de 20/12/2026, sem a fase."""
+    per = LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"]
+    level = max(1, level)
+    if not by_stage:
+        return math.floor((level - 1) * per)
+    total = 0.0
+    for key, start, end in zip(LEVEL_STAGE_GAIN, GAIN_LEVELS, GAIN_LEVELS[1:] + (math.inf,)):
+        count = min(level, end - 1) - max(2, start) + 1
+        if count > 0:
+            total += count * LEVEL_STAGE_GAIN[key]
+    return math.floor(round(total * per, 6))
+
+
+def level_step(rarity: str, level: int) -> float:
+    """O que o nível `level` rende em cada força, antes do arredondamento do total (a ficha mostra)."""
+    return round(LEVEL_GAIN * MON_RARITIES.get(rarity, MON_RARITIES["comum"])["level"]
+                 * LEVEL_STAGE_GAIN[[k for k, at in zip(LEVEL_STAGE_GAIN, GAIN_LEVELS) if level >= at][-1]], 3)
 
 
 def luck(pool: int) -> float:
@@ -769,7 +806,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0, "rarity_v": RARITY_V,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
-            "talents": []}
+            "level_got": 0, "gain_v": GAIN_V, "talents": []}
 
 
 def _rescale(xp: float) -> int:
@@ -886,10 +923,20 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             state["xp_v"], state["level"] = 2, level_of(state["xp"])
         if state.get("rarity_v") != RARITY_V:  # a raridade passou a valer em cada nível: a diferença dos que ele já passou
             level = state.get("level") or 1
-            extra = level_gain(state["rarity"], level) - (level - 1) * LEVEL_GAIN
+            extra = level_gain(state["rarity"], level, by_stage=False) - (level - 1) * LEVEL_GAIN
             for stat in STATS:
                 _gain(state, stat, extra)
             state["rarity_v"] = RARITY_V
+        if state.get("gain_v") != GAIN_V:  # o ganho por fase (20/12/2026), convertido uma vez (21/12/2026, o dono: "converter
+            # me parece mais justo"): as forças perdem o que os níveis deram a mais pela conta de antes, para quem já jogou e quem
+            # chega depois ficarem iguais no mesmo nível. O treino, os itens e a árvore não mudam
+            level = state.get("level") or 1
+            had = state.get("level_got", level_gain(state["rarity"], level, by_stage=False))
+            now_gain = level_gain(state["rarity"], level)
+            if had > now_gain:  # só quem passou do 200 (até o 199 as duas contas dão o mesmo)
+                for stat in STATS:
+                    state["stats"][stat] = max(1, state["stats"][stat] - (had - now_gain))
+            state["level_got"], state["gain_v"] = now_gain, GAIN_V
         if "retired_at" in row.keys() and row["retired_at"] is None:
             pettalents.migrate(state)
         return state
@@ -904,6 +951,7 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             base[key] = value
     base["xp"] = _rescale(base["xp"])  # a experiência da primeira versão, no tamanho dos níveis
     base["level"] = level_of(base["xp"])
+    base["level_got"] = level_gain(base.get("rarity", "comum"), base["level"], by_stage=False)
     base.update(born=min(born, now), at=now, food=max(50.0, base["food"]), joy=max(50.0, base["joy"]),
                 items={"biscoito": int(treats.get("petisco", 0)), "iguaria": int(treats.get("iguaria", 0))})
     base["span"] = max(base["span"], now - base["born"] + 30 * DAY)  # quem veio de antes ganha pelo menos mais um mês
@@ -1344,8 +1392,10 @@ def _grow(con: sqlite3.Connection, row: sqlite3.Row, state: dict, before: str, n
     changed = level > had
     if level > had:  # cada nível novo dá força em tudo; os marcos da árvore dão pontos
         rarity = state.get("rarity", "comum")
+        gain = level_gain(rarity, level) - level_gain(rarity, had)
         for stat in STATS:
-            _gain(state, stat, level_gain(rarity, level) - level_gain(rarity, had))
+            _gain(state, stat, gain)
+        state["level_got"] = state.get("level_got", level_gain(rarity, had)) + gain
         state["level"] = level
         for n in pettalents.MILESTONES:
             if had < n <= level:
@@ -2140,6 +2190,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
     petrupture.drive(con, now)  # a escalação da Ruptura
+    petreunion.drive(con, now)  # e a da Reunião dos Filhos
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     with con:
         _tree_sweep(con)
@@ -2975,7 +3026,8 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             text += f". {row['name']} {REACT[did]}"
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
-        petgoals.tick(con, row, state, "pipeline", now)
+        if petgoals.pipeline_counts(now):  # a pipeline saiu dos objetivos (20/12/2026): só conta até `petgoals.ITEMS_FROM`
+            petgoals.tick(con, row, state, "pipeline", now)
         if drop:
             petgear.add(con, row["user_id"], drop, f"pipeline:{run['id']}", now)
         for key, n in got.items():
@@ -3552,7 +3604,7 @@ def stat_origin(con: sqlite3.Connection, row: sqlite3.Row, state: dict) -> dict[
         else:
             base = dict.fromkeys(STATS, 12)
         born = {s: round(v * boost) for s, v in base.items()}
-    levels = level_gain(rarity, state.get("level") or 1)
+    levels = state.get("level_got", level_gain(rarity, state.get("level") or 1))
     out = {}
     for s in STATS:
         value = state["stats"][s]
@@ -3575,6 +3627,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         with con:
             petrupture_live.advance(con, now)
         petrupture.drive(con, now, owner_id)
+        petreunion.drive(con, now, owner_id)  # o escalado da Reunião vai na hora em que ela começa
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:
@@ -3671,7 +3724,9 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         "xp": state["xp"], "wins": state["wins"], "losses": state["losses"],
         "next": {"label": following[0][1], "xp": following[0][2], "level": level_of(following[0][2])} if following else None,
         "level": {"n": level_of(state["xp"]), "from": xp_for(level_of(state["xp"])), "to": xp_for(level_of(state["xp"]) + 1),
-                  "gain": round(LEVEL_GAIN * MON_RARITIES[state.get("rarity", "comum")]["level"], 2), "xp": XP},
+                  "gain": level_step(state.get("rarity", "comum"), level_of(state["xp"])),
+                  "by_stage": [{"stage": key, "label": label, "from": at, "gain": level_step(state.get("rarity", "comum"), at)}
+                               for (key, label, _), at in zip(STAGES, GAIN_LEVELS)], "xp": XP},
         "stats": [{"key": s, "label": STAT_LABELS[s], "value": state["stats"][s], "bonus": extra.get(s, 0),
                    "tree_bonus": combat_stats[s] - state["stats"][s], "pull": element["pull"] == s,
                    "damp": element["damp"] == s, "talent": _talent(apt[s]), "skill": round(state["skill"][s], 2), "origin": origin[s],
@@ -4095,10 +4150,12 @@ def _wearer(con: sqlite3.Connection, row: sqlite3.Row, pid: str) -> sqlite3.Row:
     return found
 
 
-def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
+def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict,
+              now: float | None = None) -> None:
     """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar),
     elevar (sobe para o nível do combustível, `petgear.fuel`, que some) ou desmontar (vira moedas e pó de forja). Na
-    forja, `arg` "12:pedra" usa a pedra de proteção."""
+    forja, `arg` "12:pedra" usa a pedra de proteção. Elevar e tentar a forja contam nos objetivos (`petgoals`)."""
+    now = _ts(now)
     name = row["name"]
     who = row
     if action in ("vestir", "tirar") and "@" in (arg or ""):  # num morador do rancho (23/11/2026, a sugestão #11): "12@34"
@@ -4197,6 +4254,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         con.execute("DELETE FROM pet_gear WHERE id = ?", (fuel["id"],))
         petgear.gone(con, row["user_id"], fuel["source"], "combustivel")
         con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (info["to"], item["id"]))
+        petgoals.tick(con, row, state, "elevar", now)  # o objetivo de elevar um item (20/12/2026, o dono)
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"{label} subiu do nível {item['level']} para o {info['to']}, com o refino e o efeito de antes. {info['fuel_name']} foi o combustível.")
         return
@@ -4214,6 +4272,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             raise ValueError(f"Falta pó de forja: o +{info['to']} pede {info['po']}. O pó vem de desmontar itens.")
         state["coins"] -= info["coins"]
         petgear.flow(con, row["user_id"], "moedas", -info["coins"], "refino")
+        petgoals.tick(con, row, state, "forja", now)  # a tentativa conta, dando certo ou não
         n = info["to"]
         flags = set(flag.split(":")) if flag else set()  # "pedra" segura a quebra; "volta" segura o + (05/12/2026, o dono)
         protected = False
@@ -4826,7 +4885,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo"):  # o equipamento: dormindo também se troca
-        _gear_act(con, row, state, action, arg, out)
+        _gear_act(con, row, state, action, arg, out, now)
         with con:
             _save(con, row, state, now)
         return out
@@ -4854,6 +4913,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             cost = petshop.ranch_horn(con, row, state, now)
             petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             _save(con, row, state, now)
         return {"pose": "happy", "fx": {"kind": "vestir"},
                 "text": f"Comprado no ferreiro: o {petshop.RANCH_HORN_LABEL}, por {cost} moedas. Ele leva até três moradores do rancho para o chefão do lugar."}
@@ -4864,16 +4924,19 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _at_market(row, state)
             cost = petshop.buy_horn(con, row, state, action, now)
             petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             _save(con, row, state, now)
         return {"pose": "happy", "fx": {"kind": "vestir"},
                 "text": f"Comprado no ferreiro: {petshop.HORNS[action][0]}, por {cost} moedas."}
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state, now)
         _smith_buy(con, row, state, arg, now, out)
+        petgoals.tick(con, row, state, "ferreiro", now)  # as compras da feira contam nos objetivos (20/12/2026, o dono)
     elif action == "berrante":  # o Berrante de laço do ferreiro (a sugestão #18): chama os amigos de laço no chefão
         _at_market(row, state, now)
         cost = petshop.berrante(con, row, state, now)
         petmetrics.count(con, row["user_id"], "feira", "berrante", 1, cost)
+        petgoals.tick(con, row, state, "ferreiro", now)
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: o {petshop.BERRANTE_LABEL}, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state, now)
@@ -4883,6 +4946,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         elif action == "pedra_ferreiro":
             cost = petshop.stone(con, row, state, now)
             petmetrics.count(con, row["user_id"], "feira", "pedra", 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             out.update(pose="happy", text=f"Comprada no ferreiro: uma pedra de proteção, por {cost} moedas.")
         else:
             kind, _, options = (arg or "").partition(":")
@@ -4892,6 +4956,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                    else petshop.gamble(con, row, state, kind, item_level, now))
             label = petgear.RARITIES[got["rarity"]]["label"].lower()
             petmetrics.count(con, row["user_id"], "feira", f"{action}:{got['rarity']}", 1, got["price"])
+            petgoals.tick(con, row, state, "ferreiro", now)  # a encomenda e a aposta
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
@@ -4944,12 +5009,15 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         petmetrics.count(con, row["user_id"], "feira", f"compra:{arg}", 1, cost)
+        if stall := stall_of(arg):  # a compra conta no objetivo da barraca (a quitanda ou o boticário)
+            petgoals.tick(con, row, state, stall, now)
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "elixir":  # os elixires do boticário, um de cada por semana por conta: o do avesso (sem `arg`), o do molde e o do esquecimento
         _at_market(row, state, now)
         key = arg or petshop.ELIXIR
         cost = petshop.elixir(con, row, state, now, key)
         petmetrics.count(con, row["user_id"], "feira", key, 1, cost)
+        petgoals.tick(con, row, state, "boticario", now)
         what = {petshop.ELIXIR: "Ele troca de lugar os dois elementos do bichinho.",
                 petshop.MOLDE: "Ele redistribui as forças que o bichinho investiu.",
                 petshop.ESQUECER: "Ele refaz a árvore de talentos e as escolhas únicas."}[key]

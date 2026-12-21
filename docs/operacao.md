@@ -87,8 +87,13 @@ etiqueta `publicar`). Depois ela comenta o resultado na issue e a fecha. O corpo
 - **Quem pode:** só o rcorbellini. Uma issue de publicação aberta por outra conta falha no primeiro job, que roda numa
   máquina do GitHub, e o runner da produção nem é acionado.
 - **O runner:** `~/actions-runner-cardline`, com o label `cardline-deploy`, como serviço de usuário
-  (`deploy/github-runner.service`; `systemctl --user status github-runner`). Só essa esteira roda nele. Nenhuma outra
-  pode usar `runs-on: self-hosted`, e o repositório pede aprovação para a esteira de todo PR de fork.
+  (`deploy/github-runner.service`; `systemctl --user status github-runner`). Só essa esteira roda nele, e quem garante
+  é a trava `deploy/runner-guard.sh` (pedido do dono, 21/12/2026): antes de cada job, o runner a roda, e ela só deixa
+  passar a esteira `publicar.yml` da main, pelo evento da issue. Qualquer outra (um branch de sessão ou um PR de fork com
+  `runs-on: self-hosted`) falha antes do primeiro passo. Instale a trava fora da pasta do runner e do repositório
+  (`install -D -m 0555 deploy/runner-guard.sh ~/.config/cardline/runner-guard.sh`), copie o serviço de novo e reinicie o
+  runner; confira com uma publicação. O teste `tests/test_ci_seguranca.py` confere que nenhuma outra esteira pede o runner,
+  e a pasta `deploy/` é área do dono no CODEOWNERS (o check "Aprovação do dono" pede a etiqueta).
 - **Na mão:** `deploy/publicar.sh <commit> --ensaio` faz a cópia, os testes, a fila e o esquema numa pasta temporária,
   sem trocar nada. Sem `--ensaio`, publica.
 - **Se falhar depois da troca,** o script volta para a cópia anterior e a issue diz em que versão a produção ficou.

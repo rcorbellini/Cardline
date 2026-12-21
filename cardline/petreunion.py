@@ -301,6 +301,169 @@ def set_focus(con: sqlite3.Connection, user_id: int, focus: str, now: float) -> 
     return {"focus": focus}
 
 
+# --- a escalação (21/12/2026, o dono: "pode fazer alguém perder o evento por ter esquecido de colocar no lugar, vamos fazer
+# semelhante aos outros essa parte, ele já tem na preparação a oferenda e o alvo, falta escalar o ativo pra ser direcionado
+# pra lá na hora") ----------------------------------------------------------------------------------------------------
+# Do selo no mapa (`TEASE` antes) ao fim, a conta escala o ativo. Quando a Reunião começa, o jogo o leva sozinho para o lugar
+# dela, pela ida de sempre das escalações (`pet.go_alone`, a mesma da Noite da Arena e da Grande Ruptura): dormindo, ele
+# acorda; numa expedição, vai quando voltar; morto, não vai. O lugar da fronteira que ainda não abriu para ele abre como na
+# ida à mão (a visita: ele volta para onde estava quando os três caírem ou forem embora, ou depois da Rainha). Ele é levado
+# uma vez só: se o dono o tira de lá depois, vale a escolha do dono. A marca fica no estado do ativo (como a escala da Noite):
+# {"rslot", "at"}, e, quando o jogo cuida da ida, {"placed"}, {"why"} (o que impede a ida agora: o jogo tenta de novo) e
+# {"last"} (a ida feita: {"place", "at"}).
+LINEUP_KEY = "reuniao_escala"
+
+
+def _lineup_rv(con: sqlite3.Connection, now: float) -> dict | None:
+    """A Reunião que aceita a escalação agora: a anunciada (o selo no mapa) ou a de agora, até a queda do último filho; com
+    a Rainha a descer ou no campo, até ela cair ou ir embora. Fora disso, None."""
+    start = next_start(now)
+    cur = next_start(now, full=True)
+    if cur < start and (q := queen_row(con, spec(cur))) is not None and q["done"] is None and q["t1"] > now:
+        start = cur
+    if now < start - TEASE:
+        return None
+    rv = spec(start)
+    if now < start or (now < rv["end"] and not over(con, rv)):
+        return rv
+    q = queen_row(con, rv)
+    return rv if q is not None and q["done"] is None and now < q["t1"] else None
+
+
+def _lineup_due(stored: dict, mark: dict, now: float) -> bool:
+    """Se o jogo tem algo a fazer pelo escalado agora, lido do estado guardado (sem andar o tempo do bichinho)."""
+    if mark.get("placed"):
+        return False
+    trip = stored.get("trip")
+    if trip and trip.get("end", math.inf) > now:
+        return mark.get("why") is None  # uma vez, para a escalação dizer por que ele ainda não foi
+    return True
+
+
+def drive(con: sqlite3.Connection, now: float, user_id: int | None = None) -> int:
+    """Leva os escalados para a Reunião de agora (na varredura, na agenda do servidor e quando o dono abre o bichinho).
+    Devolve quantos bichinhos foram levados."""
+    rv = _lineup_rv(con, now)
+    if rv is None or now < rv["start"]:
+        return 0
+    sql = f"SELECT * FROM pets WHERE {pet.LIVE} AND json_extract(state, '$.{LINEUP_KEY}.rslot') = ?"
+    args: list = [rv["rslot"]]
+    if user_id is not None:
+        sql, args = sql + " AND user_id = ?", [*args, user_id]
+    moved = 0
+    for row in con.execute(sql, args).fetchall():
+        stored = json.loads(row["state"])
+        if not _lineup_due(stored, stored[LINEUP_KEY], now):
+            continue
+        with con:
+            if not con.in_transaction:
+                con.execute("BEGIN IMMEDIATE")  # a leitura e a gravação na mesma vez: ninguém mexe nele no meio
+            row = con.execute(f"SELECT * FROM pets WHERE id = ? AND {pet.LIVE}", (row["id"],)).fetchone()
+            if row is None:
+                continue
+            st = pet._open(row, now)
+            mark = st.get(LINEUP_KEY)
+            if not mark or mark.get("rslot") != rv["rslot"] or not _lineup_due(st, mark, now):
+                continue
+            con.execute("SAVEPOINT lineup")
+            try:
+                moved += _lineup_go(con, row, st, mark, rv, now)
+            except (ValueError, LookupError) as e:  # a viagem recusou: fica o porquê, e o jogo tenta de novo depois
+                con.execute("ROLLBACK TO lineup")
+                st = pet._open(row, now)
+                st[LINEUP_KEY] = st[LINEUP_KEY] | {"why": str(e)}
+                pet._save(con, row, st, now)
+            con.execute("RELEASE lineup")
+    return moved
+
+
+def _lineup_go(con: sqlite3.Connection, row: sqlite3.Row, st: dict, mark: dict, rv: dict, now: float) -> int:
+    """A ida do escalado. Grava o estado dele (com a marca) e devolve 1 se o jogo o levou ou o acordou."""
+    from . import petnoite
+
+    name, place = row["name"], rv["place"]
+
+    def done(**kw) -> int:
+        st[LINEUP_KEY] = mark | kw
+        pet._save(con, row, st, now)
+        return 0
+
+    if st.get("stay", {}).get("at", 0) > max(rv["start"], mark["at"]):  # o dono já mudou o lugar depois do começo: vale a dele
+        return done(placed=now, why=None)
+    if petnoite.holding(st, now):
+        return done(why=petnoite.held_text(name, st))
+    locked = pet.locked_for(st, place)
+    if locked and live(con, place, now) is None:  # a fronteira só abre enquanto um dos três está de pé
+        return done(placed=now, why=f"{pet.PLACES[place]['label']} ainda não abriu para o nível de {name}, e a fronteira "
+                                    "só abre para a Reunião enquanto um dos três está de pé.")
+    went = pet.go_alone(con, row, st, place, now)  # a ida sozinha de sempre, a mesma da Noite da Arena e da Ruptura
+    if went["blocked"] == "dead":
+        return done(placed=now, why=f"{name} não pode mais lutar.")
+    if went["blocked"] == "trip":
+        return done(why=f"{pet.away_text(name, st['trip'])} Ele vai para {pet._to(place)} quando voltar.")
+    if went["moved"] and locked:  # a visita à fronteira, como na ida à mão (`pet.act`, "ir")
+        st["visit"] = {"place": place, "slot": rv["slots"][0], "slots": rv["slots"], "until": rv["end"], "from": went["origin"]}
+    st[LINEUP_KEY] = mark | {"placed": now, "why": None, "last": {"place": place, "at": now}}
+    pet._save(con, row, st, now)
+    if not went["moved"] and not went["woke"]:  # ele já estava lá, acordado: nada a contar
+        return 0
+    late = rv["start"] < now - 60
+    text = (f"{name} acordou para a Reunião dos Filhos {petdefense.IN[place]}: você o escalou." if not went["moved"] else
+            f"{name} {'acordou e ' if went['woke'] else ''}foi sozinho para {pet._to(place)}, para a Reunião dos Filhos: "
+            + ("você o escalou." if not late else "você o escalou, e ele foi assim que pôde."))
+    if went["moved"] and locked:
+        text += f" A fronteira abre para ele até a Reunião acabar, e aí ele volta para {pet._to(went['origin'])}."
+    pet._event(con, row, "fight", text, now)
+    notify.add(con, row["user_id"], "pet", text, link="#/inicio/bichinho?aba=lugares")
+    return 1
+
+
+def lineup(con: sqlite3.Connection, user_id: int, on: bool, now: float) -> str:
+    """Escala o ativo para a Reunião anunciada ou a de agora (`on`), ou tira a escalação. Durante a Reunião, ele vai na hora."""
+    rv = _lineup_rv(con, now)
+    if rv is None:
+        raise ValueError("A escalação da Reunião dos Filhos abre quando o selo aparece no mapa, dois dias antes, e fecha "
+                         "quando ela acaba.")
+    row, st = pet._mine(con, user_id, now)
+    name, mark = row["name"], st.get(LINEUP_KEY)
+    mine = mark if mark and mark.get("rslot") == rv["rslot"] else None
+    with con:
+        if not on:
+            if mine is None:
+                raise ValueError("Você não escalou o seu bichinho nesta Reunião.")
+            st.pop(LINEUP_KEY)
+            pet._save(con, row, st, now)
+            return f"{name} saiu da escalação da Reunião dos Filhos: ele fica onde você deixar."
+        if mine is not None:
+            raise ValueError(f"{name} já está escalado nesta Reunião.")
+        st[LINEUP_KEY] = {"rslot": rv["rslot"], "at": now}
+        pet._save(con, row, st, now)
+    if now < rv["start"]:
+        return (f"{name} está escalado: quando a Reunião dos Filhos começar, às {_hhmm(rv['start'])}, ele vai sozinho para "
+                f"{pet._to(rv['place'])}. Dormindo, ele acorda; numa expedição, vai quando voltar.")
+    drive(con, now, user_id)
+    mark = (json.loads(pet.active(con, user_id)["state"]).get(LINEUP_KEY) or {})
+    if mark.get("why"):
+        return f"{name} está escalado. {mark['why']}"
+    return f"{name} está escalado e já está {petdefense.IN[rv['place']]}, na Reunião dos Filhos."
+
+
+def lineup_view(con: sqlite3.Connection, rv: dict, user_id: int, now: float) -> dict:
+    """A escalação da conta para a página: se ainda dá para escalar (`open`), se o ativo está escalado (`on`), quando o jogo
+    cuidou da ida (`placed_at`), o que a impede agora (`why`) e a ida feita (`last`)."""
+    row = pet.active(con, user_id)
+    mark = json.loads(row["state"]).get(LINEUP_KEY) if row else None
+    if mark and mark.get("rslot") != rv["rslot"]:
+        mark = None
+    cur = _lineup_rv(con, now)
+    last = (mark or {}).get("last")
+    return {"open": row is not None and cur is not None and cur["rslot"] == rv["rslot"], "on": mark is not None,
+            "pet": row["name"] if row else None,
+            "placed_at": petdefense._iso(mark["placed"]) if mark and mark.get("placed") else None,
+            "why": (mark or {}).get("why"),
+            "last": {"place": last["place"], "label": pet.PLACES[last["place"]]["label"], "at": petdefense._iso(last["at"])} if last else None}
+
+
 def auto_role(seed: int, state: dict, pet_id: int) -> str:
     """O papel que a personalidade escolhe: o traço mais forte entre o valente, o carinhoso e o teimoso; sem nenhum, o
     sorteio fixo pelo bichinho."""
@@ -2566,7 +2729,7 @@ def warn(con: sqlite3.Connection, now: float) -> int:
             con.execute("INSERT INTO pet_reunion(rslot, user_id) VALUES (?, ?) ON CONFLICT(rslot, user_id) DO NOTHING", (rv["rslot"], r["user_id"]))
             if con.execute("UPDATE pet_reunion SET warned = 1 WHERE rslot = ? AND user_id = ? AND warned = 0", (rv["rslot"], r["user_id"])).rowcount:
                 notify.add(con, r["user_id"], "pet", f"A Reunião dos Filhos começa em uma hora {petdefense.IN[rv['place']]}: {names}. "
-                           "Escolha o foco e leve o seu bichinho.", link="#/inicio/bichinho?aba=lugares")
+                           "Escolha o foco e escale o seu bichinho, para ele ir sozinho na hora.", link="#/inicio/bichinho?aba=lugares")
                 sent += 1
     return sent
 
@@ -2589,7 +2752,7 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
     rv = spec(start)
     on = start <= now
     bros = brothers(con, rv, now)
-    out = {"place": rv["place"], "place_label": pet.PLACES[rv["place"]]["label"], "in": petdefense.IN[rv["place"]],
+    out = {"place": rv["place"], "place_label": pet.PLACES[rv["place"]]["label"], "in": petdefense.IN[rv["place"]], "to": pet._to(rv["place"]),
            "starts_at": petdefense._iso(start), "ends_at": petdefense._iso(rv["end"]), "when": _clock(start), "now": on,
            "focus": focus_of(con, rv["rslot"], user_id) if user_id else "auto",
            "focus_options": [{"key": "auto", "label": "Automático", "text": "A personalidade escolhe: o valente vai no Golpe, o carinhoso no Curandeiro, o teimoso no Escudo."}]
@@ -2627,6 +2790,7 @@ def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict | Non
         out["offer"] = None
     out["queen"] = queen_view(con, rv, user_id, now)
     out["phase"] = 2 if out["queen"] else 1
+    out["lineup"] = lineup_view(con, rv, user_id, now) if user_id else None  # a escalação do ativo: o jogo o leva na hora
     return out
 
 
