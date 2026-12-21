@@ -2398,6 +2398,20 @@ def forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     return petlive.forecast(con, F, row, state, now, extra)
 
 
+_DMG_CAP = 1e300  # o teto do dano gravado no chefão: o placar cresce como a vida (exponencial) e passava do float (21/12/2026)
+
+
+def capped(dmg: float) -> float:
+    """O dano que se grava no placar do chefão: finito, até `_DMG_CAP` (o infinito vira o teto; o NaN, zero)."""
+    return min(dmg, _DMG_CAP) if dmg == dmg else 0.0
+
+
+def boss_share(con: sqlite3.Connection, slot: int, dmg: float | None) -> float:
+    """A parte do dano (de 0 a 1) de quem gravou `dmg` no chefão `slot`, com o placar no teto: nunca NaN nem infinito."""
+    total = con.execute("SELECT SUM(MIN(dmg, ?)) FROM pet_boss_hits WHERE slot = ?", (_DMG_CAP, slot)).fetchone()[0] or 0.0
+    return capped(dmg or 0.0) / total if total > 0 else 0.0
+
+
 def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: str, team: float, dmg: float, combos: int, at: float) -> None:
     """Grava uma conta no chefão: a parte dela (`dmg`, no placar do prêmio) e a vida que cai (`team`); a Rainha muda de
     fase, e a queda avisa quem bateu. Quem bate na mesma hora da queda ainda conta (a rodada da queda é de todos)."""
@@ -2410,8 +2424,8 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
     if done is not None and at > done:  # na mesma hora da queda ainda conta: na luta ao vivo, a rodada da queda é de todos
         return
     con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
-                " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
-                (boss["slot"], row["user_id"], row["id"], dmg, combos))
+                " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = MIN(dmg + excluded.dmg, ?), combos = combos + excluded.combos, pet_id = excluded.pet_id",
+                (boss["slot"], row["user_id"], row["id"], capped(dmg), combos, _DMG_CAP))
     if done is None:
         con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (team, boss["slot"]))
         if boss.get("queen"):  # a Rainha das Doze: perdeu um terço, entra na fase seguinte (outra forma, a imunidade de novo)
@@ -2474,8 +2488,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
         if hit["done"] is not None:
             if now < hit["done"] + BOSS_SETTLE:  # a queda sai no fechamento da rodada ao vivo, com a parte de todos já gravada
                 continue
-            total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
-            share = hit["dmg"] / total
+            share = boss_share(con, hit["slot"], hit["dmg"])
             if hit["owner"] is not None:  # o chamado no covil: quem chamou leva o prêmio do grau; quem ajudou, os fragmentos pela parte dele
                 from . import petlair
                 if hit["owner"] == row["user_id"]:
@@ -2600,10 +2613,10 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     if boss is None:
         return None
     life = boss_life(con, boss)
-    top = con.execute("SELECT h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
-                      " ORDER BY h.dmg DESC LIMIT 5", (boss["slot"],)).fetchall()
-    mine = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (boss["slot"], user_id)).fetchone() if user_id else None
-    total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchone()[0] or 0.0
+    top = con.execute("SELECT MIN(h.dmg, ?) AS dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
+                      " ORDER BY h.dmg DESC LIMIT 5", (_DMG_CAP, boss["slot"])).fetchall()
+    mine = con.execute("SELECT MIN(dmg, ?) AS dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (_DMG_CAP, boss["slot"], user_id)).fetchone() if user_id else None
+    total = con.execute("SELECT SUM(MIN(dmg, ?)) FROM pet_boss_hits WHERE slot = ?", (_DMG_CAP, boss["slot"])).fetchone()[0] or 0.0
     down = life["done"] is not None
     late = None  # a defesa bate uma vez a cada LEVEL_TIME, contando da chegada: quem chega perto demais da queda não tem rodada com o chefão vivo
     if down and mine is None and here and here[0] == boss["place"] and here[1] + LEVEL_TIME >= life["done"]:

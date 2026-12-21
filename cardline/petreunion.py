@@ -2231,8 +2231,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, hit_: sqlite3
         part = {"boss": bro_spec["key"], "label": bro_spec["label"], "role": ORDER[k], "fell": fell, "present": there[k],
                 "share": 0.0, "place_rank": None, "of": None, "combos": 0}
         if h is not None and not h["paid"]:
-            total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (slot,)).fetchone()[0] or 1.0
-            share = h["dmg"] / total
+            share = petdefense.boss_share(con, slot, h["dmg"])
             pos, of = petchest.rank(con, slot, row["user_id"])
             part.update(share=share, place_rank=pos, of=of, combos=h["combos"])
             if fell:
@@ -2677,8 +2676,7 @@ def settle_queen(con: sqlite3.Connection, row: sqlite3.Row, state: dict, rv: dic
     heads = json.loads(q["heads"]) if q["heads"] else []
     fell = q["done"] is not None
     there = fell and queen_present(con, rv, row["user_id"], q["done"])
-    total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (q["slot"],)).fetchone()[0] or 0.0
-    share = h["dmg"] / total if total else 0.0
+    share = petdefense.boss_share(con, q["slot"], h["dmg"])
     pos, of = petchest.rank(con, q["slot"], row["user_id"])
     chest: dict = {"boss": "rainha", "label": petdefense.QUEEN_LABEL, "queen": True, "reunion_queen": True, "queen_rslot": rv["rslot"],
                    "heads": [petdefense.BOSSES[p]["key"] for p in heads], "fell": fell, "present": there, "share": round(share, 3),

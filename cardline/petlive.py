@@ -740,9 +740,9 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
                 continue
             total = sum(pts) or 1.0
             con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
-                        " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
-                        (slot, u, combat[u]["pet"], pts[k], round(combat[u]["combos"] * pts[k] / total)))
-            con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (pts[k], slot))
+                        " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = MIN(dmg + excluded.dmg, ?), combos = combos + excluded.combos, pet_id = excluded.pet_id",
+                        (slot, u, combat[u]["pet"], petdefense.capped(pts[k]), round(combat[u]["combos"] * pts[k] / total), petdefense._DMG_CAP))
+            con.execute("UPDATE pet_bosses SET peak = MAX(COALESCE(peak, 0), ?) WHERE slot = ?", (petdefense.capped(pts[k]), slot))
         con.execute("UPDATE pet_bosses SET hp = ? WHERE slot = ? AND done IS NULL", (max(0.0, b["hp"]), slot))
         if b["down"] is not None and con.execute("UPDATE pet_bosses SET hp = 0, done = ? WHERE slot = ? AND done IS NULL",
                                                  (t0 + b["down"], slot)).rowcount:
