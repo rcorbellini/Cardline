@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.21.9. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.11. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -173,7 +173,9 @@ a conta.
 _As fases, a árvore, os nós de atributo e as escolhas únicas._
 
 A experiência vem do treino, das brincadeiras, das pipelines, das lutas e da defesa. Cada nível dá um pouco em todas
-as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida.
+as forças, e a raridade do monstrinho multiplica isso e dá mais vida: comum 1★; incomum 2★, +3 dias de vida; raro 3★, +7 dias de vida; épico 4★, +12 dias de vida; lendário 5★, +20 dias de vida. O ganho por nível cai com o nível: do nível 1 ao 199, 100%, do nível 200 ao 399, 50% e do 400 em diante, 10%
+do ganho cheio. Quem passou do nível 200 antes dessa regra foi convertido uma vez: as forças ficaram como se ela valesse
+desde sempre, iguais às de quem chega depois no mesmo nível (o treino, os itens e a árvore não mudaram).
 
 ### As fases
 Filhote no nível 1, Jovem no nível 25, Adulto no nível 100 e Veterano no nível 200. Cada fase muda o
@@ -443,6 +445,18 @@ encerra antes do tempo (a lista acima diz como). As respostas: o tanque (quem pr
 da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
 10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.
+
+**O prêmio**, para quem bateu, sai na queda. Enquanto o chefão está no lugar, as levas param, e as moedas pagam essa
+defesa parada: as do seu recorde no lugar do evento (o maior nível que você venceu lá, mais o começo da fronteira; do nível
+300 em diante, 1.116 moedas por hora) pelo tempo em que
+ele ficou no lugar, da chegada à queda. Você leva 50% delas garantidas e o resto pela sua parte
+justa do dano (a sua parte vezes quantas contas bateram): quem fez a parte dele leva a defesa inteira que ficou parada.
+Com quatro contas, 12% do dano e o chefão de pé por 40 minutos no recorde 300,
+551 moedas. A experiência vai de
+60 a 120, pela mesma parte. As moedas nunca
+ficam abaixo de 60 + 240 × a sua parte. Vêm também um bolo de
+festa, uma cápsula da máquina do rancho, uma pedra de proteção, os fragmentos da relíquia dele (3 + 12 × a sua parte) e,
+na primeira vez, o visual do chefão.
 
 **O Berrante de laço** chama os bichinhos dos amigos de laço (Parceiros ou mais) para o chefão de evento. A prévia mostra quem
 viria e se o time derruba; é tudo ou nada, e eles voltam sozinhos no fim.

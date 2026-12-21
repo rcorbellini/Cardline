@@ -258,6 +258,13 @@
  "pet.FAT": 75.0,
  "pet.FED_TAU": 172800.0,
  "pet.FOOD_SPAN": 172800.0,
+ "pet.GAIN_LEVELS": [
+  1,
+  100,
+  200,
+  400
+ ],
+ "pet.GAIN_V": 2,
  "pet.GAME_DONE": 0.6,
  "pet.GAME_FAIL": 0.3,
  "pet.GAME_TIME": 600.0,
@@ -524,6 +531,12 @@
  "pet.LEVEL_A": 1.8,
  "pet.LEVEL_B": 1.75,
  "pet.LEVEL_GAIN": 1,
+ "pet.LEVEL_STAGE_GAIN": {
+  "adulto": 0.5,
+  "filhote": 1.0,
+  "jovem": 1.0,
+  "veterano": 0.1
+ },
  "pet.LIKES": {
   "brasa": {
    "calor": 1,
@@ -1749,6 +1762,12 @@
   "2": 8.0,
   "3": 6.0
  },
+ "petdefense.EVENT_FIXED": 0.5,
+ "petdefense.EVENT_FLOOR": [
+  60,
+  240,
+  60
+ ],
  "petdefense.EVENT_HP_K": {
   "avetrovao": 1.059,
   "devoradorrei": 1.05,
@@ -1765,6 +1784,7 @@
  },
  "petdefense.EVENT_LEVEL": 30,
  "petdefense.EVENT_STATS": 360,
+ "petdefense.EVENT_XP": 120,
  "petdefense.FARM_EVERY": 30,
  "petdefense.FARM_GEAR": 0.004,
  "petdefense.FARM_GEAR_CAP": 0.12,

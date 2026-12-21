@@ -284,7 +284,7 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
     assert "de Maui" in diary(con, out["pet"], "born")[0]
     # a barra das forças diz de onde veio cada ponto: o começo fica guardado; os níveis saem da conta; o resto foi investido
     assert state["born_stats"] == state["stats"]
-    grown = state | {"level": 30, "stats": {k: v + pet.level_gain(state["rarity"], 30) + 7 for k, v in state["stats"].items()}}
+    grown = state | {"level": 30, "level_got": pet.level_gain(state["rarity"], 30), "stats": {k: v + pet.level_gain(state["rarity"], 30) + 7 for k, v in state["stats"].items()}}
     origin = pet.stat_origin(con, row, grown)
     assert all(origin[k] == {"born": state["stats"][k], "level": pet.level_gain(state["rarity"], 30), "invested": 7} for k in pet.STATS)
     old = {k: v for k, v in grown.items() if k != "born_stats"}  # quem nasceu antes: o começo refeito das cartas
@@ -1124,6 +1124,42 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     opened = pet._stored(row_of(con, pet_id), T0 + 6)
     assert opened["stats"] == dict.fromkeys(pet.STATS, 100 + 60) and opened["rarity_v"] == pet.RARITY_V
     assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
+
+
+def test_the_level_gain_falls_with_each_stage_and_old_pets_are_converted_once(settings, people):
+    # o pedido do dono (20/12/2026): cheio até a idade da primeira forma, menos a cada faixa, o veterano com 10%, nas faixas
+    # mais longas que as fases (o jovem no 100, o adulto no 200 e o veterano no 400, o fim do jogo)
+    assert pet.LEVEL_STAGE_GAIN == {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1} and pet.GAIN_LEVELS == (1, 100, 200, 400)
+    assert [pet.level_gain("comum", n) for n in (99, 199, 200, 201, 399, 400, 410, 500)] == [98, 198, 198, 199, 298, 298, 299, 308]
+    assert pet.level_gain("lendario", 500) == 770 and pet.level_gain("lendario", 500, by_stage=False) == 1247
+    assert all(pet.level_gain(r, n) == pet.level_gain(r, n, by_stage=False) for r in pet.MON_RARITIES for n in range(1, 200))
+    assert [pet.level_step("incomum", n) for n in (1, 100, 200, 400)] == [1.25, 1.25, .625, .125]
+    # quem já tinha passado do 200 é convertido uma vez (21/12/2026, o dono: "converter me parece mais justo"): as forças
+    # perdem o que a conta de antes deu a mais, e ficam como as de quem chega depois no mesmo nível
+    con, boss, *_ = people
+    pet_id = pet.hatch(con, boss.id, None, "Velho", now=T0)
+    assert state_of(con, pet_id)["level_got"] == 0  # quem nasce agora cresce pela regra de agora desde o começo
+    stats = dict.fromkeys(pet.STATS, 600)
+    patch_state(con, pet_id, **WELL, rarity="comum", level=450, xp=pet.xp_for(460) - 1, stats=stats, born_stats=dict.fromkeys(pet.STATS, 20))
+    old = state_of(con, pet_id)
+    del old["level_got"], old["gain_v"]  # o bichinho de antes do ganho por fase
+    with con:
+        con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(old), pet_id))
+    opened = pet._stored(row_of(con, pet_id), T0 + 1)
+    cut = 449 - pet.level_gain("comum", 450)
+    assert cut == 146 and opened["level_got"] == 303 and opened["gain_v"] == pet.GAIN_V
+    assert opened["stats"] == dict.fromkeys(pet.STATS, 600 - cut)  # o treino, os itens e a árvore ficam
+    assert pet._upgrade(row_of(con, pet_id), opened, T0 + 1)["stats"] == opened["stats"]  # uma vez só
+    pet.act(con, boss.id, "brincar", "bola", now=T0 + 2)
+    after = state_of(con, pet_id)
+    assert after["level"] == 460 and after["level_got"] == 304 and after["stats"] == dict.fromkeys(pet.STATS, 455)  # dez níveis, +1
+    assert all(o == {"born": 20, "level": 304, "invested": 131} for o in pet.stat_origin(con, row_of(con, pet_id), after).values())
+    # abaixo do 200 a conversão não tira nada: as duas contas dão o mesmo
+    young = dict(after, level=150, stats=dict.fromkeys(pet.STATS, 300), gain_v=1)
+    del young["level_got"]
+    assert pet._upgrade(row_of(con, pet_id), young, T0 + 3)["stats"] == dict.fromkeys(pet.STATS, 300)
+    shown = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["level"]
+    assert shown["gain"] == .1 and [(g["from"], g["gain"]) for g in shown["by_stage"]] == [(1, 1), (100, 1), (200, .5), (400, .1)]
 
 
 def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):
@@ -3765,6 +3801,73 @@ def test_the_event_boss_comes_for_everyone_and_pays_who_hit_it(settings, people,
     assert "foi embora" in diary(con, theirs, "boss")[-2]
     left = re.search(r"com (\d+)% da vida", diary(con, theirs, "boss")[-2]).group(1)
     assert f"No fim, o Kraken foi embora com {left}% da vida." in diary(con, theirs, "boss")[-1]  # o relato bate com o aviso
+
+
+def test_the_event_boss_prize_follows_the_record_of_the_place_and_the_share_of_the_damage(settings, people, monkeypatch):
+    """O prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio por o maior lvl do local do evento e também fazer a
+    fração por participação algo semelhante ao que fizemos com covil"; e em 21/12: "a ideia desse PR não é aumentar a quantidade
+    de ouro que entra"): as moedas cheias são a defesa da conta no recorde do lugar pelo tempo em que o chefão segurou o lugar,
+    metade garantida e metade pela parte justa do dano (a parte vezes quem bateu). A sala toda nunca leva mais que as defesas
+    paradas. Nunca menos que o prêmio fixo de antes. O recorde de outro lugar não conta."""
+    # a tabela: no nível 300, uma hora subindo a defesa rende 36 rodadas de 31 moedas
+    assert petdefense.defense_hour(300) == 1116 and petdefense.defense_hour(5000) == 1116 and petdefense.defense_hour(0) == 36
+    assert petdefense.event_cut(0) == .5 and petdefense.event_cut(.12) == pytest.approx(.56) and petdefense.event_cut(1) == 1
+    assert petdefense.event_cut(.25, 4) == 1 and petdefense.event_cut(.125, 4) == .75 and petdefense.event_cut(-1, 4) == .5
+    # quem fez a parte dele (um quarto numa sala de quatro) leva a defesa inteira do tempo parado; nunca mais que ela
+    hour = petdefense.event_prize(300, .25, 3600, 4)
+    assert hour == {"coins": 1116, "xp": 120, "cut": 1.0}
+    for share in (.1, .25, .6, 1.0):
+        for n in (1, 3, 6):
+            assert petdefense.event_prize(300, share, 2400, n)["coins"] <= round(1116 * 2400 / 3600)
+    # a sala toda junta, em qualquer divisão do dano, leva no máximo as defesas paradas de todos
+    for parts in ((.25, .25, .25, .25), (.7, .1, .1, .1), (.97, .01, .01, .01)):
+        paid = sum(petdefense.event_prize(300, s, 2400, 4)["coins"] for s in parts)
+        assert paid <= 4 * round(1116 * 2400 / 3600)
+    # o tempo conta: o chefão que cai depressa paga menos, e o que fica além da janela não paga mais que ela
+    assert petdefense.event_prize(300, .25, 600, 4)["coins"] < petdefense.event_prize(300, .25, 2400, 4)["coins"]
+    assert petdefense.event_prize(300, .25, 10 * 3600, 4) == petdefense.event_prize(300, .25, petdefense.BOSS_STAY, 4)
+    # quem bate mais leva mais, no mesmo nível; quem tem o recorde maior leva mais, com a mesma parte
+    assert petdefense.event_prize(300, .14, 2400, 4)["coins"] > petdefense.event_prize(300, .10, 2400, 4)["coins"]
+    assert petdefense.event_prize(100, .12, 2400, 4)["coins"] < petdefense.event_prize(300, .12, 2400, 4)["coins"]
+    # o piso: o recorde baixo (ou nenhum) paga as moedas de antes
+    assert petdefense.event_prize(0, .12, 2400, 4)["coins"] == 60 + round(240 * .12)
+    assert petdefense.event_prize(0, 0)["xp"] == 60
+    # a conta: o recorde dela na Praça (onde o chefão caiu) manda; o do Vulcão, não
+    con, boss_user, friend, third = people
+    mine = pet.hatch(con, boss_user.id, None, "Fogo", now=T0)
+    theirs = pet.hatch(con, third.id, None, "Raio", now=T0)
+    with con:
+        for place, best in (("praca", 300), ("vulcao", 2000)):
+            d = petdefense.load(con, boss_user.id, place, T0)
+            d.update(level=best, best=best)
+            petdefense.store(con, d, T0)
+    fixed = {"slot": 7, "place": "praca", "start": T0, "end": T0 + 3 * HOUR, **petdefense.BOSSES["praca"]}
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: fixed if T0 <= ts < T0 + 3 * HOUR else None)
+    con.execute("INSERT INTO pet_bosses(slot, place, hp, hp_max, starts_at, ends_at) VALUES (?, ?, 1000, 1000, ?, ?)",
+                (fixed["slot"], fixed["place"], petdefense._iso(fixed["start"]), petdefense._iso(fixed["end"])))
+    with con:
+        boss_hit(con, row_of(con, mine), "praca", 120.0, 2, T0 + 60)
+        boss_hit(con, row_of(con, theirs), "praca", 880.0, 9, T0 + 120)
+    assert petdefense.boss_life(con, fixed)["done"] == T0 + 120
+    before = state_of(con, mine)
+    with con:
+        st = state_of(con, mine)
+        assert petdefense.collect_boss(con, row_of(con, mine), st, T0 + 121)
+        pet._save(con, row_of(con, mine), st, T0 + 121)
+    after = state_of(con, mine)
+    want = petdefense.event_prize(300, .12, 120, 2)  # o chefão ficou 2 minutos, e duas contas bateram
+    assert want["coins"] < petdefense.defense_hour(300) and want["cut"] == .62
+    assert after["coins"] - before["coins"] == want["coins"] and after["xp"] - before["xp"] == want["xp"]
+    chest = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'chefao'", (boss_user.id,)).fetchone()[0])
+    assert (chest["coins"], chest["xp"], chest["worth"], chest["cut"]) == (want["coins"], want["xp"], 300, .62)
+    told = diary(con, mine, "boss")[-2]
+    assert "12% do dano" in told and "recorde da Praça (nível 300)" in told and "62% do prêmio cheio" in told
+    # quem não tem recorde na Praça leva o piso, com a parte dele
+    with con:
+        st = state_of(con, theirs)
+        coins = st["coins"]
+        petdefense.collect_boss(con, row_of(con, theirs), st, T0 + 121)
+    assert st["coins"] - coins == petdefense.event_prize(0, .88, 120, 2)["coins"] == 60 + round(240 * .88)
 
 
 def test_a_pet_that_arrives_too_close_to_the_fall_is_told_why_it_did_not_hit(settings, people, monkeypatch):

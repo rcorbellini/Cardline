@@ -2,6 +2,8 @@
   {
     "date": "2026-12-21",
     "changes": [
+      "Cada nível agora rende menos força com o nível: cheio até o 199, a metade do 200 ao 399 e um décimo do 400 em diante. Os bichinhos que já tinham passado do 200 foram convertidos uma vez, para ficarem iguais aos que chegam depois no mesmo nível: as forças perderam o que os níveis acima do 200 deram a mais. O treino, os itens e a árvore não mudaram.",
+      "O chefão de evento agora paga a defesa que ficou parada: enquanto ele está no lugar, as levas param, e as moedas são as do seu recorde na defesa daquele lugar pelo tempo em que ele ficou lá. Metade é garantida e a outra metade vem da sua parte do dano na sala: quem fez a parte dele recebe a defesa inteira que perdeu. A experiência vai de 60 a 120 pela mesma parte. Ninguém leva menos que antes.",
       "A partir da segunda 28/12, os objetivos não pedem mais pipeline: o dia passa a sortear também elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no ferreiro; a semana, elevar itens, lutar contra chefões e lutar na Reunião dos Filhos. A pipeline continua dando comida e moedas ao bichinho.",
       "No Covil, subir um grau novo agora paga mais que repetir: o grau novo paga um quarto do prêmio grande (era um quinto), e o grau já vencido (repetir o seu melhor, ou a primeira vitória da semana nos graus perto dele) paga a metade disso (era o prêmio inteiro). A pedra, a relíquia e o ovo da semana também saem com mais chance no grau novo que no já vencido. E quem chama leva metade do prêmio garantida e a outra metade pela parte do dano do bichinho na luta: a arca mostra quanto veio pela sua parte."
     ]

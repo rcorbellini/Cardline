@@ -152,6 +152,106 @@
    "po": 84
   }
  },
+ "chefão de evento · recorde 0 · 0% do dano": {
+  "coins": 60,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 0 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 0 · 12% do dano": {
+  "coins": 89,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 0 · 40% do dano": {
+  "coins": 156,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 100 · 0% do dano": {
+  "coins": 132,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 100 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 100 · 12% do dano": {
+  "coins": 195,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 100 · 40% do dano": {
+  "coins": 264,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 1000 · 0% do dano": {
+  "coins": 372,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 1000 · 100% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 1000 · 12% do dano": {
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 1000 · 40% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 300 · 0% do dano": {
+  "coins": 372,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 300 · 100% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 300 · 12% do dano": {
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 300 · 40% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 50 · 0% do dano": {
+  "coins": 72,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 50 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 50 · 12% do dano": {
+  "coins": 107,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 50 · 40% do dano": {
+  "coins": 156,
+  "cut": 1.0,
+  "xp": 120
+ },
  "covil · quem ajuda · grau 1 · 0% do dano · pó": 2,
  "covil · quem ajuda · grau 1 · 100% do dano · pó": 10,
  "covil · quem ajuda · grau 1 · 40% do dano · pó": 5,
