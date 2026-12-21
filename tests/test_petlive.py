@@ -844,3 +844,58 @@ def test_the_queen_head_stays_caught_until_the_answer_and_the_next_head_comes_ca
     third = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 3").fetchone()["room"])
     assert third["event"]["fresh"] > 0 and third["bros"][0]["key"] == petdefense.BOSSES[petdefense.queen_form(-9, 2)]["key"]
     assert petdefense.called_at(con, "vulcao", T0 + 3 * L + 5)["presa"]
+
+
+def test_the_lair_call_that_falls_before_the_page_asks_comes_back_from_the_start(settings, monkeypatch):
+    """O chamado que cai antes de a página pedir a luta (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra
+    derrotar, ficaram tudo parado, mas a batalha aconteceu"): a rodada fecha na queda, e a defesa pedida depois dela vinha com
+    as levas. Com `reprise` (a luta que o chamado devolve), vem a rodada dele do começo, até o tombo; sem ela, ou com outra
+    luta, ou muito depois da queda, as levas de sempre."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    monkeypatch.setattr(petlive, "_FALLS", {})
+    at_grade(monkeypatch, 1e-6)
+    brawler = R.brawler
+    monkeypatch.setattr(R, "brawler", lambda row, *a, **k: (lambda m: dict(m, dmg=m["dmg"] * 1e22, splash=m["splash"] * 1e22))(brawler(row, *a, **k)))
+    [(ana, apid)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
+    state = state_of(con, apid)
+    patch_state(con, apid, items={k: 999 for k in pet.ITEMS})
+    out = petlair.summon(con, ana, "vulcao", 1, T0)
+    key = out["fight"]
+    assert key == f"chefao:{petdefense.called_at(con, 'vulcao', T0 + 1)['slot']}" and state["place"] == "vulcao"
+
+    late = T0 + 20  # a página pede depois da queda: a rodada abre e fecha no mesmo pedido
+    v = petdefense.view(con, ana, late)["defense"]
+    assert (v.get("live") or {}).get("fight") != key and "reprise" not in v and not v["replay"].get("free")  # sem a luta
+    fell = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = ?", (key,)).fetchone()["result"])["ended"] - T0
+    assert 0 < fell < 20
+
+    v = petdefense.view(con, ana, late + 1, reprise=key)["defense"]
+    assert v["live"]["fight"] == key and v["replay"]["free"] and v["reprise"] == {"fight": key, "fell": pytest.approx(fell, abs=.01)}
+    assert v["replay_since"] == late + 1 and v["round"] == pytest.approx(fell + petlive._FALL_TAIL)  # do começo, até o tombo
+    assert v["replay"]["bro_downs"] == [[pytest.approx(fell), 0]] and v["siege"] and len(v["team"]) == 1
+    assert v["boss"]["down"]
+
+    assert "reprise" not in petdefense.view(con, ana, late + 1, reprise="chefao:-999")["defense"]  # outra luta: as levas
+    assert "reprise" not in petdefense.view(con, ana, T0 + fell + petlive._REPRISE + 1, reprise=key)["defense"]  # muito depois
+
+    # com a luta ainda de pé, a reprise não muda nada: a rodada ao vivo de sempre
+    with con:
+        patch_state(con, apid, items={k: 999 for k in pet.ITEMS})
+    again = petlair.summon(con, ana, "vulcao", 1, late + 2)
+    v = petdefense.view(con, ana, late + 2.1, reprise=again["fight"])["defense"]
+    assert v["live"]["fight"] == again["fight"] and "reprise" not in v and v["replay_since"] == pytest.approx(late + 2)
+
+
+def test_the_defense_route_takes_the_reprise_of_a_lair_fight_only(settings):
+    """A página e o token pedem a reprise só de uma luta de chefão (`chefao:<slot>`)."""
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pet.hatch(con, ana.id, None, "Gota", now=T0)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, ana.id))
+        assert client.get("/api/pet/defense", params={"reprise": "chefao:-3"}).status_code == 200
+        assert client.get("/api/pet/defense", params={"reprise": "levas:vulcao"}).status_code == 422
+        token, _ = auth.new_token(con, ana.id, "bot", "bichinho", 30)  # pelo token do bichinho também
+        client.cookies.clear()
+        assert client.get("/api/pet/defense", params={"reprise": "chefao:-3"}, headers={"Authorization": f"Bearer {token}"}).status_code == 200

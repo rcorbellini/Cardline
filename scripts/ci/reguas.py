@@ -287,7 +287,8 @@ def compare(name: str, base: str, procs: int) -> int:
     report = [f"### {TITLES[name]}", "", f"_{WHAT[name]}{builds} Só informa: não trava o merge._", ""]
     after = run_measure(name, ROOT, procs)
     if after is None:
-        return write(report + ["", "❌ A régua não rodou neste PR (o código do PR quebrou o que ela usa). Veja o log do passo."], 1)
+        broke = ["", "❌ A régua não rodou neste PR (o código do PR quebrou o que ela usa). Veja o log do passo."]
+        return write(report + broke, 1, [f"### {TITLES[name]}", *broke])
     with tempfile.TemporaryDirectory() as tmp:
         before_dir = Path(tmp) / "main"
         git("worktree", "add", "--detach", str(before_dir), git("merge-base", base, "HEAD").strip())
@@ -299,13 +300,17 @@ def compare(name: str, base: str, procs: int) -> int:
     head = ("A main de antes não tem o que a régua usa: só os números do PR." if before is None else
             f"**{changed} {'número mudou' if changed == 1 else 'números mudaram'}** em relação à main (em negrito, main → PR)."
             if changed else "Nenhum número mudou em relação à main.")
-    return write(report + [head, "", *lines], 0)
+    # o comentário no PR: só as linhas que mudaram (o cabeçalho da tabela e elas); sem mudança, nada
+    moved = [line for line in lines[2:] if "→" in line]
+    comment = [f"### {TITLES[name]}", "", head, "", *lines[:2], *moved, "",
+               f"_{WHAT[name]}{builds} Só as linhas que mudaram; a tabela inteira está na rodada._"] if moved else None
+    return write(report + [head, "", *lines], 0, comment)
 
 
-def write(lines: list[str], code: int) -> int:
+def write(lines: list[str], code: int, comment: list[str] | None = None) -> int:
     text = "\n".join(x for x in lines if x is not None) + "\n"
     import resumo  # a pasta scripts/ci entra no caminho por ser a do próprio script
-    resumo.write(text)
+    resumo.write(text, "\n".join(comment) + "\n" if comment else None)
     return code
 
 

@@ -12438,12 +12438,15 @@ function petCastAim(log, slot, time, combo = false) {
     && (combo ? event[1].includes(slot) : event[1] === slot));
 }
 async function loadDefense(force = false) {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  // a luta do chamado mostrada do começo (`petDefReprise`) segue até o tombo do chefão: o aviso ao vivo da queda não a corta
+  if (PET.def?.hold && PET.def.place === S.pet?.pet?.scene?.place && petDefTime() < PET.def.data.round) return;  // mudou de lugar: solta
   if (force) PET.defAt = 0;  // o chamado troca a luta, mesmo com uma leitura da rodada anterior em curso
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
   PET.defBusy = true;
   PET.defAt = Date.now();
+  const want = PET.reprise;  // a luta do chamado que a página acabou de fazer: se ele já caiu, o servidor manda a rodada dele
   try {
-    const r = await api('/api/pet/defense'), prev = PET.def?.data;
+    const r = await api(want ? `/api/pet/defense?reprise=${encodeURIComponent(want)}` : '/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
     // a luta ao vivo: a mesma rodada com uma ação nova (alguém entrou, saiu ou trocou o foco) tem o mesmo passado, então a
@@ -12451,6 +12454,7 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
     const same = d && PET.def && prev?.live && d.live && PET.def.place === d.place && prev.replay_since === d.replay_since;
     PET.def = !d ? null : same ? Object.assign(PET.def, { data: d, base: performance.now(), offset: d.now - d.replay_since })
       : { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place };
+    if (want && PET.reprise === want) { PET.reprise = null; petDefReprise(want); }
     petLiveCast(d);
     const p = S.pet?.pet, boss = p?.scene?.boss;
     const bossChanged = d && d.place === p?.scene.place
@@ -12465,6 +12469,22 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   if (!PET.defAt) return loadDefense();
   petLiveSync();
   if (petTab === 'lugares') renderPet();
+}
+// A luta do chamado do covil, do começo (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra derrotar,
+// ficaram tudo parado, mas a batalha aconteceu"). O chamado começa a luta na hora, e o chefão que cai em poucos segundos
+// caía antes de a página pedir a luta (ou logo depois): a cena pegava a rodada do segundo de agora, ou já as levas. Quando
+// a rodada que chega é a do chamado e ele cai nela, a cena a mostra do começo (o servidor já manda do começo a que caiu
+// antes, `defense.reprise`) e a segura até o tombo dele; depois a página busca as levas.
+// Na luta ainda de pé, só a que cai logo volta ao começo: a cena fica uns segundos atrás da de todos, e a página não troca a
+// rodada até o tombo; a luta mais longa segue ao vivo, do segundo de agora.
+const PET_REPRISE_LATE = 20, PET_REPRISE_SHORT = 30;
+function petDefReprise(key) {
+  const D = PET.def, d = D?.data;
+  if (!d?.replay?.free || d.live?.fight !== key) return;
+  const fell = d.reprise ? d.reprise.fell : d.replay.bro_downs?.[0]?.[0];
+  if (fell == null || (!d.reprise && (fell > PET_REPRISE_SHORT || D.offset > PET_REPRISE_LATE))) return;
+  Object.assign(D, { offset: 0, base: performance.now(), hold: true });
+  d.round = Math.min(d.round, fell + 3);  // o tombo (a cauda da reprise, `petlive._FALL_TAIL`)
 }
 // A luta ao vivo (05/12/2026, o dono: "ambos ver a mesma", "gosto da ideia do SSE"): com a Reunião ou um chefão no lugar,
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
@@ -16797,7 +16817,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
-        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Depois do +15, a chance fica em 10%, e "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. O pó vem de desmontar.</p></details>
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Do +${data ? nint(data.refine.regress) : 10} em diante, "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. Depois do +15, a chance fica em 10%. O pó vem de desmontar.</p></details>
       ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
     for (const select of body.querySelectorAll('select[data-assim]')) {  // o doador e o atributo da assimilação
@@ -18341,11 +18361,22 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
   const arena = key === 'arena' && !x.locked && p.arena_board;  // a Arena: a escolha de quem luta e o "Ver a arena", que leva o ciclo para a cena
   const loot = S.pet?.chests?.[key];  // os baús fechados do lugar: abrem daqui também, sem ir até lá
+  // a Trombeta do Desafiante (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum pra eu
+  // usar"; "precisa ficar nas opções iniciais do mapa ao selecionar um lugar"): toca onde o ativo está, então o botão vem com
+  // ele no lugar; longe, a linha diz para levá-lo
+  // quando ela não toca agora (o chefão de evento na próxima hora, a Reunião, a Ruptura), o botão fica desativado com o motivo
+  // (20/12/2026, o dono: "quando não der para tocar, dizer o motivo ... e desativar o botão")
+  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip, hornWhy = hornHere ? p.horn_why : null;
+  const horn = horns && x.horn && !x.locked ? `<div class="petlootrow pethorn">${petItemImg('trombeta', 'pethornimg')}<span class="petoptname"><b>${esc(plural(horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas'))}</b>
+      <small>${esc(hornWhy || (hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
+        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`))}</small></span>
+      ${hornHere ? `<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write${hornWhy ? ' disabled' : ''}>Tocar a trombeta</button>` : ''}</div>` : '';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
     ${petRuptureFrontHtml(p, key)}
     ${x.reunion ? petReunionHtml(x.reunion) : ''}
     ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
+    ${horn}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
     ${petDefensePrizesHtml(key, x.milestones)}
     ${arena ? petArenaPickHtml(p)
@@ -18863,6 +18894,7 @@ async function petLairFight(place, tier, useCake) {
   try {
     const r = await api('/api/pet/lair', json({ place, tier, use_cake: useCake }));
     S.pet = r; PET.lairResult = r.result; PET.lairJump = null; petSay({ text: r.result.text, pose: 'happy' });
+    PET.reprise = r.result.fight || null;  // a luta dele, do começo, mesmo que ele caia antes de a defesa chegar
     loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();

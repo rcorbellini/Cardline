@@ -274,7 +274,12 @@ BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedr
 # dono a achou barata: ela libera depois do +15 (`REGRESS_FROM`) e custa o + de destino em pedras (o +16, 16; o +50, 50).
 # Com 10% de chance, cada + do +16 em diante leva ~10 tentativas: do +15 ao +50, ~10 mil pedras e ~170 mil de pó no
 # lendário (scripts/bichinho_refino.py)
-REGRESS_FROM = 16
+# desceu para o +10 (20/12/2026, o dono: a forja +12 a 30% "tem variância brutal", os Óculos levaram 80 tentativas sem
+# passar, porque "a falha com pedra volta 1 nível e o reclimb custa mais que o push"; ele pediu "mais um checkbox pra pedra
+# segurar também o nível"). Abre onde abre a pedra da quebra, e o preço segue a regra: o + de destino (o +10, 10; o +15,
+# 15). Do +11 ao +12, a média cai de 27 tentativas para 3 e o p90 de 77 para 7, e as pedras sobem de 9 para 30 (a da
+# quebra mais as da volta); do +9 ao +15, de ~5.600 tentativas (um muro) para ~30, por ~340 pedras
+REGRESS_FROM = 10
 PO = {"comum": 1, "incomum": 3, "raro": 8, "epico": 20, "lendario": 50}  # o pó que o desmanche dá, pela raridade
 # o desmanche do item refinado devolve só esta parte do pó que o refino gastou (19/11/2026). Antes dava o PO vezes (1 + o
 # refino), mais que o refino custava: o lendário ia ao +1 por 15 de pó e desmontava com 50 a mais, e refinar para

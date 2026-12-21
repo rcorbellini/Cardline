@@ -1854,9 +1854,10 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_mod.view(c, me(), viewer().user)
 
     @app.get("/api/pet/defense")
-    def pet_defense():
-        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
-        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+    def pet_defense(reprise: str | None = Query(None, max_length=40, pattern=r"^chefao:-?\d+$")):
+        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora. Com `reprise`
+        (a luta do chamado, `chefao:<slot>`), a luta dele do começo se ele caiu antes de a página pedir."""
+        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time(), reprise)
 
     @app.get("/api/pet/changelog", response_model=list[PetChangelogEntry])
     def pet_changelog():

@@ -145,7 +145,7 @@ def test_the_hunt_records_the_wall_when_monsters_exceed_the_limit(world, tmp_pat
     assert d["state"]["fail_res"]["leaks"] == 12
     assert d["state"]["fail_res"]["lives"] == 1
     view = petdefense.view
-    monkeypatch.setattr(petdefense, "view", lambda c, user, _now: view(c, user, now))
+    monkeypatch.setattr(petdefense, "view", lambda c, user, _now, *a: view(c, user, now, *a))
     token, _ = auth.new_token(con, ana.id, "Defesa", "bichinho", 30)
     settings = Settings(root=tmp_path, admin_email="ana@teste.dev")
     with TestClient(create_app(settings), headers={"Authorization": f"Bearer {token}"}) as client:
