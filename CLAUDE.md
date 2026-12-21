@@ -201,6 +201,11 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   - `data/segredo.key`, `data/push/vapid.pem` (a chave do Web Push) e `data/config.toml`;
   - os logos (`data/logos/`, que podem ter imagens pessoais), as fotos e os clipes dos exemplares (`data/media/`),
     `data/avatars/`, `data/narracao/` e o log.
+- **O PC da produção roda só a esteira Publicar** (pedido do dono, 21/12/2026). A trava `deploy/runner-guard.sh` barra
+  no runner qualquer outro job. Sessão neste PC: se ela falta ou a issue de publicação avisa que está desatualizada,
+  instale como diz o `docs/operacao.md` (Publicar pela issue) e confira com `deploy/runner-guard.sh --conferir` e uma
+  issue `[publicar]`. Nunca afrouxe a trava, nunca tire o hook do serviço do runner e nunca ponha `runs-on: self-hosted`
+  noutra esteira; mudar `deploy/` ou a `.github/` é PR com a aprovação do dono.
 - As credenciais do túnel ficam em `~/.cloudflared/` e nunca vêm para o projeto. Nunca mostre na conversa o
   conteúdo de tokens, chaves ou do `data/config.toml`.
 - **E-mail:** nenhuma página, perfil público, commit ou documento mostra o e-mail de alguém.
