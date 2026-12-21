@@ -25,8 +25,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
 3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
    `--bateria todas` lista as 13 de `tests/baterias.py`).
-   Mudou um número ou uma fórmula do bichinho (o balanceamento ou a economia de qualquer recurso)? O teste
-   `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
+   Mudou um número ou uma fórmula do bichinho (o balanceamento, a economia de qualquer recurso, o que um prêmio paga ou
+   o que um item faz no bichinho)? Criou um recurso ou um evento (pedido do dono, 20/12/2026: só com a autorização dele)?
+   O teste `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
    (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
@@ -38,10 +39,13 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
    verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
    esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
+   O check "Aprovação do dono" (`scripts/ci/dono.py`) fica vermelho até ele pôr a etiqueta `dono-aprovou`, e um push novo a
+   tira. **Nunca ponha nem tire essa etiqueta**: ela é a aprovação dele, e as sessões usam a conta dele.
    Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
    a defesa, o covil, os chefões, a Grande Ruptura e a economia, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
    só informam, mas leia a tabela antes de entregar uma mudança no bichinho. No PR que mexe no bichinho, nas réguas ou
-   na esteira, cada régua e a fotografia comentam a tabela no próprio PR, conforme terminam (`scripts/ci/comentar.py`).
+   na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
+   mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`

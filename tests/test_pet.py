@@ -1126,7 +1126,7 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
 
 
-def test_the_level_gain_falls_with_each_stage_and_what_the_levels_gave_stays(settings, people):
+def test_the_level_gain_falls_with_each_stage_and_old_pets_are_converted_once(settings, people):
     # o pedido do dono (20/12/2026): cheio até a idade da primeira forma, menos a cada faixa, o veterano com 10%, nas faixas
     # mais longas que as fases (o jovem no 100, o adulto no 200 e o veterano no 400, o fim do jogo)
     assert pet.LEVEL_STAGE_GAIN == {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1} and pet.GAIN_LEVELS == (1, 100, 200, 400)
@@ -1134,22 +1134,30 @@ def test_the_level_gain_falls_with_each_stage_and_what_the_levels_gave_stays(set
     assert pet.level_gain("lendario", 500) == 770 and pet.level_gain("lendario", 500, by_stage=False) == 1247
     assert all(pet.level_gain(r, n) == pet.level_gain(r, n, by_stage=False) for r in pet.MON_RARITIES for n in range(1, 200))
     assert [pet.level_step("incomum", n) for n in (1, 100, 200, 400)] == [1.25, 1.25, .625, .125]
-    # quem já tinha passado das fases guarda o que os níveis deram pela conta de antes, e os níveis novos seguem a de agora
+    # quem já tinha passado do 200 é convertido uma vez (21/12/2026, o dono: "converter me parece mais justo"): as forças
+    # perdem o que a conta de antes deu a mais, e ficam como as de quem chega depois no mesmo nível
     con, boss, *_ = people
     pet_id = pet.hatch(con, boss.id, None, "Velho", now=T0)
     assert state_of(con, pet_id)["level_got"] == 0  # quem nasce agora cresce pela regra de agora desde o começo
     stats = dict.fromkeys(pet.STATS, 600)
     patch_state(con, pet_id, **WELL, rarity="comum", level=450, xp=pet.xp_for(460) - 1, stats=stats, born_stats=dict.fromkeys(pet.STATS, 20))
     old = state_of(con, pet_id)
-    del old["level_got"]
+    del old["level_got"], old["gain_v"]  # o bichinho de antes do ganho por fase
     with con:
         con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(old), pet_id))
     opened = pet._stored(row_of(con, pet_id), T0 + 1)
-    assert opened["level_got"] == 449 and opened["stats"] == stats  # nada sai
+    cut = 449 - pet.level_gain("comum", 450)
+    assert cut == 146 and opened["level_got"] == 303 and opened["gain_v"] == pet.GAIN_V
+    assert opened["stats"] == dict.fromkeys(pet.STATS, 600 - cut)  # o treino, os itens e a árvore ficam
+    assert pet._upgrade(row_of(con, pet_id), opened, T0 + 1)["stats"] == opened["stats"]  # uma vez só
     pet.act(con, boss.id, "brincar", "bola", now=T0 + 2)
     after = state_of(con, pet_id)
-    assert after["level"] == 460 and after["level_got"] == 450 and after["stats"] == dict.fromkeys(pet.STATS, 601)  # dez níveis, +1
-    assert all(o == {"born": 20, "level": 450, "invested": 131} for o in pet.stat_origin(con, row_of(con, pet_id), after).values())
+    assert after["level"] == 460 and after["level_got"] == 304 and after["stats"] == dict.fromkeys(pet.STATS, 455)  # dez níveis, +1
+    assert all(o == {"born": 20, "level": 304, "invested": 131} for o in pet.stat_origin(con, row_of(con, pet_id), after).values())
+    # abaixo do 200 a conversão não tira nada: as duas contas dão o mesmo
+    young = dict(after, level=150, stats=dict.fromkeys(pet.STATS, 300), gain_v=1)
+    del young["level_got"]
+    assert pet._upgrade(row_of(con, pet_id), young, T0 + 3)["stats"] == dict.fromkeys(pet.STATS, 300)
     shown = pet.view(con, boss.id, boss, now=T0 + 3)["pet"]["level"]
     assert shown["gain"] == .1 and [(g["from"], g["gain"]) for g in shown["by_stage"]] == [(1, 1), (100, 1), (200, .5), (400, .1)]
 
@@ -7727,9 +7735,11 @@ def test_the_unique_gem_conversion_keeps_the_resonance_of_who_had_it(tmp_path):
 
 
 def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settings, people, monkeypatch):
-    """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50, e depois do +15, marcada, a falha gasta tantas
-    pedras quanto o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta
-    como antes. Antes do +16 ela não vale. Do +16 em diante a regra é a mesma: o poder e as forças crescem."""
+    """A pedra contra a volta (o dono, 05/12/2026): o refino vai até o +50 e, marcada, a falha gasta tantas pedras quanto
+    o + que se tenta e o item fica no + de agora; dando certo, não gasta nada; sem pedras bastantes, volta como antes.
+    Do +16 em diante a regra é a mesma: o poder e as forças crescem. Desde 20/12/2026 (o dono: "mais um checkbox pra
+    pedra segurar também o nível", com a forja do +12 levando 80 tentativas) ela vale do +10 em diante, onde a pedra
+    da quebra também vale; antes do +10, a falha volta um, marcada ou não."""
     con, boss, *_ = people
     gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, gota, coins=10_000_000)
@@ -7741,24 +7751,40 @@ def test_the_refine_guard_against_going_back_costs_stones_only_on_failure(settin
         con.execute("UPDATE pet_gear SET refine = 6 WHERE id = ?", (item_id,))
     item = lambda: petgear.own(con, boss.id, item_id)
     stones = lambda: petgear.mats(con, boss.id)["pedra"]
+    assert petgear.REGRESS_FROM == petgear.REFINE_BREAK == 10
     assert petgear.refine_info(item())["guard"] is None
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)  # antes do +16, a falha volta um, sem gastar
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 1)  # antes do +10, a falha volta um, sem gastar
     assert item()["refine"] == 5 and stones() == 100
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 8 WHERE id = ?", (item_id,))
+    assert petgear.refine_info(item())["guard"] is None  # o +9 ainda não
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 9 WHERE id = ?", (item_id,))
+    assert petgear.refine_info(item())["guard"] == 10  # o +10: dez pedras
+    # o caso do dono: o +11 tentando o +12, as duas marcadas. Falhou: uma pedra segura o item, 12 seguram o +11
+    with con:
+        con.execute("UPDATE pet_gear SET refine = 11 WHERE id = ?", (item_id,))
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 2)
+    assert item()["refine"] == 11 and stones() == 100 - 1 - 12 and "seguraram o +11" in out["text"]
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 3)  # só a da volta: o item não partiu (.99), fica no +11
+    assert item()["refine"] == 11 and stones() == 87 - 12 and "seguraram o +11" in out["text"]
+    pet.act(con, boss.id, "forjar", f"{item_id}:pedra", now=T0 + 4)  # só a da quebra: segura o item, e ele volta um
+    assert item()["refine"] == 10 and stones() == 74
     with con:
         con.execute("UPDATE pet_gear SET refine = 15 WHERE id = ?", (item_id,))
     at15 = (petgear.pct(item()), petgear.power(item()))
     monkeypatch.setattr(petgear, "ROLL", lambda: 0.0)
-    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 2)
-    assert item()["refine"] == 16 and stones() == 100  # deu certo: nada se gasta
+    pet.act(con, boss.id, "forjar", f"{item_id}:volta", now=T0 + 5)
+    assert item()["refine"] == 16 and stones() == 74  # deu certo: nada se gasta
     assert petgear.pct(item())["forca"] > at15[0]["forca"] and petgear.power(item()) == at15[1]  # o refino soma nas forças, nunca no poder
     assert petgear.refine_info(item())["guard"] == 17
     monkeypatch.setattr(petgear, "ROLL", lambda: .99)
-    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 3)  # as duas: uma segura o item, 17 seguram o +
-    assert item()["refine"] == 16 and stones() == 100 - 1 - 17 and "seguraram o +16" in out["text"]
+    out = pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 6)  # as duas: uma segura o item, 17 seguram o +
+    assert item()["refine"] == 16 and stones() == 74 - 1 - 17 and "seguraram o +16" in out["text"]
     with con:
         con.execute("UPDATE pet_mats SET n = 10 WHERE user_id = ? AND key = 'pedra'", (boss.id,))
-    pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 4)  # sem as 17, a pedra da quebra segura e ele volta um
+    pet.act(con, boss.id, "forjar", f"{item_id}:pedra:volta", now=T0 + 7)  # sem as 17, a pedra da quebra segura e ele volta um
     assert item()["refine"] == 15 and stones() == 9
     with con:
         con.execute("UPDATE pet_gear SET refine = ? WHERE id = ?", (petgear.REFINE_MAX, item_id))

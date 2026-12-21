@@ -2749,9 +2749,13 @@ _MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.
              "protegido": "Uns não sentem o próprio elemento; o combo com um amigo passa."}
 
 
-def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+def view(con: sqlite3.Connection, user: auth.User, now: float, reprise: str | None = None) -> dict:
     """A defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time, o que rendeu enquanto a pessoa
-    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`)."""
+    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`).
+
+    `reprise` é a luta de chefão que a página espera (a do chamado que ela acabou de fazer, `chefao:<slot>`): se ele já caiu
+    antes de ela pedir (`petlive.fallen`), vem a rodada dele do começo, com `reprise` e a rodada (`round`) até o tombo, em
+    vez das levas."""
     found = pet._living(con, user.id, now)
     if found is None:
         return {"defense": None, "records": records(con, user.id, now)}
@@ -2759,7 +2763,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     from . import petcall
     with con, petmetrics.source("defesa"):  # o que a defesa rendeu entra no fluxo como dela (o gatilho anota na gravação)
         if pet._plaza_changed(con, row):
-            return view(con, user, now)
+            return view(con, user, now, reprise)
         before = pet.stage_of(state["xp"])[0]
         returned = "goal" in (state.get("called") or {}) and petcall.home(con, row, state, now)
         d, changed = advance(con, row, state, now)
@@ -2782,12 +2786,17 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora
+    again = None  # o segundo da queda, na reprise da luta que a página pediu e que caiu antes de ela ver (`petlive.fallen`)
+    if reprise and not (live and F["key"] == reprise) and (found := petlive.fallen(con, d["place"], reprise, now)):
+        F, live = found
+        again = live["ended"]
+    seen = now if again is None else live["t0"] + again - 1e-3  # a hora da luta mostrada: agora, ou o último instante antes da queda
     rupture = F if F and F["kind"] in ("ruptura", "ruptura_chefe") else None
     waves = bool(live) and F["kind"] in ("levas", "ruptura")  # as levas da defesa (a sala de todos)
     room_level = (live["args"].get("level") if live["args"].get("level") is not None else live["args"].get("show")) if waves else None
     shown = room_level if room_level is not None else d["level"]  # o nível que a cena mostra: o da sala
     rv = F["rv"] if live and F["kind"] == "reuniao" else None
-    ev = (event_for(con, d["place"], now) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
+    ev = (event_for(con, d["place"], seen) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
     meter = None
     rupture_boss = None
     if live:
@@ -2812,6 +2821,10 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         if rupture and F["kind"] == "ruptura" and F["state"].get("pace"):
             T = max(DT, min(T, replay.get("time") or T, F["end"] - live["t0"]))
         replay_since, replay_pace = live["t0"], 1.0
+        if again is not None:  # a reprise começa agora, do começo da rodada, e acaba no tombo dele (a página busca as levas depois)
+            T = live["until"]
+            replay["time"] = min(replay.get("time") or T, T)
+            replay_since = now
     elif rupture:
         fighters = []
         replay = {"held": True, "level": rupture["front"]["level"], "tracks": [], "time": 0.0, "passed": False,
@@ -2881,6 +2894,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if live:  # a luta de todos: quem a conta não vê aparece sem nome, e cada um diz quando entrou e saiu da rodada
         visible = (feed.visible(con, user) if user.id else set()) | {user.id}
         out["defense"]["live"] = {"fight": F["key"], "ver": petlive.version(d["place"])}
+        if again is not None:
+            out["defense"]["reprise"] = {"fight": F["key"], "fell": round(again, 2)}
         for i, (e, m) in enumerate(zip(out["defense"]["team"], live["members"])):
             if m["user"] not in visible:
                 e.update(name="", owner=None, anon=True, look=petlive.look(con, m["pet"], now))

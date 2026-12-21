@@ -110,9 +110,10 @@ STAGES = tuple((key, label, xp_for(level)) for (key, label), level in zip(
 # faixas do ganho têm o nome das fases, mas são mais longas que elas (o dono: "o late game é o nível 400, o veterano
 # deveria estar por lá", o adulto no 200 e o jovem no 100): até o 199 rende o ganho cheio, do 200 ao 399 a metade e do
 # 400 em diante um décimo. As fases de verdade (as formas) seguem em `STAGE_LEVELS`. Quem já tinha passado desses níveis
-# guarda o que ganhou (`level_got`); os níveis novos seguem a regra de agora.
+# foi convertido uma vez (`GAIN_V`, em `_upgrade`): as forças ficam como se a regra de agora valesse desde sempre.
 LEVEL_STAGE_GAIN = {"filhote": 1.0, "jovem": 1.0, "adulto": .5, "veterano": .1}
 GAIN_LEVELS = (1, 100, 200, 400)  # o nível em que começa cada faixa do ganho, na ordem de LEVEL_STAGE_GAIN
+GAIN_V = 2  # a versão do ganho por nível: quem está numa antes é convertido uma vez em `_upgrade`
 # o quanto o treino rende, pelo nível: os degraus das fases de antes, para esticar as fases não mudar a força de ninguém
 TRAIN_YIELD = ((1, 1.2), (5, 1.0), (15, .8), (35, .5))
 XP_OLD_STAGES = (0, xp_for(5), xp_for(15), xp_for(35))  # as fases quando os níveis chegaram, para converter a experiência de antes
@@ -793,7 +794,7 @@ def _fresh(stats: dict[str, int], now: float, seed: int, aff: dict[str, float] |
             "sleep_until": 0.0, "trophies": 0, "wins": 0, "losses": 0, "form": None, "style": None, "form2": None,
             "place": "rancho", "stay": {"at": now, "finds": 0}, "dead": None, "warn": {}, "n": 0, "rarity_v": RARITY_V,
             "quirks": roll_quirks(random.Random(f"{seed}:{now}:jeito")), "fed": 70.0, "deeds": {}, "xp_v": 2, "level": 1,
-            "level_got": 0, "talents": []}
+            "level_got": 0, "gain_v": GAIN_V, "talents": []}
 
 
 def _rescale(xp: float) -> int:
@@ -914,8 +915,16 @@ def _upgrade(row: sqlite3.Row, state: dict, now: float) -> dict:
             for stat in STATS:
                 _gain(state, stat, extra)
             state["rarity_v"] = RARITY_V
-        if "level_got" not in state:  # o ganho por fase (20/12/2026): o que os níveis já deram, pela conta de antes, fica
-            state["level_got"] = level_gain(state["rarity"], state.get("level") or 1, by_stage=False)
+        if state.get("gain_v") != GAIN_V:  # o ganho por fase (20/12/2026), convertido uma vez (21/12/2026, o dono: "converter
+            # me parece mais justo"): as forças perdem o que os níveis deram a mais pela conta de antes, para quem já jogou e quem
+            # chega depois ficarem iguais no mesmo nível. O treino, os itens e a árvore não mudam
+            level = state.get("level") or 1
+            had = state.get("level_got", level_gain(state["rarity"], level, by_stage=False))
+            now_gain = level_gain(state["rarity"], level)
+            if had > now_gain:  # só quem passou do 200 (até o 199 as duas contas dão o mesmo)
+                for stat in STATS:
+                    state["stats"][stat] = max(1, state["stats"][stat] - (had - now_gain))
+            state["level_got"], state["gain_v"] = now_gain, GAIN_V
         if "retired_at" in row.keys() and row["retired_at"] is None:
             pettalents.migrate(state)
         return state
@@ -2137,6 +2146,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     with con:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
+    petrupture.drive(con, now)  # a escalação da Ruptura
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
@@ -3550,6 +3560,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             petrupture_live.advance(con, now)
+        petrupture.drive(con, now, owner_id)
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:
@@ -3774,6 +3785,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             for r in con.execute(f"SELECT name, place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(holders))}) ORDER BY id",
                                  tuple(holders)):
                 champs.setdefault(r["place"], []).append(r["name"])
+        from . import petsessions
+        horn_at = set(petsessions.places(petsessions.HORN))  # onde a Trombeta do Desafiante toca (o cartão do lugar no mapa mostra o botão)
+        # e por que ela não toca agora onde ele está (o botão fica desativado, com o motivo); só para quem tem trombeta
+        pet["horn_why"] = (petsessions.horn_why(con, place, now)
+                           if place in horn_at and petgear.mats(con, owner_id).get(petnoite.HORN_KEY, 0) else None)
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
                           "min": p.get("min"), "locked": locked_for(state, k) and not (visit := petdefense.event_open(con, k, now)),
                           "visit": locked_for(state, k) and visit, "region": bool(p.get("region")), "found": k in state.get("found", []),
@@ -3782,7 +3798,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "live_boss": live.get(k), "reunion": reunion if reunion and reunion["place"] == k else None,
                           "pets": counts[k] if k != "rancho" else 0, "trophy": champs.get(k, []), "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "milestones": records[k]["milestones"] if k in records else petdefense.milestones(k),
-                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
+                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "horn": k in horn_at, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
                           "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,
                           "set_build": petgear.SETS[k]["build"] if k in petgear.SETS else None,
@@ -4614,6 +4630,28 @@ def _called_view(state: dict, now: float) -> dict | None:
             "until": _iso(c["until"]), "slot": c["slot"], "goal": c.get("goal")}
 
 
+def go_alone(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> dict:
+    """A ida sozinha do ativo para um evento (21/12/2026, o dono: as escalações numa função só): a escalação da Noite da
+    Arena (`petnoite.go`), a da Grande Ruptura (`petrupture.drive`) e a de quem mais levar o bichinho pela ordem do dono.
+    Morto ou numa expedição, ele não vai (`blocked`: "dead" ou "trip", e quem chama diz o porquê do jeito dele). Senão,
+    acorda (dormindo ele não luta), sai da feira e viaja pela viagem de sempre (`_travel`, sem energia), se já não está lá.
+    Devolve `woke`, `was` (onde estava), `origin` (para onde voltaria: da feira, o lugar de antes dela) e `moved`.
+    `state` é o estado dele: quem chama grava."""
+    if state.get("dead"):
+        return {"blocked": "dead"}
+    if state.get("trip"):
+        return {"blocked": "trip"}
+    woke = asleep(state, now)
+    if woke:
+        state["sleep_until"] = now
+    was = state["place"]
+    origin = ((state.get("shopping") or {}).get("from") or "rancho") if was == SHOP else was
+    state.pop("shopping", None)
+    if was != dest:
+        _travel(con, row, state, dest, now)
+    return {"blocked": None, "woke": woke, "was": was, "origin": origin, "moved": was != dest}
+
+
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float, *, call_return: bool = False) -> None:
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa. Na Arena, ele sai do ciclo de agora ou entra nele no meio (`arena_join`)."""
@@ -5334,7 +5372,7 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só), cada um com a cor dele
     return {"items": items, "cap": petgear.chest(con, user_id), "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), stamp) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
-            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
+            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK, "regress": petgear.REGRESS_FROM},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
             "gems": [{"element": e, "label": ELEMENTS[e]["label"], "of": petgear.OF_ELEMENT[e], "food": RARE_OF[e], "food_label": ITEMS[RARE_OF[e]]["label"],
                       "have": (state.get("items") or {}).get(RARE_OF[e], 0) if state else 0} for e in petgear.GEMS],  # a pedra do lendário: a comida rara de cada elemento
@@ -5700,7 +5738,7 @@ ARENA_PER_POINT, ARENA_CYCLE_CAP = 300, 30  # o placar por ponto da liga, e o ta
 ARENA_PRESENCE = 20  # os ciclos do dia para concorrer ao troféu (e para contar como vencido)
 ARENA_LEAGUE_MAX = 5  # os pontos da Arena que contam no dia cheio da liga
 ARENA_PAY = {"coins": 30, "po": 1.5}  # o que cada ponto da Arena paga (24/11/2026, o dono: "sobe apenas um pouco"; os desafios pagam `petleague.PER_POINT`)
-ARENA_RULE_START = datetime(2026, 11, 24).timestamp()  # o primeiro dia da regra de agora (antes: até 4 pelo placar, mais 1 pela presença)
+ARENA_RULE_START = datetime.fromisoformat("2026-11-24T00:00:00-03:00").timestamp()  # o primeiro dia da regra de agora (antes: até 4 pelo placar, mais 1 pela presença)
 ARENA_WARN_HOUR = 18  # o aviso de quem perdeu o 1º lugar só sai depois desta hora
 TROPHY_KEY, WARN_KEY = "arena_trofeus", "arena_aviso"  # na conta (`pet_mats`): os troféus e o último dia do aviso (o ordinal da data)
 

@@ -50,9 +50,11 @@ def measure(folder: Path, lutas: int, procs: int) -> tuple[dict[str, tuple[str, 
     return rows, out.stdout
 
 
-def table(before: dict, after: dict) -> tuple[list[str], int, int]:
+def table(before: dict, after: dict) -> tuple[list[str], int, int, list[str]]:
+    """A tabela de cada item (a main, o PR e a meta), quantos saíram e entraram na meta, e as linhas dos itens que mudaram."""
     lines = ["| Item | Meta | Na main | Neste PR | |", "|---|---|---:|---:|---|"]
     left = entered = 0
+    moved: list[str] = []
     for item in list(after) + [k for k in before if k not in after]:
         b, a = before.get(item), after.get(item)
         goal = (a or b)[1]
@@ -70,7 +72,9 @@ def table(before: dict, after: dict) -> tuple[list[str], int, int]:
         else:
             note = "novo" if not b else "saiu da régua" if not a else ""
         lines.append(f"| {item} | {goal} | {b[0] if b else '—'} | {a[0] if a else '—'} | {note} |")
-    return lines, left, entered
+        if (b[0] if b else None) != (a[0] if a else None):
+            moved.append(lines[-1])
+    return lines, left, entered, moved
 
 
 def main() -> int:
@@ -101,7 +105,7 @@ def main() -> int:
         finally:
             git("worktree", "remove", "--force", str(before_dir))
 
-    lines, left, entered = table(before, after)
+    lines, left, entered, moved = table(before, after)
     outside = sum(v[2] == "FORA" for v in after.values())
     head = (f"**{left} {'item saiu' if left == 1 else 'itens saíram'} da meta** neste PR" if left
             else "Nenhum item saiu da meta neste PR")
@@ -113,13 +117,17 @@ def main() -> int:
                 if changed else "Mexeu em: nada do que a régua lê (medido com `--sempre`)."), "",
                *lines, "", "<details><summary>A saída da régua neste PR (com cada elemento)</summary>", "", "```",
                raw.strip(), "```", "", "</details>"]
-    return write(report, 0)
+    # o comentário no PR: só os itens do triângulo cujo número mudou; sem mudança, nada
+    comment = ([report[0], "", head, "", *lines[:2], *moved, "",
+                f"_{len(moved)} de {len(after)} itens mudaram. A tabela inteira e a saída da régua estão na rodada._"]
+               if moved and before else None)
+    return write(report, 0, comment)
 
 
-def write(lines: list[str], code: int) -> int:
+def write(lines: list[str], code: int, comment: list[str] | None = None) -> int:
     text = "\n".join(lines) + "\n"
     import resumo  # a pasta scripts/ci entra no caminho por ser a do próprio script
-    resumo.write(text)
+    resumo.write(text, "\n".join(comment) + "\n" if comment else None)
     return code
 
 
