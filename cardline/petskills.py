@@ -229,9 +229,8 @@ def immune_text(state: dict, lean: str | None) -> str | None:
 
 
 # a sobra da garra (o I12, o dono aprovou em 16/12/2026: "a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se
-# perder"). O que passa do teto de dois poderes fica guardado, até `SURPLUS_TOP` poderes, e sai somado ao próximo estouro dele: o
-# poder comum, o estouro do Avatar ou o Meteoro que cai (a mesma regra para os três, a mais legível: "o que transborda vai no
-# próximo"). O resto, acima disso, se perde (a régua conta). Peça "garra" da v2; a régua compara com `V2["sobra"] = 0`
+# perder"). O que passa do teto de dois poderes fica guardado, até `SURPLUS_TOP` poderes. No jogo (`surplus_mode` 2, o dono em
+# 21/12/2026) só o Meteoro a gasta, num meteoro maior; a régua mede o 1 (todo estouro leva) e o 0 (se perde) com `V2["sobra"]`
 SURPLUS_TOP = 1.0
 
 

@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-21",
+    "changes": [
+      "Novo: a árvore de talentos mudou. Alguns talentos se juntaram (o Brilho no Canalizar, a Pele de pedra na Pele gelada, a Retomada no Vigor, o Ritmo de Caça no Golpe duplo, o Talho Rápido na Sangria), e o Aparo e o Alento Arcano saíram: os graus foram para o talento que ficou, e os pontos que sobraram voltaram para você gastar. Cada bichinho que tinha pontos ganhou um refazer grátis, uma vez, que não gasta o Elixir do esquecimento.",
+      "Novo: com 10 pontos no galho de luta, o bichinho leva uma habilidade da build. O golpe escolhe entre a Fúria, o Tiro certeiro e a Cambalhota; o arcano, entre o Leque, o Meteoro e o Avatar do elemento; o tanque, entre a Investida de pedra, o Brado e a Carapaça. Ela gasta a garra, tem recarga e sai na arena, na defesa e nos chefões. Escolha e troque quando quiser, na aba Talentos.",
+      "Novo: cada galho de luta ganhou duas pedras-chave, de um grau só, que custam 4 pontos e pedem 20 e 40 pontos no galho: o Atirador e a Execução no golpe, o Lançador e a Sobrecarga no arcano, o Bastião e a Muralha no tanque.",
+      "O grau III de um talento de outro galho agora pede 20 pontos no galho dele. Quem investe no Certeiro ou no Olho de águia alarga a própria faixa de crítico ou de alcance, e o talento rende mais para quem é daquele galho.",
+      "A garra guarda até dois poderes. O poder sai assim que a garra enche, sem esperar o golpe."
+    ]
+  },
+  {
     "date": "2026-12-20",
     "changes": [
       "Na prévia da Grande Ruptura, monte a escalação do seu bichinho: a ordem das frentes. Quando a Ruptura começa, ele vai sozinho para a primeira que ainda não foi purificada. Quando a frente dele é purificada, ele segue para a próxima aberta da ordem. Você pode mudá-lo de lugar quando quiser.",

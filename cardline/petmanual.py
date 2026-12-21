@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petranch, petreunion, petshop, pettalents
+from . import petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -263,6 +263,7 @@ somam no atributo do ramo: {gates}.
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: {paths}.
 - **Refazer:** ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de
   novo. O boticário vende um por semana por conta ({_n(petshop.POTIONS[petshop.ESQUECER][2])} moedas).
+{_arvore_nova()}
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
   entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
   remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
@@ -278,6 +279,30 @@ somam no atributo do ramo: {gates}.
   30% do tempo de retorno que resta ao aliado. O chamado só vale uma vez por queda e enquanto a luta permite voltar.
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   {petlegacy.MEMORY} opções)."""
+
+
+def _arvore_nova() -> str:
+    """A árvore nova (a v2 dos talentos, no ar desde a publicação de 21/12/2026), com os números de `petskills`."""
+    if not petskills.ON:
+        return ""
+    stones = {b: [x for x in petskills.STONES.values() if x["build"] == b] for b in petskills.MENU}
+    menu = "; ".join(f"{petpower.BUILDS[b].lower()}: " + ", ".join(petskills.SKILLS[k]["label"] for k in keys)
+                     for b, keys in petskills.MENU.items())
+    pedras = "; ".join(f"{petpower.BUILDS[b].lower()}: " + " e ".join(f"{x['label']} ({x['need']})" for x in xs) for b, xs in stones.items())
+    fused = ", ".join(f"{petpower.TALENTS[o]['label'] if o in petpower.TALENTS else o} → {petpower.TALENTS[i]['label']}"
+                      for o, i in pettalents.INTO.items())
+    return f"""- **A árvore nova:** alguns talentos se juntaram ({fused}); o Aparo e o Alento Arcano saíram, e os pontos deles
+  voltaram. Na troca, cada bichinho que tinha pontos ganhou **um refazer grátis**, uma vez na vida, que não gasta o elixir.
+- **A faixa pessoal:** quem investe no crítico (o Certeiro) ou no alcance (o Olho de águia) alarga a própria faixa, então o
+  talento rende mais para quem é daquele galho.
+- **A trava de outro galho:** o grau III de um talento de outro galho pede {petskills.LOCK_NEED} pontos no galho dele.
+- **As pedras-chave:** um grau só, que custa {petskills.STONE_COST} pontos e pede pontos no galho ({pedras}).
+- **A habilidade da build:** com {petskills.NEED} pontos no galho de luta dele, o bichinho leva uma habilidade ({menu}).
+  Ela gasta a garra e tem recarga; a rede decide a hora certa (a ocasião). Trocar é livre, na aba de talentos. Os talentos
+  do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
+  {petskills.GARRA_TOP} poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
+- **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
+  bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele."""
 
 
 def _lugares() -> str:
@@ -921,9 +946,10 @@ SECTIONS: list[dict] = [
     {"key": "crescer", "title": "Níveis, fases e talentos", "summary": "As fases, a árvore, os nós de atributo e as escolhas únicas.",
      "body": _crescer, "api": "`/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, "
      "`chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: "
-     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. "
+     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`, "
+     "`habilidade` com a chave da habilidade (`pet.talents.ability.options`). "
      "A árvore em `pet.talents`; o valor de verdade de cada talento em `GET /api/pet/talentos/valor`.",
-     "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy")},
+     "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy", "petskills")},
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
