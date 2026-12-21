@@ -66,7 +66,7 @@ jobs:
       fail-fast: false  # cada bateria vai até o fim: o PR mostra todas as que falharam, não só a primeira
       matrix:
         include:
-          - { chave: numeros,  titulo: "Números do jogo: a fotografia do balanceamento, da economia e da ficha do lutador" }
+          - { chave: numeros,  titulo: "Números do jogo: a fotografia do balanceamento, da economia, da ficha, dos prêmios, dos recursos, dos eventos e dos efeitos" }
           - { chave: covil,    titulo: "Covil: o grau, o chamado, a comida, o salto e o prêmio" }
           - { chave: evento,   titulo: "Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura" }
           - { chave: arena,    titulo: "Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite" }

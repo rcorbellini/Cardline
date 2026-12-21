@@ -301,7 +301,7 @@ LEVEL_MAX = 9999
 CAP_K = 12
 # o começo do teto. Ia estrear com a temporada 1 (23/11/2026), que saiu: o dono ligou o teto em 19/11/2026, "o teto de
 # nível do bichinho já existe, é o quanto ele conseguir subir durante a vida útil dele". O item achado antes fica como está
-CAP_FROM = datetime(2026, 11, 19).timestamp()
+CAP_FROM = datetime.fromisoformat("2026-11-19T00:00:00-03:00").timestamp()  # no horário de Brasília (o do servidor), não no da máquina
 # elevar (17/11/2026): o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e
 # some. O refino, o efeito, o conjunto e a pedra ficam: o épico refinado não fica para trás quando cai um item mais alto
 FUEL = ("comum", "incomum", "raro")

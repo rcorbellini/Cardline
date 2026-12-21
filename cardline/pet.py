@@ -5698,7 +5698,7 @@ ARENA_PER_POINT, ARENA_CYCLE_CAP = 300, 30  # o placar por ponto da liga, e o ta
 ARENA_PRESENCE = 20  # os ciclos do dia para concorrer ao troféu (e para contar como vencido)
 ARENA_LEAGUE_MAX = 5  # os pontos da Arena que contam no dia cheio da liga
 ARENA_PAY = {"coins": 30, "po": 1.5}  # o que cada ponto da Arena paga (24/11/2026, o dono: "sobe apenas um pouco"; os desafios pagam `petleague.PER_POINT`)
-ARENA_RULE_START = datetime(2026, 11, 24).timestamp()  # o primeiro dia da regra de agora (antes: até 4 pelo placar, mais 1 pela presença)
+ARENA_RULE_START = datetime.fromisoformat("2026-11-24T00:00:00-03:00").timestamp()  # o primeiro dia da regra de agora (antes: até 4 pelo placar, mais 1 pela presença)
 ARENA_WARN_HOUR = 18  # o aviso de quem perdeu o 1º lugar só sai depois desta hora
 TROPHY_KEY, WARN_KEY = "arena_trofeus", "arena_aviso"  # na conta (`pet_mats`): os troféus e o último dia do aviso (o ordinal da data)
 
