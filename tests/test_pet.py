@@ -8856,13 +8856,20 @@ def test_the_wall_counts_the_protected_that_passed_by_the_element_they_shrug_off
 
 def test_the_garra_over_the_top_feeds_the_next_burst_instead_of_vanishing(skills_on):
     """A sobra da garra (o I12, o dono aprovou em 16/12/2026): o que passa do teto fica guardado, até um poder, e sai somado ao
-    próximo estouro; o resto se perde. Sem a peça (`V2["sobra"] = 0`), tudo o que passa se perde, como antes."""
-    f = {"charge": 35.0}
+    próximo estouro; o resto se perde. No jogo (o jeito 2, o dono em 21/12/2026) só quem leva o Meteoro guarda; no jeito 1, todos.
+    Sem a peça (`V2["sobra"] = 0`), tudo o que passa se perde, como antes."""
+    assert skills_on.surplus_mode() == 2
+    fury = {"charge": 35.0, "skill": {"key": "furia"}}
+    assert skills_on.overflow(fury, 20.0, 10) == pytest.approx(1.5) and not fury.get("surplus")  # a Fúria perde a sobra, como hoje
+    f = {"charge": 35.0, "skill": {"key": "meteoro"}}
     assert skills_on.overflow(f, 20.0, 10) == pytest.approx(.5)  # 1,5 poder acima: um vira sobra, meio se perde
     assert f["charge"] == 20.0 and f["surplus"] == pytest.approx(1.0)
     f["charge"] = 25.0
     assert skills_on.overflow(f, 20.0, 10) == pytest.approx(.5)  # a sobra já está cheia
     assert skills_on.take_surplus(f) == pytest.approx(1.0) and f["surplus"] == 0.0 and skills_on.take_surplus(f) == 0.0
+    skills_on.petpower.V2["sobra"] = 1.0  # a régua: todo estouro leva a sobra
+    h = {"charge": 35.0}
+    assert skills_on.overflow(h, 20.0, 10) == pytest.approx(.5) and h["surplus"] == pytest.approx(1.0)
     skills_on.petpower.V2["sobra"] = 0.0
     g = {"charge": 35.0, "hits": 35.0}
     assert skills_on.overflow(g, 20.0, 10) == pytest.approx(1.5) and not g.get("surplus")
