@@ -49,6 +49,12 @@ def cmd_copia(a) -> None:
 
 def cmd_gerar(a) -> None:
     from cardline import pet, petarena, petdefense, petgear, petreunion
+    try:  # com a v2 publicada (`petskills.PUBLISHED`), a chave liga ao importar: a régua desliga para medir o jogo de antes
+        from cardline import petskills
+        if hasattr(petskills, "disable"):
+            petskills.disable()
+    except ImportError:
+        pass
     now = float(a.now)
     con = sqlite3.connect(f"file:{a.banco}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
@@ -77,6 +83,10 @@ def cmd_gerar(a) -> None:
     # a defesa e os chefões (o P1 da rodada 5 pôs as habilidades nos dois campos): uma rodada da defesa de cada um dos mais fortes, em
     # dois lugares (a sobrevivência e o Forte), e a luta dos chefões (o evento sozinho e a Reunião do trio), tudo com semente fixa
     digest = lambda obj: hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()  # noqa: E731
+    new = ("took", "held")  # a conta da participação (o que cada um levou e segurou): só registra, não muda a luta
+
+    def plain(res: dict) -> dict:
+        return {k: ([{f: v for f, v in p.items() if f not in new} for p in v] if k == "pets" else v) for k, v in res.items() if k != "bros"}
     for k, (r, st, items) in enumerate(strong):
         for place in ("praca", "forte"):
             f = petdefense.fighter(r, st, items, now, True, place)
@@ -91,11 +101,11 @@ def cmd_gerar(a) -> None:
         n = len(room)
         ev = petreunion.fight([dict(p) for p in room], [0] * n, [False] * n, [bro("praia", 0)], "igual", 1.0, record=True,
                               event=petreunion.solo_event("praia", {"keys": []}, 1, False))
-        fights["evento"] = digest({k: v for k, v in ev.items() if k != "bros"})
+        fights["evento"] = digest(plain(ev))
         trio = [next(x for x, r_ in petreunion.ROLE_OF.items() if r_ == role) for role in petreunion.ORDER]
         re_ = petreunion.fight([dict(p) for p in room], [k % 3 for k in range(n)], [False] * n, [bro(p, k) for k, p in enumerate(trio)],
                                "igual", 1.0, record=True)
-        fights["reuniao"] = digest({k: v for k, v in re_.items() if k != "bros"})
+        fights["reuniao"] = digest(plain(re_))
     Path(a.saida).write_text(json.dumps({"pets": len(sheets), "sheets": sheets, "fights": fights}, sort_keys=True, default=str))
     print(f"{len(sheets)} bichinhos, {len(fights)} lutas -> {a.saida}")
 
