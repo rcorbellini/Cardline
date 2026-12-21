@@ -465,6 +465,18 @@ STALLS = {
     "atelie": {"label": "Ateliê", "who": "Mestra Agulha", "text": "Os baús maiores e os rastros. O que você compra fica na conta, para os próximos também."},
     "ferreiro": {"label": "Ferreiro", "who": "Mestre Bigorna", "text": "Equipamento novo todo dia, do tamanho dele. Vai para o baú."},
 }
+
+
+def stall_of(item: str) -> str | None:
+    """A barraca que vende a comida ou o remédio `item` (a quitanda ou o boticário), para o objetivo da compra. O ferreiro
+    e o ateliê vendem por outras ações."""
+    if item in STALLS["quitanda"]["items"] or item in RARE_OF.values() or item == "bolo":
+        return "quitanda"
+    if item in STALLS["boticario"]["items"] or item in MEDS or item in ENERGY_ITEMS:
+        return "boticario"
+    return None
+
+
 TRAIN_PLACE = "campo"  # o campo de treino: lá ele treina à toa e com amigos; o treino pedido é onde ele está (desde 03/12/2026)
 DRILL_EVERY, DRILLS = 3 * HOUR, 4  # no campo, parado, ele repete sozinho o último treino: um a cada tanto, até tantos por visita
 TOGETHER_K, TOGETHER_MAX = .1, 2  # treinar com amigos acordados no campo rende tanto a mais por amigo, até tantos
@@ -2980,7 +2992,8 @@ def absorb(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
             text += f". {row['name']} {REACT[did]}"
         if not _event(con, row, "run", text + ".", now, ref, link):
             continue
-        petgoals.tick(con, row, state, "pipeline", now)
+        if petgoals.pipeline_counts(now):  # a pipeline saiu dos objetivos (20/12/2026): só conta até `petgoals.ITEMS_FROM`
+            petgoals.tick(con, row, state, "pipeline", now)
         if drop:
             petgear.add(con, row["user_id"], drop, f"pipeline:{run['id']}", now)
         for key, n in got.items():
@@ -4083,10 +4096,12 @@ def _wearer(con: sqlite3.Connection, row: sqlite3.Row, pid: str) -> sqlite3.Row:
     return found
 
 
-def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict) -> None:
+def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: str, arg: str | None, out: dict,
+              now: float | None = None) -> None:
     """Vestir um item do baú, tirar o que ele usa, forjar (refinar: um + a mais, com pó e moedas, e a chance de falhar),
     elevar (sobe para o nível do combustível, `petgear.fuel`, que some) ou desmontar (vira moedas e pó de forja). Na
-    forja, `arg` "12:pedra" usa a pedra de proteção."""
+    forja, `arg` "12:pedra" usa a pedra de proteção. Elevar e tentar a forja contam nos objetivos (`petgoals`)."""
+    now = _ts(now)
     name = row["name"]
     who = row
     if action in ("vestir", "tirar") and "@" in (arg or ""):  # num morador do rancho (23/11/2026, a sugestão #11): "12@34"
@@ -4185,6 +4200,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
         con.execute("DELETE FROM pet_gear WHERE id = ?", (fuel["id"],))
         petgear.gone(con, row["user_id"], fuel["source"], "combustivel")
         con.execute("UPDATE pet_gear SET level = ? WHERE id = ?", (info["to"], item["id"]))
+        petgoals.tick(con, row, state, "elevar", now)  # o objetivo de elevar um item (20/12/2026, o dono)
         out.update(pose="happy", fx={"kind": "vestir"},
                    text=f"{label} subiu do nível {item['level']} para o {info['to']}, com o refino e o efeito de antes. {info['fuel_name']} foi o combustível.")
         return
@@ -4202,6 +4218,7 @@ def _gear_act(con: sqlite3.Connection, row: sqlite3.Row, state: dict, action: st
             raise ValueError(f"Falta pó de forja: o +{info['to']} pede {info['po']}. O pó vem de desmontar itens.")
         state["coins"] -= info["coins"]
         petgear.flow(con, row["user_id"], "moedas", -info["coins"], "refino")
+        petgoals.tick(con, row, state, "forja", now)  # a tentativa conta, dando certo ou não
         n = info["to"]
         flags = set(flag.split(":")) if flag else set()  # "pedra" segura a quebra; "volta" segura o + (05/12/2026, o dono)
         protected = False
@@ -4814,7 +4831,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _save(con, row, state, now)
         return out
     if action in ("vestir", "tirar", "forjar", "desmontar", "estrela", "elevar", "efeito", "trocar_pedra", "cubo"):  # o equipamento: dormindo também se troca
-        _gear_act(con, row, state, action, arg, out)
+        _gear_act(con, row, state, action, arg, out, now)
         with con:
             _save(con, row, state, now)
         return out
@@ -4842,6 +4859,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:
             cost = petshop.ranch_horn(con, row, state, now)
             petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             _save(con, row, state, now)
         return {"pose": "happy", "fx": {"kind": "vestir"},
                 "text": f"Comprado no ferreiro: o {petshop.RANCH_HORN_LABEL}, por {cost} moedas. Ele leva até três moradores do rancho para o chefão do lugar."}
@@ -4852,16 +4870,19 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
             _at_market(row, state)
             cost = petshop.buy_horn(con, row, state, action, now)
             petmetrics.count(con, row["user_id"], "feira", action, 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             _save(con, row, state, now)
         return {"pose": "happy", "fx": {"kind": "vestir"},
                 "text": f"Comprado no ferreiro: {petshop.HORNS[action][0]}, por {cost} moedas."}
     if action == "ferreiro":  # o equipamento do dia, no ferreiro da feira
         _at_market(row, state, now)
         _smith_buy(con, row, state, arg, now, out)
+        petgoals.tick(con, row, state, "ferreiro", now)  # as compras da feira contam nos objetivos (20/12/2026, o dono)
     elif action == "berrante":  # o Berrante de laço do ferreiro (a sugestão #18): chama os amigos de laço no chefão
         _at_market(row, state, now)
         cost = petshop.berrante(con, row, state, now)
         petmetrics.count(con, row["user_id"], "feira", "berrante", 1, cost)
+        petgoals.tick(con, row, state, "ferreiro", now)
         out.update(pose="happy", fx={"kind": "vestir"}, text=f"Comprado no ferreiro: o {petshop.BERRANTE_LABEL}, por {cost} moedas. Ele chama os amigos de laço no chefão do lugar.")
     elif action in ("investir", "encomenda", "aposta", "pedra_ferreiro"):  # a feira que cresce (petshop)
         _at_market(row, state, now)
@@ -4871,6 +4892,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         elif action == "pedra_ferreiro":
             cost = petshop.stone(con, row, state, now)
             petmetrics.count(con, row["user_id"], "feira", "pedra", 1, cost)
+            petgoals.tick(con, row, state, "ferreiro", now)
             out.update(pose="happy", text=f"Comprada no ferreiro: uma pedra de proteção, por {cost} moedas.")
         else:
             kind, _, options = (arg or "").partition(":")
@@ -4880,6 +4902,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
                    else petshop.gamble(con, row, state, kind, item_level, now))
             label = petgear.RARITIES[got["rarity"]]["label"].lower()
             petmetrics.count(con, row["user_id"], "feira", f"{action}:{got['rarity']}", 1, got["price"])
+            petgoals.tick(con, row, state, "ferreiro", now)  # a encomenda e a aposta
             out.update(pose="happy", fx={"kind": "vestir"},
                        text=(f"{'A encomenda chegou' if action == 'encomenda' else 'A aposta deu'}: {petgear.name(got)} ({label}, nível {got['level']}), "
                              f"por {got['price']} moedas. Está no baú."))
@@ -4932,12 +4955,15 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         petgear.flow(con, row["user_id"], "moedas", -cost, "feira_remedio" if arg in MEDS else "feira_energia" if arg in ENERGY_ITEMS else "feira_comida")
         state["items"][arg] = state["items"].get(arg, 0) + 1
         petmetrics.count(con, row["user_id"], "feira", f"compra:{arg}", 1, cost)
+        if stall := stall_of(arg):  # a compra conta no objetivo da barraca (a quitanda ou o boticário)
+            petgoals.tick(con, row, state, stall, now)
         out.update(text=f"Comprado: 1 {spec['label'].lower()}.", fx={"kind": "comprar", "arg": arg})
     elif action == "elixir":  # os elixires do boticário, um de cada por semana por conta: o do avesso (sem `arg`), o do molde e o do esquecimento
         _at_market(row, state, now)
         key = arg or petshop.ELIXIR
         cost = petshop.elixir(con, row, state, now, key)
         petmetrics.count(con, row["user_id"], "feira", key, 1, cost)
+        petgoals.tick(con, row, state, "boticario", now)
         what = {petshop.ELIXIR: "Ele troca de lugar os dois elementos do bichinho.",
                 petshop.MOLDE: "Ele redistribui as forças que o bichinho investiu.",
                 petshop.ESQUECER: "Ele refaz a árvore de talentos e as escolhas únicas."}[key]

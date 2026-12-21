@@ -42,8 +42,8 @@ def test_the_token_reads_the_lair_tiers_with_the_step_and_the_new_tier_part(worl
     assert lair["step"] == petlair.STEP == 10
     mine = next(b for b in lair["bosses"] if b["key"] == "reigosma")
     tiers = {t["tier"]: t for t in mine["tiers"]}
-    assert mine["open"] == 13 and tiers[13]["part"] == petlair.NEW_PART and tiers[12]["part"] == 1.0
-    assert tiers[13]["po"] < tiers[12]["po"] * 1.5  # o grau novo paga a parte dele, não um prêmio inteiro a mais
+    assert mine["open"] == 13 and tiers[13]["part"] == petlair.NEW_PART and tiers[12]["part"] == petlair.REPEAT_PART
+    assert tiers[13]["po"] > tiers[12]["po"]  # o grau novo paga mais que repetir o já vencido (20/12/2026)
     # o salto: os de 5 e de 10 graus, com a comida somada, e o limite em `jump`
     assert lair["jump"] == petlair.JUMP and [j["tier"] for j in mine["jumps"]] == [17, 22]
     assert mine["jumps"][0]["cost"]["grades"] == 5
