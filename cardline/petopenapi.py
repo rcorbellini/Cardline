@@ -394,11 +394,16 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
     "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
     "talento": ("crescer", "`chave:grau`, o grau que vai aprender (ex.: `brilho:3`); no grau V com duas versões, `chave:5:versao`",
-                "Gasta um ponto na árvore de golpe, tanque, arcano ou suporte. As versões disponíveis vêm na ficha. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º."),
+                "Gasta um ponto na árvore de golpe, tanque, arcano ou suporte. As versões disponíveis vêm na ficha. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º. "
+                "O grau III de um talento de outro galho pede 20 pontos no galho dele. A pedra-chave (`tier` `pedra`, ex.: `atirador:1`) tem um grau só, custa `cost` pontos e pede `need` pontos no galho."),
     "atributo_talento": ("crescer", "`chave:etapa:atributo`, a etapa de 1 a 4 e um dos dois atributos do ramo (ex.: `brilho:1:inteligencia`)",
                          "Gasta um ponto: soma no atributo e destrava os graus seguintes do talento; o 4º completa o talento e libera a próxima escolha única."),
     "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),
-    "refazer": ("crescer", "—", "Bebe o Elixir do esquecimento (`pet.talents.respec.have`): refaz a árvore e as escolhas únicas."),
+    "refazer": ("crescer", "—", "Bebe o Elixir do esquecimento (`pet.talents.respec.have`): refaz a árvore e as escolhas únicas. "
+                "Com `pet.talents.tree.free_reset`, o refazer é grátis (uma vez na vida, pela troca da árvore) e não gasta o elixir."),
+    "habilidade": ("crescer", "a chave de uma habilidade do galho dele (`pet.talents.ability.options[].key`, ex.: `furia`)",
+                   "Escolhe a habilidade da build (golpe, arcano ou tanque). Trocar é livre; vale na luta quando o galho tem "
+                   "`pet.talents.ability.need` pontos (`unlocked`)."),
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
     "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
     "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),

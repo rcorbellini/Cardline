@@ -51,8 +51,8 @@ def test_the_ability_counts_once_the_branch_has_the_points(settings, people, cha
     assert petskills.chosen(state_of(con, pid), "golpe") == "cambalhota"
 
 
-def test_without_the_new_tree_there_is_no_ability(settings, people):
-    con, boss, *_ = people
+def test_without_the_new_tree_there_is_no_ability(settings, people, chave):
+    con, boss, *_ = people  # a chave começa desligada: a volta atrás
     _golpe(con, boss.id, ["firme"] * 5)
     assert pet.view(con, boss.id, boss, now=T0 + 1)["pet"]["talents"]["ability"] is None
     with pytest.raises(ValueError, match="árvore nova"):

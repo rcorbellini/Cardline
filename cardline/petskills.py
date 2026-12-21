@@ -28,7 +28,10 @@ from collections import Counter
 
 from . import petpower  # o petbrain e o pettalents entram nas funções (o petarena importa este módulo cedo)
 
-ON = False  # a chave: desligada, nada daqui entra na luta
+ON = False  # as habilidades valem na luta (`enable` liga; com `PUBLISHED`, liga no fim deste módulo)
+# a v2 no jogo publicado (o dono, 21/12/2026: "liga junto"): o processo nasce com a árvore v2 e as habilidades. `disable` volta
+# ao jogo de antes (a régua `scripts/bichinho_v2_igual.py` e a volta atrás do X3: desligar não apaga nada de ninguém)
+PUBLISHED = True
 NEED = 10  # os pontos no galho que destravam a habilidade da build
 
 # --- as habilidades ---------------------------------------------------------------------------------------------------------
@@ -250,7 +253,10 @@ def overflow(f: dict, top: float, every: int, key: str = "charge") -> float:
 def surplus_mode() -> float:
     """O jeito da sobra (`V2["sobra"]`): 0, a garra acima do teto se perde; 1, vira o próximo estouro de qualquer um; 2, só o
     Meteoro a guarda (o Meteoro maior)."""
-    return petpower.V2.get("sobra", 1.0 if "garra" in LIVE else 0.0)
+    # o padrão é o 2 (o dono, 21/12/2026: "vamos tentar com a ideia do só o meteoro guarda"). Medido no triângulo (220 e 400, 1.323
+    # pares): igual ao 0 até a casa decimal (62,8% no golpe > arcano do 400), porque com a garra da v2 o poder comum gasta a garra
+    # antes do teto; o 1 (todo estouro) derrubava o mesmo número para 50,1% e fazia o arcano soberano
+    return petpower.V2.get("sobra", 2.0 if "garra" in LIVE else 0.0)
 
 
 def take_surplus(f: dict, burst: bool = False) -> float:
@@ -365,9 +371,19 @@ PIECES = ("faixas", "fusoes", "pedras", "habilidades", "trava", "garra", "lugar"
 LIVE: set[str] = set()
 
 
+_BEFORE: dict = {}  # o jogo de antes da v2 (os talentos, a rede e as regras do protótipo), guardado no primeiro `enable`
+_BRAIN = ("SENSES", "POPS", "SIZE", "START", "N", "WIRING", "PLASTIC", "LABELS", "LATE")
+
+
 def enable(pieces=PIECES) -> None:
-    """Liga a árvore v2 e as habilidades neste processo (as réguas; o jogo publicado fica desligado)."""
+    """Liga a árvore v2 e as habilidades neste processo (o jogo publicado liga ao importar, `PUBLISHED`; as réguas escolhem as
+    peças)."""
     global ON
+    if not LIVE and not ON:
+        import copy
+        from . import petbrain
+        _BEFORE.update(talents=copy.deepcopy(petpower.TALENTS), v2=dict(petpower.V2),
+                       brain={k: copy.copy(getattr(petbrain, k)) for k in _BRAIN})
     LIVE.update(pieces)
     T = petpower.TALENTS
     if "faixas" in pieces:
@@ -391,6 +407,26 @@ def enable(pieces=PIECES) -> None:
         _sense()
 
 
+def disable() -> None:
+    """Volta ao jogo de antes da v2 neste processo: os talentos, a rede e as regras do protótipo como eram antes do primeiro
+    `enable`. As árvores que já converteram voltam à 5 na leitura (`pettalents._from_v2`)."""
+    global ON
+    import copy
+    from . import petbrain
+    if _BEFORE:
+        petpower.TALENTS.clear()
+        petpower.TALENTS.update(copy.deepcopy(_BEFORE["talents"]))
+        petpower.V2.clear()
+        petpower.V2.update(_BEFORE["v2"])
+        for k, v in _BEFORE["brain"].items():
+            setattr(petbrain, k, copy.copy(v))
+        petbrain._weights.cache_clear()
+        petbrain._layout.cache_clear()
+        _BEFORE.clear()
+    ON = False
+    LIVE.clear()
+
+
 def _sense() -> None:
     """A ocasião: uma população a mais nos sentidos, no fim (as ligações de cada bichinho sorteiam na mesma ordem), ligada ao
     "especial" e contra o "ataca". Aprende com o elogio e a bronca, como as outras da luta."""
@@ -406,7 +442,9 @@ def _sense() -> None:
     b.WIRING[("ocasiao", "ataca")] = -.3
     b.PLASTIC = tuple(k for k in b.WIRING if k[1] in b.DECIDE + b.FIGHT)
     b.LABELS["ocasiao"] = "Ocasião"
+    b.LATE = b.LATE + ("ocasiao",)
     b._weights.cache_clear()
+    b._layout.cache_clear()
 
 
 def rank_lock(state: dict, key: str, rank: int, own: str | None) -> str | None:
@@ -459,3 +497,7 @@ def tree_kit(build: str, level: int, element: str, skip: tuple = ()) -> dict:
     variants = {key: next(iter(options)) for key, options in pettalents.VARIANTS.items() if talents.count(key) == 5}
     return {"talents": tuple(talents), "talent_tree": pettalents.new_tree() | {"gates": gates, "variants": variants},
             "paths": AB.BUILD_KITS[build]["paths"], "element": element}
+
+
+if PUBLISHED:
+    enable()

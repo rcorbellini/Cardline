@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, petskills, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -1126,7 +1126,7 @@ def test_the_experience_counts_in_levels_and_each_level_makes_it_stronger(settin
     assert pet._upgrade(row_of(con, pet_id), opened, T0 + 6)["stats"] == opened["stats"]  # de novo, nada a mais
 
 
-def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people):
+def test_a_level_gives_a_point_and_talents_use_the_new_curve(settings, people, sem_v2):
     from cardline import pettalents
     con, boss, friend, _ = people
     pet_id = pet.hatch(con, boss.id, None, "Aluno", now=T0)
@@ -2784,8 +2784,12 @@ def test_the_reach_never_covers_the_screen_but_the_talent_still_counts():
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     huge = pet._fresh(dict(dict.fromkeys(pet.STATS, 1000), destreza=50000), T0, 1) | WELL
     wide = huge | {"talents": ["aguia"] * 6}
-    assert petarena.fighter(row, wide, [], T0)["reach"] <= petpower.REACH_BANDS["arena"][-1][0] < 76
-    assert petdefense.fighter(row, wide, [], T0, True, "praca")["reach"] <= petpower.REACH_BANDS["defesa"][-1][0] < petdefense.PATH * .6
+    # a árvore v2 (21/12/2026) alarga a faixa de quem investe no Olho de águia (`petskills.FAIXAS`, `reach_band`): o teto sobe um
+    # pouco, mas continua longe da tela inteira
+    stretch = 1 + .05 * (5 if petskills.ON else 0)
+    arena, defense = petarena.fighter(row, wide, [], T0)["reach"], petdefense.fighter(row, wide, [], T0, True, "praca")["reach"]
+    assert arena <= petpower.REACH_BANDS["arena"][-1][0] * stretch and arena < 76 * .7
+    assert defense <= petpower.REACH_BANDS["defesa"][-1][0] * stretch and defense < petdefense.PATH * .6
     plain = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL
     for f in (lambda st: petarena.fighter(row, st, [], T0), lambda st: petdefense.fighter(row, st, [], T0, True, "praca")):
         assert f(plain | {"talents": ["aguia"]})["reach"] > f(plain)["reach"] * 1.1
@@ -2828,7 +2832,8 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
                 # o crítico pelas faixas, o da arena (o pacote 1, 15/12/2026; era o bruto até 75%)
                 lv_st, lv_items = petfighter.leveled(st, items) if level else (st, items)
                 raw = petfighter.fighter(row, lv_st, lv_items, T0, "praca", "arena", "pvm")
-                assert boss["crit"] == pytest.approx(petpower.crit(raw["crit"]))
+                band = petdefense.kit(row, lv_st, lv_items, T0, "praca", "pvm")["m"].get("crit_band", 0.0)
+                assert boss["crit"] == pytest.approx(petpower.crit(raw["crit"], 100 * band))  # a faixa pessoal (v2)
                 assert boss["guard"] == pytest.approx(raw["guard"])  # a guarda da arena, sem o teto de 0,6 (o pacote 1)
     assert petdefense.fighter(row, asleep, [], T0, True, "praca")["dmg"] == 0.0  # a torre que dorme não defende (o perfil)
     assert petarena.fighter(row, asleep, [], T0)["dmg"] > 0  # na arena, quem dorme luta igual
@@ -4395,7 +4400,7 @@ def test_saved_unique_choices_activate_in_order_and_open_again_after_the_reset(s
     assert pettalents.active_paths(state) == [] and pettalents.stats(state) == state["stats"]
 
 
-def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch():
+def test_eighty_points_complete_eight_talents_even_in_the_smallest_branch(sem_v2):
     from cardline import pettalents
     st = {"talent_tree": pettalents.new_tree(), "talents": []}
     assert [pettalents.earned(lvl) for lvl in (4, 268, 395, 400, 1000)] == [0, 53, 79, 80, 80]
@@ -4441,7 +4446,7 @@ def test_competing_tree_purchases_cannot_spend_the_same_point(settings, people):
     assert len(bought) == 1 and state_of(con, pid)["talents"] == bought
 
 
-def test_tree_combat_effects_track_the_primary_action_and_the_original_bleed_source():
+def test_tree_combat_effects_track_the_primary_action_and_the_original_bleed_source(sem_v2):
     from cardline import pettalents
 
     keys = [key for key, spec in petpower.TALENTS.items() if spec.get("tree_only")]
@@ -6472,7 +6477,7 @@ def test_the_life_marks_count_for_who_never_was_active(settings, people):
     assert state_of(con, res)["legacy"]["goals"] == shown["leaves_goals"]
 
 
-def test_the_talent_text_says_what_the_level_yields_and_the_build_sheet_matches_the_coach(settings, people):
+def test_the_talent_text_says_what_the_level_yields_and_the_build_sheet_matches_the_coach(settings, people, sem_v2):
     """A sugestão #3 da caixa: o texto de cada talento diz o que o nível dele rende (o II rende menos que o I), e a Ficha mostra
     os números da build antes de lutar, da mesma conta da rodada com o treinador."""
     con, boss, friend, third = people
@@ -8512,22 +8517,11 @@ def test_the_slime_mother_can_be_a_queen_head_without_immunity():
 
 @pytest.fixture
 def skills_on():
-    """Liga a árvore v2 e as habilidades (`petskills`, desligadas no jogo) só neste teste, e devolve tudo como estava."""
+    """A árvore v2 e as habilidades (`petskills`, ligadas no jogo publicado desde 21/12/2026); o `conftest` devolve o jogo
+    publicado no fim (as regras que o teste mexer em `petpower.V2` também)."""
     from cardline import petskills
-    talents = copy.deepcopy(petpower.TALENTS)
-    brain = {k: copy.copy(getattr(petbrain, k)) for k in ("SENSES", "POPS", "SIZE", "START", "N", "WIRING", "PLASTIC", "LABELS")}
-    v2 = dict(petpower.V2)
     petskills.enable()
     yield petskills
-    petpower.TALENTS.clear()
-    petpower.TALENTS.update(talents)
-    for k, v in brain.items():
-        setattr(petbrain, k, v)
-    petbrain._weights.cache_clear()
-    petpower.V2.clear()
-    petpower.V2.update(v2)
-    petskills.ON = False
-    petskills.LIVE.clear()
 
 
 def _skilled(build: str, picks: int, skill: str | None = None) -> dict:
@@ -8537,10 +8531,13 @@ def _skilled(build: str, picks: int, skill: str | None = None) -> dict:
     return state | ({"ability": skill} if skill else {})
 
 
-def test_the_skills_stay_off_in_the_published_game():
-    """A árvore v2 e as habilidades (a revisão dos talentos, 15/12/2026) ficam atrás de uma chave desligada: a luta é a de hoje."""
-    from cardline import petskills
-    assert not petskills.ON
+def test_the_v2_is_on_in_the_published_game_and_turning_it_off_is_the_old_fight():
+    """A árvore v2 e as habilidades estão ligadas no jogo publicado (o dono, 21/12/2026); desligar (`disable`, a volta atrás)
+    devolve a luta de antes, sem habilidade."""
+    from cardline import petskills, pettalents
+    assert petskills.PUBLISHED and petskills.ON and pettalents.version() == pettalents.TREE_V2
+    petskills.disable()
+    assert pettalents.version() == pettalents.TREE_VERSION and "atirador" not in petpower.TALENTS
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     f = petarena.fighter(row, _skilled("golpe", 20), [], T0)
     assert f["skill"] is None
@@ -8884,6 +8881,7 @@ def test_the_skill_enters_the_defense_and_boss_sheets_only_with_the_key_on():
     """O P1 (a regra do motor único): a habilidade entra na ficha da defesa e na dos chefões pelo lutador, com a mesma conta da
     arena. Com a chave desligada, as duas fichas não ganham campo nenhum."""
     from cardline import petskills
+    petskills.disable()
     st = _skilled("golpe", 30, "tiro")
     assert "skill" not in petdefense.fighter(ROW, st, [], T0, True, "praca")
     assert "skill" not in petreunion.brawler(ROW, st, [], T0, "praia", True)
@@ -8894,8 +8892,7 @@ def test_the_skill_enters_the_defense_and_boss_sheets_only_with_the_key_on():
         assert d["skill"]["key"] == b["skill"]["key"] == a["skill"]["key"] == "tiro"
         assert d["skill"]["k"] == b["skill"]["k"] == a["skill"]["k"]  # os números são os mesmos: a ficha é uma só
     finally:
-        petskills.ON = False
-        petskills.LIVE.clear()
+        petskills.disable()
 
 
 @pytest.mark.parametrize("key", ["furia", "tiro", "cambalhota", "leque", "meteoro", "avatar", "investida", "brado", "carapaca"])

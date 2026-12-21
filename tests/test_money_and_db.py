@@ -119,7 +119,7 @@ def test_talent_tree_returns_the_level_points_once_for_active_and_stashed_pets(t
     con.close()
 
 
-def test_personal_talent_paths_migrate_the_shared_attributes_once(tmp_path):
+def test_personal_talent_paths_migrate_the_shared_attributes_once(tmp_path, sem_v2):
     import json
     import sqlite3
 

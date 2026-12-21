@@ -22,27 +22,13 @@ L400 = dict(xp=pet.xp_for(400), level=400)
 @pytest.fixture
 def chave():
     """A chave da v2: `liga()` e `desliga()` no meio do teste, e no fim tudo volta como estava (desligada)."""
-    talents = copy.deepcopy(petpower.TALENTS)
-    brain = {k: copy.copy(getattr(petbrain, k)) for k in ("SENSES", "POPS", "SIZE", "START", "N", "WIRING", "PLASTIC", "LABELS")}
-    v2 = dict(petpower.V2)
-
-    def desliga():
-        petpower.TALENTS.clear()
-        petpower.TALENTS.update(copy.deepcopy(talents))
-        for k, v in brain.items():
-            setattr(petbrain, k, copy.copy(v))
-        petbrain._weights.cache_clear()
-        petpower.V2.clear()
-        petpower.V2.update(v2)
-        petskills.ON = False
-        petskills.LIVE.clear()
+    petskills.disable()  # o teste começa no jogo de antes da v2 (o banco de hoje) e liga no meio, como a publicação
 
     class Chave:
         liga = staticmethod(petskills.enable)
+        desliga = staticmethod(petskills.disable)
 
-    Chave.desliga = staticmethod(desliga)
     yield Chave
-    desliga()
 
 
 def tree(version=5, gates=None, variants=None, heritage=None) -> dict:

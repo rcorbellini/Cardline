@@ -6,7 +6,7 @@ import sqlite3
 from cardline import db, pettalents
 
 
-def test_each_account_with_a_saved_free_reset_gets_one_elixir_once(tmp_path):
+def test_each_account_with_a_saved_free_reset_gets_one_elixir_once(tmp_path, sem_v2):
     path = tmp_path / "arvore-4.db"
     tree = {"version": 4, "free_reset": False, "full_reset": False, "migrated": True, "gates": {}, "variants": {}, "heritage": []}
     free = tree | {"free_reset": True}
