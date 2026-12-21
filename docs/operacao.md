@@ -92,7 +92,8 @@ etiqueta `publicar`). Depois ela comenta o resultado na issue e a fecha. O corpo
   passar a esteira `publicar.yml` da main, pelo evento da issue. Qualquer outra (um branch de sessão ou um PR de fork com
   `runs-on: self-hosted`) falha antes do primeiro passo. Instale a trava fora da pasta do runner e do repositório
   (`install -D -m 0555 deploy/runner-guard.sh ~/.config/cardline/runner-guard.sh`), copie o serviço de novo e reinicie o
-  runner; confira com uma publicação. O teste `tests/test_ci_seguranca.py` confere que nenhuma outra esteira pede o runner,
+  runner; confira com `deploy/runner-guard.sh --conferir` e uma publicação. Cada publicação confere a trava instalada
+  contra a da main e avisa na issue quando ela falta ou ficou para trás. O teste `tests/test_ci_seguranca.py` confere que nenhuma outra esteira pede o runner,
   e a pasta `deploy/` é área do dono no CODEOWNERS (o check "Aprovação do dono" pede a etiqueta).
 - **Na mão:** `deploy/publicar.sh <commit> --ensaio` faz a cópia, os testes, a fila e o esquema numa pasta temporária,
   sem trocar nada. Sem `--ensaio`, publica.

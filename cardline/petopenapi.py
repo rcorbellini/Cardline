@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.15"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -81,8 +81,11 @@ bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 
 ## Os eventos e os chefões no campo
 `GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares
-(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,
-com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.
+(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena, a Hora dos Chefes e os chefões chamados no
+covil, com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.
+Na Hora dos Chefes (`kind` = `hora`, todo domingo das 21h à meia-noite), há um chefão de evento em cada lugar ao mesmo tempo: o item
+traz os doze em `bosses[]`, cada um com `place`. O bloco `hora` traz a de agora ou a próxima, a rota do ativo (`route`, montada com
+a ação `rota_hora`) e, na de agora, as quedas e a parte da conta (`mine`).
 A Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três
 caírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. Do selo ao fim,
 `POST /api/pet/reuniao/escalar` com `on: true` escala o ativo: quando ela começa, ele vai sozinho para o lugar dela
@@ -256,6 +259,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. "
                                   "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
                                   "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
+                                  "`hora` traz a Hora dos Chefes de agora ou a próxima: `starts_at`, `ends_at`, `live`, `open` (a rota já "
+                                  "pode ser montada), `places[]` (o lugar e o chefão de cada um), `route` (a rota do ativo, ou null) e, na "
+                                  "de agora, `bosses[]` com `hp_pct` e `down` e `mine` com `falls` e `share`. Em `now` e `next`, a Hora vem "
+                                  "com `kind` = `hora` e os doze em `bosses[]`, cada um com `place`. "
                                   "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
     ("POST", "/api/pet/ruptura/escalar"): ("Chefões", "Escalar o bichinho nas frentes da Grande Ruptura",
                                          "Envia `order`, as frentes da edição anunciada ou em andamento, da primeira à última. "
@@ -280,8 +287,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "`result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta "
                                 "mesmo que ele caia antes da busca. "
 
-                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela parte do dano "
-                                "do bichinho na luta (a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
+                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela participação "
+                                "do bichinho na luta (o dano, o que segurou e o que ajudou; a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
     ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
                                             "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
                                             "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "
@@ -477,6 +484,12 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
                 "vale mais). O morador escalado não começa expedição que volte depois do começo. Escalar durante a Noite manda na "
                 "hora. A escala fica em `pet.arena_board.night.lineup`."),
     "desescalar": ("lugares", "—", "Tira a escala da Noite da Arena (antes dela, ou de quem não pôde ir). Quem já está lutando fica até o fim."),
+    "rota_hora": ("lugares", "os lugares na ordem, separados por vírgula (`vulcao,pico,praca`)",
+                  "Monta a rota do ativo na Hora dos Chefes (a anunciada, desde 48 h antes, ou a de agora): na hora, ele sai sozinho de "
+                  "onde estiver e vai ao primeiro chefão de pé da rota, passa ao próximo quando ele cai e, quando a rota ou a Hora acaba, "
+                  "volta para onde estava (ou para o rancho). Só os lugares de chefão de evento (`hora.places[].place` na agenda). Mandar o "
+                  "ativo com `ir` durante a Hora tira a rota. A rota fica em `hora.route` de `GET /api/pet/eventos`."),
+    "sem_rota_hora": ("lugares", "—", "Tira a rota do ativo na Hora dos Chefes: ele fica onde você deixar."),
 }
 
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
@@ -576,7 +589,7 @@ def spec(app) -> dict:
                 "talents": "a árvore e o que está oferecido", "gear": "o que veste", "goals": "os objetivos do dia, da semana e da vida",
                 "places": "os lugares, abertos ou não, com a defesa de cada um; `horn`, se a Trombeta do Desafiante toca ali (a ação `trombeta`, com o ativo no lugar)",
                 "horn_why": "para quem guarda a Trombeta do Desafiante, com o ativo num lugar em que ela toca: por que ela não toca agora (com a hora em que dá, quando é o chefão de evento), ou null se toca", "trips": "os destinos de expedição",
-                "arena_board": "o placar da Arena do dia; `night`, a Noite da Arena de agora ou a próxima (`starts_at`, `ends_at`, `live`, "
+                "arena_board": "o placar da Arena do dia; `alert`, o aviso quando o morador escalado saiu da Arena sem o dono mandar voltar e os ciclos pararam (null sem alerta); `fighter`, quem luta pela conta; `night`, a Noite da Arena de agora ou a próxima (`starts_at`, `ends_at`, `live`, "
                                "`cycles`, `presence`; durante ela, `mine` com os pontos, os ciclos e a parte, e `fighting`; `last`, os campeões da "
                                "última com a contagem de cada um; `titles`, as vitórias da conta; `horns`, as Trombetas do Desafiante guardadas; `points`, durante ela, a soma dos pontos de todas as contas, e `legend_min`, a "
                                "soma que garante o lendário (abaixo, o item sorteado sai com as chances normais); `lineup`, a escalação: `open` "

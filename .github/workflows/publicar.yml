@@ -55,6 +55,7 @@ jobs:
       esquema: ${{ steps.publicar.outputs.esquema }}
       backup: ${{ steps.publicar.outputs.backup }}
       resultado: ${{ steps.publicar.outputs.resultado }}
+      trava: ${{ steps.publicar.outputs.trava }}
     steps:
       - uses: actions/checkout@v4  # a main, nunca o conteúdo da issue
         with:
@@ -84,6 +85,7 @@ jobs:
           ESQUEMA: ${{ needs.publicar.outputs.esquema }}
           BACKUP: ${{ needs.publicar.outputs.backup }}
           RESULTADO: ${{ needs.publicar.outputs.resultado }}
+          TRAVA: ${{ needs.publicar.outputs.trava }}
           EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           case "$STATUS:$RESULTADO" in
@@ -102,6 +104,10 @@ jobs:
             [ -n "$ESQUEMA" ] && echo "- Esquema do banco: \`$ESQUEMA\`"
             [ -n "$BACKUP" ] && echo "- Backup: \`data/$BACKUP\`"
             echo "- Execução: $EXECUCAO"
+            case "$TRAVA" in
+              faltando)      echo; echo "> ⚠️ A trava do runner não está instalada no PC: qualquer esteira que peça este runner roda nele. Os passos estão no docs/operacao.md." ;;
+              desatualizada) echo; echo "> ⚠️ A trava do runner no PC é diferente da main: instale a nova (docs/operacao.md)." ;;
+            esac
           } > comentario.md
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file comentario.md
           if [ "$STATUS" = "success" ]; then

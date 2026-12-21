@@ -4087,7 +4087,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       story = petReuLootStory(ch, place);
     } else {
       const grade = ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : '';
-      head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
+      head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.hora ? `${ch.hora.day} · ${ch.hora.falls} de ${ch.hora.of} quedas${ch.hora.full ? ' · a Hora cheia' : ''}` : ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
       const pct = Math.round((ch.share || 0) * 100);
       story = `<div class="pettriphead"><b>Sua participação: ${pct}%</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : []), ...(ch.cut ? [`${Math.round(ch.cut * 100)}% do prêmio pela sua participação`] : [])].join(' · '))}</small></div>
         <span class="petstatbar" role="meter" aria-label="Sua participação" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
@@ -18839,7 +18839,40 @@ async function loadAgenda(quiet = false) {
   }
   if (petTab === 'lugares' && petSub.lugares === 'eventos') renderPet();
 }
-const PET_AGENDA_ICON = { evento: 'coroa', trombeta: 'onda', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca' };
+const PET_AGENDA_ICON = { evento: 'coroa', trombeta: 'onda', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca', hora: 'coroa' };
+// -- a Hora dos Chefes (pethora.py, 20/12/2026, o pedido do dono): todo domingo das 21h à meia-noite, todos os chefões de evento
+//    ao mesmo tempo, cada um no lugar dele. O bloco mostra quando, os chefões (com a vida, na de agora) e a rota do ativo: a
+//    ordem dos lugares em que ele vai bater (tocar num lugar põe ou tira; o número é a ordem). O rascunho fica em `PET.horaDraft`
+//    até salvar (a ação `rota_hora`)
+function petHoraHtml(H) {
+  if (!H) return '';
+  const saved = H.route?.places || [], draft = PET.horaDraft || saved;
+  const life = Object.fromEntries((H.bosses || []).map(b => [b.place, b]));
+  const when = H.live ? `Acontecendo agora, até ${petHour(H.ends_at)}` : `${petAgendaDay(H.starts_at)}, ${petHour(H.starts_at)}–${petHour(H.ends_at)}`;
+  const up = (H.bosses || []).filter(b => !b.down).length;
+  const mine = H.live && H.mine ? `Sua conta ajudou a derrubar ${plural(H.mine.falls, 'chefão', 'chefões')} até agora.` : '';
+  const tag = H.experimental ? `<span class="betatag">Experimental${H.power && H.power !== 1 ? ` ×${String(H.power).replace('.', ',')}` : ''}</span>` : '';
+  const chips = H.places.map(x => {
+    const k = draft.indexOf(x.place), b = life[x.place];
+    const state = b ? (b.down ? 'caiu' : `${nint(b.hp_pct)}%`) : x.place_label;
+    return `<button type="button" class="chip pethorachip" data-pet-hora-place="${esc(x.place)}" aria-pressed="${k >= 0}"${H.open ? '' : ' disabled'} data-write>
+      ${k >= 0 ? `<b class="pethoranum">${k + 1}</b>` : ''}<span>${esc(x.label)}</span><small>${esc(b ? `${x.place_label} · ${state}` : state)}</small></button>`;
+  }).join('');
+  const changed = draft.join(',') !== saved.join(',');
+  const routeText = !H.open ? 'A rota abre dois dias antes da Hora.'
+    : H.route?.off ? 'Você levou o ativo com a mão: a rota parou, e ele fica onde você deixou.'
+    : saved.length ? `Rota salva: ${petAnd(saved.map(k => H.places.find(x => x.place === k)?.place_label || k))}. Na hora, ele vai sozinho ao primeiro chefão de pé, passa ao próximo quando ele cai e volta no fim.`
+    : 'Toque nos lugares na ordem em que o ativo deve bater. Na hora, ele vai sozinho.';
+  const actions = H.open ? `<div class="actions">
+      ${changed && draft.length ? `<button type="button" class="btn" data-pet-act="rota_hora" data-arg="${esc(draft.join(','))}" data-write>Salvar a rota</button>` : ''}
+      ${changed ? '<button type="button" class="btn ghost" data-pet-hora-reset>Desfazer</button>' : ''}
+      ${saved.length && !changed ? '<button type="button" class="btn ghost" data-pet-act="sem_rota_hora" data-write>Tirar a rota</button>' : ''}</div>` : '';
+  const guide = `Todos os chefões de evento chegam juntos, cada um no lugar dele, e pagam o prêmio de sempre a quem bateu. Dividir o time rende mais que todos num chefão só. No fim, quem bateu em algum chefão que caiu leva o baú da Hora, na Praça: moedas e pó pela sua participação, uma pedra, a chance de um ovo do raro para cima a cada queda (${Math.round(1 / (H.egg_step || 1))} quedas, o ovo certo) e um item sorteado, lendário se todos caírem.`;
+  return `<section class="panel tradegroup petpane pethora"><div class="blockhead"><h3>Hora dos Chefes ${tag}</h3>${infoBtn(guide, 'Como funciona a Hora dos Chefes')}</div>
+    <p class="kvnote">${esc([when, H.live ? `${nint(up)} de ${nint(H.places.length)} de pé` : `${nint(H.places.length)} chefões, um em cada lugar`, mine].filter(Boolean).join(' · '))}</p>
+    <h4 class="petagendaday">A rota do ativo</h4><div class="chips pethorachips">${chips}</div>
+    <p class="kvnote">${esc(routeText)}</p>${actions}</section>`;
+}
 function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
   const d = new Date(iso), t = new Date(), k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
   if (k === 0) return 'Hoje';
@@ -18875,7 +18908,7 @@ function petAgendaRow(x, live) {
 function petAgendaHtml(p) {
   const A = S.agenda;
   if (!A || A.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Eventos</h3></div><p class="kvnote">${A?.error ? esc(A.error) : 'Carregando…'}</p></section>`;
-  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), e a Noite da Arena todo sábado às 20h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa ou os detalhes da Ruptura.';
+  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), a Noite da Arena todo sábado às 20h e a Hora dos Chefes, com todos os chefões de evento ao mesmo tempo, todo domingo às 21h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa ou os detalhes da Ruptura.';
   const exp = [...A.now, ...A.next].some(x => x.experimental) ? `<p class="kvnote petagendanote"><span class="betatag">Experimental</span> ${esc(A.experimental_text)}</p>` : '';
   const rupture = A.rupture || petRupture(p), nextRupture = rupture.announced || rupture.upcoming;
   const upcoming = A.next.filter(x => x.kind !== 'ruptura');
@@ -18887,7 +18920,7 @@ function petAgendaHtml(p) {
     if (days.at(-1)?.d !== d) days.push({ d, items: [] });
     days.at(-1).items.push(x);
   }
-  return petRuptureAgendaHtml(rupture) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
+  return petRuptureAgendaHtml(rupture) + petHoraHtml(A.hora) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
     ${A.now.some(x => x.kind !== 'ruptura') ? `<ul class="petagenda">${A.now.filter(x => x.kind !== 'ruptura').map(x => petAgendaRow(x, true)).join('')}</ul>` : '<p class="kvnote">Nenhum chefão no campo agora. O próximo está logo abaixo.</p>'}
     ${exp}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Próximos 7 dias</h3></div>
@@ -19085,7 +19118,7 @@ function petLairHtml(p) {
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. ${L.cake ? `Faltou rara? Ligue "Completar com bolo", ao lado do custo: cada rara que falta vale ${nint(L.cake.per_rare)} bolos de festa, e o bolo só sai se faltar. ` : ''}A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro, mas subir paga mais: o grau ainda não vencido paga o dobro de um já vencido, e a pedra, a relíquia e o ovo dele saem com uma chance maior que a do grau já vencido. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa só a parte da comida dele; nas semanas seguintes, a comida inteira. Os números são do prêmio cheio, de quem faz todo o dano: quem chama leva metade garantida e a outra metade pela parte do dano dele na luta.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro, mas subir paga mais: o grau ainda não vencido paga o dobro de um já vencido, e a pedra, a relíquia e o ovo dele saem com uma chance maior que a do grau já vencido. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa só a parte da comida dele; nas semanas seguintes, a comida inteira. Os números são do prêmio cheio, de quem faz todo o dano: quem chama leva metade garantida e a outra metade pela participação dele na luta.</p>
       ${L.jump ? `<p class="kvnote">O salto chama direto um grau mais alto, até ${nint(L.jump)} acima do seu melhor (o ×5 e o ×10 na grade). Ele come a comida de cada grau do caminho e, se o chefão cair, paga o prêmio de cada um, como se você vencesse um a um, numa arca só. Se ele não cair na hora, a comida de todos os graus foi gasta.</p>` : ''}</details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
@@ -20457,6 +20490,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     }
     if (action === 'ir' || action === 'voltar_chamado') petMoved();
     if (action === 'dispensar_reforcos') loadDefense(true);
+    if (action === 'rota_hora' || action === 'sem_rota_hora') { PET.horaDraft = null; loadAgenda(true); }
     if (action === 'expedicao') { PET.tv = null; PET.tripWho = null; }  // mandou: a cena vira a primeira sala, com ele entrando
     if (action === 'rancho') { PET.slotPick = null; if (d.result.capsule) petCapsule(d.result.capsule); }
   } catch (e) {  // "está de barriga cheia": é ele respondendo
@@ -24129,6 +24163,15 @@ $('#home-bichinho').addEventListener('click', ev => {
     }
     return;
   }
+  const horaPlace = hit('[data-pet-hora-place]');
+  if (horaPlace) {  // a rota da Hora dos Chefes: põe no fim ou tira (o rascunho, até salvar)
+    const k = horaPlace.dataset.petHoraPlace, draft = [...(PET.horaDraft || S.agenda?.hora?.route?.places || [])];
+    PET.horaDraft = draft.includes(k) ? draft.filter(x => x !== k) : [...draft, k];
+    renderPet();
+    document.querySelector(`[data-pet-hora-place="${k}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (hit('[data-pet-hora-reset]')) { PET.horaDraft = null; renderPet(); return; }
   const encounter = hit('[data-pet-event-map]');
   if (encounter) { petEncounterOpen(encounter.dataset.petEventMap); return; }
   const ranch = hit('[data-pet-ranch-panel]');
@@ -31704,7 +31747,7 @@ $('#view-fila').addEventListener('click', async ev => {
 // ---- os chefões do painel (Admin → Chefões): chamar o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze, na
 // hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão). Para os testes e a calibragem ----
 let bossTimer = null;
-const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura' };  // cabe no celular (o nome inteiro fica no title)
+const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura', hora: 'Hora' };  // cabe no celular (o nome inteiro fica no title)
 const BOSS_STATUS = { agendada: 'Agendada', acontecendo: 'Acontecendo', acabou: 'Acabou', cancelada: 'Cancelada' };
 const powerText = k => `×${String(+(+k).toFixed(2)).replace('.', ',')}`;
 async function loadBossPanel() {
@@ -31724,7 +31767,8 @@ function bossFormHtml() {
   return `<form class="panel kv formrows" id="boss-form">
       ${setRow('Chefão', `<span class="seg" role="group" aria-label="Qual chefão">${v.kinds.map(k =>
         `<button type="button" data-boss-kind="${k.key}" aria-pressed="${k.key === kind.key}" title="${esc(k.label)}">${BOSS_SHORT[k.key] || esc(k.label)}</button>`).join('')}</span>`)}
-      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
+      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.')
+        : kind.key === 'hora' ? setNote('Todos os chefões de evento ao mesmo tempo, um em cada lugar. Uma Hora por dia, sem passar da meia-noite; a do domingo, às 21h, já está na agenda.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
         `<option value="${esc(p.key)}"${p.key === f.place ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`)}
       ${setRow('Quando', `<span class="seg" role="group" aria-label="Quando começa">${[[true, 'Agora'], [false, 'Marcar']].map(([k, label]) =>
         `<button type="button" data-boss-now="${k}" aria-pressed="${f.now === k}">${label}</button>`).join('')}</span>
@@ -31743,7 +31787,7 @@ function bossFormHtml() {
 function bossItemHtml(i) {
   const live = i.status === 'acontecendo', soon = i.status === 'agendada';
   return `<li class="bossrow"><span class="rinfo">
-      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
+      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : i.kind === 'hora' ? ` · ${nint((i.bosses || []).length)} lugares` : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
         <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
       <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.kind === 'reuniao' ? (i.queen ? ' · com Rainha' : ' · Rainha só com oferenda') : ''}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
       <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>
