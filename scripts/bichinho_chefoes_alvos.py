@@ -5,7 +5,7 @@ Cada alvo é (o que diz, o contexto, a medida, a operação, o limite[, os níve
 a medida é uma das chaves da régua (o docstring dela as lista) ou `razao_n` (a razão em vezes a do chefão do meio do nível,
 `RAZAO_NIVEL`); o limite é um número ou outra medida, (contexto, medida[, quanto a mais]): `("reuniao", "ga:lore", 5)` quer
 dizer "a da Reunião mais 5". O alvo vale nos três níveis da régua (`NIVEIS`: o bichinho da árvore de verdade do 60, do 120 e do
-400, desde 21/12/2026); o sexto campo, quando há, dá a exceção de um nível (`furia` ou `aberto`, com o porquê e a medida de
+400, desde 21/12/2026); o sexto campo, quando há, dá a exceção de um nível (`furia`, `aceito` ou `aberto`, com o porquê e a medida de
 quando entrou) ou outro limite nele. A leitura é `alvos(chave, nível)`.
 Quem define e muda os alvos é o agente `bichinho-chefoes`; o dono decide o jeito.
 
@@ -152,7 +152,8 @@ DANO_NIVEL: dict[int, dict[str, int]] = {
 class Excecao:
     """O alvo que não vale num nível, com o porquê. `tipo`: `furia` (a Fúria do golpe fura o jeito; o dono aceitou em 21/12/2026:
     "o golpe de alvo único tem permissão de ser mais forte contra os chefes, se for um tradeoff de sofrer mais no PvP e na
-    defesa") ou `aberto` (o jeito não aparece no bichinho de verdade naquele nível, e não é pela Fúria: um ponto para o dono,
+    defesa"), `aceito` (o alvo fura e o dono o aceitou como está, com o porquê dele: a razão do Kraken e da Sombra no 400, "o
+    golpe é focado em chefe", e o "furioso" do Kraken no 60 e no 120, 21/12/2026) ou `aberto` (o jeito não aparece no bichinho de verdade naquele nível, e não é pela Fúria: um ponto para o dono,
     na ficha). `hoje` é a medida de quando a exceção entrou (16 sementes): ela vale até a folga (`folga`), para a mudança que
     piora o alvo ainda aparecer."""
     tipo: str
@@ -166,6 +167,11 @@ class Excecao:
 
 def furia(porque: str, hoje: float) -> Excecao:
     return Excecao("furia", porque, hoje)
+
+
+def aceito(porque: str, hoje: float) -> Excecao:
+    """O alvo que fura e o dono aceitou como está (21/12/2026), com o porquê dele: passa como a da Fúria (≈)."""
+    return Excecao("aceito", porque, hoje)
 
 
 def aberto(porque: str, hoje: float) -> Excecao:
@@ -211,7 +217,8 @@ ALVOS: dict[str, list[tuple]] = {
     # A guarda vale na janela da tinta, e a dureza volta pelo polvo que se refaz
     "kraken": [
         ("o arcano vale mais que o golpe (o anti-golpe)", "evento", "razao", "<=", .80,
-         {400: furia("a Fúria sai a cada recarga contra o chefão sozinho e põe o golpe na frente; sem ela, 0,93 (sem a v2, 0,90): "
+         {400: aceito("o dono, 21/12/2026: o golpe é focado em chefe. A Fúria sai a cada recarga contra o chefão "
+                      "sozinho e põe o golpe na frente; sem ela, 0,93 (sem a v2, 0,90): "
                      "o arcano e o golpe empatam. Desde que o erro na tinta quebra a sequência (21/12/2026), 1,66 → 1,21: a "
                      "Fúria ainda abre entre uma tinta e outra", 1.21)}),
         # (21/12/2026) a posição na escala do nível: no 400 o golpe vence os doze, e o Kraken é o que mais o segura
@@ -229,9 +236,9 @@ ALVOS: dict[str, list[tuple]] = {
         # mais (+15 → +24 no 60, +22 → +32 no 120, 32 sementes), e a fúria, que já cobria a luta de tinta, quase não mudou (33 e 37):
         # a fúria segue acima da Reunião, mas menos de 10 pontos. No 400, onde era a exceção da Fúria, passa (34,9 contra 33,0)
         ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10),
-         {60: aberto("na beira desde que o erro na tinta quebra a sequência da Fúria (21/12/2026): a tinta da Reunião subiu "
-                     "mais que a da fúria; 33,4 contra 34,1 (32 sementes; a fúria +9 sobre a Reunião)", 33.4),
-          120: aberto("desde que o erro na tinta quebra a sequência da Fúria (21/12/2026): 38,5 contra 41,9 (32 sementes; a "
+         {60: aceito("o dono, 21/12/2026, com o erro na tinta quebrando a Fúria: a tinta da Reunião subiu mais que a "
+                     "da fúria, que já cobria a luta de tinta; 33,4 contra 34,1 (32 sementes; a fúria +9 sobre a Reunião)", 33.4),
+          120: aceito("o dono, 21/12/2026, com o erro na tinta quebrando a Fúria: 38,5 contra 41,9 (32 sementes; a "
                       "fúria +6,6 sobre a Reunião, que subiu de +22 para +32)", 38.5)}),
         *_rainha(),
     ],
@@ -264,7 +271,8 @@ ALVOS: dict[str, list[tuple]] = {
     # guarda não pode pesar mais que o escuro
     "sombra": [
         ("o arcano vale mais que o golpe", "evento", "razao", "<=", .80,
-         {400: furia("a Fúria (1,63 → 3,01; desde que o golpe no escuro quebra a sequência, 21/12/2026, 2,72), e também a "
+         {400: aceito("o dono, 21/12/2026: o golpe é focado em chefe. A Fúria (1,63 → 3,01; desde que o golpe no "
+                      "escuro quebra a sequência, 2,72), e também a "
                      "árvore da v2 no 400: sem as habilidades, o arcano sozinho nela cai de 83.554 (sem a v2) para 39.730, e "
                      "nenhuma peça sozinha o devolve; sem a v2, 0,76", 2.72)}),
         ("o anti-golpe na escala do nível: bem abaixo do chefão do meio", "evento", "razao_n", "<=", .65),

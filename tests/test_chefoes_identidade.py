@@ -288,7 +288,7 @@ def test_the_targets_run_on_the_real_tree_and_the_old_kit_stays_for_the_mechanis
     for key in A.ALVOS:
         for level in H.LEVELS:
             rows = A.alvos(key, level)
-            assert all(exc is None or exc.tipo in ("furia", "aberto") and exc.porque for *_, exc in rows)
+            assert all(exc is None or exc.tipo in ("furia", "aceito", "aberto") and exc.porque for *_, exc in rows)
             assert any(r[2] == "dano" for r in rows) or not A.petskills.ON  # a faixa da dificuldade em cada nível
         assert all(r[5] is None for r in A.alvos(key, None))  # a régua de antes não tem exceção de nível
 

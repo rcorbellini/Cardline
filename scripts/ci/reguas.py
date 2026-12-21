@@ -56,7 +56,7 @@ WHAT = {
                "Reunião, com os irmãos de pé; na fúria, com os dois irmãos caídos.",
     "alvos": "O jeito de cada chefão nos níveis 60, 120 e 400 (o bichinho da árvore de talentos de verdade de cada nível, o "
              "tanque, o golpe e o arcano): cada alvo da ficha (`scripts/bichinho_chefoes_alvos.py`) com a medida de agora, o limite e "
-             "o sinal: ✓ passa, ≈ a exceção da Fúria do golpe (aceita pelo dono em 21/12/2026), ○ um ponto aberto da ficha, ✗ não "
+             "o sinal: ✓ passa, ≈ a exceção aceita pelo dono (a Fúria do golpe e as que ele aceitou em 21/12/2026), ○ um ponto aberto da ficha, ✗ não "
              "passa. A linha \"no total\" de cada chefão conta os quatro.",
     "ruptura": "O muro de cada build em cada frente da Grande Ruptura com a reação da corrupção daquela frente, e sem ela entre "
                "parênteses.",

@@ -48,7 +48,7 @@ As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chef
     uv run python scripts/bichinho_chefoes_habilidades.py --conferir --niveis 400 --sementes 16
 
 A conferência roda cada chefão em cada nível num processo (`--procs`). A linha leva o sinal: ✓ passa, ≈ a exceção da Fúria do
-golpe que o dono aceitou, ○ um ponto aberto da ficha (os dois com o porquê, `Excecao` nos alvos), ✗ não passa. A terça, a
+golpe ou outra que o dono aceitou (`aceito`), ○ um ponto aberto da ficha (os dois com o porquê, `Excecao` nos alvos), ✗ não passa. A terça, a
 manhã e a semana são de bichinhos de verdade e a cabeça da Rainha se confere no 400: entram uma vez, no 400.
 
 O relatório mede tudo com `--sementes`. A conferência mede só as peças e as lutas que os alvos pedem, e a Reunião e a fúria com
@@ -870,10 +870,10 @@ def conferir(places: list[str], seeds: int, levels: tuple, skip: tuple = (), pro
 
 
 def mark(ok: bool, note: str) -> str:
-    """O sinal da linha: passa, a exceção da Fúria, o ponto aberto ou não passa."""
+    """O sinal da linha: passa, a exceção aceita (a da Fúria e a que o dono aceitou), o ponto aberto ou não passa."""
     if not ok:
         return "✗"
-    return "✓" if not note else ("≈" if note.startswith("furia") else "○")
+    return "✓" if not note else ("≈" if note.startswith(("furia", "aceito")) else "○")
 
 
 def main() -> None:
@@ -890,7 +890,7 @@ def main() -> None:
     levels = tuple(None if x == "antes" else int(x) for x in a.niveis.split(","))
     if a.conferir:
         res = conferir(places, a.sementes, levels, procs=a.procs)
-        print("✓ passa · ≈ a exceção da Fúria do golpe (o dono, 21/12/2026) · ○ ponto aberto (a decidir) · ✗ não passa\n")
+        print("✓ passa · ≈ a exceção aceita (a Fúria do golpe e o que o dono aceitou, 21/12/2026) · ○ ponto aberto (a decidir) · ✗ não passa\n")
         print("| Chefão | " + " | ".join(f"nível {lv or 'antes'}" for lv in levels) + " |")
         print("|---|" + "---|" * len(levels))
         for place in places:
