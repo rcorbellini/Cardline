@@ -2563,6 +2563,7 @@
  "petlair.STAY": 3600.0,
  "petlair.STEP": 10,
  "petlair.TIERS": 10,
+ "petlair.WEEK_BASE": 0.2,
  "petlair.WINDOW": 2,
  "petlair.XP_GRADE": 20,
  "petlair.X_LEVEL": 1050,

@@ -4475,6 +4475,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     with pytest.raises(pet.Limit, match=f"O salto vai até {petlair.JUMP} graus"):  # o salto vai até `JUMP` graus acima do melhor
         petlair.summon(con, boss, "praca", petlair.JUMP + 1, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
+    monkeypatch.setattr(petlair, "WEEK_BASE", 1.0)
     for key in ("NEW_PART", "REPEAT_PART", "COST_PART"):  # e o grau, novo ou não, custa e paga inteiro
         monkeypatch.setattr(petlair, key, 1.0)
     called = petlair.summon(con, boss, "praca", 1, T0 + 20)
@@ -4596,9 +4597,10 @@ def test_the_lair_pays_more_for_climbing_a_new_tier_than_for_repeating_one(setti
     # o bônus da semana soma sobre o grau novo (a ideia 77 do dono): a pedra, a relíquia e o ovo nunca valem menos que repetir a beira
     for t in (5, 20, 100, 268):
         new, again = petlair.prize(t, petlair.NEW_PART), petlair.prize(t, petlair.REPEAT_PART)
-        assert again["week"] == 1.0 and new["week"] == 1 + petlair.NEW_PART
-        assert again["stone"] == petlair.prize(t)["stone"] <= new["stone"] <= 1.0  # o já vencido, inteira, como antes
-    assert petlair.relic_chance(268) * petlair.prize(268, petlair.NEW_PART)["week"] == .3125  # contra os 25% da beira repetida
+        assert again["week"] == petlair.WEEK_BASE and new["week"] == petlair.WEEK_BASE * (1 + petlair.NEW_PART)
+        assert again["stone"] <= new["stone"] <= 1.0  # o grau novo nunca dá menos que o já vencido
+    # a base (`WEEK_BASE`) deixa o total perto do de antes: no grau novo, 0,25 da chance cheia (era 0,2)
+    assert abs(petlair.relic_chance(268) * petlair.prize(268, petlair.NEW_PART)["week"] - .0625) < 1e-9
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, **WELL)
     with con:  # o melhor é o 10
@@ -4620,7 +4622,7 @@ def test_the_lair_pays_more_for_climbing_a_new_tier_than_for_repeating_one(setti
     tiers = {t["tier"]: t for t in view["tiers"]}
     assert tiers[12]["cost"] == petlair.cost("praca", 12, petlair.COST_PART) and tiers[11]["cost"] == petlair.cost("praca", 11)
     assert tiers[12]["po"] > tiers[11]["po"] and tiers[12]["xp"] > 0 == tiers[11]["xp"]
-    assert tiers[12]["relic"] > tiers[11]["relic"] == petlair.relic_chance(11) and tiers[12]["egg"] > tiers[11]["egg"] == petlair.EGG_CHANCE
+    assert tiers[12]["relic"] > tiers[11]["relic"] == petlair.relic_chance(11) * petlair.WEEK_BASE and tiers[12]["egg"] > tiers[11]["egg"] == petlair.EGG_CHANCE * petlair.WEEK_BASE
 
 
 def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(settings, people):
@@ -4769,8 +4771,8 @@ def test_the_lair_summoner_gets_half_the_prize_fixed_and_half_by_the_damage_shar
     assert idle["mats"]["frag:dragao"] == cut["frags"]
     text = con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC", (pid,)).fetchone()[0]
     assert "fez 0% do dano" in text and "50% do prêmio: metade garantida" in text
-    some = fall("vulcao", 1, .4, T0 + 8 * DAY)  # na semana seguinte, inteiro no grau, e 70% pela parte de 40%
-    assert some["cut"] == .7 and some["mats"]["po"] == petlair.prize(1, cut=.7)["po"]
+    some = fall("vulcao", 1, .4, T0 + 8 * DAY)  # na semana seguinte, a parte do grau já vencido, e 70% pela parte de 40%
+    assert some["cut"] == .7 and some["mats"]["po"] == petlair.prize(1, petlair.REPEAT_PART, False, cut=.7)["po"]
 
 
 def test_the_lair_jump_with_no_damage_pays_half_of_each_tier(settings, people, monkeypatch):
@@ -4871,6 +4873,7 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
     monkeypatch.setattr(petlair, "STONE", 1.0)
     monkeypatch.setattr(petlair, "EGG_CHANCE", 1.0)
+    monkeypatch.setattr(petlair, "WEEK_BASE", 1.0)  # as chances da semana cheias: o teste é de onde o prêmio sai
     monkeypatch.setattr(petlair, "REPEAT_PART", 1.0)  # o grau já vencido paga inteiro: o teste é de onde o prêmio sai
 
     def fall(tier, at):
