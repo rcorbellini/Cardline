@@ -3843,7 +3843,14 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
         pet["arena_round"] = ({"battle": last_round["battle"], "champ": last_round["champ"], "at": _iso(last_round["at"]),
                                "next": _iso(last_round["at"] + ROUND_EVERY), "every": ROUND_EVERY // 60}
                               if here and last_round.get("battle") else {"every": ROUND_EVERY // 60} if here else None)
+        intended = next((r for r in petranch.residents(con, owner_id)
+                         if json.loads(r["state"]).get("arena_intended") and not json.loads(r["state"]).get("arena_post")), None)
         pet["arena_board"] = arena_board(con, owner_id, now) | {
+            # o lutador escalado saiu da Arena sem o dono mandar voltar (a sugestão #78 da caixa, 21/12/2026):
+            # o painel avisa em vez de os ciclos pararem em silêncio
+            "alert": (f"{intended['name']} era o lutador da Arena e não está mais lá: os ciclos da conta pararam. "
+                      f"Mande ele de volta para a Arena para voltar a farmar."
+                      if intended is not None and place != ARENA else None),
             "fighter": ({"id": shown["id"], "name": shown["name"], "resident": True} if shown is not None
                         else {"id": row["id"], "name": row["name"], "resident": False} if place == ARENA else None),
             "residents": [{"id": r["id"], "name": r["name"], "gear": len(petgear.worn(con, r["id"])), "away": bool(json.loads(r["state"]).get("trip"))}
@@ -5067,7 +5074,7 @@ def act(con: sqlite3.Connection, user_id: int, action: str, arg: str | None = No
         with con:  # um lutador por conta: o morador que estava lá volta para o rancho
             for r in petranch.residents(con, user_id):
                 if json.loads(r["state"]).get("arena_post"):
-                    arena_post(con, user_id, "voltar", r["id"], now)
+                    arena_post(con, user_id, "voltar", r["id"], now, displaced_by=name)
         fought = arena_round(con, now)
         if fought:
             out["round"] = fought[-1]
@@ -6294,7 +6301,8 @@ def day_bounds(now: float) -> tuple[float, float]:
     return start.timestamp(), (start + timedelta(days=1)).timestamp()
 
 
-def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, now: float) -> str:
+def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, now: float,
+               displaced_by: str | None = None) -> str:
     """Pôr um morador do rancho na Arena (no lugar do ativo, que continua defendendo) ou trazê-lo de volta. Um lutador por
     conta: o ativo que já está na Arena volta para o rancho. Enquanto ele está lá, o ofício para. Desde 07/12/2026 (a
     sugestão #44), o da reserva vai direto, se houver vaga no rancho: ele passa a morar e vai para a Arena no mesmo toque."""
@@ -6327,6 +6335,7 @@ def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, no
             raise ValueError(f"{me['name']} já está na Arena: um lutador por conta. Leve ele para outro lugar antes.")
         petnoite.enter(con, row, st, True, now)  # entrar na Arena durante a Noite é escalar
         st["arena_post"] = {"since": now}
+        st["arena_intended"] = True  # a função dele é a Arena: se sair sem o dono mandar, o painel avisa (#78)
         text = f"{row['name']} foi para a Arena lutar os ciclos, com o que veste. O ofício dele para enquanto ele está lá."
         live = _stored(row, now) | {"arena_post": st["arena_post"]}
         if arena_join(con, row, live, True, now):  # entra no ciclo de agora, no meio
@@ -6336,12 +6345,20 @@ def arena_post(con: sqlite3.Connection, user_id: int, verb: str, pet_id: int, no
             raise ValueError(petnoite.held_text(row["name"], st))
         if not st.pop("arena_post", None):
             raise ValueError(f"{row['name']} não está na Arena.")
+        if not displaced_by:
+            st.pop("arena_intended", None)  # voltou porque o dono mandou: a função mudou de propósito, sem alerta
         arena_leave(con, row, now)
         if st.get("job"):
             st["job"]["at"] = max(st["job"].get("at", 0), now)  # o tempo na Arena não conta no ofício
-        text = f"{row['name']} voltou da Arena para o rancho."
+        text = (f"{row['name']} voltou da Arena para o rancho porque {displaced_by} entrou: um lutador por conta. "
+                f"Os ciclos dele param até ele voltar para a Arena." if displaced_by
+                else f"{row['name']} voltou da Arena para o rancho.")
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(st), row["id"]))
     _event(con, row, "stash", text, now)
+    if displaced_by:  # o diário do painel é o do ativo: sem esta linha, a saída do morador era invisível (#78)
+        me = active(con, user_id)
+        if me is not None and me["id"] != row["id"]:
+            _event(con, me, "stash", text, now)
     return text
 
 
