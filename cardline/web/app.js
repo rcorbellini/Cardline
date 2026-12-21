@@ -17312,7 +17312,8 @@ function petTalentsHtml(p, mine) {
 function petAbilityHtml(A, mine) {
   if (!A) return '';
   const opt = o => {
-    const facts = petSpans([`Recarga de ${petDec(o.cooldown)} s`, o.garra ? `gasta ${petDec(o.garra)} ${o.garra === 1 ? 'poder' : 'poderes'} de garra` : 'sem garra']);
+    const garra = o.garra ? `gasta ${Number.isInteger(o.garra) ? nint(o.garra) : petDec(o.garra)} ${o.garra === 1 ? 'poder' : 'poderes'} de garra` : 'abre sem gastar garra';
+    const facts = petSpans([`Recarga de ${Number.isInteger(o.cooldown) ? nint(o.cooldown) : petDec(o.cooldown)} s`, garra]);
     const on = o.chosen;
     const content = `<b>${esc(o.label)}</b><small>${esc(o.text)}</small><small class="muted">${facts}</small>
       ${on ? `<small class="pettalentchosen">${petIcon('feito')} ${A.unlocked ? 'Em uso' : 'Escolhida'}</small>` : ''}`;
