@@ -30,7 +30,7 @@ A medida de hoje de cada alvo, e o que se viu num protótipo de cada mudança, e
 from __future__ import annotations
 
 from cardline import pet  # noqa: F401  (o pet primeiro: a ordem dos imports do jogo)
-from cardline import petpower
+from cardline import petpower, petskills
 
 # o dano do trio numa rodada no evento, hoje (08/12/2026, a régua com 8 sementes, antes de qualquer mudança da unicidade): a
 # régua da dificuldade de cada um
@@ -64,13 +64,27 @@ MOTOR_K = {
     "dragao": .902, "kraken": 1.005, "ent": .967, "avetrovao": .905, "sombra": .984, "golem": .973,
 }
 
+# a v2 dos talentos no jogo publicado (21/12/2026, o dono: "liga junto"). Outra regra dos bichinhos, igual para os doze, como a
+# garra e o pacote 1: o trio do evento muda de 1,13 a 1,49 vez (o trio com a v2 ÷ sem ela, `petskills.disable`, as mesmas 256
+# sementes). Quem sobe é o arcano (o Canalizar com o Brilho dentro, a fusão; e a rede com o sentido novo da ocasião sorteia
+# outro jeito em cada bichinho): o arcano sozinho no Kraken, 2761 → 4391 (+59%), e o golpe, 1214 → 1049 (−14%). Por isso sobem
+# mais os chefões que o poder vence (o Golem, a Gosmatriz, o Kraken, o Ent, o Mamute) e menos os frágeis (o Grifo, o Dragão).
+# As habilidades (a Fúria, a Investida...) não entram aqui: os bichinhos da régua (`BUILD_KITS`, seis graus) não chegam aos
+# `petskills.NEED` pontos no galho. Postas à mão na ficha, contra o Kraken: a Fúria e o Tiro não furam a tinta (o `ga:lore`
+# de 39 vai a 41 e 43), e a Investida soma 7% ao trio e o deixa ~6 s atordoado por rodada (a ficha, "A v2 dos talentos").
+# A faixa segue pegando a mudança no chefão, e não a dos bichinhos; a vida que devolve o tempo de queda é do dono
+V2_K = {
+    "reigosma": 1.482, "saporei": 1.301, "mamute": 1.357, "escorpiao": 1.220, "grifo": 1.126, "devoradorrei": 1.187,
+    "dragao": 1.146, "kraken": 1.396, "ent": 1.370, "avetrovao": 1.197, "sombra": 1.320, "golem": 1.486,
+}
+
 
 def _faixa(key: str) -> list[tuple]:
     """A dificuldade de hoje, com 15% para cada lado: o dano do trio é o tempo da queda dele. Com a garra no ritmo do centro, a
     de 08/12 vezes o que ela muda (`GARRA_K`). E a vida do chefão de evento (`petdefense.EVENT_HP_K`): as salas de verdade dos
     eventos de 07 a 11/12/2026, com os bichinhos de hoje, caem no tempo de antes da garra, com 5% de folga (`semana`, 11/12/2026:
     o dono, "ok na subida da vida se for pra compensar a dificuldade e manter como tava")."""
-    hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0) * MOTOR_K[key]
+    hoje = DANO_HOJE[key] * (GARRA_K[key] if petpower.GARRA_CENTRO else 1.0) * MOTOR_K[key] * (V2_K[key] if petskills.ON else 1.0)
     return [("a dificuldade: o trio não tira muito menos que hoje", "evento", "dano", ">=", round(hoje * .85)),
             ("a dificuldade: o trio não tira muito mais que hoje", "evento", "dano", "<=", round(hoje * 1.15)),
             ("como tava: a vida devolve o tempo de queda das salas de verdade de antes da garra e do pacote 1", "semana", "desvio", "<=", 5)]

@@ -149,6 +149,8 @@ Três escolhas da implementação, e o porquê:
 - **O fogo triplo do Dragão** (o ajuste dele) também ia para a Reunião com a mudança que leva o ajuste de cada um a todos os
   contextos; ficou só no evento até a vez do Dragão (derrubava quem entra no meio da rodada).
 
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 5,6 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,049 vez o de sem ela; a tinta e a cura esperam enquanto ele está parado; a tinta segue pegando o golpe (`ga:lore` 39). Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Gosmatriz (Praça, sem elemento): feito em 09/12/2026, 8 de 8
 
 - **Quem é:** a mãe das gosmas, calma e protetora; só briga pelas crias.
@@ -183,6 +185,8 @@ O caminho: a guarda só com a ninhada (nenhuma sem cria) quebra a Reunião (a ra
 crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, a ninhada sozinha a deixa dura demais (o dano
 0,57 vez o de hoje); a ninhada de 16 s devolve a dureza. A janela que fecha é a de 0,90 com cria e 0,85 sem.
 
+- **A observar (21/12/2026): a Investida da v2 a atordoa.** O dono aceitou: com o tanque levando a Investida, ela fica 4,0 s parada por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 0,955 vez o de sem ela; a ninhada espera enquanto ela está parada. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Sombra Faminta (Gruta, Sombra): feito em 09/12/2026, 12 de 12
 
 - **Quem é:** o escuro do fundo da Gruta que aprendeu a se levantar. Paciente, quieta, gulosa: quer a luz e quem cai.
@@ -214,6 +218,8 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | o mesmo; a fúria a faz bater mais forte e sumir mais depressa | sim: a fúria derruba mais e dá mais comida, e o poder a espanta |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
+- **A observar (21/12/2026): a Investida da v2 a atordoa.** O dono aceitou: com o tanque levando a Investida, ela fica 6,9 s parada por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,030 vez o de sem ela; o escuro e a refeição esperam enquanto ela está parada. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Dragão de Brasa (Vulcão, Brasa): feito em 11/12/2026, 8 de 8
 
 - **Quem é:** a brasa viva, velha e paciente. Não corre atrás: espera chegar perto e sopra.
@@ -229,6 +235,8 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | tudo: o sopro no mais perto, o fogo triplo em quem não provoca e o Fôlego de fogo (desde 09/12/2026); fúria de Golpe | sim |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 6,6 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,057 vez o de sem ela; o sopro e o fogo triplo esperam enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Ave-trovão Gigante (Pico, Raio)
 
 - **Quem é:** a tempestade em forma de ave, caçadora que nunca pousa. Bate primeiro e rápido, porque não aguenta apanhar.
@@ -243,6 +251,8 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Reunião | o raio e a Tempestade; a fúria acelera o raio | sim (10/12/2026: antes, a arrancada fazia dela um Grifo mais lento) |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
 
+- **A observar (21/12/2026): a Investida da v2 a atordoa.** O dono aceitou: com o tanque levando a Investida, ela fica 6,0 s parada por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,024 vez o de sem ela; a arrancada e o raio esperam enquanto ela está parada. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Grifo da tempestade (Cidadela, Raio): feito em 11/12/2026, 8 de 8
 
 - **Quem é:** o guardião das ruínas do céu, sempre em arrancada. Bate primeiro, bate rápido, é leve.
@@ -256,6 +266,8 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 | Evento / covil | tudo; o golpe faz 1,45 do arcano (o mais pró-golpe) | sim |
 | Reunião | a arrancada mais vezes e o Escudo de vento (desde 09/12/2026); fúria de Golpe | sim: a fúria casa com ele |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
+
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 6,9 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,038 vez o de sem ela; a arrancada espera enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
 
 ### Devorador do abismo (Abismo, Sombra): feito em 09/12/2026, 15 de 15
 
@@ -306,6 +318,8 @@ tensão fica (a trava do dono).
   recusada pelo dono (o mesmo jeito em todo contexto).
 - O escuro com a mordida e mais a comida de quem cai o deixavam imortal na Reunião: a comida ficou só com a Sombra.
 
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 6,9 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,041 vez o de sem ela; o escuro e a mordida esperam enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Sapo-rei (Pântano, Folha): feito em 08/12/2026, 8 de 8
 
 - **Quem é:** o rei do brejo, pesado e preguiçoso; a língua e a lama alcançam por ele.
@@ -349,6 +363,8 @@ O caminho, medido:
 - **De boca cheia, sem cuspir nem esticar a língua** (testado e descartado): na fúria ele ficava 1,31 vez mais fácil, o
   contrário da fúria que potencializa o tipo.
 
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 5,0 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 0,974 vez o de sem ela; a língua espera enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Ent Ancião (Bosque, Folha)
 
 - **Quem é:** a árvore mais velha, que arrancou as raízes e saiu andando. Lenta, teimosa, quer a clareira de volta.
@@ -362,6 +378,8 @@ O caminho, medido:
 | Evento / covil | tudo; golpe e arcano iguais (0,98) | sim |
 | Reunião | as raízes e a cura; sem a Raiz funda | quase: a fúria de Curandeiro casa com ele |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
+
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 5,0 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,003 vez o de sem ela; a seiva e a cura esperam enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
 
 ### Mamute de gelo (Geleira, Maré): feito em 11/12/2026, 11 de 11
 
@@ -383,6 +401,8 @@ O caminho, medido:
 | Evento / covil | tudo; golpe e arcano perto (0,97) | sim |
 | Reunião | as pontas de gelo, a casca e a Nevasca; fúria de Escudo | sim |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte |
+
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 5,7 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,003 vez o de sem ela; o pisão e as pontas de gelo esperam enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
 
 ### Escorpião-rei (Dunas, Brasa): feito em 09/12/2026, 9 de 9
 
@@ -412,6 +432,8 @@ O caminho, medido:
 | Reunião | o mesmo, com a fúria; o Escudo anda para a frente com alcance 10 | sim no ferrão e na carapaça; o andar segue contra a lore (ponto de melhoria 7) |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
 
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 4,9 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 1,009 vez o de sem ela; o ferrão espera enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
+
 ### Golem Colossal (Pedreira, Rocha): feito em 10/12/2026, 9 de 9
 
 - **Quem é:** o colosso de blocos que guarda a Pedreira. Paciente, devagar, impossível de empurrar.
@@ -433,6 +455,8 @@ O caminho, medido:
 | Evento / covil | a casca, a rachadura do combo, a Casca de pedra; o combo faz 16% do dano do trio (era 9%) | sim |
 | Reunião | o mesmo, com a fúria de Escudo; o combo faz 29% do dano da sala (era 22%), 44% na fúria | sim |
 | Rainha | a forma do evento, e a cabeça nova presa no momento dele até a resposta (12/12/2026) | em parte: falta a versão difícil |
+
+- **A observar (21/12/2026): a Investida da v2 o atordoa.** O dono aceitou: com o tanque levando a Investida, ele fica 4,6 s parado por rodada de 100 s no evento (o teto e o retorno decrescente da arena), e o trio tira 0,971 vez o de sem ela; o pisão espera enquanto ele está parado. Vigiar se a Reunião e o covil, com mais tanques, o deixam parado mais que isso ("A v2 dos talentos nos chefões").
 
 ### A Rainha das Doze
 
@@ -659,7 +683,7 @@ com essas sementes, nunca contra a de 8.
 
 **Hoje** (o commit bc2a584, 8 sementes): **76 de 104**. Depois do Kraken: **81 de 104**; depois do Sapo-rei, **83**; depois da Gosmatriz, **86**; com o Devorador proposto, **91 de 105** (ele ganhou um alvo). Em 10/12/2026 (a defesa fora da vida, no branch `motor-unico`, e a sala com 16 vezes as sementes): **107 de 117**, antes e depois da mudança, alvo por alvo. Na `main` de 10/12 (129642a, com o Escorpião), **111 de 117**; com o ritmo dos golpes na Reunião e os dois alvos de fúria pelo mecanismo, **111 de 117**, os mesmos alvo por alvo. Em 11/12/2026 (a garra no ritmo do centro, no branch `motor-unico`, e a terça e a manhã refeitas com o
 `gain` de cada bichinho): **117 de 117** sem a garra; com ela e a base de 08/12, **116 de 117** (o Sapo-rei sai da dificuldade);
-com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em 12/12/2026, com os doze momentos acabando pela resposta, **129 de 129**; com os dois alvos da cabeça nova em cada um (`rainha`), **153 de 153**. Em 15/12/2026 (o pacote 1 do motor único, o banco e o relógio parados), **149 de 153**, os mesmos 149 da `main` de antes dele, alvo por alvo: as quatro falhas já estavam lá (a terça refeita abaixo de 94 nos três irmãos de 08/12, de 91,5 para 90,9, e o roubo de vida do Devorador, 0,57). Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
+com a base com a garra (`GARRA_K`), a conta côncava da Reunião vendo a garra e a vida 7.400.000, **117 de 117**. Com a vida que compensa a garra em todo lugar e o alvo do "como tava" em cada chefão (`semana`), **129 de 129**. Em 12/12/2026, com os doze momentos acabando pela resposta, **129 de 129**; com os dois alvos da cabeça nova em cada um (`rainha`), **153 de 153**. Em 15/12/2026 (o pacote 1 do motor único, o banco e o relógio parados), **149 de 153**, os mesmos 149 da `main` de antes dele, alvo por alvo: as quatro falhas já estavam lá (a terça refeita abaixo de 94 nos três irmãos de 08/12, de 91,5 para 90,9, e o roubo de vida do Devorador, 0,57). Em 21/12/2026 (a v2 dos talentos ligada, o branch `v2-chefoes`): sem a v2, **149 de 153**, os mesmos; com ela, **128 de 153**, e com o fator da v2 na faixa (`V2_K`), **137 de 153** ("A v2 dos talentos nos chefões"). Em cada alvo, a medida de hoje e o limite. "No protótipo" é uma
 cópia de experimento (fora do repositório) com a regra da tinta da arena e as alavancas que a tabela aprovou, para mostrar
 que o alvo inteiro é alcançável; os números de lá são um ponto de partida, não a decisão.
 
@@ -1303,6 +1327,85 @@ o das faixas; o que atravessa vem da de hoje).
 - **O golpe que erra enche a garra** (a outra metade do item 24; na arena e no cerco ele enche): o arcano passa a tirar de 1,00 a
   1,25 vez, e os equilibrados saem do jeito (o golpe ÷ arcano do Sapo-rei 0,61 e o do Ent 0,67; o piso é 0,70).
 
+## A v2 dos talentos nos chefões (21/12/2026)
+
+O dono ligou a v2 no jogo publicado (21/12/2026, `petskills.PUBLISHED`): a árvore nova (as faixas pessoais, as fusões, as
+pedras-chave, a trava do grau III, a garra da v2) e as nove habilidades, que saem também na defesa e nos chefões pelo motor único
+(`petskills.FIELDS`, `petfighter._skill`). É uma regra dos bichinhos, igual para os doze, como a garra e o pacote 1. Com ela
+ligada, o teste dos alvos quebrou na praia: o trio do Kraken no evento tirava 6.924 (o limite, 5.800).
+
+**Por quê (a medida, `petskills.disable` para o antes, as mesmas sementes).** Não é a habilidade: os bichinhos da régua
+(`BUILD_KITS`, seis graus) não chegam aos `petskills.NEED` (10) pontos no galho, e nenhuma habilidade sai na conferência. É o
+arcano, em todos os doze. O Kraken, cada build sozinha e o trio, 8 sementes:
+
+| | o tanque | o golpe | o arcano | golpe ÷ arcano | o trio |
+|---|---|---|---|---|---|
+| sem a v2 | 271 | 1.214 | 2.761 | 0,44 | 4.927 |
+| só as faixas | 271 | 1.174 | 2.761 | 0,43 | 4.854 |
+| só as fusões (o Canalizar com o Brilho dentro) | 271 | 1.150 | 3.616 | 0,32 | 5.938 |
+| só a peça das habilidades (a rede com o sentido da ocasião sorteia outro jeito em cada bichinho) | 278 | 1.146 | 3.416 | 0,34 | 5.764 |
+| só a garra da v2 | 271 | 1.214 | 2.750 | 0,44 | 4.911 |
+| a v2 inteira | 278 | 1.049 | 4.391 | 0,24 | 6.924 |
+
+Com a árvore de verdade no nível 60 (`arena_balance.tree_kit` sem a v2, `petskills.tree_kit` com ela; aí o tanque leva a
+Investida, o golpe a Fúria e o arcano o Leque), o mesmo desenho: o trio 1.628 → 2.408 (×1,48), a razão 0,83 → 0,45.
+
+O trio de cada chefão, com a v2 ÷ sem ela (256 sementes; o `V2_K` dos alvos): a Gosmatriz 1,482, o Golem 1,486, o Kraken 1,396,
+o Ent 1,370, o Mamute 1,357, a Sombra 1,320, o Sapo-rei 1,301, o Escorpião 1,220, a Ave 1,197, o Devorador 1,187, o Dragão 1,146
+e o Grifo 1,126. Sobe mais quem o poder vence e menos o frágil, que se vence pelo golpe.
+
+**As habilidades contra o jeito do Kraken** (postas à mão na ficha da régua, 8 sementes, a tinta ligada e desligada). O Tiro
+certeiro não erra, nem na tinta; a Fúria conta o golpe que erra na tinta para a sequência. Mesmo assim a tinta segue pegando o
+golpe, e mais: o `ga:lore` vai de 39,4 a 41,4 com a Fúria e 42,6 com o Tiro (o alvo é 20), porque elas pesam no golpe, e a tinta
+tira o golpe. A Investida soma 7% ao trio e não mexe na tinta (39,4).
+
+**A escolha: a escala, e não o jeito** (o (b) do pedido). A identidade do Kraken não fura: a razão 0,44 → 0,24 (até 0,80), a
+tinta +41 → +39 (20 ou mais, e acima da guarda), a Reunião +25 → +38 e a fúria +41 → +51. O que sobra é força geral dos
+bichinhos. A faixa da dificuldade ganha o fator da v2 (`V2_K` em `scripts/bichinho_chefoes_alvos.py`, como o `GARRA_K` e o
+`MOTOR_K`), e o Kraken volta a 12 de 12: 6.924 entre 5.985 e 8.097. Com 16 sementes, 12 de 12 também (6.846); o alvo da fúria fica
+perto da beira (51,8 contra 49,9: a Reunião subiu de +25 para +40, e a fúria já cobria a luta inteira de tinta).
+
+**A conferência inteira** (8 sementes; o banco de produção só para ler): sem a v2, **149 de 153** (as quatro falhas de antes: a
+terça refeita abaixo de 94 nos três irmãos de 08/12, 91,5, e o roubo do Devorador, 0,57). Com a v2 e sem o `V2_K`, **128 de
+153**; com o `V2_K`, **137 de 153**. As dezesseis que ficam são do dono (abaixo): treze do jeito, no evento e na Reunião, e a
+terça.
+
+| Chefão | O alvo que cai com a v2 | Sem a v2 → com a v2 | O limite |
+|---|---|---|---|
+| Sapo-rei | o equilibrado: o arcano não dispara na frente (`razao`) | → 0,37 | 0,70 ou mais |
+| Ent | o mesmo (`razao`); a seiva se refaz na Reunião (`perde:papel:golpe`) | → 0,45; → 5,7 | 0,70; 8 |
+| Escorpião | o tanque, golpe e arcano perto (`razao`); a carapaça não é anti-golpe (`ga:defesa`); o ferrão no que cola (`ga:lore`); o ferrão não pede o tanque (`sem_tanque:lore`) | → 0,60; → 22,6; → 2,5; → 58,5 | 0,80; até 18; 5; até 46 |
+| Golem | o tanque: o golpe não some (`razao`) | → 0,31 | 0,50 |
+| Grifo | o golpe vale bem mais (`razao`, evento e Reunião) | → 1,62; → 1,24 | 1,80; 1,30 |
+| Dragão | o golpe vale bem mais (`razao`); o fogo triplo e o sopro pedem o tanque (`sem_tanque`) | → 1,33; → 54 e 72 | 1,80; 80,5 e 93 |
+| Gosmatriz, Mamute, Devorador | a terça de 08/12 refeita (`noite`) | 91,5% → 84,7% | 94% ou mais |
+
+Os treze do jeito não são de um chefão: o arcano da v2 passa na frente em todos (a guarda do jeito, "no frágil, o golpe vale
+mais"; "no tanque, o golpe não some"). Afrouxar o alvo de seis chefões seria mudar o jeito deles por uma regra dos bichinhos. O
+lugar certo é o arcano da v2 contra o chefão (o `bichinho-design`, um campo do perfil `chefoes` do `petfighter` ou a fusão do
+Canalizar), e o dono decide. E a terça refeita cai de 91,5% para 84,7% da noite: a trava do dono ("a tensão de não passar [...]
+deve se manter") pede a vida da Reunião (`HP_UNIT`) de volta, como no pacote 1.
+
+**A observar: a Investida atordoa o chefão** (o dono aceitou, 21/12/2026). Ele fica parado (não anda, não bate, e o golpe da lore
+e a cura esperam) até 1 s por salto, com o teto e o retorno decrescente da arena. Com o tanque levando a Investida no trio do
+evento (32 sementes, a rodada de 100 s): de 4,0 s (a Gosmatriz) a 6,9 s (o Grifo, o Devorador e a Sombra) por rodada, e o trio
+de 0,955 a 1,057 vez o sem ela. O que vigiar em cada um está na ficha dele.
+
+| Chefão | Parado por rodada | O trio |
+|---|---|---|
+| Gosmatriz | 4,0 s | ×0,955 |
+| Golem | 4,6 s | ×0,971 |
+| Escorpião | 4,9 s | ×1,009 |
+| Sapo-rei | 5,0 s | ×0,974 |
+| Ent | 5,0 s | ×1,003 |
+| Kraken | 5,6 s | ×1,049 |
+| Mamute | 5,7 s | ×1,003 |
+| Ave | 6,0 s | ×1,024 |
+| Dragão | 6,6 s | ×1,057 |
+| Grifo | 6,9 s | ×1,038 |
+| Devorador | 6,9 s | ×1,041 |
+| Sombra | 6,9 s | ×1,030 |
+
 ## Os pontos de melhoria
 
 Em ordem de quanto apagam a identidade. Nenhum está decidido: cada um passa pelo `bichinho-design` (a escada e a medida) e
@@ -1462,6 +1565,10 @@ pelo dono antes de virar código.
   (`EVENT_HP_K`, de 1,037 no Grifo a 1,129 na Sombra), a Reunião (`HP_UNIT` 7.810.000), as cabeças da Rainha (`QUEEN_HEAD_MIN`) e
   o covil, com o 2a (`LAIR_DPS` 29,2). 149 de 153, os mesmos de antes. O efeito do elemento e o golpe que erra enchendo a garra
   ficam para o dono.
+- **21/12/2026:** a v2 dos talentos ligada ("A v2 dos talentos nos chefões"). Nenhuma peça de chefão muda. O trio do evento sobe
+  de 1,13 a 1,49 vez, pelo arcano, e a faixa da dificuldade ganha o fator (`V2_K`): o Kraken volta a 12 de 12, com o jeito
+  inteiro (a razão 0,24, a tinta +39). Ficam com o dono treze alvos do jeito em seis chefões (o arcano da v2 passa na frente
+  em todos) e a terça refeita (91,5% → 84,7%). A Investida atordoa o chefão de 4 a 7 s por rodada: ponto a observar em cada ficha.
 
 ## O pacote 3 do motor único no covil (14/12/2026)
 
