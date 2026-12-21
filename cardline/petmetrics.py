@@ -69,9 +69,8 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-# 2026-12-20b: o covil paga mais por subir que por repetir (`petlair.NEW_PART` 25% do prêmio inteiro, era 20%;
-# `petlair.REPEAT_PART` 12,5% no grau já vencido, era o inteiro). A comida e os fragmentos do grau já vencido não mudam;
-# a pedra, a relíquia e o ovo vêm inteiros no grau já vencido e com 25% a mais no novo (`petlair.week_odds`)
+# 2026-12-20b: a pedra contra a volta ("Não voltar") abre no +10, não mais no +16 (`petgear.REGRESS_FROM`), pelo mesmo
+# preço: tantas pedras quanto o + de destino
 BALANCE = "2026-12-20b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 

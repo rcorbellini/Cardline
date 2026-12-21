@@ -518,7 +518,8 @@ def _summon(con: sqlite3.Connection, user: auth.User, row: sqlite3.Row, state: d
     tell_here(con, user, place, slot, f"{petdefense.boss_the(spec)} no grau {roman(tier)}", now + STAY, now)
     pet._save(con, row, state, now)
     return {"text": text, "tier": tier, "roman": roman(tier), "boss": spec["label"], "key": spec["key"], "hp": hp,
-            "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent, "grades": c["grades"]}
+            "ends_at": petdefense._iso(now + STAY), "calls": r["tries"], "spent": spent, "grades": c["grades"],
+            "fight": f"chefao:{slot}"}  # a luta dele: a página pede a reprise por ela (`petdefense.view`), se ele cair antes de ela ver
 
 
 def egg_odds(tier: int) -> dict[str, float]:
