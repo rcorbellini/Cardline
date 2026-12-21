@@ -45,6 +45,10 @@ L = petdefense.LEVEL_TIME  # o tempo de uma rodada
 STEP = petdefense.DT  # o passo das duas lutas: a ação entra no começo de um passo
 KEEP = 2 * 86400.0  # quanto as rodadas ficam guardadas
 REPLAYS = 12  # as reprises guardadas na memória (cada visita do lugar pede a mesma)
+# a reprise da luta do chefão que caiu antes de a página pedir (`fallen`). São da cena, não do equilíbrio: com o `_`, ficam
+# fora da fotografia dos números (`scripts/ci/numeros.py`)
+_REPRISE = L  # até quanto depois da queda a página ainda recebe a luta que ela pediu e não viu
+_FALL_TAIL = 3.0  # quanto a reprise segue depois da queda: o tombo dele na cena
 
 _LOCK = threading.RLock()  # só para o que fica na memória (as versões, as reprises): o banco cuida das rodadas
 _FALLS: dict[str, float] = {}  # a hora em que o chefão de cada lugar cai na rodada de agora (`ensure`, `due`)
@@ -1121,6 +1125,30 @@ def scene(con: sqlite3.Connection, F: dict, now: float) -> dict | None:
     elif F["kind"] in ("chefao", "ruptura_chefe"):
         out["aims"] = [0] * len(a["members"])
     return out
+
+
+def fallen(con: sqlite3.Connection, place: str, key: str, now: float) -> tuple[dict, dict] | None:
+    """A rodada do chefão `key` que já caiu, para a página que pediu a luta dele e não a viu (20/12/2026, o dono: "chamei um
+    covil e os bichinhos não foram lá pra derrotar, ficaram tudo parado, mas a batalha aconteceu"). O chamado começa a luta
+    na hora, e a rodada fecha no segundo da queda (`ensure`): o bichinho forte num grau já vencido derruba o chefão antes de a
+    página do celular pedir a luta, e ela recebia as levas, sem a luta nem a queda. Devolve a luta (`F`) e a rodada como a
+    `scene`, com `ended` (o segundo da queda, contado do começo dela) e `until` (o fim da reprise, depois do tombo), até
+    `_REPRISE` segundos depois da queda. None se a luta não é de chefão, não caiu ou caiu há mais tempo."""
+    if not key.startswith("chefao:"):
+        return None
+    row = con.execute("SELECT * FROM pet_live WHERE fight = ? AND place = ? AND closed IS NOT NULL AND result IS NOT NULL"
+                      " ORDER BY idx DESC LIMIT 1", (key, place)).fetchone()
+    ended = json.loads(row["result"]).get("ended") if row is not None else None
+    if ended is None or not 0 <= now - ended <= _REPRISE:
+        return None
+    F = at(con, place, ended - 1e-3)  # a luta como ela era no último instante antes da queda
+    if F is None or F["key"] != key:
+        return None
+    a, res = _args(F, row), recorded(F, row)
+    joins = {i: m["join"] for i, m in enumerate(a["members"]) if m.get("join")}
+    return F, {"t0": row["t0"], "length": row["length"], "members": a["members"], "joins": joins, "leaves": left_at(a), "args": a,
+               "res": res, "aims": [0] * len(a["members"]), "ended": ended - row["t0"],
+               "until": min(row["length"], ended - row["t0"] + _FALL_TAIL)}
 
 
 def free_view(F: dict, live: dict) -> tuple[dict, dict]:
