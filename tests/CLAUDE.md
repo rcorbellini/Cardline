@@ -61,5 +61,9 @@ Monkeypatch o que sairia do PC:
   para "Bichinho: o resto".
 - **A fotografia dos números** (`tests/numeros/`): as constantes do balanceamento e da economia, a ficha do lutador das
   builds da régua e o que cada prêmio paga em pontos fixos (`premios.json`, de `scripts/ci/premios.py`). Prêmio novo, ou
-  prêmio que passa a depender de algo novo (a parte do dano, o grau, o recorde), ganha o ponto dele no `premios.py`. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
+  prêmio que passa a depender de algo novo (a parte do dano, o grau, o recorde), ganha o ponto dele no `premios.py`. A lista
+  de cada recurso e de cada evento (`recursos.json` e `eventos.json`, de `scripts/ci/catalogo.py`) e o que cada item faz
+  no bichinho e o tempo nas barras (`efeitos.json`, de `scripts/ci/efeitos.py`) também ficam lá: recurso ou evento novo só
+  entra com a autorização do dono. Recurso guardado num lugar novo (fora dos catálogos e de `petgear.give`/`take`/`flow`)
+  ganha a leitura dele no `catalogo.py`. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
   a aprovação do dono.
