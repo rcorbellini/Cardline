@@ -122,14 +122,14 @@ def part_defesa(pools, a, out) -> None:
                                for b, sk in _cells()}
     out["defesa"] = res
     for lv in a.niveis_defesa:
-        print(f"\n== a defesa no nível {lv} (o 400, a média de {', '.join(ELS)}): o tempo para limpar e a parte morta, sem → com as habilidades")
+        print(f"\n== a defesa no nível {lv} (o 400, a média de {', '.join(ELS)}): o tempo para limpar, os mortos ÷ a leva (com as crias e os que se dividem) e, quando alguém não passa, a parte que passa; sem → com as habilidades")
         for p in PLACES:
             row = []
             for b, sk in _cells():
                 x, y = res["sem"][f"{b}/{sk}/{p}/{lv}"], res["com"][f"{b}/{sk}/{p}/{lv}"]
-                row.append(f"{sk} {x[0]:.0f}→{y[0]:.0f}s {x[1]:.0%}→{y[1]:.0%}")
+                row.append(f"{sk} {x[0]:.0f}→{y[0]:.0f}s {x[1]:.0%}→{y[1]:.0%}" + (f" passa {x[2]:.0%}→{y[2]:.0%}" if min(x[2], y[2]) < 1 else ""))
             print(f"   {p:9} " + " · ".join(row))
-    print("\n== o muro na Praça (o 400, a média geométrica dos três elementos), sem → com as habilidades")
+    print("\n== o muro na Praça (o 400, em degraus de 50 de 1.000 a 2.400, a média geométrica dos três elementos), sem → com as habilidades")
     for b, sk in _cells():
         print(f"   {b:7} {sk:10} {res['sem:muro'][f'{b}/{sk}']:7.0f} → {res['com:muro'][f'{b}/{sk}']:7.0f}")
     print("\n== os usos por rodada (no nível mais baixo, a soma dos lugares e elementos ÷ rodadas)")

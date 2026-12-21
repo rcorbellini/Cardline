@@ -201,6 +201,14 @@ a regra de um lendário pode virar talento (e o contrário) antes de nascer uma 
 > contra um cruzado, a arena de seis, o muro por jeito de leva, os chefões e o detector da combinação soberana). Com as
 > habilidades e duas correções (o Atirador do golpe escolhe o alvo; a Carapaça estoura com 70%), o triângulo do 400 fica em 67%
 > · 78% · 73% e nenhuma combinação lidera dois campos.
+>
+> **A rodada 5, o combate (21/12/2026; `docs/bichinho-talentos-v2-rodada5-combate.md`).** As nove habilidades saem da arena e
+> entram na defesa e nos chefões pelo motor único (`petfighter._skill`; a regra de cada campo em `petskills.FIELDS`, no
+> Automático: pronta e na ocasião). A garra que passa do teto vira a sobra do próximo estouro, até um poder (o degrau 3: o que se
+> perdia vira o poder seguinte). O protegido segue a regra de sempre também nas habilidades (`petskills.IMMUNE`, na leva do
+> bestiário). A régua é `scripts/bichinho_v2_combate.py` (a defesa, o protegido, a Reunião por vaga de build, a janela do tanque
+> e a sala de verdade). Medido: nos chefões em grupo o tanque segura mais com as habilidades (41% → 50% dos golpes), mas a sala
+> vence sem ele e mais depressa: o papel dele ali está com o dono.
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
@@ -387,6 +395,7 @@ Para comparar a troca de alvo com as mesmas fichas e sementes, rode `uv run pyth
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | A régua equilibrada (15/12/2026, o dono: "medir de forma equilibrada, cruzando build x elemento, lvl 400+, set lendário fechado do seu tipo"): 21 combinações (ou 63, com as habilidades) no mesmo nível, lendário, o conjunto do tipo; o um contra um cruzado (o triângulo pela relação dos elementos), a arena de seis sorteada, o muro sem os degraus por jeito de leva, os chefões de evento, a raridade e as alavancas da força do nível e do item; o detector da combinação soberana (`soberana --ler`) | `PYTHONPATH=. python scripts/bichinho_equilibrio.py matriz seis muro chefoes --niveis 400,600 [--habilidades] --saida ARQ` |
+| O combate da v2 nos três campos (a defesa com e sem as habilidades, o muro com o protegido, a Reunião trocando uma vaga de build, a janela do tanque antes da primeira queda, a sala de verdade de uma cópia do banco) | `uv run python scripts/bichinho_v2_combate.py defesa imune grupo janela [real --banco COPIA --now N]` |
 | A identidade de cada build (a ficha, de onde vem o dano na arena de seis, os alvos por poder, a distância, o peso de cada talento no 400, a rede contra a moeda) | `PYTHONPATH=. python scripts/bichinho_talentos_v2.py ficha identidade peso [--v2]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças); `troca:DE:PARA` dá o muro de quem pusesse os pontos de um talento em outro do mesmo galho | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1,troca:certeiro:ponta_lanca` |
 | A arrumação do time na defesa (02/12): o mesmo time em cada jeito de ocupar os postos, num nível (passa, vidas, tempo, golpes e poderes de cada um) e o muro do time em cada arrumação | `uv run python scripts/bichinho_postos.py [--dono 12 --ajudantes 90 --lugar praca --nivel N] [--sem-muro]` |
