@@ -1634,7 +1634,10 @@ pelo dono antes de virar código.
     (a) **os anti-golpe quebram a sequência pelo poder deles** (recontextualizar: a tinta do Kraken e o escuro da Sombra já tiram o
     golpe; o erro na tinta passa a quebrar a sequência da Fúria, como o erro de sempre já quebra, e sumir no escuro encerra a
     Fúria, como trocar de alvo). No protótipo do Kraken, a razão no evento vai a 0,57 · 0,42 · 1,07 (hoje 0,66 · 0,70 · 1,66):
-    a Fúria quase some contra ele, e o anti-golpe volta a ser do poder dele. A Sombra não foi medida. (b) **o momento de cada
+    a Fúria quase some contra ele, e o anti-golpe volta a ser do poder dele. No check `alvos` da esteira (o protótipo contra o
+    commit, 8 sementes), 33 números do Kraken mudam: a tinta tira do golpe +40 · +46 · +66 (hoje +35 · +31 · +55), e ele fica mais
+    duro, o trio do 400 a 90.030 (o piso da faixa, 90.749): a vida dele compensa (a escala, não o jeito), e o "furioso, a tinta pega
+    o golpe ainda mais" do 120 fica na beira (38,5 contra 39,3) e se confere com 16 sementes. A Sombra não foi medida. (b) **o momento de cada
     chefão quebra a sequência** (a resposta do momento é de outro, e todo chefão interrompe o golpe na janela dele): vale para os
     doze, uma regra só, e tira a Fúria também de quem não é anti-golpe. (c) **aceitar sem o tradeoff** e registrar. A
     recomendação: (a), porque é o jeito dos dois (o poder deles contra o golpe) contra a habilidade que fura o jeito, sem mexer
