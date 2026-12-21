@@ -1578,6 +1578,13 @@ pelo dono antes de virar código.
   de 1,13 a 1,49 vez, pelo arcano, e a faixa da dificuldade ganha o fator (`V2_K`): o Kraken volta a 12 de 12, com o jeito
   inteiro (a razão 0,24, a tinta +39). Ficam com o dono treze alvos do jeito em seis chefões (o arcano da v2 passa na frente
   em todos) e a terça refeita (91,5% → 84,7%). A Investida atordoa o chefão de 4 a 7 s por rodada: ponto a observar em cada ficha.
+- **21/12/2026 (o `bichinho-design`, `docs/bichinho-talentos-v2-arcano-chefoes.md`):** a régua tinha dois erros com a v2 (ligar a
+  v2 trocava os itens de todo bichinho da régua, e o Brilho do kit valia por cima do Canalizar que já o tem), corrigidos no
+  `arena_balance.make`. Com ela, o arcano da régua sobe +28% (era +59%), o `V2_K` vai de 1,015 (o Grifo) a 1,212 (o Golem), e
+  ficam cinco chefões do jeito (o Sapo-rei, o Ent, o Golem, o Escorpião e o Dragão; o Kraken volta). O bichinho da árvore de
+  verdade não repete a régua: o arcano contra os chefões fica igual no 220 e no 400, e o golpe dobra pela Fúria (o Kraken e a
+  Sombra viram do golpe no 400). O arcano não mudou; a régua dos alvos com o bichinho da v2 e a Fúria no chefão estão com o dono.
+  A vida da Reunião sobe × 1,086 com a garra da v2 (`petreunion.HP_GARRA_V2`): a terça refeita volta a 91,5%. 143 de 153.
 
 ## O pacote 3 do motor único no covil (14/12/2026)
 

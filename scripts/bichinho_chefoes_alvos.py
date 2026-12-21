@@ -65,17 +65,18 @@ MOTOR_K = {
 }
 
 # a v2 dos talentos no jogo publicado (21/12/2026, o dono: "liga junto"). Outra regra dos bichinhos, igual para os doze, como a
-# garra e o pacote 1: o trio do evento muda de 1,13 a 1,49 vez (o trio com a v2 ÷ sem ela, `petskills.disable`, as mesmas 256
-# sementes). Quem sobe é o arcano (o Canalizar com o Brilho dentro, a fusão; e a rede com o sentido novo da ocasião sorteia
-# outro jeito em cada bichinho): o arcano sozinho no Kraken, 2761 → 4391 (+59%), e o golpe, 1214 → 1049 (−14%). Por isso sobem
-# mais os chefões que o poder vence (o Golem, a Gosmatriz, o Kraken, o Ent, o Mamute) e menos os frágeis (o Grifo, o Dragão).
-# As habilidades (a Fúria, a Investida...) não entram aqui: os bichinhos da régua (`BUILD_KITS`, seis graus) não chegam aos
-# `petskills.NEED` pontos no galho. Postas à mão na ficha, contra o Kraken: a Fúria e o Tiro não furam a tinta (o `ga:lore`
-# de 39 vai a 41 e 43), e a Investida soma 7% ao trio e o deixa ~6 s atordoado por rodada (a ficha, "A v2 dos talentos").
+# garra e o pacote 1: o trio do evento muda de 1,02 a 1,21 vez (o trio com a v2 ÷ sem ela, `petskills.disable`, as mesmas 256
+# sementes; `scripts/bichinho_v2_arcano_chefoes.py k`). Quem sobe é o arcano (o Canalizar com o Brilho dentro, a fusão, e a garra
+# da v2), e o golpe desce um pouco (a faixa do crítico): sobem mais os chefões que o poder vence (o Golem, a Gosmatriz, o Kraken)
+# e quase nada os frágeis (o Grifo, o Devorador, o Dragão). As habilidades não entram aqui: os bichinhos da régua (`BUILD_KITS`,
+# seis graus) não chegam aos `petskills.NEED` pontos no galho.
+# A primeira medida (1,13 a 1,49, o commit 2b63684) tinha dois erros da régua, corrigidos no `arena_balance.make` em 21/12/2026
+# (`docs/bichinho-talentos-v2-arcano-chefoes.md`): ligar a v2 punha a ocasião na rede e trocava os itens de todo bichinho da
+# régua (o arcano ganhava +24% e o golpe perdia 6% só disso), e o Brilho do kit valia inteiro por cima do Canalizar que já o tem.
 # A faixa segue pegando a mudança no chefão, e não a dos bichinhos; a vida que devolve o tempo de queda é do dono
 V2_K = {
-    "reigosma": 1.482, "saporei": 1.301, "mamute": 1.357, "escorpiao": 1.220, "grifo": 1.126, "devoradorrei": 1.187,
-    "dragao": 1.146, "kraken": 1.396, "ent": 1.370, "avetrovao": 1.197, "sombra": 1.320, "golem": 1.486,
+    "reigosma": 1.208, "saporei": 1.133, "mamute": 1.144, "escorpiao": 1.110, "grifo": 1.015, "devoradorrei": 1.025,
+    "dragao": 1.028, "kraken": 1.169, "ent": 1.131, "avetrovao": 1.085, "sombra": 1.132, "golem": 1.212,
 }
 
 

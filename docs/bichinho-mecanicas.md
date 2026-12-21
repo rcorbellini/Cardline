@@ -221,6 +221,13 @@ a regra de um lendário pode virar talento (e o contrário) antes de nascer uma 
 > bestiário). A régua é `scripts/bichinho_v2_combate.py` (a defesa, o protegido, a Reunião por vaga de build, a janela do tanque
 > e a sala de verdade). Medido: nos chefões em grupo o tanque segura mais com as habilidades (41% → 50% dos golpes), mas a sala
 > vence sem ele e mais depressa: o papel dele ali está com o dono.
+>
+> **O arcano da v2 contra os chefões (21/12/2026; `docs/bichinho-talentos-v2-arcano-chefoes.md`).** O arcano "a mais" da régua
+> dos chefões era quase todo da régua: ligar a v2 trocava os itens dos bichinhos dela (`arena_balance.make`, a ocasião sorteia à
+> parte desde então) e o Brilho valia por cima do Canalizar. No bichinho de verdade, a v2 deixa o arcano igual contra os chefões
+> no 220 e no 400 e o golpe ×1,8 a ×2,0, pela Fúria. Nada do arcano mudou; o fator da v2 na faixa (`V2_K`) foi medido de novo, e
+> a Reunião ganhou a vida da garra da v2 (`petreunion.HP_GARRA_V2`, × 1,086: a terça refeita 84,7% → 91,5%). A régua é
+> `scripts/bichinho_v2_arcano_chefoes.py`.
 
 **Candidatos a juntar** (para a próxima conversa com o dono, não para fazer sem ele): os quatro chefões poderiam ser um
 sistema só com contextos (onde aparece, de quanto em quanto, o que pede: combo, alvo único, sobreviver); os sete jeitos
@@ -407,6 +414,7 @@ Para comparar a troca de alvo com as mesmas fichas e sementes, rode `uv run pyth
 |---|---|
 | O que já existe (as constantes e as funções, com o comentário) | `uv run python scripts/bichinho_alavancas.py --busca TERMO [--funcoes]` |
 | A régua equilibrada (15/12/2026, o dono: "medir de forma equilibrada, cruzando build x elemento, lvl 400+, set lendário fechado do seu tipo"): 21 combinações (ou 63, com as habilidades) no mesmo nível, lendário, o conjunto do tipo; o um contra um cruzado (o triângulo pela relação dos elementos), a arena de seis sorteada, o muro sem os degraus por jeito de leva, os chefões de evento, a raridade e as alavancas da força do nível e do item; o detector da combinação soberana (`soberana --ler`) | `PYTHONPATH=. python scripts/bichinho_equilibrio.py matriz seis muro chefoes --niveis 400,600 [--habilidades] --saida ARQ` |
+| O arcano e o golpe da v2 contra os chefões (a régua dos alvos e a árvore de verdade por nível, sem e com a v2, por peça; os alvos com o bichinho da árvore; o `V2_K`; a terça refeita) | `uv run python scripts/bichinho_v2_arcano_chefoes.py [razao\|arvore\|alvos\|terca\|k] [--variante sem:PEÇA,perfil:X,fusao:X]` |
 | O combate da v2 nos três campos (a defesa com e sem as habilidades, o muro com o protegido, a Reunião trocando uma vaga de build, a janela do tanque antes da primeira queda, a sala de verdade de uma cópia do banco) | `uv run python scripts/bichinho_v2_combate.py defesa imune grupo janela [real --banco COPIA --now N]` |
 | A identidade de cada build (a ficha, de onde vem o dano na arena de seis, os alvos por poder, a distância, o peso de cada talento no 400, a rede contra a moeda) | `PYTHONPATH=. python scripts/bichinho_talentos_v2.py ficha identidade peso [--v2]` |
 | O muro de um bichinho e o peso de cada peça (itens, talentos, forças); `troca:DE:PARA` dá o muro de quem pusesse os pontos de um talento em outro do mesmo galho | `uv run python scripts/bichinho_muro.py --variantes sem_itens,forcas:1.1,troca:certeiro:ponta_lanca` |

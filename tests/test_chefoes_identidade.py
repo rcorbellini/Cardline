@@ -414,3 +414,34 @@ def test_the_hit_against_the_boss_has_the_arena_luck(monkeypatch):
     hits = [s[4] for s in res["replay"]["shots"] if s[1] == 0 and s[3] == 0 and s[4] > 0]
     assert len(hits) > 20 and min(hits) >= golpe["dmg"] * .85 - 1 and max(hits) <= golpe["dmg"] * 1.15 + 1
     assert max(hits) - min(hits) > golpe["dmg"] * .15
+
+
+def test_turning_the_v2_on_keeps_the_same_pet_in_the_ruler(sem_v2):
+    """Ligar a v2 não troca o bichinho da régua (21/12/2026): a ocasião entra na rede, e as ligações dela sorteiam à parte; antes,
+    a mesma sorte das ligações sorteava as sementes dos itens, e o antes e depois media outro bichinho (o arcano +24% na régua dos
+    chefões só disso). E o talento que saiu vira o que o absorveu, como na conversão de cada árvore viva."""
+    from scripts.arena_balance import BUILD_KITS, make
+    _, before, items_before = make(13, element="fogo", level=60, build="sabio", gear=(30, "epico"), **BUILD_KITS["arcano"])
+    sem_v2.enable()
+    _, after, items_after = make(13, element="fogo", level=60, build="sabio", gear=(30, "epico"), **BUILD_KITS["arcano"])
+    assert [i["seed"] for i in items_after] == [i["seed"] for i in items_before]
+    old = {k: v for k, v in after["learned"].items() if not k.startswith("ocasiao>")}
+    assert old == before["learned"]
+    assert "brilho" in before["talents"] and "brilho" not in after["talents"]
+    assert after["talents"].count("canalizar") == before["talents"].count("canalizar") + before["talents"].count("brilho")
+
+
+def test_the_reunion_life_grows_only_with_the_v2_claw(sem_v2):
+    """A garra da v2 (o poder sai pela garra) encurtava a terça de 08/12 refeita de 92% para 85% da noite; a vida dos irmãos sobe
+    com ela (`HP_GARRA_V2`, a tensão do dono), e com a chave desligada a Reunião é a de antes."""
+    pets = [dict(p) for p in H.pets_for("praca")[:3]]
+    bros, me = H.brothers("praca", "reuniao")
+
+    def pts() -> list[float]:
+        res = R.fight(pets, [me] * 3, [False] * 3, [dict(b) for b in bros], "vida-v2", 1.0, length=1.0)
+        return [b["pts"] for b in res["bros"]]
+
+    before = pts()
+    sem_v2.enable()
+    assert R.HP_GARRA_V2 > 1.0
+    assert pts() == pytest.approx([p / R.HP_GARRA_V2 for p in before])
