@@ -77,6 +77,29 @@ Se o serviço lê a pasta de trabalho, uma mudança só em `app.js`, `app.css` o
 O HTML é `no-cache` e pede o CSS e o JS por um endereço com a versão do arquivo. Na instalação isolada, reinicie
 depois de apontar para a cópia nova do commit. Logos e ícones (`/brand/`, `icon-*.png`) ficam um dia em cache.
 
+## Publicar pela issue
+
+Na instalação isolada, os passos 3 a 5 acima (a cópia do commit, a suíte e o contrato nela, a fila, o backup do esquema
+e o reinício) estão em `deploy/publicar.sh`. A esteira "Publicar" (`.github/workflows/publicar.yml`) roda esse script
+com o último commit da main quando o rcorbellini abre uma issue com o título começando por `[publicar]` (ou com a
+etiqueta `publicar`). Depois ela comenta o resultado na issue e a fecha. O corpo da issue não é lido.
+
+- **Quem pode:** só o rcorbellini. Uma issue de publicação aberta por outra conta falha no primeiro job, que roda numa
+  máquina do GitHub, e o runner da produção nem é acionado.
+- **O runner:** `~/actions-runner-cardline`, com o label `cardline-deploy`, como serviço de usuário
+  (`deploy/github-runner.service`; `systemctl --user status github-runner`). Só essa esteira roda nele, e quem garante
+  é a trava `deploy/runner-guard.sh` (pedido do dono, 21/12/2026): antes de cada job, o runner a roda, e ela só deixa
+  passar a esteira `publicar.yml` da main, pelo evento da issue. Qualquer outra (um branch de sessão ou um PR de fork com
+  `runs-on: self-hosted`) falha antes do primeiro passo. Instale a trava fora da pasta do runner e do repositório
+  (`install -D -m 0555 deploy/runner-guard.sh ~/.config/cardline/runner-guard.sh`), copie o serviço de novo e reinicie o
+  runner; confira com uma publicação. O teste `tests/test_ci_seguranca.py` confere que nenhuma outra esteira pede o runner,
+  e a pasta `deploy/` é área do dono no CODEOWNERS (o check "Aprovação do dono" pede a etiqueta).
+- **Na mão:** `deploy/publicar.sh <commit> --ensaio` faz a cópia, os testes, a fila e o esquema numa pasta temporária,
+  sem trocar nada. Sem `--ensaio`, publica.
+- **Se falhar depois da troca,** o script volta para a cópia anterior e a issue diz em que versão a produção ficou.
+- **As dependências:** a cópia usa o `.venv` de `~/cardline`. Se o `uv.lock` mudou, rode `uv sync` (com os extras do
+  CLAUDE.md) na pasta de trabalho antes de pedir a publicação. A suíte da cópia acusa um pacote faltando.
+
 ## Conferir ao vivo com uma sessão temporária
 
 Para chamar a API como uma conta sem passar pelo Google, crie uma sessão, use e **apague no fim**:

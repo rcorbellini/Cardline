@@ -284,15 +284,13 @@ def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
     refresh(con)
 
 
-def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
-    """A Trombeta do Desafiante (o prêmio do campeão da Noite da Arena, 09/12/2026): chama na hora, para todos, um chefão de
-    evento extra no lugar `place`, por `HORN_STAY`. Só cabe fora das janelas do chefão de evento da agenda (a trombeta nunca
-    tira o evento de ninguém; o que já caiu, sim, 10/12/2026), longe da Reunião e de um chamado do covil no lugar. Quem gasta
-    a trombeta é quem chama."""
-    from . import petdefense, pethora, petrupture
+def horn_check(con: sqlite3.Connection, place: str, now: float) -> None:
+    """O que impede a Trombeta de tocar agora em `place` (levanta `Invalid` com o motivo; `horn` e o cartão do lugar usam o
+    mesmo). O chefão de evento que vem na próxima hora diz até quando (20/12/2026, o dono: "quando não der para tocar, dizer
+    o motivo, ex.: tem chefão de evento na próxima hora, tente depois das 01h, e desativar o botão")."""
+    from . import petdefense, pethora, petnoite
     if place not in places(HORN):
         raise Invalid("A trombeta chama o chefão num lugar de defesa: leve o bichinho para um deles.")
-    refresh(con)
     t0, t1 = now, now + HORN_STAY
     if pethora.hours(t0, t1):  # na Hora dos Chefes já há um chefão de evento em cada lugar
         raise Invalid("A Hora dos Chefes está acontecendo ou começa na próxima hora: toque a trombeta depois que ela acabar.")
@@ -300,9 +298,30 @@ def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
     t = t0
     while t <= t1:
         if (ev := petdefense.boss_at(t)) is not None and not petdefense.fallen(con, ev):  # o que já caiu não fecha a hora
-            raise Invalid("Já tem um chefão de evento agora ou na próxima hora: toque a trombeta quando ele for embora.")
+            when = "agora" if ev["start"] <= now else "na próxima hora"
+            raise Invalid(f"Tem chefão de evento {when}: tente depois das {petnoite._clock(ev['end'], hour_only=True)}, ou quando ele cair.")
         t += 300.0
     _check(con, HORN, place, t0, t1)
+
+
+def horn_why(con: sqlite3.Connection, place: str, now: float) -> str | None:
+    """O motivo de a Trombeta não tocar agora em `place`, ou None se ela toca (para o cartão do lugar desativar o botão)."""
+    try:
+        horn_check(con, place, now)
+    except Invalid as e:
+        return str(e)
+    return None
+
+
+def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
+    """A Trombeta do Desafiante (o prêmio do campeão da Noite da Arena, 09/12/2026): chama na hora, para todos, um chefão de
+    evento extra no lugar `place`, por `HORN_STAY`. Só cabe fora das janelas do chefão de evento da agenda (a trombeta nunca
+    tira o evento de ninguém; o que já caiu, sim, 10/12/2026), longe da Reunião e de um chamado do covil no lugar. Quem gasta
+    a trombeta é quem chama."""
+    from . import petrupture
+    refresh(con)
+    horn_check(con, place, now)
+    t0, t1 = now, now + HORN_STAY
     with con:
         if not con.in_transaction:
             con.execute("BEGIN IMMEDIATE")

@@ -312,7 +312,7 @@
       "grupo": "feira"
      },
      "forjar": {
-      "arg": "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +16 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
+      "arg": "`ID`, `ID:pedra`, `ID:volta` ou `ID:pedra:volta` (`pedra`: uma pedra segura o item se falhar do +10 em diante; `volta`: do +10 ao +50, tantas pedras quanto o + que se tenta seguram o + de agora se falhar; as duas só se gastam na falha)",
       "faz": "Refina o item (+1); pode falhar.",
       "grupo": "equipamento"
      },
@@ -1176,6 +1176,20 @@
     "title": "PetRuptureHold",
     "type": "object"
    },
+   "PetRuptureLineup": {
+    "properties": {
+     "order": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 7,
+      "title": "Order",
+      "type": "array"
+     }
+    },
+    "title": "PetRuptureLineup",
+    "type": "object"
+   },
    "PetScreen": {
     "additionalProperties": true,
     "description": "A tela do bichinho (os campos mais usados; há outros).",
@@ -1213,6 +1227,9 @@
        "health_band": {
         "description": "a faixa da saúde"
        },
+       "horn_why": {
+        "description": "para quem guarda a Trombeta do Desafiante, com o ativo num lugar em que ela toca: por que ela não toca agora (com a hora em que dá, quando é o chefão de evento), ou null se toca"
+       },
        "id": {
         "description": "o número do ativo"
        },
@@ -1232,7 +1249,7 @@
         "description": "onde está"
        },
        "places": {
-        "description": "os lugares, abertos ou não, com a defesa de cada um"
+        "description": "os lugares, abertos ou não, com a defesa de cada um; `horn`, se a Trombeta do Desafiante toca ali (a ação `trombeta`, com o ativo no lugar)"
        },
        "raising": {
         "description": "a criação (só para o dono): o mimo (`spoil`) e o respeito (`respect`), de 0 a 100; o jeito que saiu ou, até o nível `at`, o que sairia hoje (`style`, `label`, `locked`) e o vizinho quando faltam poucos pontos (`near`); os cortes (`wild`: o vínculo abaixo do qual sai Arisco; `gap`: a diferença que dá Dengoso ou Disciplinado)"
@@ -1602,9 +1619,9 @@
   }
  },
  "info": {
-  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para\n   outro inimigo que já esteja ao alcance.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.\n\n## Os outros bichinhos da conta (o rodízio)\n**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só\npara ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`), as forças, o equipamento e os\ntalentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,\na vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa\nmoedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao\n`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia\n(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar\nnão as renova.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. **Leia só o que é novo**: a primeira leitura traz as últimas 30 mensagens e\no `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que chegou depois. Comece pelas que têm\n`to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## Os eventos e os chefões no campo\n`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares\n(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena, a Hora dos Chefes e os chefões chamados no\ncovil, com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.\nNa Hora dos Chefes (`kind` = `hora`, todo domingo das 21h à meia-noite), há um chefão de evento em cada lugar ao mesmo tempo: o item\ntraz os doze em `bosses[]`, cada um com `place`. O bloco `hora` traz a de agora ou a próxima, a rota do ativo (`route`, montada com\na ação `rota_hora`) e, na de agora, as quedas e a parte da conta (`mine`).\nA Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três\ncaírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a\nfonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os\nitens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão\naguenta e bate o dobro), e o prêmio sai igual.\n\nNa Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.\nAntes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.\nLeia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços\n(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).\nUma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor\npresente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.\n\n## Sugestões\n`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para\nnão repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
+  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para\n   outro inimigo que já esteja ao alcance.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.\n\n## Os outros bichinhos da conta (o rodízio)\n**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só\npara ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`; `level.gain` é o que cada nível da fase de agora dá em todas as forças, e\n`level.by_stage` o ganho de cada fase, que cai do nível 200 em diante), as forças, o equipamento e os\ntalentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,\na vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa\nmoedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao\n`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia\n(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar\nnão as renova.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. **Leia só o que é novo**: a primeira leitura traz as últimas 30 mensagens e\no `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que chegou depois. Comece pelas que têm\n`to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## Os eventos e os chefões no campo\n`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares\n(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena, a Hora dos Chefes e os chefões chamados no\ncovil, com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.\nNa Hora dos Chefes (`kind` = `hora`, todo domingo das 21h à meia-noite), há um chefão de evento em cada lugar ao mesmo tempo: o item\ntraz os doze em `bosses[]`, cada um com `place`. O bloco `hora` traz a de agora ou a próxima, a rota do ativo (`route`, montada com\na ação `rota_hora`) e, na de agora, as quedas e a parte da conta (`mine`).\nA Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três\ncaírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a\nfonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os\nitens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão\naguenta e bate o dobro), e o prêmio sai igual.\n\nNa Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.\nAntes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.\nLeia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços\n(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).\nUma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor\npresente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.\nDa prévia ao fim, `POST /api/pet/ruptura/escalar` com `order` (as frentes, da primeira à última) escala o ativo: na hora do\ncomeço ele vai sozinho para a primeira da ordem que ainda não foi purificada, e quando a frente onde ele está é purificada,\nvai para a próxima aberta da ordem. Mudar de lugar à mão vale até a próxima purificação. `lineup` traz a sua ordem, `next`,\na última ida (`last`) e o que impede a ida (`why`); `order: []` tira a escalação.\n\n## Sugestões\n`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para\nnão repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.20.1"
+  "version": "2026.12.21.12"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -3496,8 +3513,28 @@
   },
   "/api/pet/defense": {
    "get": {
-    "description": "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). A defesa é ao vivo desde 09/12/2026: vem sempre `live` (`live.fight` é `levas:<lugar>` nas levas, ou a Reunião e o chefão quando estão lá). A rodada é a mesma para todos (`replay_since` é o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e `team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. Nas levas, `room` diz o nível da sala (`level`: o mais alto entre as contas que não estão no muro), o seu (`mine`), se a sala parou no seu muro (`walled`) e quantas contas estão nela (`accounts`): vencendo, toda conta até o nível da sala sobe um. Na caça, passa com alguém de pé (`replay.lives` > 0) e até `replay.survivor_limit` monstros vivos (`replay.leaks`). O limite aumenta com a maior Defesa equipada entre quem está de pé, por faixas, até metade da leva prevista. `replay.survivor_limits` registra [segundo, bichinhos de pé, limite] a cada mudança. `wall.survivor_limit` guarda o limite da tentativa perdida, junto com os monstros que sobraram (`wall.leaks`). `wall.shut_out` diz quantos protegidos contra o elemento do seu bichinho passaram nessa tentativa (`wall.shut_label`, o elemento): o golpe e o poder dele não os ferem, e um amigo de outro elemento ou um combo derruba. Em `bestiary`, a leva protegida traz `you`, o texto com o nome e o elemento dele. Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz [segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder. `reinforcement` indica a meta, o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: com a oferenda das doze relíquias (`reunion.offering`, `POST /api/pet/reuniao/oferenda`) e os três caídos dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou foi_embora; `descends_at`, `ends_at`, `heads[]` na ordem em que os filhos caíram, cada uma com o momento do filho (`moment`), a resposta que a cansa (`answer`, `answer_label`) e o que encerra o momento (`end`), `head` a cabeça de agora, `hp`, `hp_max` e `text`), e `reunion.prize.queen` diz o prêmio dela. Na Reunião, no chefão de evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, `replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]; o raio da Ave-trovão vem em `replay.hits` com o golpe \"raio\", em todo o time, e o choque dele, no mais frágil, é o efeito \"stun\" em `replay.fx`; o sopro do Dragão de Brasa vem em `replay.breaths`, [segundo, k, bichinho, 3 ou 1]: 3 é o fogo triplo em quem chegou perto sem provocar, 1 o fogo que quem provoca segurou; as pontas de gelo do Mamute vêm em `replay.hits` com o golpe \"gelo\", e o pé no gelo de quem estava em volta é o efeito \"frost\" em `replay.fx` (o golpe mais devagar, à parte do enrosco da Nevasca); o da frente fica com o \"stun\"); na Rainha das Doze, o chefão da reprise é a forma da fase dela, e `replay.opened` é o segundo em que a cabeça nova cansou nesta rodada (a resposta do time: dali em diante, sem a imunidade). O chefão da Rainha (`defense.boss.queen`) traz `head`: `state` (presa ou exposta), `moment`, `answer`, `answer_label`, `end`, `since` (o começo da fase) e `opened_at` (quando cansou); presa, `immune` e `until` dizem a imunidade e o teto dela.\n\nA defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora.",
+    "description": "O nível, o recorde, o time e os postos, o que rendeu desde a última vez (`away`), as últimas rodadas (`log`) e se está segurando o muro (`holding`: o time de agora não passa do nível). A defesa é ao vivo desde 09/12/2026: vem sempre `live` (`live.fight` é `levas:<lugar>` nas levas, ou a Reunião e o chefão quando estão lá). A rodada é a mesma para todos (`replay_since` é o começo dela), o time é todo mundo no lugar (`team[].anon`: de quem você não vê, sem nome) e `team[].join`/`leave` dizem o segundo em que alguém entrou ou saiu. Nas levas, `room` diz o nível da sala (`level`: o mais alto entre as contas que não estão no muro), o seu (`mine`), se a sala parou no seu muro (`walled`) e quantas contas estão nela (`accounts`): vencendo, toda conta até o nível da sala sobe um. Na caça, passa com alguém de pé (`replay.lives` > 0) e até `replay.survivor_limit` monstros vivos (`replay.leaks`). O limite aumenta com a maior Defesa equipada entre quem está de pé, por faixas, até metade da leva prevista. `replay.survivor_limits` registra [segundo, bichinhos de pé, limite] a cada mudança. `wall.survivor_limit` guarda o limite da tentativa perdida, junto com os monstros que sobraram (`wall.leaks`). `wall.shut_out` diz quantos protegidos contra o elemento do seu bichinho passaram nessa tentativa (`wall.shut_label`, o elemento): o golpe e o poder dele não os ferem, e um amigo de outro elemento ou um combo derruba. Em `bestiary`, a leva protegida traz `you`, o texto com o nome e o elemento dele. Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz [segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder. `reinforcement` indica a meta, o prazo e os amigos chamados. `reunion.command` indica o foco de grupo e se você pode mudá-lo, e `reunion.command_have` mostra quantos Berrantes de comando você tem. `reunion.phase` é 1 (os três filhos) ou 2: com a oferenda das doze relíquias (`reunion.offering`, `POST /api/pet/reuniao/oferenda`) e os três caídos dentro da janela, `reunion.queen` traz a Rainha das Doze (`state`: preparo, luta, caiu ou foi_embora; `descends_at`, `ends_at`, `heads[]` na ordem em que os filhos caíram, cada uma com o momento do filho (`moment`), a resposta que a cansa (`answer`, `answer_label`) e o que encerra o momento (`end`), `head` a cabeça de agora, `hp`, `hp_max` e `text`), e `reunion.prize.queen` diz o prêmio dela. Na Reunião, no chefão de evento, no chamado do covil e na Rainha das Doze, a reprise é a da luta solta (`replay.free`; no chefão, `replay.moments` traz o momento dele; na Reunião, `replay.moments_bro` traz o de cada irmão, com o `k` dele; a Sombra Faminta sai do escuro para comer: `replay.meals` traz cada refeição, [começo, k, fim, \"comeu\" ou \"espantada\"], e `replay.scares` quem a espantou, [segundo, k, bichinho, a cura perdida]; o ferrão do Escorpião-rei deixa o efeito \"veneno\" em `replay.fx`, e o que o veneno pinga vem em `replay.hits` com o golpe \"veneno\"; o combo que racha a casca do Golem vem em `replay.cracks`, [segundo, k, bichinho]; o raio da Ave-trovão vem em `replay.hits` com o golpe \"raio\", em todo o time, e o choque dele, no mais frágil, é o efeito \"stun\" em `replay.fx`; o sopro do Dragão de Brasa vem em `replay.breaths`, [segundo, k, bichinho, 3 ou 1]: 3 é o fogo triplo em quem chegou perto sem provocar, 1 o fogo que quem provoca segurou; as pontas de gelo do Mamute vêm em `replay.hits` com o golpe \"gelo\", e o pé no gelo de quem estava em volta é o efeito \"frost\" em `replay.fx` (o golpe mais devagar, à parte do enrosco da Nevasca); o da frente fica com o \"stun\"); na Rainha das Doze, o chefão da reprise é a forma da fase dela, e `replay.opened` é o segundo em que a cabeça nova cansou nesta rodada (a resposta do time: dali em diante, sem a imunidade). O chefão da Rainha (`defense.boss.queen`) traz `head`: `state` (presa ou exposta), `moment`, `answer`, `answer_label`, `end`, `since` (o começo da fase) e `opened_at` (quando cansou); presa, `immune` e `until` dizem a imunidade e o teto dela. `reprise` (opcional, `chefao:<slot>`: o `result.fight` de `POST /api/pet/lair`) pede a luta do chamado que caiu antes de você buscar a defesa: até 100 s depois da queda, vem a rodada dela do começo, com `defense.reprise` (`fight` e `fell`, o segundo da queda), `replay_since` igual a agora e `round` até o tombo. Fora disso o parâmetro não muda nada.\n\nA defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora. Com `reprise`\n(a luta do chamado, `chefao:<slot>`), a luta dele do começo se ele caiu antes de a página pedir.",
     "operationId": "pet_defense_api_pet_defense_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "reprise",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "pattern": "^chefao:-?\\d+$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Reprise"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -3546,6 +3583,16 @@
        }
       },
       "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      },
      "429": {
       "content": {
@@ -4322,7 +4369,7 @@
   },
   "/api/pet/lair": {
    "get": {
-    "description": "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos. `cake.per_rare` diz quantos Bolos de festa valem cada rara que falta, com `use_cake`. O equipamento do prêmio sai com 90% do nível de defesa do grau, até o teto do bichinho, em qualquer lugar.\n\nO covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, os chamados, o chefão no campo e a relíquia.",
+    "description": "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e os graus perto da beira com o custo e o prêmio de cada um (`part`: a parte do prêmio grande inteiro que o grau paga, já aplicada às quantidades e à chance do item; `relic`, `egg` e `stone`, o bônus da semana, vêm inteiros no grau já vencido e com a parte a mais no grau novo, que paga mais que o já vencido; a comida do grau novo também vem na parte dele). Cada grau é `step` níveis de defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos. `cake.per_rare` diz quantos Bolos de festa valem cada rara que falta, com `use_cake`. O equipamento do prêmio sai com 90% do nível de defesa do grau, até o teto do bichinho, em qualquer lugar.\n\nO covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, os chamados, o chefão no campo e a relíquia.",
     "operationId": "pet_lair_api_pet_lair_get",
     "responses": {
      "200": {
@@ -4390,7 +4437,7 @@
     ]
    },
    "post": {
-    "description": "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão mostra que o time consegue derrubar. `use_cake` é opcional (padrão `false`). Com `true`, o Bolo de festa completa todas as raras que faltarem no custo total, mesmo em salto: `cake.per_rare` bolos por rara (2). Sem bolos para completar, nada sai da sacola. A comum é obrigatória. `result.spent` informa o que saiu da sacola, incluindo `bolo` se foi gasto. `tier` vai até `jump` graus acima do melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; `GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um).\n\nChama o chefão do lugar onde o seu está, no grau escolhido: ele chega no campo e fica uma hora; devolve a tela de novo.",
+    "description": "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão mostra que o time consegue derrubar. `use_cake` é opcional (padrão `false`). Com `true`, o Bolo de festa completa todas as raras que faltarem no custo total, mesmo em salto: `cake.per_rare` bolos por rara (2). Sem bolos para completar, nada sai da sacola. A comum é obrigatória. `result.spent` informa o que saiu da sacola, incluindo `bolo` se foi gasto. `tier` vai até `jump` graus acima do melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; `GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um). `result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta mesmo que ele caia antes da busca. Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela parte do dano do bichinho na luta (a arca traz `cut`, a fração do prêmio, quando é menor que 1).\n\nChama o chefão do lugar onde o seu está, no grau escolhido: ele chega no campo e fica uma hora; devolve a tela de novo.",
     "operationId": "pet_lair_fight_api_pet_lair_post",
     "requestBody": {
      "content": {
@@ -5195,6 +5242,96 @@
      }
     },
     "summary": "Oferecer as doze relíquias na Reunião dos Filhos",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/ruptura/escalar": {
+   "post": {
+    "description": "Envia `order`, as frentes da edição anunciada ou em andamento, da primeira à última. No começo, o ativo vai sozinho para a primeira que ainda não foi purificada (acordando, se dormia). Quando a frente onde ele está é purificada, ele vai para a próxima aberta da ordem, mesmo que tenha sido levado à mão para ela. Se a ordem acabar, ele fica onde está. `order` vazia tira a escalação. Devolve `message` e `rupture`, com `lineup` em `announced` ou `active` (`order`, `next`, `last`, `why`, `placed_at`).\n\nSalva a ordem das frentes para o ativo da conta (a lista vazia tira a escalação).",
+    "operationId": "pet_rupture_lineup_api_pet_ruptura_escalar_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetRuptureLineup"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Escalar o bichinho nas frentes da Grande Ruptura",
     "tags": [
      "Chefões"
     ]

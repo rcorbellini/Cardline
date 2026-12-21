@@ -16,3 +16,8 @@
 /scripts/ci/                                 @rcorbellini
 /tests/baterias.py                           @rcorbellini
 /tests/conftest.py                           @rcorbellini
+
+# --- A publicação: o que roda no PC da produção (pedido do dono, 21/12/2026: "esses scripts são perigosos") -------------------
+# o script da publicação, a trava do runner e os serviços. O check "Aprovação do dono" lê este arquivo: PR que mexe aqui
+# fica vermelho até a etiqueta `dono-aprovou`
+/deploy/                                     @rcorbellini

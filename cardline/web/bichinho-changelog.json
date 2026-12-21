@@ -1,10 +1,22 @@
 [
   {
+    "date": "2026-12-21",
+    "changes": [
+      "Nova: a Hora dos Chefes. Todo domingo, das 21h à meia-noite, todos os chefões de evento chegam juntos, cada um no lugar dele, e cada um paga a quem bateu o prêmio do chefão de evento.",
+      "Monte a rota do ativo em Lugares → Eventos, desde dois dias antes: na hora, ele vai sozinho ao primeiro chefão de pé, passa ao próximo quando ele cai e volta no fim.",
+      "No fim, quem ajudou a derrubar algum chefão leva o baú da Hora, na Praça: moedas e pó pela parte do dano, uma pedra, a chance de um ovo a cada queda e um item sorteado, lendário se todos caírem.",
+      "Cada nível agora rende menos força com o nível: cheio até o 199, a metade do 200 ao 399 e um décimo do 400 em diante. Os bichinhos que já tinham passado do 200 foram convertidos uma vez, para ficarem iguais aos que chegam depois no mesmo nível: as forças perderam o que os níveis acima do 200 deram a mais. O treino, os itens e a árvore não mudaram.",
+      "O chefão de evento agora paga a defesa que ficou parada: enquanto ele está no lugar, as levas param, e as moedas são as do seu recorde na defesa daquele lugar pelo tempo em que ele ficou lá. Metade é garantida e a outra metade vem da sua parte do dano na sala: quem fez a parte dele recebe a defesa inteira que perdeu. A experiência vai de 60 a 120 pela mesma parte. Ninguém leva menos que antes.",
+      "A partir da segunda 28/12, os objetivos não pedem mais pipeline: o dia passa a sortear também elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no ferreiro; a semana, elevar itens, lutar contra chefões e lutar na Reunião dos Filhos. A pipeline continua dando comida e moedas ao bichinho.",
+      "No Covil, subir um grau novo agora paga mais que repetir: o grau novo paga um quarto do prêmio grande (era um quinto), e o grau já vencido (repetir o seu melhor, ou a primeira vitória da semana nos graus perto dele) paga a metade disso (era o prêmio inteiro). A pedra, a relíquia e o ovo da semana também saem com mais chance no grau novo que no já vencido. E quem chama leva metade do prêmio garantida e a outra metade pela parte do dano do bichinho na luta: a arca mostra quanto veio pela sua parte."
+    ]
+  },
+  {
     "date": "2026-12-20",
     "changes": [
-      "Nova: a Hora dos Chefes. Todo domingo, das 21h à meia-noite, todos os chefões de evento chegam juntos, cada um no lugar dele, e cada um paga o prêmio de sempre a quem bateu.",
-      "Monte a rota do ativo em Lugares → Eventos, desde dois dias antes: na hora, ele vai sozinho ao primeiro chefão de pé, passa ao próximo quando ele cai e volta no fim.",
-      "No fim, quem ajudou a derrubar algum chefão leva o baú da Hora, na Praça: moedas e pó pela parte do dano, uma pedra, a chance de um ovo a cada queda e um item sorteado, lendário se todos caírem."
+      "Na prévia da Grande Ruptura, monte a escalação do seu bichinho: a ordem das frentes. Quando a Ruptura começa, ele vai sozinho para a primeira que ainda não foi purificada. Quando a frente dele é purificada, ele segue para a próxima aberta da ordem. Você pode mudá-lo de lugar quando quiser.",
+      "Na forja, \"Não voltar\" agora aparece do +10 em diante, e não só depois do +15: se o refino falhar, as pedras de proteção seguram o + de agora (tantas quanto o + que você tenta, só na falha).",
+      "O chefão chamado no Covil que cai em poucos segundos agora aparece na cena: a luta é mostrada do começo até a queda, mesmo quando ele cai antes de a tela carregar."
     ]
   },
   {
