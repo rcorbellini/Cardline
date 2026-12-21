@@ -224,7 +224,9 @@ ALVOS: dict[str, list[tuple]] = {
                      "(sem o Leque, 0,88); a tinta segue contra o golpe na Reunião (`ga:lore` +18)", 1.43),
           120: aberto("o Leque e a Fúria (sem a Fúria, 0,90; sem o Leque, 0,82); a tinta segue contra o golpe (+22)", 1.15),
           400: aberto("a Fúria e o Leque (sem as habilidades, 1,08; sem a v2, 0,72); a tinta segue contra o golpe (+20)", 2.19)}),
-        ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10)),
+        ("furioso, a tinta pega o golpe ainda mais", "furia", "ga:lore", ">=", ("reuniao", "ga:lore", 10),
+         {400: furia("na beira desde o ganho por fase da main (o bichinho do 400 com 313 de base em cada força, eram 414): 29,4 "
+                     "contra 31,8 (16 sementes; era 33,4); sem a Fúria, 29,4 contra 23,7", 29.35)}),
         *_rainha(),
     ],
     # Curandeiro. Contra o alvo único, a favor da área: a ninhada (o golpe num só fica nas crias, o poder em área as limpa).
@@ -318,7 +320,8 @@ ALVOS: dict[str, list[tuple]] = {
         ("na Reunião, o golpe segue à frente", "reuniao", "razao", ">=", 1.30),
         ("as arrancadas mais vezes também derrubam na Reunião", "reuniao", "quedas:ajuste", ">=", 10,
          {60: furia("sem a Fúria, 10,5", 7.88), 120: furia("sem a Fúria, 9,4 (na beira)", 7.95),
-          400: furia("sem a Fúria, 10,3", 7.10)}),
+          400: aberto("era a Fúria (sem ela, 10,3); com o ganho por fase da main (a base do 400, 414 → 313 em cada força), 6,1, e "
+                      "sem a Fúria, 5,6", 6.12)}),
         ("furioso, arranca mais", "furia", "quedas:lore", ">=", ("reuniao", "quedas:lore", 100)),
         *_rainha(),
     ],
@@ -414,7 +417,8 @@ ALVOS: dict[str, list[tuple]] = {
         ("a carapaça não é anti-golpe", "evento", "ga:defesa", "<=", 18),
         ("o ferrão no que cola: o golpe, que bate de perto, perde mais", "evento", "ga:lore", ">=", 5,
          {400: aberto("o golpe do 400 bate de longe (a Águia e o Atirador da árvore): o ferrão no que cola pega menos ele, e não "
-                      "é a Fúria (sem ela, −5,1)", -1.94)}),
+                      "é a Fúria (sem ela, −7,1). Com o ganho por fase da main (a base do 400, 414 → 313 em cada força), −1,9 → "
+                      "−13,2", -13.2)}),
         ("o ferrão não pede o tanque (não é o fogo do Dragão)", "evento", "sem_tanque:lore", "<=",
          ("evento", "quedas:lore", 10),
          {400: aberto("na beira com 8 sementes (com 16, 27,0 contra 30,2, e sem a Fúria, 24,8)", 27.0)}),
@@ -431,12 +435,14 @@ ALVOS: dict[str, list[tuple]] = {
          {60: aberto("o arcano da árvore do 60 solta o poder a cada 4 golpes (o kit de antes, a cada golpe): menos poderes "
                      "juntos; a Fúria tira mais (sem ela, 10,6)", 8.09),
           120: aberto("o arcano do 120 solta o poder a cada 3 golpes; sem a Fúria, 10,8", 5.38),
-          400: furia("na Fúria o poder do golpe não sai: sem ela, 15,6", 8.57)}),
+          400: aberto("na Fúria o poder do golpe não sai (sem ela, 13,6), e com o ganho por fase da main (a base do 400, 414 → "
+                      "313 em cada força) nem sem a Fúria chega a 15 (era 15,6): 8,6 → 6,5", 6.46)}),
         ("a casca segura o golpe e o poder, e o combo atravessa", "evento", "combo:defesa", ">=", 8,
          {60: furia("sem a Fúria, 8,5", 7.17), 120: furia("sem a Fúria, 8,3", 3.75),
           400: aberto("o golpe do 400 atravessa a casca (sem a Fúria, 4,1)", 1.90)}),
         ("a Casca de pedra só cede ao combo", "evento", "combo:momento", ">=", 4,
-         {60: furia("sem a Fúria, 4,2", 3.43), 120: aberto("sem a Fúria, 3,6", 1.18)}),
+         {60: furia("sem a Fúria, 4,2", 3.43), 120: aberto("sem a Fúria, 3,6", 1.18),
+          400: furia("na beira desde o ganho por fase da main: 4,6 com 16 sementes (era 6,6), 2,1 com 8; sem a Fúria, 8,5", 2.10)}),
         ("o tanque: o golpe não some", "evento", "razao", ">=", .50),
         ("na Reunião, o combo atravessa a casca", "reuniao", "combo:defesa", ">=", 8,
          {60: furia("na beira: com 16 sementes, 8,2; sem a Fúria, 11,2", 7.64),
