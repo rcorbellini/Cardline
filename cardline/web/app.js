@@ -18272,11 +18272,22 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
   const arena = key === 'arena' && !x.locked && p.arena_board;  // a Arena: a escolha de quem luta e o "Ver a arena", que leva o ciclo para a cena
   const loot = S.pet?.chests?.[key];  // os baús fechados do lugar: abrem daqui também, sem ir até lá
+  // a Trombeta do Desafiante (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum pra eu
+  // usar"; "precisa ficar nas opções iniciais do mapa ao selecionar um lugar"): toca onde o ativo está, então o botão vem com
+  // ele no lugar; longe, a linha diz para levá-lo
+  // quando ela não toca agora (o chefão de evento na próxima hora, a Reunião, a Ruptura), o botão fica desativado com o motivo
+  // (20/12/2026, o dono: "quando não der para tocar, dizer o motivo ... e desativar o botão")
+  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip, hornWhy = hornHere ? p.horn_why : null;
+  const horn = horns && x.horn && !x.locked ? `<div class="petlootrow pethorn">${petItemImg('trombeta', 'pethornimg')}<span class="petoptname"><b>${esc(plural(horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas'))}</b>
+      <small>${esc(hornWhy || (hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
+        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`))}</small></span>
+      ${hornHere ? `<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write${hornWhy ? ' disabled' : ''}>Tocar a trombeta</button>` : ''}</div>` : '';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
     ${petRuptureFrontHtml(p, key)}
     ${x.reunion ? petReunionHtml(x.reunion) : ''}
     ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
+    ${horn}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
     ${petDefensePrizesHtml(key, x.milestones)}
     ${arena ? petArenaPickHtml(p)
