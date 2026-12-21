@@ -8534,7 +8534,7 @@ def _skilled(build: str, picks: int, skill: str | None = None) -> dict:
     keys = [k for k, s in petpower.TALENTS.items() if s.get("build") == build and not s.get("element") and s.get("tier") != "pedra"]
     talents = [k for k in keys for _ in range(5)][:picks]
     state = pet._fresh(dict.fromkeys(pet.STATS, 300), T0, 1) | WELL | {"talents": talents}
-    return state | ({"skill": skill} if skill else {})
+    return state | ({"ability": skill} if skill else {})
 
 
 def test_the_skills_stay_off_in_the_published_game():
