@@ -15874,6 +15874,7 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
   const focus = R.focus_options.map(o => `<button type="button" class="petlairaff${R.focus === o.key ? ' hot' : ''}" data-pet-reufocus="${o.key}" aria-pressed="${R.focus === o.key}" title="${esc(o.text)}"><span>${esc(o.label)}</span></button>`).join('');
   return `<div class="petreunion"><p class="kvnote"><b>Reunião dos Filhos</b>: três chefões ao mesmo tempo. ${esc(when)}</p>
     ${petReunionOfferHtml(R)}
+    ${petReunionLineupHtml(R)}
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
     ${R.prize.queen ? `<p class="kvnote">A Rainha das Doze: ${esc(R.prize.queen)}.</p>` : ''}
@@ -15885,6 +15886,33 @@ function petReunionOfferHtml(R) {  // a oferenda das doze relíquias, no topo do
   if (!R.offer) return '';
   return `<div class="petreuoffer">${petIcon('reliquia')}<p><b>Rainha das Doze: sem oferenda</b>${R.offer.can ? 'Você tem as doze relíquias com todas as estrelas. Elas só vão com ela se ela cair.' : `A oferenda pede as ${R.offer.need} relíquias de chefão com todas as estrelas: você tem ${R.offer.have}. Sem oferenda, a terça é só dos três.`}</p>
     ${R.offer.can ? '<button type="button" class="btn small" data-pet-reuoffer>Oferecer as doze relíquias</button>' : ''}</div>`;
+}
+// -- a escalação da Reunião (petreunion.lineup, 21/12/2026, o pedido do dono: "pode fazer alguém perder o evento por ter
+//    esquecido de colocar no lugar"): na preparação, ao lado da oferenda e do alvo. Na hora do começo, o jogo leva o ativo
+//    para o lugar da Reunião (acorda, se dormia; da expedição, vai quando voltar). Mudar de lugar à mão depois vale.
+function petReunionLineupHtml(R) {
+  const L = R.lineup;
+  if (!L || RO() || (!L.open && !L.on)) return '';
+  const name = L.pet || 'O bichinho';
+  if (!L.on) {
+    return `<div class="petrupturelineup petreulineup"><p class="kvnote">${esc(R.now
+      ? `Escale ${name} e ele vai agora para ${R.to}, para a Reunião.`
+      : `Escale ${name}: quando a Reunião começar, ele vai sozinho para ${R.to}, mesmo se estiver dormindo.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-reulineup="on" data-write>Escalar ${esc(name)}</button></div></div>`;
+  }
+  const status = L.why || (L.last ? `O jogo levou ${name} às ${petHour(L.last.at)}. Se você mudar ele de lugar, vale a sua escolha.`
+    : R.now ? '' : `Quando a Reunião começar, ele vai sozinho para ${R.to}. Dormindo, ele acorda; numa expedição, vai quando voltar.`);
+  return `<div class="petrupturelineup petreulineup"><p class="kvnote"><b>${esc(name)} está escalado</b>${status ? ` · ${esc(status)}` : ''}</p>
+    ${L.open ? '<div class="actions"><button type="button" class="btn ghost small" data-pet-reulineup="off" data-write>Tirar escalação</button></div>' : ''}</div>`;
+}
+async function petReunionLineup(btn) {
+  btn.disabled = true;
+  try {
+    S.pet = await api('/api/pet/reuniao/escalar', json({ on: btn.dataset.petReulineup === 'on' }));
+    petSay(S.pet.result);
+    loadDefense(true);
+  } catch (e) { petSay({ text: e.message, pose: 'sad' }); }
+  renderPet();
 }
 async function petReunionOffer(btn) {
   btn.disabled = true;
@@ -24201,6 +24229,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (reuBtn) { petReunionFocus(reuBtn.dataset.petReufocus, reuBtn); return; }
   const reuOffer = hit('[data-pet-reuoffer]');
   if (reuOffer) { petReunionOffer(reuOffer); return; }
+  const reuLineup = hit('[data-pet-reulineup]');
+  if (reuLineup) { petReunionLineup(reuLineup); return; }
   const postsBtn = hit('[data-pet-posts]');
   if (postsBtn) { PET.arrange = postsBtn.dataset.petPosts === 'open'; PET.arrangePet = null; renderPet(); return; }
   const postPick = hit('[data-pet-postpick]');
