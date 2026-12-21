@@ -437,6 +437,9 @@ def summon(con: sqlite3.Connection, user: auth.User, place: str, tier: int, now:
 
 def _summon(con: sqlite3.Connection, user: auth.User, row: sqlite3.Row, state: dict, spec: dict,
             place: str, tier: int, now: float, use_cake: bool) -> dict:
+    from . import petrupture
+    if petrupture.reserved(con, now, now + STAY, place):
+        raise pet.Limit("A Grande Ruptura reserva este lugar. Chame o Covil depois que a frente fechar.")
     wk, day = week(now), datetime.fromtimestamp(now).date().isoformat()
     r = _row(con, user.id, spec["key"])
     if r["day"] != day:
@@ -554,6 +557,7 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
     mats = chest["mats"]
     best = r["best"]
     new = tier > best  # o grau vencido pela primeira vez: o prêmio grande paga a parte dele (`NEW_PART`)
+    from . import petrupture
     pz = prize(tier, part(tier, best))
     if new:
         chest["part"] = NEW_PART
@@ -580,6 +584,10 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
             got.append(petgear.lost_text(lost).rstrip(".").replace("Com o baú cheio", "com o baú cheio"))
             chest.setdefault("dusted", []).extend(lost)
     if big or top:
+        fell = con.execute("SELECT done FROM pet_bosses WHERE slot = ?", (slot,)).fetchone() if slot is not None else None
+        at = fell["done"] if fell and fell["done"] is not None else now
+        pz["po"] = petrupture.farm(con, user_id, place, at, pz["po"], "covil", "po")
+        pz["coins"] = petrupture.farm(con, user_id, place, at, pz["coins"], "covil", "moedas")
         petgear.give(con, user_id, "po", pz["po"], "covil")
         got.append(f"{pz['po']} de pó de forja")
         mats["po"] = mats.get("po", 0) + pz["po"]

@@ -87,6 +87,8 @@ class Support:
         self.state = [Member() for _ in fighters]
         self.dome_users = [i for i, f in enumerate(fighters) if f.get("aid_dome")]
         self.credit = [0.0] * len(fighters)
+        self.healing = [0.0] * len(fighters)
+        self.protection = [0.0] * len(fighters)
         self.events = []
         self.time = 0.0
         self.openings = {}
@@ -168,6 +170,7 @@ class Support:
                 restored = min(maxhp[j] - hp[j], amount)
                 hp[j] += restored
                 self.credit[i] += restored
+                self.healing[i] += restored
                 self.event(t, i, j, "heal", restored)
             return True
         rank = f.get("aid_cleanse")
@@ -281,6 +284,7 @@ class Support:
             mantle = s.mantle.get(part)
             if mantle and mantle[0] in members and t < mantle[1]:
                 self.credit[mantle[0]] += portion
+                self.protection[mantle[0]] += portion
                 damage = max(0.0, damage - portion)
         if s.shield:
             src, until, left, entry = s.shield
@@ -288,6 +292,7 @@ class Support:
                 absorbed = min(damage, left)
                 damage -= absorbed
                 self.credit[src] += absorbed
+                self.protection[src] += absorbed
                 if left > absorbed:
                     s.shield = (src, until, left - absorbed, entry)
                 else:
@@ -301,6 +306,7 @@ class Support:
             hp[i] -= taken
             damage -= taken
             self.credit[i] += taken
+            self.protection[i] += taken
             self.event(t, i, j, "cover", taken)
         if damage >= hp[j] > 0:
             rescuers = [i for i in friends if hp[i] > 0 and self.state[i].reserve > 0]
@@ -316,5 +322,6 @@ class Support:
                     saved += short
                 damage = max(0, damage - saved)
                 self.credit[i] += saved
+                self.protection[i] += saved
                 self.event(t, i, j, "reserve", saved)
         return damage

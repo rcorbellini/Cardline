@@ -1636,6 +1636,9 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     if support.active:
         for i, stats in enumerate(out["pets"]):
             stats["support"] = support.credit[i]
+            if event and event.get("rupture"):
+                stats["ally_healing"] = support.healing[i]
+                stats["protection"] = support.protection[i]
         if record:
             rec["support"] = support.events
     for b in B:

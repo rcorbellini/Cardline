@@ -7,6 +7,12 @@ com o pedido do dono e o porquê, continua em `docs/design.md` ("O bichinho"). A
 Quando a regra muda, mude aqui no mesmo commit, com a data e o motivo. Proposta que o dono ainda não aprovou fica
 marcada como **proposta**.
 
+## Paisagem modular do Bosque, 18/12/2026
+
+A Clareira do Ent abre a nova família de cenários naturalistas. O carvalho de raízes abertas domina o alto à esquerda, a cascata corre pela direita até o poço e a clareira mantém contraste baixo para a luta. Agulhas azul-petróleo, copas âmbar, relva de musgo e pedras ocre recebem luz quebrada de cima à esquerda. A referência artística da fábrica está em art/bosque/clareira.png, fora deste repositório. A interface fica fora das referências de geração.
+
+Desenhe o terreno completo sob cada objeto. Separe base, volumes de folhagem e cachos. As flores têm grupos próprios, a água tem quadros e as pedras têm contato e sombra. Planeje a parte escondida e confira o que aparece no afastamento máximo. As peças da fábrica continuam individuais dentro do atlas. Consulte [o contrato e a conferência](cenas-modulares.md).
+
 ## 1. Direção de arte
 
 - **O estilo:** pixel art de 16 bits, com luz e volume. Os corpos são lidos de longe, e os detalhes ficam para perto.
@@ -2693,3 +2699,17 @@ Na Defesa e na Arena, o bichinho vira para o alvo registrado na reprise desde a 
 O casco turquesa, a viseira dourada e a gema dorsal identificam a família do Jougofix. A afinidade ocupa o dorso e deixa os olhos visíveis. No veterano de Maré, a nadadeira azul e as mechas claras precisam continuar legíveis na escala do rancho. [Referência das idades e afinidades](bichinho-lore/bichinhos/inseto-de-folha.md)
 
 A miniatura do Jougofix é conferida ao lado de Taku, Bibi e Dante em 48 px. O desenho de cada idade nasce numa grade pequena com pixels quadrados. No adulto e no veterano, cada célula ocupa 8 × 8 px do atlas e volta a um pixel no retrato. O cristal tem poucas faces e a borda dourada da viseira continua inteira na redução.
+
+### Corrupção da Grande Ruptura
+
+Os lugares mantêm os marcos do cenário. A corrupção cresce com veios no chão, cor na atmosfera e partículas.
+A fenda, o número e o estado de purificação têm a mesma leitura no mapa, na ficha e no visor. O último mapa
+recebe tratamento mais intenso e conserva a silhueta do chefão local na versão corrompida.
+
+## Enseada do Kraken e atores da fábrica • 18/12/2026
+
+A [Praia](bichinho-lore/lugares/praia.md) segue a pixel art naturalista da Clareira do Ent. Na grade 376 × 600, o coqueiro tem tronco fixo e cinco grupos de folhas. A arrebentação corre em 16 quadros a 8 Hz. A simulação continua dona dos pés na luta. No passeio, os contatos na margem guiam o banho. Consulte [o fluxo de importação](cenas-modulares.md).
+
+Para trabalhar poses, use a skill receber-ator. O compositor de bichinhos lê peças com âncoras por quadro. A pinça ou a boca determina a saída de um projétil. Monstros e chefões têm relógios e planos próprios. Confira a antecipação, a saída, o contato e a recuperação contra os tempos da luta. A prova do caranguejo fica na fábrica, fora do catálogo de espécies.
+
+A tinta do Kraken usa o tempo relativo ao impacto de cada alvo. A primeira bola parte 300 ms antes do contato. As seguintes saem a intervalos de 70 ms. A mancha começa no instante zero. Em scripts/qa_scene.py, confira o meio do arco e a chegada ao alvo.

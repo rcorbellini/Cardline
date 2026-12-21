@@ -31,8 +31,8 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze", "arena": "Noite da Arena"}
-PANEL = ("evento", "reuniao", "rainha", "arena")  # os que o painel chama; a trombeta é de quem joga (`horn`)
+KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze", "arena": "Noite da Arena", "ruptura": "A Grande Ruptura"}
+PANEL = ("evento", "reuniao", "rainha", "arena", "ruptura")  # os que o painel chama; a trombeta é de quem joga (`horn`)
 HORN = "trombeta"  # o chefão de evento chamado com a Trombeta do Desafiante (o prêmio da Noite da Arena): um evento, de quem tocou
 HORN_LABEL = "Trombeta do Desafiante"
 HORN_STAY = 3600.0  # quanto o chefão da trombeta fica
@@ -121,6 +121,8 @@ def power_of(slot: int) -> float:
 
 def places(kind: str) -> list[str]:
     """Os lugares em que cada tipo pode vir."""
+    if kind == "ruptura":
+        return ["praca"]
     from . import petdefense, petlair, petreunion
     if kind in ("evento", HORN):
         return list(petdefense.event_places())
@@ -132,6 +134,8 @@ def places(kind: str) -> list[str]:
 
 
 def default_stay(kind: str) -> float:
+    if kind == "ruptura":
+        return 40 * 60.0
     from . import petdefense, petlair, petnoite, petreunion
     return {HORN: HORN_STAY, "evento": petdefense.BOSS_STAY, "reuniao": petreunion.STAY, "rainha": petlair.QUEEN_STAY, "arena": petnoite.STAY}[kind]
 
@@ -147,7 +151,9 @@ def _when(ts: float) -> str:
 
 def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float) -> None:
     """Recusa a sessão que bate com outra coisa do mesmo tipo de luta (o jogo mostra um chefão de evento e uma Reunião por vez)."""
-    from . import petdefense, petnoite, petreunion
+    from . import petdefense, petnoite, petreunion, petrupture
+    if petrupture.reserved(con, t0, t1):
+        raise Invalid("Esse horário cruza uma Grande Ruptura. Escolha outra hora.")
     if kind == "arena":  # uma Noite por vez: a que cruza outra pagaria o mesmo placar duas vezes
         if any(n["start"] < t1 and n["end"] > t0 for n in petnoite.nights(t0, t1)):
             raise Invalid("Já tem uma Noite da Arena nesse horário: escolha outra hora, ou cancele a outra antes.")
@@ -187,9 +193,14 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
 def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: float | None, minutes: float | None,
            power: float, now: float, queen: bool = False) -> dict:
     """Marca uma sessão (na hora, sem `start`) e devolve a linha dela."""
-    from . import petdefense, petlair, petreunion
+    from . import petdefense, petlair, petreunion, petrupture
+    if kind == "ruptura":
+        try:
+            return petrupture.schedule(con, start, now, user_id)
+        except ValueError as e:
+            raise Invalid(str(e)) from e
     if kind not in PANEL:
-        raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos, a Rainha das Doze ou a Noite da Arena.")
+        raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos, a Rainha das Doze, a Noite da Arena ou a Grande Ruptura.")
     if place not in places(kind):
         raise Invalid(f"{KINDS[kind]} não vem nesse lugar: escolha um da lista.")
     if kind == "arena":
@@ -208,6 +219,10 @@ def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: 
     _check(con, kind, place, t0, t1)
     slot = None
     with con:
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")
+        if petrupture.reserved(con, t0, t1):
+            raise Invalid("Esse horário cruza uma Grande Ruptura. Escolha outra hora.")
         if kind == "rainha":  # a linha do chamado avulso de antes (só o teste do administrador desde 14/12/2026), sem gastar nada
             slot = min(-1, (con.execute("SELECT MIN(slot) FROM pet_bosses").fetchone()[0] or 0) - 1)
             hp = petlair.queen_hp()
@@ -226,6 +241,16 @@ def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
     r = con.execute("SELECT * FROM pet_sessions WHERE id = ?", (session_id,)).fetchone()
     if r is None or r["cancelled"]:
         raise LookupError("Essa sessão não existe mais.")
+    if r["kind"] == "ruptura":
+        from . import petrupture, petrupture_live
+        with con:
+            petrupture_live.advance(con, now)
+        try:
+            petrupture.cancel(con, session_id, now)
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        refresh(con)
+        return
     if r["t1"] <= now:
         raise Invalid("Essa sessão já acabou.")
     with con:
@@ -248,7 +273,7 @@ def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
     evento extra no lugar `place`, por `HORN_STAY`. Só cabe fora das janelas do chefão de evento da agenda (a trombeta nunca
     tira o evento de ninguém; o que já caiu, sim, 10/12/2026), longe da Reunião e de um chamado do covil no lugar. Quem gasta
     a trombeta é quem chama."""
-    from . import petdefense
+    from . import petdefense, petrupture
     if place not in places(HORN):
         raise Invalid("A trombeta chama o chefão num lugar de defesa: leve o bichinho para um deles.")
     refresh(con)
@@ -261,6 +286,10 @@ def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
         t += 300.0
     _check(con, HORN, place, t0, t1)
     with con:
+        if not con.in_transaction:
+            con.execute("BEGIN IMMEDIATE")
+        if petrupture.reserved(con, t0, t1):
+            raise Invalid("Esse horário cruza uma Grande Ruptura. Escolha outra hora.")
         cur = con.execute("INSERT INTO pet_sessions(kind, place, t0, t1, power, slot, created_by, created_at) VALUES (?, ?, ?, ?, 1, NULL, ?, ?)",
                           (HORN, place, t0, t1, user_id, _iso(now)))
     refresh(con)
@@ -298,7 +327,18 @@ def _status(r: sqlite3.Row, now: float) -> str:
 
 def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
     """Quem vem e a vida de cada um (em %)."""
-    from . import petdefense, petnoite, petreunion
+    from . import petdefense, petnoite, petreunion, petrupture
+    if r["kind"] == "ruptura":
+        event = con.execute("SELECT * FROM pet_ruptures WHERE session_id = ?", (r["id"],)).fetchone()
+        if event is None:
+            return {"bosses": [], "fighters": 0}
+        state = petrupture.load(event)
+        bosses = []
+        if boss := state["boss"]:
+            front = next(f for f in state["fronts"] if f["place"] == boss["place"])
+            bosses.append({"label": petrupture._labels(front)["boss_label"],
+                           "hp_pct": round(100 * boss["hp"] / boss["hp_max"]), "down": not boss["hp"]})
+        return {"bosses": bosses, "fighters": len(state["players"])}
     if r["kind"] == "arena":  # quem lutou na Noite até agora (sem chefão)
         return {"bosses": [], "fighters": len(petnoite.standing(con, {"start": r["t0"], "end": r["t1"]}))}
     if r["kind"] == "reuniao":

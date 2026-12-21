@@ -56,7 +56,7 @@ from . import petlair as pet_lair_mod
 from . import petnoite as pet_noite_mod
 from . import petreunion as pet_reunion_mod
 from . import petagenda as pet_agenda_mod
-from . import petsessions
+from . import petrupture, petrupture_live, petsessions
 from . import petlive as pet_live_mod
 from . import petchest as pet_chest_mod
 from . import petleague as pet_league_mod
@@ -85,7 +85,7 @@ UPLOAD_CHUNK = 32 * 1024 * 1024
 # a luta ao vivo por SSE (`/api/pet/ao-vivo`): quanto uma conexão dura (o navegador volta sozinho), o comentário que a
 # mantém viva no Cloudflare (que corta em 100 s parada), de quanto em quanto tempo ela olha a versão e o lugar
 LIVE_STREAM, LIVE_BEAT, LIVE_TICK, LIVE_PLACE = 600.0, 25.0, .5, 15.0
-ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
+ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petbundles.js", "petscenery.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
 ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
          "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
 
@@ -625,6 +625,11 @@ class AccessTokenBody(BaseModel):
 
 class PetChest(BaseModel):
     place: str  # o lugar dos baús a abrir
+    chest_id: int | None = None  # o atalho do relatório abre apenas o próprio baú
+
+
+class PetRuptureHold(BaseModel):
+    place: str  # a frente que pode segurar a última leva
 
 
 class PetPost(BaseModel):
@@ -750,8 +755,8 @@ class BotsBody(BaseModel):
 
 
 class BossSessionBody(BaseModel):
-    kind: str  # evento | reuniao | rainha | arena (a Noite da Arena)
-    place: str
+    kind: str  # evento | reuniao | rainha | arena | ruptura
+    place: str = "praca"
     starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
     minutes: float | None = None  # a duração; vazio: a de sempre do tipo
     queen: bool = False  # na Reunião, chama a Rainha depois dos três
@@ -1922,12 +1927,11 @@ def create_app(settings: Settings) -> FastAPI:
         def where() -> str | None:
             if lugar == pet_mod.ARENA:
                 return lugar
-            c = con()
-            try:
+            with contextlib.closing(con()) as c:
+                with c:
+                    petrupture_live.advance(c, time.time())
                 r = pet_mod.active(c, uid)
                 return r["place"] if r else None
-            finally:
-                c.close()
 
         def settle(place: str) -> None:
             c = con()
@@ -1938,7 +1942,7 @@ def create_app(settings: Settings) -> FastAPI:
 
         async def events():
             start = beat = looked = time.monotonic()
-            place, last, seen = await run_in_threadpool(where), None, None
+            place, last, seen, rupture = await run_in_threadpool(where), None, None, None
             yield "retry: 3000\n\n"
             while time.monotonic() - start < LIVE_STREAM:
                 if await request.is_disconnected():
@@ -1953,6 +1957,10 @@ def create_app(settings: Settings) -> FastAPI:
                 if ver != last:
                     last, beat = ver, now_m
                     yield f"event: luta\ndata: {json.dumps({'place': place, 'ver': ver[1]})}\n\n"
+                rupture_ver = pet_live_mod.version(petrupture.KIND)
+                if rupture != rupture_ver and lugar != pet_mod.ARENA:
+                    rupture, beat = rupture_ver, now_m
+                    yield f"event: ruptura\ndata: {rupture}\n\n"
                 if scene != seen and lugar != pet_mod.ARENA:
                     seen, beat = scene, now_m
                     yield f"event: cena\ndata: {json.dumps({'place': place, 'ver': scene[1]})}\n\n"
@@ -1986,7 +1994,7 @@ def create_app(settings: Settings) -> FastAPI:
     def pet_chest_open(body: PetChest):
         """Abre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já
         estava no bolso; abrir só mostra e tira o baú do chão."""
-        return {"chests": pet_chest_mod.open_place(con(), me(), body.place, time.time())}
+        return {"chests": pet_chest_mod.open_place(con(), me(), body.place, time.time(), body.chest_id)}
 
     @app.get("/api/pet/lair")
     def pet_lair():
@@ -2001,7 +2009,19 @@ def create_app(settings: Settings) -> FastAPI:
         evento, a Trombeta, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida e quem chamou) e o
         que vem nos próximos sete dias, com o lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a
         potência."""
-        return pet_agenda_mod.view(con(), time.time(), viewer().user)
+        c, now, who = con(), time.time(), viewer().user
+        with c:
+            petrupture_live.advance(c, now)
+        petrupture.settle_ready(c, now, who.id)
+        return pet_agenda_mod.view(c, now, who)
+
+    @app.post("/api/pet/ruptura/segurar")
+    def pet_rupture_hold(body: PetRuptureHold):
+        """Vota para adiar em 100 s a última leva da frente."""
+        c, now, uid = con(), time.time(), me()
+        with c:
+            message = pet_call(petrupture_live.hold, c, uid, body.place, now)
+        return {"message": message, "rupture": petrupture.view(c, uid, now)}
 
     @app.post("/api/pet/lair")
     def pet_lair_fight(body: PetLair):
@@ -4311,7 +4331,13 @@ def create_app(settings: Settings) -> FastAPI:
         while True:
             try:
                 publish_due()
-                if turn % 20 == 0 and pet_mod.sweep(con()):
+                c, when = con(), time.time()
+                petrupture.reserve(c, when)
+                with c:
+                    petrupture_live.advance(c, when)
+                if petrupture.settle_ready(c, when):
+                    push_job.wake()
+                if turn % 20 == 0 and pet_mod.sweep(c):
                     push_job.wake()
                 elif turn % 20:
                     pet_mod.arena_round(con())

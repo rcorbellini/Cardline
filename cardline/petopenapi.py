@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.16.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.17.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -87,6 +87,13 @@ caírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/ofer
 fonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os
 itens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão
 aguenta e bate o dobro), e o prêmio sai igual.
+
+Na Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.
+Antes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.
+Leia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços
+(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).
+Uma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor
+presente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.
 
 ## Sugestões
 `POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para
@@ -209,7 +216,9 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
     ("POST", "/api/pet/defense/claim"): ("Lugares e defesa", "Resgatar a peça de um marco da defesa",
                                          "Os marcos (2.000, 4.000, 6.000) de um lugar já vencidos e não resgatados."),
     ("POST", "/api/pet/chests/open"): ("Lugares e defesa", "Abrir os baús de um lugar",
-                                       "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos "
+                                       "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. "
+                                       "Com `chest_id`, abre apenas aquele baú no lugar e só se ele for seu. A Grande Ruptura expõe "
+                                       "o resultado em `chests[].ruptura`. A Reunião dos Filhos "
                                        "traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário; a arca da Rainha da Reunião "
                                        "(`reunion_queen: true`, a fase 2) traz a mesma lista para a luta dela, com `heads` (as cabeças na ordem), `fell`, "
                                        "`present` (você estava na queda) e `egg_hatched` (ela chocou o seu ovo da Reunião). `chests[].dusted` lista "
@@ -229,7 +238,16 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                   "`tier`. No covil e na Trombeta, `by` diz quem chamou: `pet` (o bichinho), "
                                   "`handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos "
                                   "sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da "
-                                  "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica."),
+                                  "equipe (para validar o jogo), com a `power` dela; `experimental_text` explica. "
+                                  "`rupture` traz `announced`, `active` e `last` com horários, frentes, levas, chefão final e relatório. "
+                                  "Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. "
+                                  "Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. "
+                                  "O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. "
+                                  "`players` lista a contribuição por conta, com nome e sprite conforme a visibilidade."),
+    ("POST", "/api/pet/ruptura/segurar"): ("Chefões", "Votar para segurar uma frente da Grande Ruptura",
+                                         "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais "
+                                         "e antes de a última leva iniciar, a maioria presente pode adiá-la em 100 s. Até três "
+                                         "ciclos de espera por frente, dentro do mesmo prazo geral. Devolve `message` e `rupture`."),
     ("POST", "/api/pet/lair"): ("Chefões", "Chamar o chefão do lugar num grau",
                                 "Custa comida (a comum do lugar e a rara do elemento do chefão); ele fica uma hora no campo. Chame o grau que o boletim do chefão "
                                 "mostra que o time consegue derrubar. `use_cake` é opcional (padrão `false`). Com `true`, o Bolo de festa completa "

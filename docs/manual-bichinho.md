@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.16.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.20.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -292,8 +292,8 @@ guaraná. De 10 em 10 níveis vem o **chefão da defesa**, que dá item.
   quando: ele some depois de aberto.
 
 ### O conjunto de cada lugar
-O item que cai na defesa ou no covil de um lugar é do **conjunto** dele, e 2, 4 e 6 peças do mesmo conjunto vestidas dão
-bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
+O item que cai na defesa ou no covil de um lugar é do **conjunto** dele (o da Noite da Arena sai de um conjunto sorteado),
+e 2, 4 e 6 peças do mesmo conjunto vestidas dão bônus. O conjunto segue o estilo do lugar, não o elemento: Praça (golpe), Vulcão (golpe), Praia (tanque), Bosque (tanque), Pico (golpe), Gruta (arcano), Pedreira (tanque), Forte (tanque), Pântano (arcano), Geleira (tanque), Dunas (golpe), Cidadela do céu (arcano) e Abismo (arcano).
 
 ### O boletim
 O diário traz, a cada hora, o **boletim**: na defesa, as rodadas passadas, as que pararam no seu muro (com o porquê das
@@ -452,6 +452,35 @@ rancho para o chefão onde o seu está: o de evento, o chamado do covil, a Rainh
 chamado, com a parte dele, e conta na regra da multidão. O prêmio é o da sua conta, um só. O ofício dele para enquanto luta, e
 ele volta sozinho no fim (ou quando você o tira, no painel Bichinhos do Rancho). Na Reunião dos Filhos e na Rainha das Doze, a
 prévia dos dois berrantes não diz se o time vence.
+
+### A Grande Ruptura
+Em **Lugares → Eventos**, a próxima Ruptura aparece na lista de eventos por data antes da prévia. As cinco frentes sorteadas aparecem na agenda
+e no mapa 48 horas antes. O sino avisa na última hora.
+A edição semanal começa quarta-feira às 20h, no horário de Brasília, quando há espaço na agenda.
+
+Há 40 minutos para vencer 15 levas em cada frente e derrubar o chefão corrompido do último lugar. Os bichinhos
+acordados no mapa lutam com a força nivelada, como no chefão de evento. A leva fecha ao resolver o combate, com teto
+de 100 segundos. O resultado já conta, e a próxima leva começa três segundos depois. Se a frente estiver vazia, o
+primeiro defensor abre a leva inteira quando chegar. Quem chega durante um combate já em curso ajuda, e conta para
+o baú a partir da primeira leva em que contribui do início ao fim.
+
+Cada vitória soma um ponto global de corrupção. Purificar uma frente soma mais oito pontos globais e manda um pulso
+de 20 ao lugar ligado, se ainda estiver em pé. As próximas levas das frentes abertas recebem 10% mais inimigos por frente
+purificada, até 30%. A última tem 50% mais inimigos, recebe-os mais juntos e ativa a reação local. Ela também multiplica
+por 2,4 a vida que os inimigos teriam com a corrupção corrente. O mapa mostra os vínculos e os limiares. Com pelo menos
+13 vitórias, a maioria dos defensores pode votar para adiar a última leva em ciclos de 100 segundos, até três vezes.
+
+Abra o relatório em **Eventos** para ver o pódio, tocar nos participantes e consultar destaques, ordem, pulsos e o seu
+baú. Para se classificar, contribua em pelo
+menos três levas inteiras. Cada leva vencida com contribuição vale um ponto, e cada terço do chefão com contribuição
+vale mais um. Na vitória, cada classificado ganha 30 comidas raras ligadas ao chefão final, dez de cada outra,
+dois remédios e dois açaís. O primeiro recebe seis de cada consumível e o segundo e o terceiro recebem quatro.
+Se a Praça for a última, a rara em destaque é sorteada na prévia. Um equipamento lendário é sorteado entre todos
+os classificados. Se o tempo acabar, o baú dá dois remédios e, com pelo menos 45 levas vencidas pelo grupo, duas
+comidas raras. Os baús ficam na Praça.
+
+Por 24 horas, a última frente de uma vitória rende mais 10% de moedas e pó na Defesa e no Covil. As frentes que
+permanecerem corrompidas após o prazo rendem 5% a menos nesse período.
 
 ### O covil
 Chame o chefão do lugar onde ele está, num **grau** (I, II, III… sem fim). Ele chega no campo e fica
@@ -628,7 +657,8 @@ Arena contínua, fora da hora do chefão de evento, com um prêmio no fim. Quem 
 recorde mais o da parte, e uma pedra de proteção. As moedas nunca ficam abaixo de 1,25 vez o que a defesa
 da conta daria nas duas horas (a média dos 7 dias antes): mesmo o último do placar sai ganhando de quem
 ficou defendendo. Um item é sorteado entre quem levou o baú, com o peso dos ciclos lutados: ficar a Noite inteira dá mais
-chance, seja qual for a força. Ele é lendário quando a Noite soma pelo menos 5.000 pontos (todas as contas
+chance, seja qual for a força. Ele não é de lugar nenhum, então sai de um conjunto sorteado entre os
+13 que existem. Ele é lendário quando a Noite soma pelo menos 5.000 pontos (todas as contas
 juntas: uma Noite cheia passa, duas ou três contas sozinhas não); abaixo disso, sai com as chances de sempre. Dois dias
 antes, o ponto da Arena no mapa ganha o selo da Noite com quanto falta, e o bloco da Noite, na Arena, diz quando começa; uma
 hora antes, o aviso chega no sino.

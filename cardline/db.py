@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 94
+SCHEMA_VERSION = 95
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -748,6 +748,35 @@ CREATE TABLE IF NOT EXISTS pet_sessions (  -- as sessões manuais de chefão do 
     cancelled  INTEGER NOT NULL DEFAULT 0  -- cancelada antes de começar: some do jogo
 );
 
+CREATE TABLE IF NOT EXISTS pet_ruptures (  -- a agenda e o placar das cinco frentes da Ruptura
+    id INTEGER PRIMARY KEY,
+    starts_at REAL NOT NULL UNIQUE,
+    ends_at REAL NOT NULL,
+    session_id INTEGER UNIQUE REFERENCES pet_sessions(id) ON DELETE SET NULL,
+    seed INTEGER NOT NULL,
+    finished_at REAL,
+    won INTEGER,
+    state TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pet_ruptures_pending ON pet_ruptures(finished_at, starts_at);
+CREATE TABLE IF NOT EXISTS pet_rupture_paid (  -- o baú de cada conta, uma vez por edição
+    rupture_id INTEGER NOT NULL REFERENCES pet_ruptures(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    chest_id INTEGER REFERENCES pet_chests(id) ON DELETE SET NULL,
+    PRIMARY KEY (rupture_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS pet_rupture_paid_user ON pet_rupture_paid(user_id, rupture_id);
+
+CREATE TABLE IF NOT EXISTS pet_rupture_farm (  -- o centésimo que ficou para o próximo pagamento local
+    rupture_id INTEGER NOT NULL REFERENCES pet_ruptures(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    place TEXT NOT NULL,
+    source TEXT NOT NULL,
+    resource TEXT NOT NULL,
+    carry INTEGER NOT NULL,
+    PRIMARY KEY (rupture_id, user_id, place, source, resource)
+);
+
 CREATE TABLE IF NOT EXISTS pet_eggs (  -- os ovos guardados (pet.lay_egg): o bichinho só nasce quando a pessoa abre na chocadeira do rancho
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1065,6 +1094,7 @@ MIGRATIONS = {
     92: lambda con: _add_column(con, "pet_sessions", "queen", "INTEGER NOT NULL DEFAULT 1"),
     93: lambda con: _add_column(con, "pet_bosses", "open_at", "REAL"),  # a cabeça nova da Rainha: quando ela cansou
     94: _respec_potions,  # o refazer da árvore vira o Elixir do esquecimento: um na conta de quem guardava um grátis
+    95: lambda con: None,  # as tabelas da Ruptura nascem pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

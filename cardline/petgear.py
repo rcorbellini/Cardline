@@ -160,6 +160,8 @@ def set_of(item) -> str | None:
     if src in ("ferreiro", "ferreiro:aposta", "ferreiro:encomenda"):  # a encomenda antiga ainda não guardava a escolha
         return SMITH_SETS[item["seed"] % len(SMITH_SETS)]
     head, _, rest = src.partition(":")
+    if head == "noite":  # o item da Noite da Arena não é de lugar nenhum: a semente sorteia o conjunto, como no ferreiro (20/12/2026, o dono)
+        return SMITH_SETS[item["seed"] % len(SMITH_SETS)]
     if head == "ferreiro" and rest.startswith("encomenda:"):
         place = rest.partition(":")[2]
         return place if place in SETS else None
@@ -1012,7 +1014,14 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
 
     def scrap(src: str | None, thing, new: bool) -> None:
         coins = scrap_value(thing) if state is not None else 0
-        scrapped(con, user_id, src, coins, scrap_po(thing))
+        dust = scrap_po(thing)
+        origin_, _, tail = source.partition(":")
+        if origin_ == "defesa" and tail:
+            from . import petrupture
+            place = tail.partition(":")[0]
+            coins = petrupture.farm(con, user_id, place, now, coins, "defesa", "moedas")
+            dust = petrupture.farm(con, user_id, place, now, dust, "defesa", "po")
+        scrapped(con, user_id, src, coins, dust)
         if state is not None:
             state["coins"] += coins
         if lost is not None:

@@ -67,7 +67,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # Escorpião (1.400 e 0,72) e a vida que compensa em todo lugar (`EVENT_HP_K`, `HP_UNIT`, `QUEEN_HEAD_MIN`, `LAIR_DPS`)
 # 2026-12-14f: o covil pelo grau (o pacote 3 do motor único): o bichinho entra de verdade, na escala do muro (o perfil
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
-BALANCE = "2026-12-14f"
+# 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
+# (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
+BALANCE = "2026-12-20a"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

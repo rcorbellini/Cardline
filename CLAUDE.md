@@ -23,14 +23,28 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
    Toda função do Bichinho disponível a quem joga pela página também precisa funcionar pelo token do escopo
    `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
-3. Rode `uv run -q pytest -q`: todos passando (são ~420, levam ~2 min).
+3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
+   `--bateria todas` lista as 13 de `tests/baterias.py`).
+   Mudou um número ou uma fórmula do bichinho (o balanceamento, a economia de qualquer recurso ou o que um prêmio paga)?
+   O teste `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
+   (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
    (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`). A bancada só tem
    vídeos: mudou o caminho da foto? Rode também as fotos do dono (`scripts/bench/fotos.py`, pelo mesmo `isolado.sh`).
-4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê), e o push
-   logo depois. Termine a mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra
-   (veja Segurança).
+4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê). Termine a
+   mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra (veja Segurança).
+   **A main só recebe PR** (desde 19/12/2026, pedido do dono): crie um branch, faça o push dele e abra o PR para a `main`.
+   A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
+   verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
+   esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
+   O check "Aprovação do dono" (`scripts/ci/dono.py`) fica vermelho até ele pôr a etiqueta `dono-aprovou`, e um push novo a
+   tira. **Nunca ponha nem tire essa etiqueta**: ela é a aprovação dele, e as sessões usam a conta dele.
+   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
+   a defesa, o covil, os chefões, a Grande Ruptura e a economia, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
+   só informam, mas leia a tabela antes de entregar uma mudança no bichinho. No PR que mexe no bichinho, nas réguas ou
+   na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
+   mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
@@ -100,6 +114,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   completar e decks), a reserva das cópias que as completam e quem tem o que falta. `storages.py` guarda onde as cartas ficam (o
   fichário, a caixa: o terceiro tipo da aba Listas), com a página e o bolso de cada exemplar no fichário. `notify.py` guarda os avisos do sino
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
+- Para trazer cenários do Asset Factory, use a skill `receber-cena` e [docs/cenas-modulares.md](docs/cenas-modulares.md).
+  A arte segue a Clareira do Ent. O layout da página orienta só o encaixe e a conferência no navegador.
+- Para preparar movimentos, poses e efeitos de atores da fábrica, use a skill `receber-ator` e os scripts `qa_actor.mjs` e `qa_actor.py`.
 - O bichinho (a aba Bichinho do Início): `pet.py` (as regras e o banco: nascer de uma pipeline, os tipos de cada cuidado, o
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e

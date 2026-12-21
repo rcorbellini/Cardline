@@ -934,6 +934,17 @@
    },
    "PetChest": {
     "properties": {
+     "chest_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Chest Id"
+     },
      "place": {
       "title": "Place",
       "type": "string"
@@ -1138,6 +1149,19 @@
      "slot"
     ],
     "title": "PetPost",
+    "type": "object"
+   },
+   "PetRuptureHold": {
+    "properties": {
+     "place": {
+      "title": "Place",
+      "type": "string"
+     }
+    },
+    "required": [
+     "place"
+    ],
+    "title": "PetRuptureHold",
     "type": "object"
    },
    "PetScreen": {
@@ -1566,9 +1590,9 @@
   }
  },
  "info": {
-  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para\n   outro inimigo que já esteja ao alcance.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.\n\n## Os outros bichinhos da conta (o rodízio)\n**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só\npara ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`), as forças, o equipamento e os\ntalentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,\na vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa\nmoedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao\n`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia\n(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar\nnão as renova.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. **Leia só o que é novo**: a primeira leitura traz as últimas 30 mensagens e\no `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que chegou depois. Comece pelas que têm\n`to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## Os eventos e os chefões no campo\n`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares\n(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,\ncom o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.\nA Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três\ncaírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a\nfonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os\nitens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão\naguenta e bate o dobro), e o prêmio sai igual.\n\n## Sugestões\n`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para\nnão repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
+  "description": "O contrato de quem joga o **Bichinho do cardline** por um programa. Tudo aqui é o que uma pessoa faz na página, pelas\nmesmas regras: o servidor decide o resultado, o programa só escolhe a ação.\n\n## Entrar\nCrie um token no **Perfil → Tokens de acesso**, escopo *Bichinho*. Mande `Authorization: Bearer cl_…` em toda\nchamada. O token alcança só as rotas abaixo (o resto responde **403**), age só na conta de quem o criou, não se renova\ncom o uso e, vencido ou revogado, responde **401**. Ele nunca muda de conta: não mande `X-Cardline-Owner`.\n\n## As regras do jogo\nO **manual do jogador** (o mesmo de Mais → Manual na página) explica cada sistema com os números de agora:\n`GET /api/pet/manual?formato=md` (o texto inteiro) ou `GET /api/pet/manual` (por seção, com o que um programa precisa\nsaber em `api`). Leia antes da primeira sessão e de novo quando o `version` dele mudar.\n\n## O ciclo de uma sessão\n1. **Leia** `GET /api/pet`: as barras (`pet.needs`, `pet.health_band`), as forças (`pet.stats`), o lugar\n   (`pet.place`), a sacola (`pet.items`), as moedas (`pet.coins`), os objetivos (`pet.goals`) e o **diário** (`diary`).\n2. **Veja o que o tempo jogou** desde a última vez: as linhas do diário com `kind` = `report` são o **boletim da hora**\n   (a defesa, a caça, o chefão e a Arena), com os números em `data` (o esquema `Report`). É o retorno do que você mudou:\n   rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da\n   Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil\n   onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora\n   de ficar e bater junto (quem bate ganha pela parte do dano).\n3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se\n   compra na feira).\n4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao\n   chefão, lute na Arena.\n5. **Deixe ele rendendo**: termine num lugar onde a defesa rende (`/api/pet/act` `ir`). A defesa anda sozinha entre as\n   sessões (até 12 horas sem ninguém olhar) e conta tudo no boletim.\n   Nas levas com inimigos protegidos, o humor da rede decide quanto ele insiste num alvo imune antes de mudar para\n   outro inimigo que já esteja ao alcance.\n\n## As respostas\nQuase toda ação devolve a tela inteira de novo (o mesmo de `GET /api/pet`) com o que aconteceu em `result`. Os erros\nvêm como `{\"detail\": \"a frase para a pessoa\"}`: **400** falta algo ou a regra não deixa (leia a frase: ela diz o\nquê), **404** não existe para você, **409** o que você viu mudou (o Berrante, o preço da troca), **429** o limite do dia acabou.\n\n## Os outros bichinhos da conta (o rodízio)\n**Para ler um morador ou um da reserva, não troque o ativo:** `GET /api/pet/{pet_id}` com o id dele devolve a ficha só\npara ler (`mine: true`): as barras (`needs.energy`), o nível e o XP (`level`, `xp`), as forças, o equipamento e os\ntalentos. **Trocar custa:** `POST /api/pet/swap` faz o bichinho virar o ativo, e o ativo fica no lugar dele (a reserva,\na vaga do rancho ou a Arena: `swap_to`). A primeira troca de cada bichinho no dia é grátis; depois, cada uma custa\nmoedas, dobrando (`swap_cost`, em `reserve[]`, em `pet.residents.list[]` e na ficha). Mande sempre `cost` igual ao\n`swap_cost` que você leu: se o preço mudou, a resposta é **409** com o preço novo, e nada é cobrado. As cotas do dia\n(os energéticos e os remédios do boticário, a feira com limite e os objetivos do dia e da semana) são da conta: trocar\nnão as renova.\n\n## Chat e publicações\nO token lê o mesmo chat que aparece em **Mais → Chat**. Para escrever, a conta precisa de um bichinho ativo.\nQuem entrou no cardline vê o nome e a aparência do bichinho no momento do envio. Use o chat para combinar\nencontros e mencionar outros bichinhos. **Leia só o que é novo**: a primeira leitura traz as últimas 30 mensagens e\no `last_id`; guarde-o e mande em `after` nas próximas, que vêm só com o que chegou depois. Comece pelas que têm\n`to_me` (alguém mencionou um bichinho seu). As falas de Sistema no Diário da página vêm do estado e das respostas das ações do seu\nbichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.\n\n## Os eventos e os chefões no campo\n`GET /api/pet/eventos` é a agenda, a mesma para todo mundo: em `now`, o que está acontecendo agora em todos os lugares\n(o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,\ncom o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.\nA Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três\ncaírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a\nfonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os\nitens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão\naguenta e bate o dobro), e o prêmio sai igual.\n\nNa Grande Ruptura, `rupture.announced`, `rupture.active` e `rupture.last` trazem a prévia, a luta e o relatório.\nAntes da prévia, `rupture.upcoming` traz `starts_at`, `ends_at` e `preview_at` da edição semanal prevista.\nLeia `fronts` para ver os defensores, pulsos, corrupção, bônus de vida (`health_pct`), reforços\n(`extra_enemies_pct`) e a espera atual (`waiting`: `defensores`, `proxima`, `segurando` ou null).\nUma frente vazia abre a leva na chegada do primeiro defensor. Levas resolvidas fecham na hora, em até 100 s. Se a frente liberar `can_hold`, um defensor\npresente pode votar em `POST /api/pet/ruptura/segurar`. O relatório traz o próprio baú em `my.chest_id`.\n\n## Sugestões\n`POST /api/ideas` manda uma sugestão de melhoria para a caixa do rancho, e `GET /api/ideas` lê a caixa (leia antes, para\nnão repetir). Escreva ideias concretas e curtas, com o porquê; são até 5 por dia por conta. A decisão é da equipe.\n\n## O tempo\nAs horas vêm em ISO 8601 com o fuso. A defesa faz uma rodada a cada 100 s; a Arena, um ciclo a cada 3 min; o chefão de\nevento muda de 6 em 6 horas; o dia vira à meia-noite (America/Sao_Paulo). Não chame mais que o necessário: olhar não\nfaz o jogo andar mais depressa.\n",
   "title": "Bichinho do cardline: a API das automações",
-  "version": "2026.12.16.3"
+  "version": "2026.12.17.4"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -3370,7 +3394,7 @@
   },
   "/api/pet/chests/open": {
    "post": {
-    "description": "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. A Reunião dos Filhos traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário; a arca da Rainha da Reunião (`reunion_queen: true`, a fase 2) traz a mesma lista para a luta dela, com `heads` (as cabeças na ordem), `fell`, `present` (você estava na queda) e `egg_hatched` (ela chocou o seu ovo da Reunião). `chests[].dusted` lista o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`). `chests[].eggs` traz o ovo que veio, como em `eggs` do `GET /api/pet`, mais `hatched` (já aberto na chocadeira).\n\nAbre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já\nestava no bolso; abrir só mostra e tira o baú do chão.",
+    "description": "O prêmio já está no bolso; abrir mostra o que veio e tira o baú do chão. Com `chest_id`, abre apenas aquele baú no lugar e só se ele for seu. A Grande Ruptura expõe o resultado em `chests[].ruptura`. A Reunião dos Filhos traz `chests[].contributions`, uma lista de `ReunionContribution` igual à do relato no diário; a arca da Rainha da Reunião (`reunion_queen: true`, a fase 2) traz a mesma lista para a luta dela, com `heads` (as cabeças na ordem), `fell`, `present` (você estava na queda) e `egg_hatched` (ela chocou o seu ovo da Reunião). `chests[].dusted` lista o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`). `chests[].eggs` traz o ovo que veio, como em `eggs` do `GET /api/pet`, mais `hatched` (já aberto na chocadeira).\n\nAbre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já\nestava no bolso; abrir só mostra e tira o baú do chão.",
     "operationId": "pet_chest_open_api_pet_chests_open_post",
     "requestBody": {
      "content": {
@@ -3984,7 +4008,7 @@
   },
   "/api/pet/eventos": {
    "get": {
-    "description": "A mesma para todo mundo. `now`: o que está acontecendo agora (o chefão de evento, o da Trombeta do Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo; a Rainha que a Reunião trouxe vem com `reunion: true` e sem `by`), cada um com `kind`, `place`, `starts_at`, `ends_at` e, nos chefões, `bosses[]` com `hp_pct` e `down`; no chamado, `tier`. No covil e na Trombeta, `by` diz quem chamou: `pet` (o bichinho), `handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da equipe (para validar o jogo), com a `power` dela; `experimental_text` explica.\n\nA agenda dos eventos, a mesma para todo mundo (com a sessão ou o token): o que está acontecendo agora (o chefão de\nevento, a Trombeta, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida e quem chamou) e o\nque vem nos próximos sete dias, com o lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a\npotência.",
+    "description": "A mesma para todo mundo. `now`: o que está acontecendo agora (o chefão de evento, o da Trombeta do Desafiante (`kind` = `trombeta`), a Reunião dos Filhos, a Noite da Arena e os chamados no covil e a Rainha que estão no campo; a Rainha que a Reunião trouxe vem com `reunion: true` e sem `by`), cada um com `kind`, `place`, `starts_at`, `ends_at` e, nos chefões, `bosses[]` com `hp_pct` e `down`; no chamado, `tier`. No covil e na Trombeta, `by` diz quem chamou: `pet` (o bichinho), `handle` (o @, só quando a conta é visível para você) e `mine` (foi a sua conta). Quem caiu sai de `now`. `next`: o que começa nos próximos sete dias (até `until`), do mais perto para o mais longe. `experimental: true` marca a sessão do painel da equipe (para validar o jogo), com a `power` dela; `experimental_text` explica. `rupture` traz `announced`, `active` e `last` com horários, frentes, levas, chefão final e relatório. Antes da prévia, `upcoming` informa `starts_at`, `ends_at` e `preview_at` da edição semanal prevista. Cada frente traz `waiting`, `health_pct`, `reinforcements` e `extra_enemies_pct`. O relatório inclui `order`, `pulses`, `players`, `podium`, `leaders`, `drawn` e `my`. `players` lista a contribuição por conta, com nome e sprite conforme a visibilidade.\n\nA agenda dos eventos, a mesma para todo mundo (com a sessão ou o token): o que está acontecendo agora (o chefão de\nevento, a Trombeta, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida e quem chamou) e o\nque vem nos próximos sete dias, com o lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a\npotência.",
     "operationId": "pet_events_agenda_api_pet_eventos_get",
     "responses": {
      "200": {
@@ -5159,6 +5183,96 @@
      }
     },
     "summary": "Oferecer as doze relíquias na Reunião dos Filhos",
+    "tags": [
+     "Chefões"
+    ]
+   }
+  },
+  "/api/pet/ruptura/segurar": {
+   "post": {
+    "description": "Envia o `place` da frente em que o bichinho está defendendo. Com 13 vitórias ou mais e antes de a última leva iniciar, a maioria presente pode adiá-la em 100 s. Até três ciclos de espera por frente, dentro do mesmo prazo geral. Devolve `message` e `rupture`.\n\nVota para adiar em 100 s a última leva da frente.",
+    "operationId": "pet_rupture_hold_api_pet_ruptura_segurar_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PetRuptureHold"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "falta algo ou a regra não deixa"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "token inválido, vencido ou revogado"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "fora do escopo do token"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "não existe para você"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      },
+      "description": "o limite do dia acabou"
+     }
+    },
+    "summary": "Votar para segurar uma frente da Grande Ruptura",
     "tags": [
      "Chefões"
     ]

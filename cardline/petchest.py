@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
-KINDS = ("defesa", "chefao", "covil", "trouxa", "liga", "reuniao")
+KINDS = ("defesa", "chefao", "covil", "trouxa", "liga", "reuniao", "ruptura")
 LEAGUE_PLACE = "arena"  # onde o prêmio da liga fica: a Arena, onde a liga se vê
 KEEP = 7 * 86400  # o baú aberto fica guardado uma semana, depois sai do banco
 FULL = (10, 40)  # quantos níveis enchem o caixote: até 9, pouco; até 39, a meio; de 40 em diante, cheio
@@ -212,11 +212,13 @@ def _things(con: sqlite3.Connection, user_id: int, data: dict, now: float) -> di
             "egg": data.get("egg"), "eggs": [pet.egg_view(r, con) | {"hatched": r["hatched"] is not None} for r in _eggs(con, user_id, data)]}
 
 
-def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) -> list[dict]:
+def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float, chest_id: int | None = None) -> list[dict]:
     """Abre os baús do lugar: devolve o que cada um tinha (o caixote primeiro, depois as arcas, a de melhor prêmio por
     último) e marca como abertos. O prêmio já estava no bolso."""
-    rows = con.execute("SELECT * FROM pet_chests WHERE user_id = ? AND place = ? AND opened IS NULL ORDER BY at",
-                       (user_id, place)).fetchall()
+    rows = con.execute(
+        "SELECT * FROM pet_chests WHERE user_id = ? AND place = ? AND opened IS NULL"
+        " AND (? IS NULL OR id = ?) ORDER BY at", (user_id, place, chest_id, chest_id),
+    ).fetchall()
     out = []
     for r in rows:
         data = json.loads(r["data"])
@@ -225,7 +227,7 @@ def open_place(con: sqlite3.Connection, user_id: int, place: str, now: float) ->
                     **{k: data[k] for k in ("from", "to", "levels", "bosses", "best0", "boss", "label", "grade", "share", "place_rank",
                                             "of", "combos", "helper", "repeat", "queen", "trip", "pet", "lines", "guard", "days", "trophies",
                                             "streak", "bros", "present", "egg_chance", "egg_rarity", "legend", "night", "heads", "fell", "reunion_queen",
-                                            "egg_warm", "egg_hatched") if k in data}}
+                                            "egg_warm", "egg_hatched", "ruptura") if k in data}}
         if r["kind"] == "reuniao" and "rslot" in data:
             from . import petreunion
             found["contributions"] = petreunion.contributions(con, data["rslot"], user_id)

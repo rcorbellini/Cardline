@@ -1,0 +1,143 @@
+# A esteira da main: todo PR para a main roda a suíte inteira, uma bateria por check, e só entra com tudo verde (a proteção
+# da main pede o check "Testes", que só fica verde com todas as baterias verdes). Cada check escreve o resultado dele no
+# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões, a Grande Ruptura e a economia) são checks,
+# com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
+# `uv run -q pytest -q --bateria arena` roda uma só. Num PR que mexe no bichinho, cada régua (e a fotografia dos números)
+# comenta no PR, conforme termina, só as linhas em que algum número mudou (`scripts/ci/comentar.py`): o PR de um fork comenta
+# pela `comentarios.yml`.
+name: Testes
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:  # um PR que recebe outro push cancela a rodada velha
+  group: testes-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  areas:
+    name: "Áreas do dono: o que o PR toca nos testes do balanceamento e da economia e na esteira"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write  # o comentário da fotografia no PR
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      # no PR, o GitHub entrega o merge do PR com a main: o primeiro pai (HEAD^1) é a main de antes
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      - name: O que o PR toca e o que muda na fotografia dos números
+        id: medir
+        env:
+          CI_COMENTARIO: ${{ runner.temp }}/comentario.md
+        run: uv run python scripts/ci/areas.py --base HEAD^1
+      - name: Comentar no PR o que mudou na fotografia
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        run: >-
+          python3 scripts/ci/comentar.py areas --arquivo "${{ runner.temp }}/comentario.md"
+          --guardar "${{ runner.temp }}/comentarios" ${{ steps.medir.outcome == 'failure' && '--falhou' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        with:
+          name: comentario-areas
+          path: ${{ runner.temp }}/comentarios/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  bateria:
+    name: "Bateria · ${{ matrix.titulo }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false  # cada bateria vai até o fim: o PR mostra todas as que falharam, não só a primeira
+      matrix:
+        include:
+          - { chave: numeros,  titulo: "Números do jogo: a fotografia do balanceamento, da economia e da ficha do lutador" }
+          - { chave: covil,    titulo: "Covil: o grau, o chamado, a comida, o salto e o prêmio" }
+          - { chave: evento,   titulo: "Evento e chefões: o evento, a Reunião, a Rainha, o berrante e a Grande Ruptura" }
+          - { chave: arena,    titulo: "Arena: o ritmo, o alcance, a garra, as alianças, o suporte e a Noite" }
+          - { chave: defesa,   titulo: "Defesa: o muro, as levas, o forte, a sobrevivência e a caça" }
+          - { chave: economia, titulo: "Economia: a entrada e a saída de moedas, pó, itens e prêmios" }
+          - { chave: arte,     titulo: "Bichinho, arte e corpo: os sprites, as camadas, as espécies e o visual" }
+          - { chave: contrato, titulo: "Bichinho, contrato: o token, o OpenAPI, o manual, o chat, o boletim e as migrações" }
+          - { chave: cuidado,  titulo: "Bichinho, cuidado e vida: a comida, a rede, a personalidade, a doença e o legado" }
+          - { chave: forca,    titulo: "Bichinho, força: o treino, os talentos, os itens e a ficha do lutador" }
+          - { chave: lugares,  titulo: "Bichinho, lugares e rotina: a praça, o rancho, as expedições, a reserva e as metas" }
+          - { chave: bichinho, titulo: "Bichinho, o resto: o que não coube nas baterias acima" }
+          - { chave: cartas,   titulo: "Cartas e site: o reconhecimento, as pipelines, o overlay, a coleção e as contas" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/preparar
+      - name: "Rodar a bateria: ${{ matrix.titulo }}"
+        run: uv run python scripts/ci/bateria.py ${{ matrix.chave }}
+
+  regua:
+    name: "Régua · ${{ matrix.titulo }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: write  # o comentário da régua no PR
+    env:
+      TZ: America/Sao_Paulo  # o fuso do servidor do jogo: o dia, a semana e a hora dos eventos são os de lá
+      GITHUB_TOKEN: ${{ github.token }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chave: triangulo, titulo: "O triângulo das builds na arena", comando: "scripts/ci/triangulo.py --base HEAD^1 --lutas 120" }
+          - { chave: defesa, titulo: "Builds contra cada defesa", comando: "scripts/ci/reguas.py comparar defesa --base HEAD^1" }
+          - { chave: covil, titulo: "Builds contra cada chefão do covil", comando: "scripts/ci/reguas.py comparar covil --base HEAD^1" }
+          - { chave: chefoes, titulo: "A força de cada chefão: evento, Reunião e fúria", comando: "scripts/ci/reguas.py comparar chefoes --base HEAD^1" }
+          - { chave: ruptura, titulo: "Builds na Grande Ruptura (a corrupção)", comando: "scripts/ci/reguas.py comparar ruptura --base HEAD^1" }
+          - { chave: economia, titulo: "A economia de cada recurso: uma semana da conta de referência", comando: "scripts/ci/reguas.py comparar economia --base HEAD^1" }
+    steps:
+      # o primeiro pai do merge do PR é a main de antes, o "antes" da régua
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/preparar
+      - name: "Medir a main de antes e o PR: ${{ matrix.titulo }}"
+        id: medir
+        env:
+          CI_COMENTARIO: ${{ runner.temp }}/comentario.md
+        run: uv run python ${{ matrix.comando }}
+      - name: Comentar no PR o que mudou
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        run: >-
+          python3 scripts/ci/comentar.py ${{ matrix.chave }} --arquivo "${{ runner.temp }}/comentario.md"
+          --guardar "${{ runner.temp }}/comentarios" ${{ steps.medir.outcome == 'failure' && '--falhou' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        with:
+          name: comentario-${{ matrix.chave }}
+          path: ${{ runner.temp }}/comentarios/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # o check que a proteção da main pede: verde só com todas as baterias verdes (as réguas só informam)
+  testes:
+    name: Testes
+    if: ${{ always() }}
+    needs: [bateria]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todas as baterias passaram?
+        run: |
+          echo "### O resultado das baterias: ${{ needs.bateria.result }}" >> "$GITHUB_STEP_SUMMARY"
+          test "${{ needs.bateria.result }}" = "success"

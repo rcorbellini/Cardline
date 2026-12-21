@@ -1,6 +1,6 @@
 # Testes
 
-`uv run -q pytest -q` roda tudo (~180 testes, ~20 s). Rode a suíte inteira antes de cada commit, não só o arquivo
+`uv run -q pytest -q` roda tudo (~1.200 testes, ~5 min). Rode a suíte inteira antes de cada commit, não só o arquivo
 que mudou: as partes se cruzam (planos, perfis, pipelines, overlay).
 
 ## Como os testes entram
@@ -52,3 +52,14 @@ Monkeypatch o que sairia do PC:
 - **Teste que falha de vez em quando** é bug de corrida no código (status antes de o resultado ser gravado), não
   motivo para `sleep` maior. Rode o arquivo várias vezes (`for i in 1 2 3 4; do uv run -q pytest -q tests/; done`)
   antes de dar por resolvido.
+
+## As baterias e a fotografia dos números
+
+- **Cada teste cai em uma bateria** (`tests/baterias.py`), pelo arquivo e pelo nome: a esteira do GitHub roda cada uma num check.
+  `--bateria NOME` roda uma; `--bateria todas` mostra quantos caem em cada. Teste novo do bichinho com nome claro
+  (`test_the_lair_...`, `test_..._arena_...`) cai sozinho na bateria certa; confira com `--bateria todas` que ele não foi
+  para "Bichinho: o resto".
+- **A fotografia dos números** (`tests/numeros/`): as constantes do balanceamento e da economia, a ficha do lutador das
+  builds da régua e o que cada prêmio paga em pontos fixos (`premios.json`, de `scripts/ci/premios.py`). Prêmio novo, ou
+  prêmio que passa a depender de algo novo (a parte do dano, o grau, o recorde), ganha o ponto dele no `premios.py`. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
+  a aprovação do dono.

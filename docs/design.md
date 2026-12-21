@@ -1839,6 +1839,8 @@ alvo do grupo enquanto o comando vale. O Ferreiro usa o chifre da família ao la
   nada fica por cima da cena: ela fica na coluna da esquerda, e o resto vai para o cartão do lado, em cima dos cuidados.
   Os outros lugares seguem na faixa larga até virarem em pé, um de cada vez. A regra visual está na bíblia
   (`docs/bichinho-arte.md`, seções 4 e 7).
+- **Praia modular** (18/12/2026). A arrebentação animada ocupa o alto, com dois contatos no raso. Coqueiro, barco, pedra, estrela e concha ficam fora do miolo de sobrevivência. O cenário anterior cobre a carga. Com movimento reduzido, fixe a maré e as folhas no primeiro quadro.
+- **Bosque modular** (18/12/2026). O canvas mantém o espaço da luta e os controles do Bichinho. A pintura usa 376 × 600 pixels para 188 × 300 unidades, com o centro livre. As copas ficam translúcidas na frente dos personagens. Reduzir movimento congela água e vento. A direção artística é a da Clareira do Ent, independente do vidro da página. Veja [a importação](cenas-modulares.md).
 - **O largo da Praça** (02/12/2026). As duas entradas interrompem a borda de pedra no eixo da rosa dos ventos.
   Os quatro cantos chanfrados e o caminho da defesa devem caber no mesmo enquadramento em 320 px e no computador.
   O canvas usa a densidade do aparelho para preservar as juntas das lajes e os detalhes das copas. As levas atravessam o eixo central entre os postos. O chefão de evento ou do Covil pisa na rosa dos ventos, com os defensores nas laterais.
@@ -2559,3 +2561,16 @@ aqui fica a história de cada tela.
     do Tirar.
 
 O retrato modular da Ficha usa o atlas da idade em alta resolução. Na cena, o encaixe dos pés continua na caixa lógica de 24 unidades. Miniaturas e retratos carregam ao entrar na área visível. O tamanho do PNG e o recorte do efeito ficam no manifesto de cada espécie. [Personagens modulares](bichinho-personagens.md)
+
+### A Grande Ruptura no mapa
+
+Os marcadores mostram a corrupção local em números. O marcador da última frente usa o mesmo ícone da
+fenda e uma cor própria. A ficha do local informa a reação, o limiar e os dois vínculos de pulso. Na cena,
+o visor mantém o número à vista e abre a mesma ficha. O aviso leva à agenda e ao relatório, que reaproveita
+o pódio da Noite da Arena. Em telas estreitas, o visor entra na linha seguinte e os prêmios quebram em linhas.
+
+Em Eventos, a próxima Ruptura aparece na lista de sete dias, no horário dela. Antes da prévia, o toque abre
+a data em que as frentes aparecem no mapa. A partir da prévia, a linha leva aos detalhes da edição.
+
+O resultado abre em diálogo no padrão da Noite da Arena. Pódio, participantes e destaques selecionam a ficha de luta.
+O resultado coletivo e o baú ficam acima, e o percurso das frentes vem depois das contribuições.
