@@ -262,13 +262,35 @@ def test_the_mammoth_ice_stuns_the_front_one_and_freezes_the_feet_around_and_the
 
 
 def test_each_boss_meets_the_target_the_agent_set_for_him():
-    """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz.
-    Entra aqui cada chefão já trabalhado; os outros têm o alvo escrito e ainda não passam. Os alvos da terça (a Reunião de
-    verdade, no banco de produção) se conferem pela régua, fora dos testes."""
-    for place in ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao", "geleira", "cidadela"):
-        # a terça, a manhã de 09/12 e as salas da semana leem o banco de produção: ficam de fora
-        failed = [r for r in H.check(place, 8, skip=("terca", "manha", "semana")) if not r[-1]]
-        assert not failed, (place, failed)
+    """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz,
+    com o bichinho da árvore de verdade nos níveis 60, 120 e 400 (21/12/2026, o dono: "refazer a régua, mas precisa cobrir o
+    nível 400 também"). A exceção de um nível (a Fúria do golpe, que o dono aceitou, ou um ponto aberto da ficha) passa, desde
+    que não piore além da folga. Os alvos da terça (a Reunião de verdade, no banco de produção) se conferem pela régua, fora dos
+    testes. Os doze nos três níveis rodam em paralelo (um processo por núcleo)."""
+    places = ("praia", "pantano", "praca", "abismo", "gruta", "dunas", "pedreira", "pico", "bosque", "vulcao", "geleira", "cidadela")
+    assert set(places) == set(petdefense.event_places()) and H.LEVELS == (60, 120, 400)
+    # a terça, a manhã de 09/12 e as salas da semana leem o banco de produção: ficam de fora
+    res = H.conferir(list(places), 8, H.LEVELS, skip=("terca", "manha", "semana"))
+    failed = {k: [r for r in rows if not r[6]] for k, rows in res.items()}
+    assert not any(failed.values()), {k: v for k, v in failed.items() if v}
+
+
+def test_the_targets_run_on_the_real_tree_and_the_old_kit_stays_for_the_mechanisms():
+    """A régua dos alvos mede o bichinho da árvore de verdade de cada nível (`petskills.tree_kit`), com os itens da faixa da
+    arena, e o tanque dela provoca desde o 60 (o jeito de vários chefões é "a favor de quem provoca"). Sem nível, o kit de antes
+    (`BUILD_KITS`), que os testes de cada mecanismo usam. Cada exceção diz o tipo e o porquê."""
+    from scripts import bichinho_chefoes_alvos as A
+    old = H.pets_for("vulcao")
+    for level in H.LEVELS:
+        tank, golpe, arcano = H.pets_for("vulcao", level)[:3]
+        assert tank["taunt"] > 0 and golpe["dmg"] > arcano["dmg"] and arcano["splash"] > golpe["splash"]
+    assert H.pets_for("vulcao", 400)[1]["dmg"] > H.pets_for("vulcao", 60)[1]["dmg"] and old[0]["taunt"] > 0
+    for key in A.ALVOS:
+        for level in H.LEVELS:
+            rows = A.alvos(key, level)
+            assert all(exc is None or exc.tipo in ("furia", "aberto") and exc.porque for *_, exc in rows)
+            assert any(r[2] == "dano" for r in rows) or not A.petskills.ON  # a faixa da dificuldade em cada nível
+        assert all(r[5] is None for r in A.alvos(key, None))  # a régua de antes não tem exceção de nível
 
 
 def test_the_boss_life_makes_up_for_the_claw_in_every_context_and_only_goes_up(tmp_path):

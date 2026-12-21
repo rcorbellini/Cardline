@@ -14,8 +14,8 @@ A parte `arvore` mede o mesmo com a árvore de verdade (`arena_balance.tree_kit`
 níveis de `--niveis`, no evento nivelado (`petfighter.leveled`: as forças e os itens nivelados, os talentos de verdade).
 
 A parte `alvos` confere os alvos de cada chefão (`H.check`: o evento, a Reunião e a fúria; a terça, a manhã, a semana e a
-Rainha ficam de fora) com os bichinhos da régua trocados pelos da árvore de verdade no nível de `--niveis` (o primeiro): a
-mesma conferência, com o bichinho que o jogo de agora monta, em vez do kit de seis talentos da regra de antes (`BUILD_KITS`).
+Rainha ficam de fora) com a régua dos alvos no nível de `--niveis` (o primeiro): desde 21/12/2026, ela mesma mede o bichinho da
+árvore de verdade de cada nível (`H.pets_for` com o nível), e não mais o kit de seis talentos da regra de antes (`BUILD_KITS`).
 
 A parte `terca` refaz a terça de 08/12 (a Reunião de verdade, `H.take_terca`: as fichas guardadas, com o `gain` de hoje do
 banco de produção, só para ler) e dá a `noite`, em % das rodadas de verdade, em cada variante (com `--hp`, a vida da Reunião,
@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cardline import pet  # noqa: E402,F401  (o pet primeiro: a ordem dos imports do jogo)
 from cardline import petdefense as D  # noqa: E402
-from cardline import petfighter, petskills, pettalents  # noqa: E402
+from cardline import petfighter, petskills  # noqa: E402
 from scripts import bichinho_chefoes_habilidades as H  # noqa: E402
 
 FUSED0 = dict(petskills.FUSED["canalizar"])
@@ -107,37 +107,12 @@ def tree(args: tuple[str, str, int, int]) -> tuple[str, str, int, dict]:
     return variant, place, level, {"solo": solo}
 
 
-def tree_pets(level: int):
-    """O `pets_for` da régua com a árvore de verdade no nível `level` (o resto igual: o treino, os itens, o elemento neutro e o
-    golpe que vence)."""
-    import arena_balance as AB
-    from cardline import petreunion as R
-
-    def kit(b: str, e: str) -> dict:
-        return petskills.tree_kit(b, level, e) if pettalents.v2() else AB.tree_kit(b, level, element=e) | {"element": e}
-
-    def pets_for(place: str) -> list[dict]:
-        el = D.BOSSES[place].get("element")
-        out = []
-        for n, b in enumerate(H.BUILDS):
-            row, st, gear = AB.make(11 + n, level=level, build=H.TRAINING[b], gear=(30, "epico"), **kit(b, H.neutral(el, n)))
-            out.append(R.brawler(row, st, gear, AB.NOW, place) | {"awake": True, "auto_k": 0})
-        win = H.beater(el)
-        if win:
-            row, st, gear = AB.make(12, level=level, build=H.TRAINING["golpe"], gear=(30, "epico"), **kit("golpe", win))
-            out.append(R.brawler(row, st, gear, AB.NOW, place) | {"awake": True, "auto_k": 0})
-        H.POWER[place] = [p["rate"] * (p["dmg"] * (1 + p["crit"] * (1 + p["critdmg"])) + p["splash"] / p["every"]) for p in out]
-        return out
-    return pets_for
-
-
 def alvos(args: tuple[str, str, int, int]) -> tuple[str, str, list]:
     """Os alvos de um chefão numa variante, com os bichinhos da árvore de verdade."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     variant, place, level, seeds = args
     setup(variant)
-    H.pets_for = tree_pets(level)
-    return variant, place, H.check(place, seeds, skip=("terca", "manha", "semana", "rainha"))
+    return variant, place, H.check(place, seeds, skip=("terca", "manha", "semana", "rainha"), level=level)
 
 
 def terca(args: tuple[str, float | None]) -> tuple[str, float]:
@@ -175,7 +150,7 @@ def main() -> None:
         print("\n" + " · ".join(f"{v}: {sum(r[-1] for p in places for r in res[(v, p)])} de {sum(len(res[(v, p)]) for p in places)}" for v in variants))
         for v in variants:
             for p in places:
-                for text, ctx, metric, value, op, limit, ok in res[(v, p)]:
+                for text, ctx, metric, value, op, limit, ok, _ in res[(v, p)]:
                     if not ok:
                         print(f"   {v} · {D.BOSSES[p]['key']}: {text} ({ctx}, `{metric}` {value:.2f}, {op} {limit:g})")
         return

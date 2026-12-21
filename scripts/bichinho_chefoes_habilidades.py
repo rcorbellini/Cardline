@@ -1,8 +1,12 @@
 """Quem cada poder de cada chefão prejudica, e se ele está no alvo (08/12/2026, o pedido do dono: "precisa ser algo alinhado
 às suas habilidades [...] o número é válido e deve existir, mas precisa ser alinhado com o poder de cada um").
 
-Para cada chefão, na luta solta (`petreunion.fight`), as três builds do `arena_balance` (tanque, golpe e arcano, nível 60,
-itens épicos, cada uma com um elemento neutro ao chefão) lutam com tudo ligado e, depois, com uma peça desligada por vez:
+Para cada chefão, na luta solta (`petreunion.fight`), as três builds (tanque, golpe e arcano, cada uma com um elemento neutro
+ao chefão) lutam com tudo ligado e, depois, com uma peça desligada por vez. Desde 21/12/2026 (a v2 dos talentos, o dono:
+"refazer a régua, mas precisa cobrir o nível 400 também"), as builds são o bichinho da árvore de talentos de verdade nos níveis
+60, 120 e 400 (`LEVELS`, `pets_for` com o nível: `petskills.tree_kit`, os itens da faixa da régua da arena, e o tanque com a
+Provocação logo depois da Casca, `TANK_ORDER`). Sem nível (`--niveis antes`), o kit de seis talentos do nível 60 de antes da
+v2 (`BUILD_KITS`), que os testes de cada mecanismo seguem usando. As peças:
 
 - `lore`: o golpe da lore (`SKILLS`: a tinta, o sopro, o pisão…);
 - `momento`: o momento (`petdefense.MOMENTS`);
@@ -39,8 +43,13 @@ As medidas de cada contexto (as chaves que os alvos usam, `scripts/bichinho_chef
 
     uv run python scripts/bichinho_chefoes_habilidades.py                       # os doze, os três contextos
     uv run python scripts/bichinho_chefoes_habilidades.py --so praia --ctx evento
-    uv run python scripts/bichinho_chefoes_habilidades.py --conferir             # cada chefão contra o alvo dele
+    uv run python scripts/bichinho_chefoes_habilidades.py --conferir             # cada chefão contra o alvo dele, nos três níveis
     uv run python scripts/bichinho_chefoes_habilidades.py --conferir --so praia  # um só
+    uv run python scripts/bichinho_chefoes_habilidades.py --conferir --niveis 400 --sementes 16
+
+A conferência roda cada chefão em cada nível num processo (`--procs`). A linha leva o sinal: ✓ passa, ≈ a exceção da Fúria do
+golpe que o dono aceitou, ○ um ponto aberto da ficha (os dois com o porquê, `Excecao` nos alvos), ✗ não passa. A terça, a
+manhã e a semana são de bichinhos de verdade e a cabeça da Rainha se confere no 400: entram uma vez, no 400.
 
 O relatório mede tudo com `--sementes`. A conferência mede só as peças e as lutas que os alvos pedem, e a Reunião e a fúria com
 `ROOM_SEEDS` vezes as sementes (a sala de seis tem o ruído das quedas): por isso o número de um alvo da Reunião na conferência
@@ -90,7 +99,7 @@ ROOM_SEEDS = 16
 # as lutas que cada medida pede (`take`): o dano de cada build sozinha (`solo`), o trio (o dano e as quedas), o par sem o tanque
 # (`bare`) e o trio sem os combos (`combo`). Na sala de seis, o `solo` e o trio saem da mesma luta, e com `rec` ela grava a
 # reprise (o escuro e as crias, `watch`)
-RUNS = {"razao": {"solo"}, "elemento": {"solo"}, "ga": {"solo"}, "perde": {"solo"}, "dano": {"trio"}, "quedas": {"trio"},
+RUNS = {"razao": {"solo"}, "razao_n": {"solo"}, "elemento": {"solo"}, "ga": {"solo"}, "perde": {"solo"}, "dano": {"trio"}, "quedas": {"trio"},
         "quedas_tanque": {"trio"}, "sem_tanque": {"bare"}, "combo": {"trio", "combo"}, "escuro": {"rec"}, "crias": {"rec"}}
 EVERY_RUN = frozenset({"solo", "trio", "bare", "combo"})
 SKIP = float("nan")  # a luta que a conferência não rodou (o mesmo objeto sempre: duas medidas sem ela saem iguais)
@@ -155,17 +164,49 @@ def beater(el: str | None) -> str | None:
     return next((e for e in pet.WHEEL if pet.edge(e, el) > 0), None) if el in pet.WHEEL else None
 
 
-def pets_for(place: str) -> list[dict]:
-    """A sala da régua: o tanque, o golpe e o arcano de elemento neutro e, se houver, o golpe com o elemento que vence."""
+# os níveis da régua dos alvos (21/12/2026, o dono: "refazer a régua, mas precisa cobrir o nível 400 também, que é onde estamos
+# medindo o nível na arena"): o bichinho da árvore de talentos de verdade de cada nível (`petskills.tree_kit` com a v2;
+# `arena_balance.tree_kit` sem ela), com os itens da faixa da régua da arena (`TREE_LEVELS`)
+LEVELS = (60, 120, 400)
+# o tanque da régua provoca desde o 60: a ordem da árvore da régua da arena (`petskills.ORDER`) só leva a Provocação no 400, e o
+# jeito de vários chefões é "a favor de quem provoca" (o fogo triplo do Dragão em quem não provoca, a língua do Sapo-rei que
+# engole quem se oferece, a resposta do tanque no momento e na cabeça da Rainha). Sem ninguém que provoque na sala, a régua não
+# mede esse jeito. A Provocação entra logo depois da Casca (no 60, a Casca V e a Provocação II); o resto, na ordem de sempre
+TANK_ORDER = ("casca", "provocar", "vigor", "espinhos", "gelo", "guarda_arcana", "bastiao", "muralha", "canalizar", "foco",
+              "eco_arcano", "fresta_arcana", "vastidao")
+
+
+def kit_at(build: str, level: int | None, element: str) -> tuple[dict, int, tuple]:
+    """O kit, o nível e os itens do bichinho da régua: com `level`, a árvore de verdade daquele nível e os itens da faixa; sem
+    ele, o kit de seis talentos do nível 60 (`BUILD_KITS`, a régua de antes da v2: fica para os testes de cada mecanismo)."""
+    if level is None:
+        return dict(BUILD_KITS[build]), 60, (30, "epico")
+    from cardline import petskills, pettalents
+    from scripts import arena_balance as AB
+    if str(Path(__file__).resolve().parent) not in sys.path:  # o `petskills.tree_kit` importa a régua da arena pelo nome
+        sys.path.append(str(Path(__file__).resolve().parent))
+    gear = dict(AB.TREE_LEVELS)[level]
+    if pettalents.v2():
+        kit = petskills.tree_kit(build, level, element, order=TANK_ORDER if build == "tanque" else None)
+    else:
+        kit = AB.tree_kit(build, level, first="provocar" if build == "tanque" else None, element=element) | {"element": element}
+    return {k: v for k, v in kit.items() if k != "element"}, level, gear
+
+
+def pets_for(place: str, level: int | None = None) -> list[dict]:
+    """A sala da régua: o tanque, o golpe e o arcano de elemento neutro e, se houver, o golpe com o elemento que vence. Com
+    `level` (um de `LEVELS`), o bichinho da árvore de verdade daquele nível; sem ele, o kit de antes da v2 (`kit_at`)."""
     el = D.BOSSES[place].get("element")
     out = []
     for n, b in enumerate(BUILDS):
-        row, st, gear = make(11 + n, element=neutral(el, n), level=60, build=TRAINING[b], gear=(30, "epico"), **BUILD_KITS[b])
-        out.append(R.brawler(row, st, gear, NOW, place) | {"awake": True, "auto_k": 0})
+        kit, lv, gear = kit_at(b, level, neutral(el, n))
+        row, st, items = make(11 + n, element=neutral(el, n), level=lv, build=TRAINING[b], gear=gear, **kit)
+        out.append(R.brawler(row, st, items, NOW, place) | {"awake": True, "auto_k": 0})
     win = beater(el)
     if win:
-        row, st, gear = make(12, element=win, level=60, build=TRAINING["golpe"], gear=(30, "epico"), **BUILD_KITS["golpe"])
-        out.append(R.brawler(row, st, gear, NOW, place) | {"awake": True, "auto_k": 0})
+        kit, lv, gear = kit_at("golpe", level, win)
+        row, st, items = make(12, element=win, level=lv, build=TRAINING["golpe"], gear=gear, **kit)
+        out.append(R.brawler(row, st, items, NOW, place) | {"awake": True, "auto_k": 0})
     # o dano por segundo de cada um na ficha (o elemento muda as forças: a medida do elemento divide por ele)
     POWER[place] = [p["rate"] * (p["dmg"] * (1 + p["crit"] * (1 + p["critdmg"])) + p["splash"] / p["every"]) for p in out]
     return out
@@ -652,10 +693,10 @@ def responds(p: dict, place: str) -> bool:
             "arcano": p["every"] <= 2, "grupo": False}[D.MOMENTS[D.BOSSES[place]["key"]]["answer"]]
 
 
-def take_rainha(place: str, seeds: int) -> dict:
+def take_rainha(place: str, seeds: int, level: int | None = None) -> dict:
     spec = D.BOSSES[place]
     el = spec.get("element")
-    pets = pets_for(place)
+    pets = pets_for(place, level)
     bros, me = brothers(place, "evento")
     ev = R.solo_event(place, {"keys": []}, 1, False, None, [el, D.QUEEN_IMMUNE] if el else None) | {"fresh": D.QUEEN_IMMUNE}
 
@@ -671,14 +712,15 @@ def take_rainha(place: str, seeds: int) -> dict:
             "presa_sem": 100.0 * sum(x is None for x in bare) / len(bare)}
 
 
-def measure(place: str, ctx: str, seeds: int, need: tuple | None = None) -> tuple[dict, dict]:
+def measure(place: str, ctx: str, seeds: int, need: tuple | None = None, level: int | None = None) -> tuple[dict, dict]:
     """As medidas cruas (com tudo ligado e sem cada peça que muda alguma coisa) e as medidas com as chaves dos alvos. `need`
-    (as peças e as lutas, `wants`) limita o que se mede no evento, na Reunião e na fúria; sem ele, tudo."""
+    (as peças e as lutas, `wants`) limita o que se mede no evento, na Reunião e na fúria; sem ele, tudo. `level` é o nível da
+    régua (`pets_for`): vale no evento, na Reunião, na fúria e na Rainha; a terça, a manhã e a semana têm os bichinhos de verdade."""
     if ctx == "manha":
         base = take_real(place)
         return ({}, {}) if base is None else ({"base": base}, metrics_real(base))
     if ctx == "rainha":
-        base = take_rainha(place, seeds)
+        base = take_rainha(place, seeds, level)
         return {"base": base}, dict(base)
     if ctx == "semana":
         base = take_semana(place, max(1, seeds // SEMANA_EVERY))
@@ -694,7 +736,7 @@ def measure(place: str, ctx: str, seeds: int, need: tuple | None = None) -> tupl
                 raw[part] = take_terca(place)
         return raw, metrics_terca(raw)
     parts, runs = need if need is not None else (PARTS, EVERY_RUN)
-    pets = pets_for(place)
+    pets = pets_for(place, level)
     raw = {"base": take(place, ctx, pets, seeds, runs)}
     for part in PARTS:
         if part not in parts:
@@ -764,17 +806,24 @@ def report(place: str, ctx: str, raw: dict, m: dict) -> None:
 OPS = {">=": lambda a, b: a >= b, "<=": lambda a, b: a <= b, ">": lambda a, b: a > b, "<": lambda a, b: a < b}
 
 
-def check(place: str, seeds: int, cache: dict | None = None, skip: tuple = ()) -> list[tuple[str, str, str, float, str, float, bool]]:
-    """Cada alvo do chefão de `place` (`scripts/bichinho_chefoes_alvos.py`) contra a medida de agora: (o que diz, o contexto,
-    a medida, o valor, a operação, o limite, se passa). Mede só as peças e as lutas que os alvos pedem, e a sala de seis (a
-    Reunião e a fúria) com `ROOM_SEEDS` vezes as sementes."""
-    from scripts.bichinho_chefoes_alvos import ALVOS
+Row = tuple  # (o que diz, o contexto, a medida, o valor, a operação, o limite, se passa, a nota)
+
+
+def check(place: str, seeds: int, cache: dict | None = None, skip: tuple = (), level: int | None = None) -> list[Row]:
+    """Cada alvo do chefão de `place` no nível `level` da régua (`scripts/bichinho_chefoes_alvos.py`, `alvos`) contra a medida
+    de agora: (o que diz, o contexto, a medida, o valor, a operação, o limite, se passa, a nota). Mede só as peças e as lutas
+    que os alvos pedem, e a sala de seis (a Reunião e a fúria) com `ROOM_SEEDS` vezes as sementes.
+
+    O alvo com a exceção daquele nível (`Excecao`: a Fúria do golpe, aceita pelo dono em 21/12/2026, ou um ponto aberto) passa
+    mesmo fora do limite, desde que não piore além da folga da medida que a exceção registrou (`hoje`); a nota diz qual é. Sem
+    `level`, a régua de antes da v2 (o kit de seis talentos do nível 60 e a faixa de 08/12)."""
+    from scripts.bichinho_chefoes_alvos import RAZAO_NIVEL, alvos
     key = D.BOSSES[place]["key"]
     out = []
     cache = {} if cache is None else cache
-    targets = [t for t in ALVOS.get(key, ()) if t[1] not in skip and not (isinstance(t[4], tuple) and t[4][0] in skip)]
+    targets = [t for t in alvos(key, level) if t[1] not in skip and not (isinstance(t[4], tuple) and t[4][0] in skip)]
     need: dict[str, tuple[set, set]] = {}
-    for _, ctx, metric, _, limit in targets:
+    for _, ctx, metric, _, limit, _ in targets:
         for c, m in ((ctx, metric),) + (((limit[0], limit[1]),) if isinstance(limit, tuple) else ()):
             if c in CTXS:
                 part, runs = wants(m)
@@ -783,19 +832,48 @@ def check(place: str, seeds: int, cache: dict | None = None, skip: tuple = ()) -
                 runs_.update(runs)
 
     def get(ctx: str, metric: str) -> float | None:
+        if metric == "razao_n":  # a razão em vezes a do chefão do meio do nível (`RAZAO_NIVEL`)
+            r = get(ctx, "razao")
+            return None if r is None or level not in RAZAO_NIVEL else r / RAZAO_NIVEL[level]
         if ctx not in cache:
             n = seeds * (ROOM_SEEDS if ctx in ("reuniao", "furia") else 1)
-            cache[ctx] = measure(place, ctx, n, (need[ctx][0], frozenset(need[ctx][1])) if ctx in need else None)[1]
+            cache[ctx] = measure(place, ctx, n, (need[ctx][0], frozenset(need[ctx][1])) if ctx in need else None, level)[1]
         return cache[ctx].get(metric)
 
-    for text, ctx, metric, op, limit in targets:
+    for text, ctx, metric, op, limit, exc in targets:
         value = get(ctx, metric)
         if isinstance(limit, tuple):  # o limite é outra medida (o contexto, a medida e o quanto a mais)
             ref = get(limit[0], limit[1])
             limit = None if ref is None else ref + (limit[2] if len(limit) > 2 else 0.0)
         ok = value is not None and limit is not None and OPS[op](value, limit)
-        out.append((text, ctx, metric, value if value is not None else float("nan"), op, limit if limit is not None else float("nan"), ok))
+        note = ""
+        if not ok and exc is not None and value is not None:
+            # a exceção vale até a folga: o valor não se afasta do limite mais que a folga além do que ela registrou
+            worse = value < exc.hoje - exc.folga(metric) if op in (">=", ">") else value > exc.hoje + exc.folga(metric)
+            ok, note = not worse, (f"piorou além da exceção ({exc.hoje:g}): " if worse else "") + f"{exc.tipo}: {exc.porque}"
+        out.append((text, ctx, metric, value if value is not None else float("nan"), op,
+                    limit if limit is not None else float("nan"), ok, note))
     return out
+
+
+def _check_job(args: tuple) -> tuple[str, int | None, list[Row]]:
+    place, seeds, level, skip = args
+    return place, level, check(place, seeds, skip=skip, level=level)
+
+
+def conferir(places: list[str], seeds: int, levels: tuple, skip: tuple = (), procs: int | None = None) -> dict:
+    """A conferência dos alvos de `places` em cada nível de `levels`, em paralelo: {(lugar, nível): as linhas de `check`}."""
+    from concurrent.futures import ProcessPoolExecutor
+    jobs = [(p, seeds, lv, skip) for lv in levels for p in places]
+    with ProcessPoolExecutor(procs) as ex:
+        return {(p, lv): rows for p, lv, rows in ex.map(_check_job, jobs)}
+
+
+def mark(ok: bool, note: str) -> str:
+    """O sinal da linha: passa, a exceção da Fúria, o ponto aberto ou não passa."""
+    if not ok:
+        return "✗"
+    return "✓" if not note else ("≈" if note.startswith("furia") else "○")
 
 
 def main() -> None:
@@ -804,34 +882,48 @@ def main() -> None:
     ap.add_argument("--ctx", help="só estes contextos (evento, reuniao, furia), separados por vírgula")
     ap.add_argument("--sementes", type=int, default=8)
     ap.add_argument("--conferir", action="store_true", help="cada chefão contra o alvo dele")
+    ap.add_argument("--niveis", default=",".join(map(str, LEVELS)),
+                    help="os níveis da régua (a árvore de verdade de cada um); `antes`: o kit de antes da v2")
+    ap.add_argument("--procs", type=int, help="os processos da conferência (padrão: um por núcleo)")
     a = ap.parse_args()
     places = a.so.split(",") if a.so else list(D.event_places())
+    levels = tuple(None if x == "antes" else int(x) for x in a.niveis.split(","))
     if a.conferir:
-        total = passed = 0
+        res = conferir(places, a.sementes, levels, procs=a.procs)
+        print("✓ passa · ≈ a exceção da Fúria do golpe (o dono, 21/12/2026) · ○ ponto aberto (a decidir) · ✗ não passa\n")
+        print("| Chefão | " + " | ".join(f"nível {lv or 'antes'}" for lv in levels) + " |")
+        print("|---|" + "---|" * len(levels))
         for place in places:
-            rows = check(place, a.sementes)
-            if not rows:
-                print(f"## {D.BOSSES[place]['label']}: sem alvo\n")
-                continue
-            ok = sum(r[-1] for r in rows)
-            total, passed = total + len(rows), passed + ok
-            print(f"## {D.BOSSES[place]['label']}: {ok} de {len(rows)}\n")
-            print("| | o alvo | contexto | medida | agora | o limite |")
-            print("|---|---|---|---|---|---|")
-            for text, ctx, metric, value, op, limit, good in rows:
-                print(f"| {'✓' if good else '✗'} | {text} | {ctx} | `{metric}` | {value:.2f} | {op} {limit:g} |")
-            print()
-        print(f"No total: {passed} de {total} alvos.")
+            cells = []
+            for lv in levels:
+                rows = res[(place, lv)]
+                n = collections.Counter(mark(r[6], r[7]) for r in rows)
+                cells.append(f"{n['✓']} de {len(rows)}" + "".join(f" · {n[k]} {k}" for k in "≈○✗" if n[k]))
+            print(f"| {D.BOSSES[place]['label']} | " + " | ".join(cells) + " |")
+        print()
+        total = passed = 0
+        for lv in levels:
+            for place in places:
+                rows = res[(place, lv)]
+                total, passed = total + len(rows), passed + sum(r[6] for r in rows)
+                print(f"## {D.BOSSES[place]['label']}, nível {lv or 'antes'}\n")
+                print("| | o alvo | contexto | medida | agora | o limite | a nota |")
+                print("|---|---|---|---|---|---|---|")
+                for text, ctx, metric, value, op, limit, good, note in rows:
+                    print(f"| {mark(good, note)} | {text} | {ctx} | `{metric}` | {value:.2f} | {op} {limit:g} | {note} |")
+                print()
+        print(f"No total: {passed} de {total} alvos (com as exceções).")
         return
     ctxs = a.ctx.split(",") if a.ctx else list(CTXS)
     print("Quem cada peça de cada chefão prejudica. O dano perdido é o de cada build sozinha com a peça ligada; as quedas são"
           " as do golpe e do arcano, por hora, a mais com ela ligada.\n")
-    for place in places:
-        spec = D.BOSSES[place]
-        print(f"## {spec['label']} ({R.ROLE_OF[place]}, {R.defense_kind(spec['key'])})\n")
-        for ctx in ctxs:
-            raw, m = measure(place, ctx, a.sementes)
-            report(place, ctx, raw, m)
+    for lv in levels:
+        for place in places:
+            spec = D.BOSSES[place]
+            print(f"## {spec['label']} ({R.ROLE_OF[place]}, {R.defense_kind(spec['key'])}), nível {lv or 'antes'}\n")
+            for ctx in ctxs:
+                raw, m = measure(place, ctx, a.sementes, level=lv)
+                report(place, ctx, raw, m)
 
 
 if __name__ == "__main__":

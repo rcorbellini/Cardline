@@ -460,16 +460,17 @@ def rank_lock(state: dict, key: str, rank: int, own: str | None) -> str | None:
             f"({have} de {LOCK_NEED} no galho {spec['build']}).")
 
 
-def tree_kit(build: str, level: int, element: str, skip: tuple = ()) -> dict:
-    """O kit da régua pela árvore v2: o galho na ordem de `ORDER` (nove pontos por talento; a pedra assim que o galho tem o
-    `need` dela, a `STONE_COST` pontos) e as escolhas únicas de hoje."""
+def tree_kit(build: str, level: int, element: str, skip: tuple = (), order: tuple | None = None) -> dict:
+    """O kit da régua pela árvore v2: o galho na ordem de `ORDER` (ou de `order`; nove pontos por talento; a pedra assim que o
+    galho tem o `need` dela, a `STONE_COST` pontos) e as escolhas únicas de hoje."""
     import arena_balance as AB  # a régua (scripts/) está no caminho de quem chama
     from . import pettalents
     points, talents, gates, in_branch = pettalents.earned(level), [], {}, 0
     spent: Counter = Counter()  # os pontos em cada galho (a trava do grau III olha o galho do talento)
     skip = tuple(skip) + tuple(petpower.V2.get("tira", ()))
-    stones = [k for k in ORDER[build] if k in petpower.TALENTS and petpower.TALENTS[k].get("tier") == "pedra" and k not in skip]
-    for key in ORDER[build]:
+    order = ORDER[build] if order is None else order
+    stones = [k for k in order if k in petpower.TALENTS and petpower.TALENTS[k].get("tier") == "pedra" and k not in skip]
+    for key in order:
         if key == "elemento":
             key = AB.ELEMENT_TALENT.get(element)
         if not key or key in skip or key not in petpower.TALENTS:
