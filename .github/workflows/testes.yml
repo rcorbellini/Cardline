@@ -1,7 +1,7 @@
 # A esteira da main: todo PR para a main roda a suíte inteira, uma bateria por check, e só entra com tudo verde (a proteção
 # da main pede o check "Testes", que só fica verde com todas as baterias verdes). Cada check escreve o resultado dele no
-# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões, a Grande Ruptura e a economia) são checks,
-# com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
+# resumo da execução. As réguas do jogo (o triângulo, a defesa, o covil, os chefões, o jeito de cada chefão, a Grande Ruptura e a
+# economia) são checks, com a main de antes contra o PR; elas só informam. As baterias são as de `tests/baterias.py`; na máquina,
 # `uv run -q pytest -q --bateria arena` roda uma só. Num PR que mexe no bichinho, cada régua (e a fotografia dos números)
 # comenta no PR, conforme termina, só as linhas em que algum número mudou (`scripts/ci/comentar.py`): o PR de um fork comenta
 # pela `comentarios.yml`.
@@ -103,6 +103,7 @@ jobs:
           - { chave: defesa, titulo: "Builds contra cada defesa", comando: "scripts/ci/reguas.py comparar defesa --base HEAD^1" }
           - { chave: covil, titulo: "Builds contra cada chefão do covil", comando: "scripts/ci/reguas.py comparar covil --base HEAD^1" }
           - { chave: chefoes, titulo: "A força de cada chefão: evento, Reunião e fúria", comando: "scripts/ci/reguas.py comparar chefoes --base HEAD^1" }
+          - { chave: alvos, titulo: "O jeito de cada chefão (os alvos) nos níveis 60, 120 e 400", comando: "scripts/ci/reguas.py comparar alvos --base HEAD^1" }
           - { chave: ruptura, titulo: "Builds na Grande Ruptura (a corrupção)", comando: "scripts/ci/reguas.py comparar ruptura --base HEAD^1" }
           - { chave: economia, titulo: "A economia de cada recurso: uma semana da conta de referência", comando: "scripts/ci/reguas.py comparar economia --base HEAD^1" }
     steps:
