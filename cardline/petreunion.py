@@ -472,6 +472,12 @@ HP_UNIT = 7_810_000.0  # a vida de um irmão de vida 1 (`KITS`), em dano da luta
 # sala de todos os ativos de 08/12/2026, de verdade e no Automático, derrubar o Mamute, o Sapo-rei e o Dragão no mesmo tempo da
 # Reunião nivelada de antes (4,1 h; `scripts/bichinho_chefoes_arena.py --so reuniao --calibrar`). Antes era 3.330.000 no dano
 # nivelado (a sala de 03/12 derrubava o trio da Praça em 2 h), e sem a conta mais forte a Reunião não caía
+# 21/12/2026: × 1,086 com a garra da v2 dos talentos (`petskills.garra_model`: o poder sai pela garra, sem esperar o golpe). A
+# v2 ligada encurtava a terça de 08/12 refeita de 92,0% para 84,7% da noite, e toda a diferença é da garra (sem ela, 92,0%; sem
+# as fusões, as habilidades, as faixas ou as pedras, 84,7%: a rodada guardada tem a ficha de 08/12). A trava do dono ("a tensão
+# de não passar [...] deve se manter"): com esta vida, 91,5%. Só com a garra da v2, para a chave desligada voltar ao jogo de
+# antes (`scripts/bichinho_v2_igual.py`); a medida em `docs/bichinho-talentos-v2-arcano-chefoes.md`
+HP_GARRA_V2 = 1.086
 
 # o kit de cada papel: a vida (em vezes `HP_UNIT`), o alcance, os passos, o golpe de sempre (de quanto em quanto, quanto da
 # vida do meio, o raio: 0 é um alvo só), o jeito de andar e se é de porrada. O quanto cada um sente saiu daqui em 07/12/2026
@@ -657,7 +663,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         spec_ = petdefense.BOSSES[b["place"]]
         skill = LORE_SKILL.get(b["key"], spec_["skill"])
         kit, sk = KITS[b["role"]], SKILLS[skill]
-        top = HP_UNIT * kit["hp"]
+        top = HP_UNIT * (HP_GARRA_V2 if petskills.garra_model() else 1.0) * kit["hp"]
         x, y = W * (.5 if event else .2 + .3 * b["k"]), 14.0 + (6.0 if b["role"] == "escudo" else 0.0)
         quick = QUICK.get(b["key"], 1.0)
         B.append({"k": b["k"], "role": b["role"], "key": b["key"], "element": b["element"], "kit": kit, "sk": sk, "skill": skill,
