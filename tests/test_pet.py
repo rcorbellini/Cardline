@@ -4475,7 +4475,9 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
     with pytest.raises(pet.Limit, match=f"O salto vai até {petlair.JUMP} graus"):  # o salto vai até `JUMP` graus acima do melhor
         petlair.summon(con, boss, "praca", petlair.JUMP + 1, T0 + 10)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)  # a relíquia sai sempre, para o teste
-    monkeypatch.setattr(petlair, "NEW_PART", 1.0)  # e o grau novo paga inteiro
+    monkeypatch.setattr(petlair, "WEEK_BASE", 1.0)
+    for key in ("NEW_PART", "REPEAT_PART", "COST_PART"):  # e o grau, novo ou não, custa e paga inteiro
+        monkeypatch.setattr(petlair, key, 1.0)
     called = petlair.summon(con, boss, "praca", 1, T0 + 20)
     assert "Gota chamou a Gosmatriz no grau I!" in called["text"]  # o nome dela leva o artigo dela
     # ela come a comida do grau, não energia: 8 biscoitos e uma rara qualquer (das que ele tem mais)
@@ -4549,7 +4551,7 @@ def test_the_lair_calls_the_boss_to_the_field_where_everyone_there_hits_it(setti
 def test_each_lair_tier_is_about_twice_the_last_and_the_prize_follows_the_level(settings, people):
     """O degrau do covil (08/12/2026, o dono: "de um lvl pra outro você passa de derrotar o chefe rapidamente para não tirar
     nada de dano"): cada grau tem umas duas vezes a vida do anterior (eram 37), e o prêmio é o do grau de antes no mesmo
-    nível; o grau novo paga a parte dele, e na semana seguinte, inteiro."""
+    nível; o grau novo paga a parte dele, e na semana seguinte, a metade dela (20/12/2026)."""
     import json
 
     from cardline import petlair
@@ -4570,10 +4572,57 @@ def test_each_lair_tier_is_about_twice_the_last_and_the_prize_follows_the_level(
 
     new = fall(1, T0 + 10)  # vencido pela primeira vez: a parte
     assert new["part"] == petlair.NEW_PART and new["mats"]["po"] == petlair.prize(1, petlair.NEW_PART)["po"] < petlair.po(1)
-    later = fall(1, T0 + 8 * DAY)  # na semana seguinte, o mesmo grau paga inteiro
-    assert "part" not in later and later["mats"]["po"] == petlair.po(1)
+    later = fall(1, T0 + 8 * DAY)  # na semana seguinte, o mesmo grau já vencido paga a parte dele, a menor
+    assert "part" not in later and later["mats"]["po"] == petlair.prize(1, petlair.REPEAT_PART)["po"] < new["mats"]["po"]
     view = next(b for b in petlair.view(con, boss.id, "praca", T0 + 8 * DAY + 1)["bosses"] if b["here"])
-    assert [t["part"] for t in view["tiers"]] == [1.0, petlair.NEW_PART]  # a página mostra a parte no grau novo
+    assert [t["part"] for t in view["tiers"]] == [petlair.REPEAT_PART, petlair.NEW_PART]  # a página mostra a parte de cada grau
+
+
+def test_the_lair_pays_more_for_climbing_a_new_tier_than_for_repeating_one(settings, people):
+    """Subir paga mais que farmar (20/12/2026, o dono: "faz o cheio ser mais próximo do 20% (pode ser ligeiramente a mais,
+    talvez uns 25%) de hoje e o não cheio ser 50% dele. Mas inverte sim"): o grau novo paga `NEW_PART` do prêmio inteiro de
+    antes e o já vencido, a metade. A comida e os fragmentos do grau já vencido ficam como eram."""
+    import json
+    import math
+
+    from cardline import petlair
+    con, boss, _, _ = people
+    assert petlair.NEW_PART == .25 and petlair.REPEAT_PART == petlair.NEW_PART / 2
+    for t in (100, 268, 400):  # o pó por chamado: o grau novo paga o dobro do já vencido, e os dois bem menos que o inteiro
+        whole, new, again = petlair.prize(t), petlair.prize(t, petlair.NEW_PART), petlair.prize(t, petlair.REPEAT_PART)
+        assert abs(new["po"] - 2 * again["po"]) <= 1 and new["po"] == round(whole["po"] / 4)
+        assert new["xp"] > 0 and again["xp"] == 0  # a experiência segue só no grau novo
+        assert again["frags"] == whole["frags"] and new["frags"] == math.ceil(whole["frags"] / 4)  # os fragmentos de sempre
+    assert petlair.prize(268, petlair.NEW_PART)["po"] == 126 and petlair.prize(268, petlair.REPEAT_PART)["po"] == 63
+    # o bônus da semana soma sobre o grau novo (a ideia 77 do dono): a pedra, a relíquia e o ovo nunca valem menos que repetir a beira
+    for t in (5, 20, 100, 268):
+        new, again = petlair.prize(t, petlair.NEW_PART), petlair.prize(t, petlair.REPEAT_PART)
+        assert again["week"] == petlair.WEEK_BASE and new["week"] == petlair.WEEK_BASE * (1 + petlair.NEW_PART)
+        assert again["stone"] <= new["stone"] <= 1.0  # o grau novo nunca dá menos que o já vencido
+    # a base (`WEEK_BASE`) deixa o total perto do de antes: no grau novo, 0,25 da chance cheia (era 0,2)
+    assert abs(petlair.relic_chance(268) * petlair.prize(268, petlair.NEW_PART)["week"] - .0625) < 1e-9
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+    with con:  # o melhor é o 10
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'reigosma', 10, ?, '[]', NULL, 0)",
+                    (boss.id, petlair.week(T0)))
+
+    def fall(tier, at):
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), "praca", tier, 1.0, at)
+        return json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC",
+                                      (boss.id,)).fetchone()["data"])
+
+    climb = fall(11, T0 + 10)  # o grau novo
+    farm = fall(11, T0 + 20)  # repetir o melhor, que agora é o 11
+    assert climb["mats"]["po"] == petlair.prize(11, petlair.NEW_PART)["po"] > farm["mats"]["po"] == petlair.prize(11, petlair.REPEAT_PART)["po"]
+    assert climb["coins"] > farm["coins"] and climb["xp"] > 0 and not farm["xp"]
+    # a comida: o grau novo come a parte do degrau, e o já vencido, a inteira, como antes
+    view = next(b for b in petlair.view(con, boss.id, "praca", T0 + 30)["bosses"] if b["here"])
+    tiers = {t["tier"]: t for t in view["tiers"]}
+    assert tiers[12]["cost"] == petlair.cost("praca", 12, petlair.COST_PART) and tiers[11]["cost"] == petlair.cost("praca", 11)
+    assert tiers[12]["po"] > tiers[11]["po"] and tiers[12]["xp"] > 0 == tiers[11]["xp"]
+    assert tiers[12]["relic"] > tiers[11]["relic"] == petlair.relic_chance(11) * petlair.WEEK_BASE and tiers[12]["egg"] > tiers[11]["egg"] == petlair.EGG_CHANCE * petlair.WEEK_BASE
 
 
 def test_the_reunion_and_the_queen_fight_with_the_real_pets_on_the_arena_scale(settings, people):
@@ -4687,11 +4736,77 @@ def test_the_lair_gives_the_full_prize_again_on_the_best_tier_but_not_below_it(s
     assert fall(1, T0 + 40)["repeat"] is True  # abaixo do melhor, na mesma semana, só fragmentos
 
 
+def test_the_lair_summoner_gets_half_the_prize_fixed_and_half_by_the_damage_share(settings, people):
+    """O prêmio de quem chama (20/12/2026, o dono: "metade do prêmio todos ganham, a outra metade é proporcional"): com 0% do
+    dano, metade; com todo o dano, inteiro. Valem o pó, as moedas, a experiência, os fragmentos e as chances do item, da
+    pedra, da relíquia e do ovo. Antes, a Bibi levou o prêmio cheio do Devorador 141 sem bater."""
+    import json
+
+    from cardline import petlair
+    assert petlair.cut(0.0) == .5 and petlair.cut(1.0) == 1.0 and petlair.cut(.3) == pytest.approx(.65)
+    assert petlair.cut(-1) == .5 and petlair.cut(2) == 1.0  # a parte do dano fica entre 0 e 1
+    full, half = petlair.prize(141), petlair.prize(141, cut=.5)
+    assert half["po"] == round(petlair.po(141) * .5) and half["coins"] == round(full["coins"] / 2)
+    assert half["stone"] == pytest.approx(full["stone"] / 2, abs=1e-3) and half["odds"] == .5 and full["odds"] == 1.0
+    assert 1 <= half["frags"] < full["frags"] and 1 <= half["repeat"] < full["repeat"]
+    assert petlair.prize(1, cut=0.5)["frags"] >= 1  # quem chamou leva ao menos um fragmento
+    new_full, new_half = petlair.prize(141, petlair.NEW_PART), petlair.prize(141, petlair.NEW_PART, cut=.5)
+    assert new_half["xp"] == round(new_full["xp"] / 2) and new_half["odds"] == pytest.approx(petlair.NEW_PART / 2)
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL)
+
+    def fall(place, tier, share, at):  # o chefão cai com a parte de quem chamou, e a arca diz o que saiu
+        with con:
+            petlair.settle(con, row_of(con, pid), state_of(con, pid), place, tier, share, at)
+        return json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC",
+                                      (boss.id,)).fetchone()["data"])
+
+    fought = fall("praca", 1, 1.0, T0 + 10)  # todo o dano: o prêmio inteiro, sem `cut` na arca
+    idle = fall("vulcao", 1, 0.0, T0 + 20)  # nenhum dano: metade
+    whole, cut = petlair.prize(1, petlair.NEW_PART), petlair.prize(1, petlair.NEW_PART, cut=.5)
+    assert "cut" not in fought and fought["mats"]["po"] == whole["po"] and fought["coins"] == whole["coins"]
+    assert idle["cut"] == .5 and idle["mats"]["po"] == cut["po"] < whole["po"]
+    assert idle["coins"] == cut["coins"] < whole["coins"] and idle["xp"] == cut["xp"] < whole["xp"]
+    assert idle["mats"]["frag:dragao"] == cut["frags"]
+    text = con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC", (pid,)).fetchone()[0]
+    assert "fez 0% do dano" in text and "50% do prêmio: metade garantida" in text
+    some = fall("vulcao", 1, .4, T0 + 8 * DAY)  # na semana seguinte, a parte do grau já vencido, e 70% pela parte de 40%
+    assert some["cut"] == .7 and some["mats"]["po"] == petlair.prize(1, petlair.REPEAT_PART, False, cut=.7)["po"]
+
+
+def test_the_lair_jump_with_no_damage_pays_half_of_each_tier(settings, people, monkeypatch):
+    """O salto sem bater (o caso do Devorador 141): cada grau do caminho paga a metade fixa, não o prêmio cheio."""
+    import json
+
+    from cardline import petlair
+    con, boss, friend, third = people
+    pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, pid, **WELL, items={"pimenta": 50, "pimenta_dragao": 50})
+    pet.act(con, boss.id, "ir", "vulcao", now=T0)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    with con:
+        con.execute("INSERT INTO pet_lairs(user_id, boss, best, week, won, day, tries) VALUES (?, 'dragao', 10, NULL, '[]', NULL, 0)", (boss.id,))
+    petlair.summon(con, boss, "vulcao", 15, T0 + 10)
+    slot = con.execute("SELECT slot FROM pet_bosses WHERE owner = ? AND tier = 15", (boss.id,)).fetchone()[0]
+    with con:
+        con.execute("UPDATE pet_bosses SET done = ?, hp = 0 WHERE slot = ?", (T0 + 100, slot))
+        petlair.settle(con, row_of(con, pid), state_of(con, pid), "vulcao", 15, 0.0, T0 + 200, slot=slot)
+    arca = json.loads(con.execute("SELECT data FROM pet_chests WHERE user_id = ? AND kind = 'covil' ORDER BY id DESC", (boss.id,)).fetchone()["data"])
+    half = [petlair.prize(g, petlair.NEW_PART, cut=.5) for g in range(11, 16)]
+    whole = [petlair.prize(g, petlair.NEW_PART) for g in range(11, 16)]
+    assert arca["from"] == 11 and arca["cut"] == .5
+    assert arca["mats"]["po"] == sum(p["po"] for p in half) < sum(p["po"] for p in whole)
+    assert arca["xp"] == sum(p["xp"] for p in half) and arca["coins"] == sum(p["coins"] for p in half)
+    assert sorted(petlair._row(con, boss.id, "dragao")["won"]) == [11, 12, 13, 14, 15]  # o caminho conta como vencido
+
+
 @pytest.mark.parametrize(("pet_level", "expected"), [(250, 2700), (200, 2400)])
-def test_lair_equipment_follows_the_grade_and_pet_cap_in_every_region(people, pet_level, expected):
+def test_lair_equipment_follows_the_grade_and_pet_cap_in_every_region(people, monkeypatch, pet_level, expected):
     from cardline import petlair
 
     con, boss, _, _ = people
+    monkeypatch.setattr(petlair, "REPEAT_PART", 1.0)  # o item sai sempre: o teste é do nível dele
     pid = pet.hatch(con, boss.id, None, "Gota", now=T0)
     patch_state(con, pid, **WELL, xp=pet.xp_for(pet_level))
     tier = 241  # nível 3.000
@@ -4747,7 +4862,7 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     assert petlair.cost("vulcao", 1) == {"common": "pimenta", "n": 8, "rare": "pimenta_dragao", "rare_n": 1}
     assert [petlair.rare_food(t) for t in (1, 6, 21, 46, 86, 146, 246, 496)] == [1, 3, 5, 7, 9, 10, 12, 14]  # pelo grau de antes no mesmo nível
     # o grau novo come a parte dele (um quinto, no mínimo 1): subir cinco graus custa o que um custava
-    assert petlair.cost("vulcao", 146, petlair.NEW_PART) == {"common": "pimenta", "n": 2, "rare": "pimenta_dragao", "rare_n": 2}
+    assert petlair.cost("vulcao", 146, petlair.COST_PART) == {"common": "pimenta", "n": 2, "rare": "pimenta_dragao", "rare_n": 2}
     with pytest.raises(pet.Limit, match="2 de pimenta e 1 de pimenta-dragão"):  # falta uma pimenta: não gasta nada
         petlair.summon(con, boss, "vulcao", 1, T0 + 10)
     assert state_of(con, pid)["items"] == {"pimenta": 1, "pimenta_dragao": 30}
@@ -4758,6 +4873,8 @@ def test_the_lair_eats_food_and_the_big_prize_stays_near_the_best_tier(settings,
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
     monkeypatch.setattr(petlair, "STONE", 1.0)
     monkeypatch.setattr(petlair, "EGG_CHANCE", 1.0)
+    monkeypatch.setattr(petlair, "WEEK_BASE", 1.0)  # as chances da semana cheias: o teste é de onde o prêmio sai
+    monkeypatch.setattr(petlair, "REPEAT_PART", 1.0)  # o grau já vencido paga inteiro: o teste é de onde o prêmio sai
 
     def fall(tier, at):
         with con:
@@ -6607,7 +6724,8 @@ def test_each_boss_that_falls_leaves_its_own_chest_with_the_story(settings, peop
     # o chamado no covil: a arca de quem chamou, com o grau e a relíquia; e a de quem ajudou
     monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
     monkeypatch.setattr(petlair, "RELIC_CHANCE", (0,) + (1.0,) * 10)
-    monkeypatch.setattr(petlair, "NEW_PART", 1.0)  # o grau novo paga inteiro: o item e a relíquia saem sempre
+    for key in ("NEW_PART", "REPEAT_PART", "COST_PART"):  # o grau paga inteiro: o item e a relíquia saem sempre
+        monkeypatch.setattr(petlair, key, 1.0)
     pid = mine
     fid = pet.hatch(con, friend.id, None, "Brasa", now=T0)
     patch_state(con, pid, **WELL, stats=dict.fromkeys(pet.STATS, 400), items=dict(LAIR_FOOD))

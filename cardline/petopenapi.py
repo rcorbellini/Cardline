@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.3"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -233,8 +233,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                        "o que virou pó com o baú de itens cheio (`name`, `rarity`, `rarity_label`, `level` e `new`). `chests[].eggs` traz o ovo "
                                        "que veio, como em `eggs` do `GET /api/pet`, mais `hatched` (já aberto na chocadeira)."),
     ("GET", "/api/pet/lair"): ("Chefões", "O covil", "A mecânica da semana e, de cada chefão, o grau aberto, os vencidos, a relíquia e "
-                                  "os graus perto da beira com o custo e o prêmio de cada um (`part`: no grau ainda não vencido, "
-                                  "o custo, o prêmio grande e as chances já vêm na parte dele). Cada grau é `step` níveis de "
+                                  "os graus perto da beira com o custo e o prêmio de cada um (`part`: a parte do prêmio grande inteiro que o grau "
+                                  "paga, já aplicada às quantidades e à chance do item; `relic`, `egg` e `stone`, o bônus da semana, vêm inteiros "
+                                  "no grau já vencido e com a parte a mais no grau novo, que paga mais que o já vencido; a comida do grau novo "
+                                  "também vem na parte dele). Cada grau é `step` níveis de "
                                   "defesa acima do anterior (10, desde 08/12/2026); do 11 em diante, o `roman` vem em algarismos. "
                                   "`cake.per_rare` diz quantos Bolos de festa valem cada rara que falta, com `use_cake`. "
                                   "O equipamento do prêmio sai com 90% do nível de defesa do grau, até o teto do bichinho, em qualquer lugar."),
@@ -273,7 +275,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
                                 "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um). "
                                 "`result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta "
-                                "mesmo que ele caia antes da busca."),
+                                "mesmo que ele caia antes da busca. "
+
+                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela parte do dano "
+                                "do bichinho na luta (a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
     ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
                                             "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
                                             "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "

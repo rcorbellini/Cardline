@@ -837,6 +837,7 @@
  },
  "petgoals.WEEK_PO": 30,
  "petgoals.WEEK_STONE": 1,
+ "petlair.COST_PART": 0.2,
  "petlair.EGG_CHANCE": 0.03,
  "petlair.QUEEN_CRYSTALS": 10,
  "petlair.STONE": 0.3,
