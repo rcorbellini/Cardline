@@ -358,7 +358,7 @@ Para não repetir:
   arena, o número menor, as faixas também na defesa): "nem a nem b nem c, calibre criando ou substituindo um talento do golpe
   que ajude ele a virar". Era a trava de 30/11 ("Equilibrar sem teto"): o que está fraco ganha um talento contra quem o vence.
 - **Como ler isso:** as voltas são mais caras que as mecânicas. Mudar a regra de quem já joga pede conversão (`_rescale`,
-  `rarity_v`, `xp_v`) e explicação.
+  `rarity_v`, `xp_v`, `gain_v`: o ganho por fase de 21/12/2026, o PR #16, tirou das forças de quem passou do 200 o que a conta de antes deu a mais) e explicação.
 
 ## 8. As réguas (validar com números)
 
