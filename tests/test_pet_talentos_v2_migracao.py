@@ -216,7 +216,7 @@ def test_the_free_respec_comes_once_and_never_doubles_a_reward(settings, people,
     chave.desliga()
     pet.view(con, boss.id, boss, now=T0 + 4)
     chave.liga()
-    assert not pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["talents"]["tree"]["free_reset"]
+    assert "free_reset" not in pet.view(con, boss.id, boss, now=T0 + 5)["pet"]["talents"]["tree"]
     out = pet.act(con, boss.id, "refazer", None, now=T0 + 6)
     assert "Elixir do esquecimento" in out["text"] and petgear.mats(con, boss.id).get(petshop.ESQUECER, 0) == 0
     pet.act(con, boss.id, "talento", "firme:1", now=T0 + 7)

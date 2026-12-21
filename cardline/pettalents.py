@@ -537,9 +537,9 @@ def view(state: dict, level: int, nature: str) -> dict:
             spent_here += rank + len(chosen)
         branches.append({"key": build, "label": petpower.BUILDS[build], "spent": spent_here, "talents": talents})
     used = spent(state)
+    free = {"free_reset": True} if tree.get("free_v2") else {}  # o refazer grátis da troca da árvore (só existe com a v2)
     return {"cap": CAP, "earned": earned(level), "available": points, "spent": used, "next": next_level(level, used),
-            "completed": completions(state), "migrated": tree.get("migrated", False), "can_reset": bool(used),
-            "free_reset": bool(tree.get("free_v2")), "branches": branches}
+            "completed": completions(state), "migrated": tree.get("migrated", False), "can_reset": bool(used), "branches": branches} | free
 
 
 def ranged(multiplier: float, distance: float, reach: float) -> float:
