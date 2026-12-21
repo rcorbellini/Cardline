@@ -8901,7 +8901,7 @@ def test_the_skill_enters_the_defense_and_boss_sheets_only_with_the_key_on():
 @pytest.mark.parametrize("key", ["furia", "tiro", "cambalhota", "leque", "meteoro", "avatar", "investida", "brado", "carapaca"])
 def test_each_skill_fires_in_the_defense_and_against_the_bosses(skills_on, key):
     """O P1: cada uma das nove sai na defesa e nos chefões, no Automático (pronta e na ocasião dela, `petskills.FIELDS`). O Leque
-    pede dois alvos: contra um chefão sozinho não sai, mas sai na Reunião; a Cambalhota e a Carapaça pedem quem chegue nele: no
+    pede dois alvos: contra um chefão sozinho não sai, mas sai na Reunião; a Cambalhota, a Carapaça e o Brado pedem quem morda: no
     Forte (o caminho) ninguém chega no posto."""
     build = skills_on.SKILLS[key]["build"]
     room = _boss_room(build, key)
@@ -8918,8 +8918,12 @@ def test_each_skill_fires_in_the_defense_and_against_the_bosses(skills_on, key):
         assert evento["log"]["hab:" + key] >= 1
     for place in ("praca", "forte"):
         f = petdefense.fighter(ROW, _skilled(build, 30, key) | {"place": place}, [], T0, True, place)
-        uses = petdefense.simulate(place, 60, [f], seed="t")["skill_uses"][0]
-        assert (uses.get(key, 0) >= 1) == (place == "praca" or key not in ("cambalhota", "carapaca"))
+        mate = petdefense.fighter(ROW | {"id": 2, "seed": 9}, _skilled("golpe", 30) | {"place": place}, [], T0, True, place)
+        uses = petdefense.simulate(place, 60, [f, mate] if key == "brado" else [f], seed="t")["skill_uses"][0]  # o Brado pede um amigo
+        assert (uses.get(key, 0) >= 1) == (place == "praca" or key not in ("cambalhota", "carapaca", "brado"))
+    if key == "brado":  # sozinho na sobrevivência ele já leva todas as mordidas: o Brado não gasta a garra à toa
+        f = petdefense.fighter(ROW, _skilled(build, 30, key) | {"place": "praca"}, [], T0, True, "praca")
+        assert petdefense.simulate("praca", 60, [f], seed="t")["skill_uses"][0].get("brado", 0) == 0
 
 
 def test_the_v2_garra_never_banks_above_two_powers_in_the_defense_and_bosses(skills_on, monkeypatch):

@@ -99,7 +99,7 @@ FIELDS = {
                "chefoes": "Igual: cada golpe vira um estouro em volta do chefão."},
     "investida": {"defesa": "Salta até o monstrinho (no Forte, o posto fica) e atordoa quem está em volta dele.",
                   "chefoes": "Salta até o chefão e o atordoa (até 2 s; de novo logo depois, dura a metade)."},
-    "brado": {"defesa": "Quando mordem o time: quem está perto morde só nele por três segundos. No Forte, com dois ou mais ao alcance, eles param por ele (quem voa, não).",
+    "brado": {"defesa": "Quando mordem um amigo: quem está perto morde só nele por três segundos. Sozinho no lugar ele já leva todas, e no Forte ninguém morde o posto: não sai.",
               "chefoes": "Quando um chefão bate num amigo perto dele: os chefões em volta vêm nele por três segundos."},
     "carapaca": {"defesa": "Quando mordem nele: devolve a cada um a parte dele. No Forte ninguém chega no posto: não sai.",
                  "chefoes": "Quando um chefão vem nele: devolve a cada chefão a parte dele."},

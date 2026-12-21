@@ -1419,8 +1419,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             return False  # um alvo só: o Leque espera os espalhados
         if key_ == "cambalhota" and not close:
             return False  # ninguém colado nele
-        if key_ == "brado" and not (len(near) >= 2 if not surv else any(m.get("bite") is not None for m in active if m["hp"] > 0)):
-            return False  # no caminho, dois ou mais ao alcance; na sobrevivência, alguém mordendo o time
+        if key_ == "brado" and not (surv and len(standing()) >= 2 and any(
+                m.get("bite") is not None and min(standing(), key=lambda j: (pdist(j, m), j)) != i for m in active if m["hp"] > 0)):
+            return False  # um amigo sendo mordido (sozinho, ele já leva tudo; no caminho, ninguém morde o posto: não sai, como a Carapaça)
         if key_ == "carapaca" and not bitten:
             return False  # ninguém mordendo ele (no caminho, ninguém chega no posto: a Carapaça não sai)
         if key_ == "investida" and shielded(target, i):  # o salto mira quem ele fere (o P2): o vizinho do protegido, ou espera
@@ -1461,13 +1462,11 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     mark(m, "stun", t + sk["stun"])
             skill_log.append([round(t, 1), i, key_, len(got)])
             return True
-        if key_ == "brado":  # chama: quem está ao alcance para por ele (e, na sobrevivência, morde nele), e ele segura mais
-            got = [m for m in active if m["hp"] > 0 and m["seen"] and pdist(i, m) <= (sk["reach"] if surv else f["reach"])]
+        if key_ == "brado":  # chama: quem está ao alcance morde só nele, e ele segura mais
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and pdist(i, m) <= sk["reach"]]
             got = [m for m in got if not shielded(m, i)]  # o protegido não ouve quem tem o elemento dele (o P2)
             for m in got:
                 m["called"] = (t + sk["taunt"], i)
-                if not surv and not m["fly"]:
-                    mark(m, "root", t + sk["taunt"])
             st["tguard"] = (t + sk["taunt"], sk["guard"])
             skill_log.append([round(t, 1), i, key_, len(got)])
             return True
