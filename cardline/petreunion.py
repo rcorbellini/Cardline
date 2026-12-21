@@ -1120,12 +1120,13 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             got = 0
             for b in alive():
                 if dist(b, g) <= sk["radius"] + BOSS_R:
-                    blow_ = p["dmg"] * sk["k"]
-                    felt = blow_ * petarena.through(b["defense"], False, blow_) * (1 - guard(b, p)) * gate("hit", p, b) * petarena.edge(p, b)
+                    blow_, open_ = p["dmg"] * sk["k"], gate("hit", p, b)
+                    felt = blow_ * petarena.through(b["defense"], False, blow_) * (1 - guard(b, p)) * open_ * petarena.edge(p, b)
                     if felt > 0:
                         p["threat"] += bro_hurt(b, felt, p)
-                    stun_boss(b, sk["stun"])
-                    got += 1
+                    if open_ > 0:  # o imune ao elemento dele não sente o salto (o P2: a regra do golpe)
+                        stun_boss(b, sk["stun"])
+                        got += 1
             skill_log.append([round(t, 1), p["i"], key_, got])
             return True
         if key_ == "brado":  # chama os irmãos em volta para ele e segura mais nesse tempo

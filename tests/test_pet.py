@@ -8947,6 +8947,25 @@ def test_the_investida_stun_on_a_boss_has_the_arena_cap(skills_on):
     assert stunned < .5 * res["t"]  # e o chefão passa a maior parte da luta solto
 
 
+def test_the_protected_follows_the_same_rule_with_the_v2_skills(skills_on, monkeypatch):
+    """O P2: a habilidade segue a regra do protegido de sempre (o golpe não o fere, o estouro pega os vizinhos, o combo passa), e a
+    leva protegida do bestiário diz o que a habilidade dele faz no protegido."""
+    place = "pico"
+    row = {"id": 1, "user_id": 1, "name": "Faísca", "element": "raio", "seed": 1}
+    state = _skilled("golpe", 30, "tiro") | {"place": place}
+    shielded = petdefense._monster("gosma", petdefense.MONSTERS["gosma"], 3_000, 0.0, "raio", None) | {"lane": 0, "immune": "raio"}
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [shielded])
+    res = petdefense.simulate(place, 1_000, [petdefense.fighter(row, state, None, T0, True, place)], seed="t")
+    assert res["skill_uses"][0].get("tiro", 0) >= 1 and res["shut_out"] == {"raio": 1}  # o tiro saiu e não o feriu
+    beast = next(b for b in petdefense.bestiary(1_000, place, row, state) if b["key"] == "protegido")
+    assert beast["you"].endswith(skills_on.IMMUNE["tiro"])
+    arcane = _skilled("arcano", 30, "meteoro") | {"place": place}
+    plain = dict(shielded, immune=None, x0=0.0)
+    monkeypatch.setattr(petdefense, "roster", lambda *_: [shielded, plain])
+    res = petdefense.simulate(place, 1_000, [petdefense.fighter(row, arcane, None, T0, True, place)], seed="t")
+    assert res["skill_uses"][0].get("meteoro", 0) >= 1 and res["shut_out"] == {"raio": 1} and res["kills"] >= 1  # o vizinho cai
+
+
 @pytest.mark.parametrize("build", ["golpe", "arcano", "tanque"])
 def test_every_defense_place_runs_with_the_v2_skills(skills_on, build):
     """A rodada da defesa com a v2 ligada, em todo lugar e com o chefão (que atordoa e cega os postos): nenhum estado da habilidade

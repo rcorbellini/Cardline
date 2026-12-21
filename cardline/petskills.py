@@ -203,6 +203,28 @@ def garra_model() -> float:
     return petpower.V2.get("garra", 1.0 if "garra" in LIVE else 0.0)
 
 
+# o protegido (o P2 dos talentos v2): a habilidade segue a regra de sempre, a do golpe e a do poder. O protegido não sente quem tem
+# o elemento dele (`petdefense.shielded`): o que é golpe não o fere, o que é estouro pega os vizinhos dele, e o combo com um amigo
+# passa. Nada novo a decorar: a frase de cada uma vai para a leva protegida do bestiário (a página e a API, `petdefense.bestiary`)
+IMMUNE = {
+    "furia": "A Fúria não fere esse protegido: troque de alvo (a fúria acaba).",
+    "tiro": "O Tiro certeiro não fere esse protegido.",
+    "cambalhota": "A Cambalhota salta dele como de qualquer um.",
+    "leque": "O Leque vai primeiro nos outros; nesse protegido, nada.",
+    "meteoro": "O Meteoro pega quem está em volta desse protegido; nele, nada.",
+    "avatar": "O estouro do Avatar pega quem está em volta desse protegido; nele, nada.",
+    "investida": "A Investida não fere nem atordoa esse protegido; os outros em volta, sim.",
+    "brado": "O Brado não chama esse protegido.",
+    "carapaca": "A Carapaça não devolve nada a esse protegido.",
+}
+
+
+def immune_text(state: dict, lean: str | None) -> str | None:
+    """O que a habilidade dele faz no protegido que não o sente (a frase do `IMMUNE`), ou None (sem a v2 ou sem habilidade)."""
+    key = chosen(state, lean)
+    return IMMUNE[key] if key else None
+
+
 # a sobra da garra (o I12, o dono aprovou em 16/12/2026: "a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se
 # perder"). O que passa do teto de dois poderes fica guardado, até `SURPLUS_TOP` poderes, e sai somado ao próximo estouro dele: o
 # poder comum, o estouro do Avatar ou o Meteoro que cai (a mesma regra para os três, a mais legível: "o que transborda vai no

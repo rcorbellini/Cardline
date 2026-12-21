@@ -1352,7 +1352,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         mode = st["sk_mode"] if t < st["sk_until"] else None
         if mode == "leque" and not avatar:
             sk = st["skill"]
-            others = sorted((m for m in near if m is not target and m["hp"] > 0), key=lambda m: (mdist(m, target), m["id"]))[:sk["targets"] - 1]
+            others = sorted((m for m in near if m is not target and m["hp"] > 0),  # primeiro os que ele fere (o protegido por último, o P2)
+                            key=lambda m: (shielded(m, j), mdist(m, target), m["id"]))[:sk["targets"] - 1]
             f["splash"] = keep_s * k * sk["k"] + extra
             for m in [target] + others:
                 fire(j, m)
@@ -1422,6 +1423,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             return False  # no caminho, dois ou mais ao alcance; na sobrevivência, alguém mordendo o time
         if key_ == "carapaca" and not bitten:
             return False  # ninguém mordendo ele (no caminho, ninguém chega no posto: a Carapaça não sai)
+        if key_ == "investida" and shielded(target, i):  # o salto mira quem ele fere (o P2): o vizinho do protegido, ou espera
+            target = next((m for m in sorted(near, key=lambda m: (mdist(m, target), m["id"])) if m["hp"] > 0 and not shielded(m, i)), None)
+            if target is None:
+                return False
         hits[i] += add - sk["garra"]
         st["sk_ready"] = t + sk["cd"]
         st["uses"][key_] += 1
@@ -1458,6 +1463,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             return True
         if key_ == "brado":  # chama: quem está ao alcance para por ele (e, na sobrevivência, morde nele), e ele segura mais
             got = [m for m in active if m["hp"] > 0 and m["seen"] and pdist(i, m) <= (sk["reach"] if surv else f["reach"])]
+            got = [m for m in got if not shielded(m, i)]  # o protegido não ouve quem tem o elemento dele (o P2)
             for m in got:
                 m["called"] = (t + sk["taunt"], i)
                 if not surv and not m["fly"]:
@@ -2940,6 +2946,9 @@ def bestiary(level: int, place: str = "praca", pet_row=None, state: dict | None 
             one["you"] = (f"Os protegidos não sentem o próprio elemento: os de {pet.ELEMENTS[el]['label']} não sentem o golpe nem o poder "
                           f"de {pet_row['name']} e passam, se ninguém de outro elemento os derrubar. O combo com um amigo passa. "
                           f"{'; '.join(steps)}.")
+            told = petskills.immune_text(state, pettalents.lean(state))  # a habilidade da v2 segue a mesma regra (o P2)
+            if told:
+                one["you"] += " " + told
         out.append(one)
     return out
 
