@@ -2108,6 +2108,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     with con:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
+    petrupture.drive(con, now)  # a escalação da Ruptura
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
@@ -3521,6 +3522,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             petrupture_live.advance(con, now)
+        petrupture.drive(con, now, owner_id)
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:
@@ -3743,6 +3745,11 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
             for r in con.execute(f"SELECT name, place FROM pets WHERE {LIVE} AND user_id IN ({','.join('?' * len(holders))}) ORDER BY id",
                                  tuple(holders)):
                 champs.setdefault(r["place"], []).append(r["name"])
+        from . import petsessions
+        horn_at = set(petsessions.places(petsessions.HORN))  # onde a Trombeta do Desafiante toca (o cartão do lugar no mapa mostra o botão)
+        # e por que ela não toca agora onde ele está (o botão fica desativado, com o motivo); só para quem tem trombeta
+        pet["horn_why"] = (petsessions.horn_why(con, place, now)
+                           if place in horn_at and petgear.mats(con, owner_id).get(petnoite.HORN_KEY, 0) else None)
         pet["places"] = [{"key": k, "label": p["label"], "short": p.get("short", p["label"]), "text": p["text"], "here": k == place,
                           "min": p.get("min"), "locked": locked_for(state, k) and not (visit := petdefense.event_open(con, k, now)),
                           "visit": locked_for(state, k) and visit, "region": bool(p.get("region")), "found": k in state.get("found", []),
@@ -3751,7 +3758,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
                           "live_boss": live.get(k), "reunion": reunion if reunion and reunion["place"] == k else None,
                           "pets": counts[k] if k != "rancho" else 0, "trophy": champs.get(k, []), "element": ELEMENTS[p["element"]]["label"] if p.get("element") else None,
                           "milestones": records[k]["milestones"] if k in records else petdefense.milestones(k),
-                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
+                          "best": records.get(k, {}).get("best", 0), "defense": k in petdefense.OF, "horn": k in horn_at, "map_type": petdefense.map_type(k) if k in petdefense.OF else None,
                           "weather": {"key": (w := weather(k, now)), "label": WEATHERS[w], "like": weather_like(row["element"], w)},
                           "pulls": petgear.KINDS[f]["label"] if k in petgear.SETS and (f := petgear.favored(p.get("element"))) else None,
                           "set_build": petgear.SETS[k]["build"] if k in petgear.SETS else None,
@@ -4583,6 +4590,28 @@ def _called_view(state: dict, now: float) -> dict | None:
             "until": _iso(c["until"]), "slot": c["slot"], "goal": c.get("goal")}
 
 
+def go_alone(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> dict:
+    """A ida sozinha do ativo para um evento (21/12/2026, o dono: as escalações numa função só): a escalação da Noite da
+    Arena (`petnoite.go`), a da Grande Ruptura (`petrupture.drive`) e a de quem mais levar o bichinho pela ordem do dono.
+    Morto ou numa expedição, ele não vai (`blocked`: "dead" ou "trip", e quem chama diz o porquê do jeito dele). Senão,
+    acorda (dormindo ele não luta), sai da feira e viaja pela viagem de sempre (`_travel`, sem energia), se já não está lá.
+    Devolve `woke`, `was` (onde estava), `origin` (para onde voltaria: da feira, o lugar de antes dela) e `moved`.
+    `state` é o estado dele: quem chama grava."""
+    if state.get("dead"):
+        return {"blocked": "dead"}
+    if state.get("trip"):
+        return {"blocked": "trip"}
+    woke = asleep(state, now)
+    if woke:
+        state["sleep_until"] = now
+    was = state["place"]
+    origin = ((state.get("shopping") or {}).get("from") or "rancho") if was == SHOP else was
+    state.pop("shopping", None)
+    if was != dest:
+        _travel(con, row, state, dest, now)
+    return {"blocked": None, "woke": woke, "was": was, "origin": origin, "moved": was != dest}
+
+
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float, *, call_return: bool = False) -> None:
     """A viagem (mandada pelo dono ou por conta dele), que não gasta energia: a defesa de onde ele estava anda até agora
     e para, e a do lugar novo começa. Na Arena, ele sai do ciclo de agora ou entra nele no meio (`arena_join`)."""
@@ -5303,7 +5332,7 @@ def chest(con: sqlite3.Connection, user_id: int, now: float | None = None) -> di
         for r in petranch.residents(con, user_id)]  # quem pode vestir: o ativo e os moradores (cada item num só), cada um com a cor dele
     return {"items": items, "cap": petgear.chest(con, user_id), "coins": state["coins"] if state else 0, "worn": worn, "mats": petgear.mats(con, user_id),
             "top": petgear.cap(level_of(state["xp"]), stamp) if state else None, "effect_cost": petlegacy.EFFECT_COST,  # o teto: o nível mais alto em que o item cai para ele
-            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK},
+            "refine": {"max": petgear.REFINE_MAX, "safe": petgear.REFINE_SAFE, "break": petgear.REFINE_BREAK, "break_k": petgear.BREAK, "regress": petgear.REGRESS_FROM},
             "pet": row["name"] if row else None, "wearers": wearers, "pulls": {k: petgear.pulled_by(k) for k in petgear.KINDS},
             "gems": [{"element": e, "label": ELEMENTS[e]["label"], "of": petgear.OF_ELEMENT[e], "food": RARE_OF[e], "food_label": ITEMS[RARE_OF[e]]["label"],
                       "have": (state.get("items") or {}).get(RARE_OF[e], 0) if state else 0} for e in petgear.GEMS],  # a pedra do lendário: a comida rara de cada elemento

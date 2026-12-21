@@ -408,7 +408,7 @@
  "petgear.REFINE_REFUND": 0.5,
  "petgear.REFINE_SAFE": 5,
  "petgear.REFINE_STAT": 0.05,
- "petgear.REGRESS_FROM": 16,
+ "petgear.REGRESS_FROM": 10,
  "petgear.RELICS": {
   "avetrovao": {
    "build": "golpe",
