@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.4"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.5"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -275,7 +275,10 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "melhor (o salto): ele come a comida de cada grau do caminho e, se cair, paga o prêmio de cada um; "
                                 "`GET /api/pet/lair` traz os saltos de cada chefão em `jumps` (a comida e o prêmio somados; `stone`, `relic` e `egg` são a chance de ao menos um). "
                                 "`result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta "
-                                "mesmo que ele caia antes da busca."),
+                                "mesmo que ele caia antes da busca. "
+
+                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela parte do dano "
+                                "do bichinho na luta (a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
     ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
                                             "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
                                             "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "

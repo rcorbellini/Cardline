@@ -71,7 +71,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
 # 2026-12-20b: a pedra contra a volta ("Não voltar") abre no +10, não mais no +16 (`petgear.REGRESS_FROM`), pelo mesmo
 # preço: tantas pedras quanto o + de destino
-BALANCE = "2026-12-20b"
+# 2026-12-21a: o covil paga mais por subir que por repetir (`petlair.NEW_PART` 25% do prêmio inteiro, era 20%;
+# `REPEAT_PART` 12,5% no grau já vencido, era o inteiro), o bônus da semana soma no grau novo com a base `WEEK_BASE`
+# (0,25 da chance cheia no novo, 0,2 no já vencido), e quem chama leva metade fixa e metade pela parte do dano (`SHARE_FIXED`)
+BALANCE = "2026-12-21a"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

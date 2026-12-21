@@ -34,7 +34,8 @@ os itens deles precisam ser algo diferente, que não cai em outro lugar e ajuda 
   cada grau dá o prêmio grande para quem chamou (um item do nível do grau, com a sorte do chefão; pó de forja; às vezes a
   pedra de proteção; às vezes a **relíquia** do chefão, mais nos graus altos, e do VIII em diante já com três estrelas).
   Depois, na mesma semana, o mesmo grau só dá fragmentos dele, que sobem a relíquia de estrela (`petgear.RELICS`). Quem
-  ajudou ganha os fragmentos pela parte do dano. Do grau X em diante, os fragmentos param de crescer (a estrela é o ralo
+  ajudou ganha os fragmentos pela parte do dano. Quem chamou leva metade do prêmio garantida e a outra metade pela parte do
+  dano (`SHARE_FIXED`, `cut`, desde 20/12/2026). Do grau X em diante, os fragmentos param de crescer (a estrela é o ralo
   deles); o pó segue com o peso do elevar (`po`, desde 30/11/2026), e as moedas e a experiência continuam.
 """
 
@@ -72,6 +73,16 @@ REPEAT_PART = NEW_PART / 2
 # novo em vez de competir com ele (20/12/2026, a ideia 77 do dono: "o bônus semanal deveria somar sobre o grau novo, não
 # competir com ele — primeira da semana em grau novo pagando mais que os 25% da beira repetida"). As chances não seguem a
 # parte: o grau já vencido as dá inteiras (`week_odds` 1), e o grau novo, inteiras mais a parte dele (1 + `NEW_PART`)
+# a chance-base do bônus da semana (21/12/2026, a revisão com o dono): somar a parte do grau novo sobre a chance inteira
+# multiplicava por 6,2 a pedra, a relíquia e o ovo de quem sobe (no jogo de verdade, 543 graus novos e 6 repetidos numa
+# semana: as relíquias iriam de 62 para ~390). A base vezes `WEEK_BASE` mantém a ordem pedida (o novo paga mais que o
+# repetido) e deixa o total perto do de antes: o grau novo, 1,25 × 0,2 = 0,25 da chance cheia (era 0,2)
+WEEK_BASE = .2
+# o prêmio de quem chama pela parte do dano (20/12/2026, o dono: "metade do prêmio todos ganham, a outra metade é
+# proporcional"). Antes, quem chamou levava o prêmio cheio com 0% do dano: o salto no Devorador 141 pagou à Bibi, que não
+# bateu, o mesmo que o Golem 141 pagou com 100%. Agora a parte fixa vale estar lá e o resto vem de bater (`cut`): as
+# quantidades e todas as chances (o item e o bônus da semana) vezes ela
+SHARE_FIXED = .5
 X_LEVEL = FIRST + BASE_STEP * (TIERS - 1)  # o nível do X de antes (1.050): o objetivo da vida
 ROUNDS = 18  # a vida do grau: tantas rodadas (meia hora) do dano de quem segura o muro no nível dele, sozinho
 SIEGE_K = 16.0  # o dano de uma rodada no chefão, em vidas de monstrinho do nível do muro de quem bate (a mediana dos bichinhos ativos, 23/11/2026)
@@ -171,13 +182,19 @@ def part(tier: int, best: int) -> float:
 
 def week_odds(new: bool) -> float:
     """O peso das chances do bônus da semana (a pedra, a relíquia e o ovo): o inteiro no grau já vencido, e o inteiro mais a
-    parte do grau novo (`NEW_PART`) no grau ainda não vencido, que assim nunca dá menos que repetir a beira."""
-    return 1 + NEW_PART if new else 1.0
+    parte do grau novo (`NEW_PART`) no grau ainda não vencido, que assim nunca dá menos que repetir a beira; as duas vezes
+    a base (`WEEK_BASE`)."""
+    return WEEK_BASE * (1 + NEW_PART if new else 1.0)
 
 
 def cost_part(tier: int, best: int) -> float:
     """A parte do grau na comida do chamado: `COST_PART` no grau ainda não vencido, 1 nos outros."""
     return COST_PART if tier > best else 1.0
+
+
+def cut(share: float) -> float:
+    """A parte do prêmio de quem chamou: `SHARE_FIXED` garantida e o resto pela parte do dano (`share`, de 0 a 1)."""
+    return SHARE_FIXED + (1 - SHARE_FIXED) * min(1.0, max(0.0, share))
 
 
 def x_tier() -> int:
@@ -357,7 +374,7 @@ def carries_frags(con: sqlite3.Connection, slot: int) -> bool:
     return sum(not fresh(con, b["owner"], b["place"], c["tier"], c["t0"]) for c in calls) <= FRAG_CALLS
 
 
-def prize(tier: int, part: float = 1.0, new: bool | None = None) -> dict:
+def prize(tier: int, part: float = 1.0, new: bool | None = None, cut: float = 1.0) -> dict:
     """O prêmio do grau, para a página desenhar (os mesmos números de `settle`): o pó, a chance da pedra, os fragmentos e as
     moedas da primeira vitória da semana, e os fragmentos da vitória repetida, pelo grau de antes no mesmo nível (`worth`).
     Os fragmentos crescem com o grau, sem teto (02/12/2026, o dono: 20 no grau 29 contra 1.200 da última estrela); o pó
@@ -366,14 +383,17 @@ def prize(tier: int, part: float = 1.0, new: bool | None = None) -> dict:
     bônus da semana) vão pelo `week` (`week_odds`): inteiros no grau já vencido, e com a parte a mais no grau novo. A experiência
     (`XP_GRADE`) só no grau novo (`new`; sem dizer, o de `part` igual a `NEW_PART`) e com o teto do X, como a pedra
     (09/12/2026, a decisão do dono). Os fragmentos ficam fora da parte do grau já vencido: o grau novo dá a parte dele
-    (arredondada para cima), e o já vencido, os de sempre (o teto deles é o limite do dia, `FRAG_CALLS`)."""
+    (arredondada para cima), e o já vencido, os de sempre (o teto deles é o limite do dia, `FRAG_CALLS`). `cut` é a parte
+    de quem chamou pelo dano (`cut`, a função): tudo vezes ela, as quantidades e as chances (`odds`, a do item; `week`, a do
+    bônus da semana). Os fragmentos arredondam para cima, então quem chamou leva ao menos um."""
     w = worth(tier)
     t = min(w, TIERS)
     new = part == NEW_PART if new is None else new
-    week = week_odds(new)
-    return {"po": round(po(tier) * part), "stone": round(min(1.0, (STONE + .05 * t) * week), 3), "week": week,
-            "frags": math.ceil(2 * w * (part if new else 1.0) - 1e-9), "coins": round(50 * w * part),
-            "xp": round(XP_GRADE * t * part) if new else 0, "repeat": round(w), "part": part}
+    week = week_odds(new) * cut
+    k = part * cut
+    return {"po": round(po(tier) * k), "stone": round(min(1.0, (STONE + .05 * t) * week), 3), "week": week,
+            "frags": math.ceil(2 * w * (part if new else 1.0) * cut - 1e-9), "coins": round(50 * w * k),
+            "xp": round(XP_GRADE * t * k) if new else 0, "repeat": math.ceil(round(w) * cut - 1e-9), "part": part, "odds": k}
 
 
 def star_cost(stars: int | None) -> int | None:
@@ -566,30 +586,35 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, place: str, t
     chest: dict = {"boss": spec["key"], "label": spec["label"], "grade": tier, "share": round(share, 3), **(story or {}),
                    "gear": [], "mats": {}, "relics": []}  # a arca do chamado (petchest)
     rng = random.Random(zlib.crc32(f"covil:{user_id}:{spec['key']}:{tier}:{now}".encode()))
+    k = cut(share)  # metade do prêmio garantida, a outra metade pela parte do dano
+    if k < 1:
+        chest["cut"] = round(k, 3)
     start = jump_from(con, slot, r["best"]) or tier
     if start < tier:
         chest["from"] = start
     for g in range(start, tier + 1):
-        _grade(con, row, state, spec, place, g, r, rng, chest, got, slot, now)
+        _grade(con, row, state, spec, place, g, r, rng, chest, got, slot, now, k)
     if "coins" in chest:
         got.append(f"{chest['coins']} moedas")
     petchest.boss(con, user_id, place, "covil", now, chest)
     _save(con, user_id, spec["key"], r)
     where = f"no grau {roman(tier)}" if start == tier else f"no grau {roman(tier)} (um salto do {roman(start)}: {tier - start + 1} graus de uma vez)"
     pet._event(con, row, "boss", f"{petdefense.boss_the(spec, cap=True)} caiu {where}, {petdefense.IN[place]}! {row['name']} "
-               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}.", now)
+               f"fez {round(share * 100)}% do dano e ganhou {pet._names(got)}"
+               + (f" ({round(k * 100)}% do prêmio: metade garantida e a outra metade pela parte do dano)." if k < 1 else "."), now)
 
 
 def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, place: str, tier: int, r: dict, rng: random.Random,
-           chest: dict, got: list[str], slot: int | None, now: float) -> None:
-    """O prêmio de um grau vencido (`settle`): a arca (`chest`), o que ganhou (`got`) e o covil da conta (`r`), somados."""
+           chest: dict, got: list[str], slot: int | None, now: float, k: float = 1.0) -> None:
+    """O prêmio de um grau vencido (`settle`): a arca (`chest`), o que ganhou (`got`) e o covil da conta (`r`), somados. `k`
+    é a parte de quem chamou pelo dano (`cut`): as quantidades e as chances vezes ela."""
     user_id = row["user_id"]
     frag = f"frag:{spec['key']}"
     mats = chest["mats"]
     best = r["best"]
     new = tier > best  # o grau vencido pela primeira vez paga `NEW_PART` do prêmio grande; o já vencido, `REPEAT_PART`
     from . import petrupture
-    pz = prize(tier, part(tier, best), new)
+    pz = prize(tier, part(tier, best), new, cut=k)
     if new:
         chest["part"] = NEW_PART
     first = tier not in r["won"]  # a primeira vitória da semana neste grau
@@ -603,7 +628,7 @@ def _grade(con: sqlite3.Connection, row: sqlite3.Row, state: dict, spec: dict, p
             petgoals.tick(con, row, state, "covil", now)  # os objetivos (o grau da semana; o X conta na vida)
             if worth(tier) >= TIERS:
                 petgoals.tick(con, row, state, "covil_x", now)
-    if (big or top) and (pz["part"] >= 1 or rng.random() < pz["part"]):  # o item do grau, na chance da parte dele
+    if (big or top) and (pz["odds"] >= 1 or rng.random() < pz["odds"]):  # o item do grau, na chance da parte dele e do dano
         item_level = level(tier) * GEAR_PERCENT // 100
         item = petgear.make(rng, item_level, 1, pet.PLACES[place].get("element") if rng.random() < .5 else None,
                             petgear.cap(pet.level_of(state["xp"]), now), petgear.favored(pet.PLACES[place].get("element")))
