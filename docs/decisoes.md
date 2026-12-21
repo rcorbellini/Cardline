@@ -4659,3 +4659,21 @@ perto de 19.500 de energia guardada, e o treino de hoje rende menos que o do com
   na força que mais rende dá de +26 a +2.263 pontos (de +5% a +90% do investido); o maior salto é de quem treinou as
   forças de talento baixo. É o que a regra quer (a build que ele teria se tivesse treinado ali), e o preço segura a volta.
 
+
+## O prêmio dos chefões pela participação (21/12/2026, pedido do dono)
+
+O dono: "podemos fazer por participação, precisa colocar em algo pro suporte também". Na medida da v2 dos talentos, o tanque
+atrai metade dos golpes dos chefões, mas o prêmio só via o dano, e a sala sem tanque parecia a melhor.
+
+- **A regra** (`petlive.participation`, `docs/bichinho-reuniao-participacao.md`): a parte de cada conta em cada chefão em
+  grupo (a Reunião, a Rainha, o evento, o covil) tem três fatias: 50% pelo dano, 30% pelo que segurou (o golpe do chefão que
+  veio no bichinho enquanto ele era o alvo, do tamanho que veio, até a vida dele) e 20% pelo que ajudou (o crédito do
+  suporte). A fatia sem ninguém volta para o dano; segurar mais ajudar vale no máximo a parte média da sala.
+- **Por que o golpe do tamanho que veio**, e não a vida perdida (`taken`): o tanque bem armado perde pouca vida, e quem se
+  arrisca e cai perderia mais. É o que os FATEs do FINAL FANTASY XIV contam (os golpes recebidos, não o quanto os segurou).
+- **Por que o teto da média:** quem só aguenta não passa da média de quem bate, e o suporte fica com o que já tinha desde 13/12.
+  O teto mais duro (a fatia do dano média) tirava 6 a 7 pontos do suporte; fica para o dono.
+- **A luta não muda**, nem a soma: a vida dos chefões e o total pago são os mesmos (a terça de 08/12 refeita: 26.990 → 26.991
+  moedas, 1.430 → 1.428 de pó, 96 → 99 fragmentos, pelo arredondamento por conta).
+- **O degrau:** estender (o crédito do suporte de 13/12 virou a regra das três fatias, e o alvo que o chefão já persegue virou o
+  "segurar"). Nada novo na tela: a Contribuição do grupo ganha a parte e o porquê.

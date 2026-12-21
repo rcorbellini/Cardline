@@ -16,10 +16,10 @@ import html
 import math
 import re
 
-from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import pet, petarena, petcall, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.4"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.5"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -492,14 +492,22 @@ def _chefoes() -> str:
     defense = _and([f"o **{k}** {v}" for k, v in petreunion.DEFENSE_KINDS.items()])
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
-Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
-dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai. No mesmo
+Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela
+**participação**, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta a de todos quando ele cai. No mesmo
 segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil ou tocar a trombeta logo em seguida, mesmo
 que a hora dele ainda não tenha acabado.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
 covil), a hora da queda e o tempo de luta (ou com quanta vida o chefão foi embora), quantos bichinhos lutaram, quem mais
-bateu, quem mais caiu, quem mais fez combos e a sua parte.
+participou, quem mais caiu, quem mais fez combos e a sua parte.
+
+**A participação:** o prêmio de cada chefão se divide em três fatias. {_pct(1 - petlive.PART_HELD - petlive.PART_AID)} pelo
+**dano**, {_pct(petlive.PART_HELD)} pelo que cada um **segurou** (o golpe do chefão que veio no bichinho enquanto ele era o
+alvo do chefão, do tamanho que veio, até a vida inteira dele: o que ele levou no lugar de um amigo; a Provocação puxa o
+chefão) e {_pct(petlive.PART_AID)} pelo que cada um **ajudou** (a cura, a bolha, o ombro e a abertura do suporte), cada fatia
+dividida pela parte de cada um nela. A fatia em que ninguém entrou volta para o dano. O que segurou e ajudou vale, junto, no
+máximo a parte média da sala (um prêmio dividido pelo número de contas): quem só aguenta, sem bater, não leva mais que quem
+bate. O total pago é o mesmo; só a divisão muda.
 
 **A luta é ao vivo e a mesma para todos:** cada rodada ({_h(petdefense.LEVEL_TIME)}) é uma só para quem está no lugar, e
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
@@ -597,7 +605,7 @@ carapaça dele.
   as moedas, a experiência e a chance do item, da pedra, da relíquia e do ovo do prêmio grande. Nas semanas seguintes, ele
   custa e paga inteiro. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
-- Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
+- Quem ajudou leva fragmentos pela participação e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
   {_n(petlair.HELP_PO[1])} × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
   bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
@@ -679,15 +687,16 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
   lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
 - **O relato:** quando o baú sai, o diário de cada um que lutou conta a Reunião inteira: a hora de cada queda, quem mais
-  bateu, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
-  para ver a parte do dano, a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas
-  de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
+  participou, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
+  para ver a parte de cada participante no prêmio e o porquê dela (quanto veio do dano, do que segurou e do que ajudou, na
+  barra de três cores), a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas. Os
+  prêmios seguem a participação em cada irmão (veja **A participação**, na seção dos chefões) e a presença nas quedas.
 - Se nenhum irmão cair, não há prêmio, ovo nem lendário.
 
 ### O prêmio da Rainha (a fase 2)
 O baú da Reunião não muda: quem derrubou os três e perdeu a Rainha leva tudo o que está acima. A Rainha só paga se cair, numa
 arca dela, no lugar:
-- **Pelo dano:** o pó e as moedas de um irmão (as mesmas contas de cima, pela sua parte nela) e
+- **Pela participação:** o pó e as moedas de um irmão (as mesmas contas de cima, pela sua parte nela) e
   {petlair.QUEEN_HELP} × a sua parte em fragmentos dela.
 - **Pela presença na queda:** ela choca o ovo da noite. O seu ovo da Reunião, se ainda não foi aberto, passa a sair só do
   épico para cima (o lendário vai de {_pct(petreunion.egg_odds()['lendario'])} para

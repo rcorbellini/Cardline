@@ -3954,31 +3954,44 @@ function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do q
 }
 const PET_REU_ROLE_LABEL = { escudo: 'o Escudo', cura: 'o Curandeiro', golpe: 'o Golpe' };
 const petReuShare = share => share > 0 && share < .01 ? 'menos de 1%' : `${nint(Math.round(share * 100))}%`;
+// a participação (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte também"): a parte de
+// cada um no prêmio sai do dano, do que segurou (o golpe que veio nele quando ele era o alvo do chefão) e do que ajudou (o suporte)
+const PET_REU_PARTS = [['dano', 'pelo dano', 'Dano'], ['segurou', 'pelo que segurou', 'Segurou'], ['ajudou', 'pelo que ajudou', 'Ajudou']];
+function petReuPartsBar(p) {  // a parte inteira (a barra cheia é 100% da Reunião), cada fatia com a cor dela
+  const shown = PET_REU_PARTS.filter(([k]) => p.parts[k] > 0);
+  const label = `Parte no prêmio: ${petReuShare(p.share)} (${shown.map(([k, l]) => `${petReuShare(p.parts[k])} ${l}`).join(', ')})`;
+  return `<span class="petstatbar petorigin petreuparts" role="img" aria-label="${esc(label)}" title="${esc(label)}">${shown.map(([k]) => `<i class="${k}" style="width:${(p.parts[k] * 100).toFixed(1)}%"></i>`).join('')}</span>`;
+}
 function petReuContributions(players, compact = false, fold = '') {
   if (!players?.length) return '';
+  const why = p => p.parts ? PET_REU_PARTS.filter(([k]) => p.parts[k] > 0).map(([k, l]) => `${petReuShare(p.parts[k])} ${l}`) : [];
   const stats = p => [
-    `${petReuShare(p.damage_share)} do dano aos chefões`,
+    p.parts ? `${petReuShare(p.share)} do prêmio` : `${petReuShare(p.damage_share)} do dano aos chefões`,
+    ...why(p),
     ...(p.taken == null ? [] : [`${nint(p.taken)} de dano recebido`, `${nint(p.healed)} de autocura`]),
     ...(p.support > 0 ? [`${nint(p.support)} de apoio aos aliados`] : []),
     plural(p.combos, 'combo', 'combos'),
     ...(p.falls == null ? [] : [plural(p.falls, 'queda', 'quedas')]),
   ].join(' · ');
+  const bar = p => p.parts ? petReuPartsBar(p) : '';
+  const keys = players.some(p => p.parts) ? `<p class="petoriginkeys kvnote">${PET_REU_PARTS.map(([k, , l]) => `<span class="petoriginkey"><i class="${k}"></i>${esc(l)}</span>`).join('')}</p>` : '';
   const mine = players.find(p => p.mine);
-  const personal = mine ? `<p class="kvnote"><b>Seu combate</b> · ${esc(stats(mine))}</p>` : '';
+  const personal = mine ? `<p class="kvnote"><b>Seu combate</b> · ${esc(stats(mine))}</p>${bar(mine)}` : '';
   if (compact) return `<div class="petreucontrib">${personal}</div>`;
-  const rows = players.map(p => `<li><span class="petoptname"><b>${esc(p.name || (p.mine ? 'Seu bichinho' : 'Bichinho de perfil fechado'))}${p.mine && p.name ? ' · você' : ''}</b><small>${esc(stats(p))}</small></span></li>`).join('');
-  const note = players.some(p => p.taken == null) ? '<p class="kvnote">Os registros antigos têm a parte do dano e os combos creditados na época.</p>' : '<p class="kvnote">Dano recebido é a vida perdida após a defesa. Autocura é a vida recuperada pelo próprio bichinho.</p>';
+  const rows = players.map(p => `<li><span class="petoptname"><b>${esc(p.name || (p.mine ? 'Seu bichinho' : 'Bichinho de perfil fechado'))}${p.mine && p.name ? ' · você' : ''}</b><small>${esc(stats(p))}</small>${bar(p)}</span></li>`).join('');
+  const note = players.some(p => p.taken == null) ? '<p class="kvnote">Os registros antigos têm a parte do dano e os combos creditados na época.</p>'
+    : `<p class="kvnote">${players.some(p => p.parts) ? 'O prêmio de cada irmão se divide em três fatias: 50% pelo dano, 30% pelo que segurou (o golpe que veio no bichinho quando ele era o alvo do chefão) e 20% pelo que ajudou (a cura, a bolha, o ombro e a abertura do suporte), cada uma pela parte de cada um nela. A fatia sem ninguém volta para o dano, e segurar mais ajudar vale no máximo a parte média da sala. ' : ''}Dano recebido é a vida perdida após a defesa. Autocura é a vida recuperada pelo próprio bichinho.</p>`;
   return `<div class="petreucontrib">${personal}<details class="petmore"${fold ? ` data-pet-fold="${esc(fold)}"` : ''}><summary>Contribuição do grupo · ${nint(players.length)}</summary>
-    <ul class="petshoplist petlootlist">${rows}</ul>${note}</details></div>`;
+    <ul class="petshoplist petlootlist">${rows}</ul>${keys}${note}</details></div>`;
 }
-function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (caiu, você estava lá, a sua parte do dano), a chance do ovo e o lendário
+function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (caiu, você estava lá, a sua parte), a chance do ovo e o lendário
   const bros = (ch.bros || []).map(b => {
     petBossPinImg({ key: b.boss }, place);
     const url = petBossPinUrls.get(`${b.boss}:${petPlaceEl(place) || null}`), pct = Math.round((b.share || 0) * 100);
-    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(b.place_rank ? [`${pct ? petReuShare(b.share) : 'menos de 1%'} do dano`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['sem dano registrado']),
+    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(b.place_rank ? [`${pct ? petReuShare(b.share) : 'menos de 1%'} da participação`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['sem participação registrada']),
       ...(b.combos ? [plural(b.combos, 'combo', 'combos')] : [])];
     return `<li><span class="petreulootfig${b.fell ? ' fell' : ''}"><img src="${url}" alt="" width="32" height="32">${b.fell ? '<i aria-hidden="true">✕</i>' : ''}</span><span class="petoptname"><b>${esc(b.label)}<small> · ${esc(PET_REU_ROLE_LABEL[b.role] || '')}</small></b>
-      <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua parte do dano n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
+      <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua participação n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
   }).join('');
   const n = ch.present || 0, pct = Math.round((ch.egg_chance ?? n / 3) * 100);
   const chance = n ? `Você estava em ${n} das 3 quedas: ${pct}% de chance do ovo` : 'Você não estava em nenhuma queda: cada queda em que o seu time luta vale um terço do ovo';
@@ -4076,8 +4089,8 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       const grade = ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : '';
       head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
       const pct = Math.round((ch.share || 0) * 100);
-      story = `<div class="pettriphead"><b>Você fez ${pct}% do dano</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : [])].join(' · '))}</small></div>
-        <span class="petstatbar" role="meter" aria-label="Sua parte do dano" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
+      story = `<div class="pettriphead"><b>Sua participação: ${pct}%</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : [])].join(' · '))}</small></div>
+        <span class="petstatbar" role="meter" aria-label="Sua participação" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
     }
     return `<section class="petloot${petRar(ch.tier || 'comum')}"><div class="petloothead">${petLootImg(ch)}<span class="petoptname"><b>${esc(head[0])}</b><small>${esc(head[1])}</small></span></div>
       ${story}${row(ch)}${gear(ch)}${notes(ch)}${crystal(ch)}${eggBlock(ch)}</section>`;
@@ -4091,7 +4104,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
     const from = got.map(ch => {
       const say = ch.kind === 'liga' && ch.night ? [`${ch.night.rank}º de ${ch.night.of}`, ch.night.day] : ch.kind === 'liga' ? [ch.trophies?.length ? `campeã em ${ch.trophies.map(x => x.day).join(', ')}` : plural((ch.days || []).length, 'dia da liga', 'dias da liga'), petLootWhen(ch.at)]
         : ch.kind === 'trouxa' ? [ch.trip || where, petLootWhen(ch.at)] : ch.kind === 'reuniao' ? [ch.present ? `em ${ch.present} das 3 quedas` : 'em nenhuma queda', ...(ch.egg ? ['o ovo veio'] : []), petLootWhen(ch.at)] : ch.kind === 'defesa' ? [ch.levels ? `do nível ${nint(ch.from)} ao ${nint(ch.to)}` : 'segurando o muro', `desde ${petLootWhen(ch.at)}`]
-        : [`${Math.round((ch.share || 0) * 100)}% do dano`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
+        : [`${Math.round((ch.share || 0) * 100)}% da participação`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
       const top = ch.gear.at(-1);
       const contribution = ch.kind === 'reuniao' ? petReuContributions(ch.contributions) : '';
       return `<li${contribution ? ' class="petlootfromreunion"' : ''}>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' && ch.night ? 'Noite da Arena' : ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
@@ -19057,15 +19070,16 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   const travelBlock = place?.locked ? `O lugar abre no nível ${nint(place.min)}.`
     : p.asleep ? 'Acorde o bichinho para ir.' : p.trip ? 'O bichinho está na expedição.' : '';
   const clock = (iso, sec) => new Date(iso).toLocaleTimeString('pt-BR', sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
-  // a parte é do dano de todo mundo (o excesso do golpe que derrubou conta), como no prêmio: nunca passa de 100%
-  const share = d => { const k = Math.min(1, d / (e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% do dano` : 'menos de 0,1% do dano'; };
+  // a parte é a participação de todo mundo (o dano, o que segurou e o que ajudou; o excesso do golpe que derrubou conta), como no
+  // prêmio: nunca passa de 100%
+  const share = d => { const k = Math.min(1, d / (e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% da participação` : 'menos de 0,1% da participação'; };
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const damageLabel = n => e.event_affixes ? nf.format(n) : nbig(n);
-  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de dano">${share(x.dmg)}</span></li>`).join('');
+  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de participação">${share(x.dmg)}</span></li>`).join('');
   const origin = e.queen ? 'Rainha das Doze' : e.called ? `Chamado do covil · grau ${e.called.roman}` : 'Evento';
   const help = e.queen ? 'A Rainha das Doze fica três horas no campo. Quem ofereceu as doze relíquias leva o prêmio dela. Quem bateu ganha o pó, as moedas e os fragmentos dela; quem estava na queda, o ovo chocado e o sorteio do ovo lendário.'
-    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela parte do dano.'
-    : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão.';
+    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela participação: o dano, o que segurou e o que ajudou.'
+    : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela participação (o dano, o que segurou e o que ajudou), experiência, um bolo e o visual do chefão.';
   const layer = petBossLayer(e.hp / e.hp_max);
   const phase = e.phase || 1;
   const phaseText = ['', fem ? 'Inteira' : 'Inteiro', fem ? 'Furiosa' : 'Furioso', fem ? 'Ferida' : 'Ferido'][phase];
@@ -19081,11 +19095,11 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   ];
   return `<section class="panel tradegroup petpane petencounter" id="pet-encounter"><div class="petevent">
     ${e.queen ? `<img class="petmini petqueenimg" src="${petQueenImg(e.key, e.queen, 64, 32)}" alt="" width="128" height="64">` : petMonImg(e.key || 'reigosma', e.element)}
-    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai logo depois da queda, com o dano de todos já contado.`, 'Sobre o encontro')}</div>
+    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai logo depois da queda, com a participação de todos já contada.`, 'Sobre o encontro')}</div>
       <small>${esc(origin)} · ${esc(e.where)}</small><small>${e.down ? 'Derrubado' : `Até ${end}${e.called ? e.called.mine ? ' · chamado por você' : ' · chamado por outra pessoa' : ''}`}</small></div></div>
     <div class="petencounterhp" role="meter" aria-label="Vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct}% de vida, ${layer.count} de 9 barras">
       <div><span>Vida · ${layer.count}/9</span><b class="num">${pct}%</b></div>${petBossLayerLine(layer)}</div>
-    ${e.mine ? `<p class="kvnote"><b>Seu dano</b> · ${share(e.mine.dmg)} (${damageLabel(e.mine.dmg)}) · ${plural(e.mine.combos, 'combo', 'combos')}</p>` : ''}
+    ${e.mine ? `<p class="kvnote"><b>Sua participação</b> · ${share(e.mine.dmg)} (${damageLabel(e.mine.dmg)}) · ${plural(e.mine.combos, 'combo', 'combos')}</p>` : ''}
     ${e.down ? `<p class="kvnote">${wait ? `O prêmio chega às ${clock(e.prize_at)}, após a contagem do dano.` : 'O prêmio chega para quem bateu.'}</p>` : ''}
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${!e.down && (!here || !p.called) ? `<div class="petencounteracts">

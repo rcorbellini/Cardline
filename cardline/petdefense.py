@@ -2424,7 +2424,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                     petchest.boss(con, row["user_id"], hit["place"], "covil", now, {
                         "boss": "rainha", "label": "Rainha das Doze", "queen": True, "helper": True, "share": round(share, 3), "place_rank": pos, "of": of,
                         "combos": hit["combos"], "mats": {"frag:rainha": frags, "po": dust}, "relics": got[2:]})
-                    pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% do dano) e ganhou "
+                    pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% da participação) e ganhou "
                                f"{pet._names(got)}.", now)
                 else:  # os fragmentos de quem ajudou: no grau novo sempre; no já vencido, só nos primeiros chamados do dia de quem chamou
                     frags = 3 + round(12 * share) if petlair.carries_frags(con, hit["slot"]) else 0
@@ -2439,7 +2439,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                         "boss": BOSSES[hit["place"]]["key"], "label": label, "grade": hit["tier"], "helper": True, "share": round(share, 3), "place_rank": pos,
                         "of": of, "combos": hit["combos"], "mats": {f"frag:{BOSSES[hit['place']]['key']}": frags, "po": dust} if frags else {}})
                     pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} chamado caiu {where}! {row['name']} ajudou "
-                               f"({round(share * 100)}% do dano)" + (f" e ganhou {frags} fragmentos da relíquia dele e {dust} de pó de forja." if frags else
+                               f"({round(share * 100)}% da participação)" + (f" e ganhou {frags} fragmentos da relíquia dele e {dust} de pó de forja." if frags else
                                f": num grau já vencido, os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
                 pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
@@ -2478,7 +2478,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                 "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
                 "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
-                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
+                       f"({round(share * 100)}% da participação) e ganhou {pet._names(got)}.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
             if hit["owner"] is not None and hit["tier"] == 0:

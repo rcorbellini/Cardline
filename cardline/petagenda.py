@@ -27,7 +27,7 @@ from . import auth, feed, pet, petdefense, petnoite, petreunion, petsessions
 
 HORIZON = 7 * 86400.0  # até onde a agenda olha para a frente
 EXPERIMENTAL = ("Sessão experimental: a equipe está testando esta luta para validar o jogo. A potência pode deixar o "
-                "chefão mais forte ou mais fraco que o de sempre, e o prêmio sai igual, pela parte do dano.")
+                "chefão mais forte ou mais fraco que o de sempre, e o prêmio sai igual, pela participação.")
 KINDS = {"evento": "Chefão de evento", "trombeta": petsessions.HORN_LABEL, "covil": "Chamado no covil", "rainha": "Rainha das Doze", "reuniao": "Reunião dos Filhos",
          "arena": "Noite da Arena"}
 
