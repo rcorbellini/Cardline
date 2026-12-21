@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.15"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -45,7 +45,7 @@ saber em `api`). Leia antes da primeira sessão e de novo quando o `version` del
    rodada perdida (`lost`) e em que nível, monstrinhos que passaram (`leaks`, `lives_lost`), quedas (`falls`), pontos da
    Arena por tipo. Uma linha com `api: true` foi gravada por uma ação do seu token. Quando outra conta chama o covil
    onde ele está, a linha (`kind` = `boss`) diz quem chamou, o chefão e até que horas ele fica: é a hora
-   de ficar e bater junto (quem bate ganha pela parte do dano).
+   de ficar e lutar junto (o prêmio vem pela participação: o dano, o que o bichinho segurou e o que ajudou).
 3. **Cuide** antes de tudo: com fome e doente ele morre (`/api/pet/act` `comer`, `carinho`, `descansar`; o remédio se
    compra na feira).
 4. **Progrida**: treine (`/api/pet/train`), escolha o talento (`/api/pet/act` `talento`), troque o equipamento, vá ao
@@ -287,8 +287,8 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "`result.fight` é a luta dele (`chefao:<slot>`): mande em `GET /api/pet/defense?reprise=` para ver a luta "
                                 "mesmo que ele caia antes da busca. "
 
-                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela parte do dano "
-                                "do bichinho na luta (a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
+                                "Os números são do prêmio cheio: quem chamou leva metade garantida e a outra metade pela participação "
+                                "do bichinho na luta (o dano, o que segurou e o que ajudou; a arca traz `cut`, a fração do prêmio, quando é menor que 1)."),
     ("POST", "/api/pet/reuniao/oferenda"): ("Chefões", "Oferecer as doze relíquias na Reunião dos Filhos",
                                             "Sem corpo. A Rainha das Doze não se chama avulsa: ela desce só se alguém ofereceu as doze relíquias de "
                                             "chefão com todas as estrelas na Reunião e os três filhos caem até as 21h. Vale do selo no mapa (48 h "
@@ -434,11 +434,16 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
     "avesso": ("cuidar", "—", "Bebe o Elixir: o par de elementos se inverte; outro gole volta."),
     "estilo": ("feira", "`comprar:CHAVE`, `usar:CHAVE` ou `tirar:CHAVE` (`/api/pet/looks`)", "Só aparência."),
     "talento": ("crescer", "`chave:grau`, o grau que vai aprender (ex.: `brilho:3`); no grau V com duas versões, `chave:5:versao`",
-                "Gasta um ponto na árvore de golpe, tanque, arcano ou suporte. As versões disponíveis vêm na ficha. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º."),
+                "Gasta um ponto na árvore de golpe, tanque, arcano ou suporte. As versões disponíveis vêm na ficha. O grau III pede antes o 1º nó de atributo dele; o IV e o V, o 2º. "
+                "O grau III de um talento de outro galho pede 20 pontos no galho dele. A pedra-chave (`tier` `pedra`, ex.: `atirador:1`) tem um grau só, custa `cost` pontos e pede `need` pontos no galho."),
     "atributo_talento": ("crescer", "`chave:etapa:atributo`, a etapa de 1 a 4 e um dos dois atributos do ramo (ex.: `brilho:1:inteligencia`)",
                          "Gasta um ponto: soma no atributo e destrava os graus seguintes do talento; o 4º completa o talento e libera a próxima escolha única."),
     "caminho": ("crescer", "a escolha única oferecida (`pet.talents.path_offer`)", "A escolha única a cada dez pontos."),
-    "refazer": ("crescer", "—", "Bebe o Elixir do esquecimento (`pet.talents.respec.have`): refaz a árvore e as escolhas únicas."),
+    "refazer": ("crescer", "—", "Bebe o Elixir do esquecimento (`pet.talents.respec.have`): refaz a árvore e as escolhas únicas. "
+                "Com `pet.talents.tree.free_reset`, o refazer é grátis (uma vez na vida, pela troca da árvore) e não gasta o elixir."),
+    "habilidade": ("crescer", "a chave de uma habilidade do galho dele (`pet.talents.ability.options[].key`, ex.: `furia`)",
+                   "Escolhe a habilidade da build (golpe, arcano ou tanque). Trocar é livre; vale na luta quando o galho tem "
+                   "`pet.talents.ability.need` pontos (`unlocked`)."),
     "lembranca": ("crescer", "o talento herdado oferecido (`pet.memory.options`)", "Aprende um talento do bichinho anterior."),
     "vestir": ("equipamento", "o id do item; `ID@MORADOR` veste num morador", "Veste (troca o que está no lugar)."),
     "tirar": ("equipamento", "o id do item, ou vazio para tirar tudo; `ID@MORADOR` no morador", "Tira o item."),
@@ -552,8 +557,16 @@ def spec(app) -> dict:
     schemas["ReunionContribution"] = {"type": "object", "properties": {
         "name": {"type": ["string", "null"], "description": "Nome do bichinho quando visível à conta que lê."},
         "mine": {"type": "boolean", "description": "A contribuição da conta que lê."},
-        "damage": {"type": "number", "description": "Dano creditado aos três irmãos, descontada a cura deles."},
-        "damage_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "Fração do dano creditado ao grupo."},
+        "damage": {"type": "number", "description": "A participação creditada nos três irmãos, em pontos (o dano, descontada a cura "
+                   "deles, mais o que segurou e o que ajudou; antes de 21/12/2026, o dano e o apoio)."},
+        "damage_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "O mesmo que `share` (o nome antigo)."},
+        "share": {"type": "number", "minimum": 0, "maximum": 1, "description": "A fração da participação do grupo: a parte da conta no prêmio."},
+        "parts": {"type": ["object", "null"], "description": "O porquê de `share`, na mesma escala (as três somam `share`): `dano`, "
+                  "`segurou` (o golpe que veio no bichinho enquanto ele era o alvo do irmão) e `ajudou` (o crédito do suporte). "
+                  "Nulo nos registros de antes de 21/12/2026.",
+                  "properties": {k: {"type": "number", "minimum": 0, "maximum": 1} for k in ("dano", "segurou", "ajudou")}},
+        "held": {"type": "number", "description": "O que segurou, em vida (o tamanho do golpe que veio, antes da defesa). Ausente quando zero."},
+        "support": {"type": "number", "description": "O crédito do suporte (a cura, a bolha, o ombro, a abertura). Ausente quando zero."},
         "taken": {"type": ["number", "null"], "description": "Vida perdida após a defesa. Nulo nos registros antigos."},
         "healed": {"type": ["number", "null"], "description": "Vida recuperada pelo próprio bichinho. Nulo nos registros antigos."},
         "combos": {"type": "integer", "description": "Combos realizados (nos registros antigos, apenas os combos creditados com dano)."},

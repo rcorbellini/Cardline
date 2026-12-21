@@ -411,7 +411,7 @@ def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -
         petchest.boss(con, uid, CHEST_PLACE, "chefao", now, data)
         got = True
         pet._event(con, row, "boss", f"A {LABEL} de {day} pagou: {pet._names(parts)}. A conta ajudou a derrubar {n} de {len(places())} chefões "
-                                     f"({round(mine['share'] * 100)}% do dano da Hora, {data['place_rank']}º de {len(ranked)})."
+                                     f"({round(mine['share'] * 100)}% da participação na Hora, {data['place_rank']}º de {len(ranked)})."
                                      + (" Todos caíram: a Hora cheia." if full else f" Caíram {len(down)} de {len(places())}."), now)
     return got
 

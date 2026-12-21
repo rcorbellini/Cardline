@@ -2641,9 +2641,9 @@ a.petround { text-decoration: none; }
 .pettalentmilestones li[data-choice-state="disponivel"] .petskill { border: 2px solid var(--rar-lendario); color: var(--text); }
 .pettalentmilestones b { font-size: 11px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
 .pettalentmilestones small { font-size: 10px; }
-.pettalentpaths { display: grid; gap: 8px; margin-top: 20px; padding-top: 14px; scroll-margin-top: 14px; border-top: 1px solid var(--line); }
+.pettalentpaths, .pettalentability { display: grid; gap: 8px; margin-top: 20px; padding-top: 14px; scroll-margin-top: 14px; border-top: 1px solid var(--line); }
 .pettalentpathshead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; }
-.pettalentpaths h4 { margin: 0; font-size: 15px; }
+.pettalentpaths h4, .pettalentability h4 { margin: 0; font-size: 15px; }
 .pettalentpaths > p, .pettalentpathshead small { margin: 0; color: var(--muted); font-size: 12px; }
 .pettalentpane [data-choice-state="guardada"] .petskill { filter: grayscale(1); }
 @media (max-width: 520px) {
@@ -3168,6 +3168,11 @@ button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .petorigin .level, .petoriginkey .level { background: oklch(var(--st-l) var(--st-c) 175); }
 .petorigin .invested, .petoriginkey .invested { background: oklch(var(--st-l) var(--st-c) 250); }
 .petorigin .tree, .petoriginkey .tree { background: oklch(var(--st-l) var(--st-c) 330); }
+/* a participação na Reunião (21/12/2026): a mesma barra da origem, com as três fatias da parte no prêmio */
+.petreuparts .dano, .petreucontrib .petoriginkey .dano { background: oklch(var(--st-l) var(--st-c) 30); }
+.petreuparts .segurou, .petreucontrib .petoriginkey .segurou { background: oklch(var(--st-l) var(--st-c) 250); }
+.petreuparts .ajudou, .petreucontrib .petoriginkey .ajudou { background: oklch(var(--st-l) var(--st-c) 150); }
+.petreucontrib .petreuparts { margin-top: 4px; }
 .petstats .petoriginrow { display: block; grid-column: 1 / -1; }
 .petoriginkeys { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
 .petoriginkey { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

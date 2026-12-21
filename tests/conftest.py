@@ -57,6 +57,32 @@ def isolate_pet_metrics():
 
 
 @pytest.fixture(autouse=True)
+def isolate_talents_v2():
+    # A v2 dos talentos (`petskills`) muda os talentos, a rede e as regras do protótipo na memória do processo: o teste que
+    # desliga, liga outra peça ou mexe numa regra devolve o jogo publicado no fim.
+    yield
+    from cardline import petskills
+    if petskills.PUBLISHED and (not petskills.ON or petskills.LIVE != set(petskills.PIECES)) or not petskills.PUBLISHED and petskills.LIVE:
+        petskills.disable()
+        if petskills.PUBLISHED:
+            petskills.enable()
+    else:
+        from cardline import petpower
+        if petskills._BEFORE and petpower.V2 != petskills._BEFORE["v2"]:
+            petpower.V2.clear()
+            petpower.V2.update(petskills._BEFORE["v2"])
+
+
+@pytest.fixture
+def sem_v2():
+    """O jogo de antes da v2 dos talentos (a árvore 5, sem habilidades): o teste que confere os números dela, que valem de novo
+    se a chave desligar (a volta atrás). O `isolate_talents_v2` liga de novo no fim."""
+    from cardline import petskills
+    petskills.disable()
+    yield petskills
+
+
+@pytest.fixture(autouse=True)
 def isolate_live_fights():
     # A luta ao vivo guarda na memória do processo os ciclos abertos da Arena, as versões e as reprises: cada teste tem o
     # banco dele, e os números das lutas se repetem entre bancos.

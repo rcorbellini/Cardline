@@ -14,7 +14,7 @@
   "reach": 26.8182,
   "slow": 0.05,
   "speed": 21.0667,
-  "splash": 645.549,
+  "splash": 642.921,
   "will": 1.0
  },
  "arcano · nível 120 · brasa · chefoes": {
@@ -32,7 +32,7 @@
   "reach": 26.8182,
   "slow": 0.05,
   "speed": 21.0667,
-  "splash": 645.549,
+  "splash": 642.921,
   "will": 1.0
  },
  "arcano · nível 120 · brasa · covil": {
@@ -49,7 +49,7 @@
   "reach": 26.8182,
   "slow": 0.05,
   "speed": 21.0667,
-  "splash": 6.22981e+34,
+  "splash": 6.20444e+34,
   "will": 1.0
  },
  "arcano · nível 120 · brasa · defesa": {
@@ -66,7 +66,7 @@
   "reach": 26.8182,
   "slow": 0.2585,
   "speed": 21.0667,
-  "splash": 8.73009e+34,
+  "splash": 8.69454e+34,
   "will": 1.0
  },
  "arcano · nível 120 · mare · arena": {
@@ -84,7 +84,7 @@
   "reach": 30.4654,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 561.347,
+  "splash": 559.061,
   "will": 1.0
  },
  "arcano · nível 120 · mare · chefoes": {
@@ -102,7 +102,7 @@
   "reach": 30.4654,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 561.347,
+  "splash": 559.061,
   "will": 1.0
  },
  "arcano · nível 120 · mare · covil": {
@@ -119,7 +119,7 @@
   "reach": 30.4654,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 5.41722e+34,
+  "splash": 5.39517e+34,
   "will": 1.0
  },
  "arcano · nível 120 · mare · defesa": {
@@ -136,7 +136,7 @@
   "reach": 30.2327,
   "slow": 0.269,
   "speed": 17.5667,
-  "splash": 7.59138e+34,
+  "splash": 7.56047e+34,
   "will": 1.0
  },
  "arcano · nível 120 · rocha · arena": {
@@ -154,7 +154,7 @@
   "reach": 32.0857,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 532.284,
+  "splash": 530.117,
   "will": 1.0
  },
  "arcano · nível 120 · rocha · chefoes": {
@@ -172,7 +172,7 @@
   "reach": 32.0857,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 532.284,
+  "splash": 530.117,
   "will": 1.0
  },
  "arcano · nível 120 · rocha · covil": {
@@ -189,7 +189,7 @@
   "reach": 32.0857,
   "slow": 0.05,
   "speed": 17.5667,
-  "splash": 5.13675e+34,
+  "splash": 5.11584e+34,
   "will": 1.0
  },
  "arcano · nível 120 · rocha · defesa": {
@@ -206,7 +206,7 @@
   "reach": 31.0857,
   "slow": 0.241,
   "speed": 17.5667,
-  "splash": 8.51973e+34,
+  "splash": 8.48504e+34,
   "will": 1.0
  },
  "arcano · nível 200 · brasa · arena": {
@@ -214,7 +214,7 @@
   "crit": 1.804,
   "dmg": 283.729,
   "every": 1,
-  "gain": 0.90563,
+  "gain": 0.996193,
   "guard": 0.0,
   "hp": 30104.0,
   "item": 1.57937,
@@ -224,7 +224,7 @@
   "reach": 33.791,
   "slow": 0.1,
   "speed": 22.8268,
-  "splash": 1008.53,
+  "splash": 913.113,
   "will": 0.8
  },
  "arcano · nível 200 · brasa · chefoes": {
@@ -232,7 +232,7 @@
   "crit": 0.610133,
   "dmg": 283.729,
   "every": 1,
-  "gain": 0.90563,
+  "gain": 0.996193,
   "guard": 0.0,
   "hp": 30104.0,
   "item": 1.57937,
@@ -242,7 +242,7 @@
   "reach": 33.791,
   "slow": 0.1,
   "speed": 22.8268,
-  "splash": 1008.53,
+  "splash": 913.113,
   "will": 0.8
  },
  "arcano · nível 200 · brasa · covil": {
@@ -250,7 +250,7 @@
   "crit": 0.610133,
   "dmg": 1.67113e+31,
   "every": 1,
-  "gain": 0.90563,
+  "gain": 0.996193,
   "guard": 0.0,
   "hp": 1.37865e+32,
   "item": 9.3023e+28,
@@ -259,7 +259,7 @@
   "reach": 33.791,
   "slow": 0.1,
   "speed": 22.8268,
-  "splash": 4.39561e+31,
+  "splash": 3.97974e+31,
   "will": 0.8
  },
  "arcano · nível 200 · brasa · defesa": {
@@ -267,7 +267,7 @@
   "crit": 0.6128,
   "dmg": 2.02441e+31,
   "every": 1,
-  "gain": 0.90563,
+  "gain": 0.996193,
   "guard": 0.0,
   "hp": 1.8589e+32,
   "item": 9.3023e+28,
@@ -276,7 +276,7 @@
   "reach": 32.791,
   "slow": 0.5223,
   "speed": 22.8268,
-  "splash": 1.21204e+32,
+  "splash": 1.09737e+32,
   "will": 0.8
  },
  "arcano · nível 200 · mare · arena": {
@@ -294,7 +294,7 @@
   "reach": 29.2317,
   "slow": 0.1,
   "speed": 18.1699,
-  "splash": 894.138,
+  "splash": 803.517,
   "will": 0.8
  },
  "arcano · nível 200 · mare · chefoes": {
@@ -312,7 +312,7 @@
   "reach": 29.2317,
   "slow": 0.1,
   "speed": 18.1699,
-  "splash": 894.138,
+  "splash": 803.517,
   "will": 0.8
  },
  "arcano · nível 200 · mare · covil": {
@@ -329,7 +329,7 @@
   "reach": 29.2317,
   "slow": 0.1,
   "speed": 18.1699,
-  "splash": 3.89704e+31,
+  "splash": 3.50207e+31,
   "will": 0.8
  },
  "arcano · nível 200 · mare · defesa": {
@@ -346,7 +346,7 @@
   "reach": 29.2317,
   "slow": 0.5385,
   "speed": 18.1699,
-  "splash": 9.16979e+31,
+  "splash": 8.24043e+31,
   "will": 0.8
  },
  "arcano · nível 200 · rocha · arena": {
@@ -354,7 +354,7 @@
   "crit": 1.634,
   "dmg": 175.336,
   "every": 1,
-  "gain": 1.02958,
+  "gain": 1.24579,
   "guard": 0.24,
   "hp": 36364.1,
   "item": 1.57937,
@@ -364,7 +364,7 @@
   "reach": 32.6861,
   "slow": 0.05,
   "speed": 19.6816,
-  "splash": 970.583,
+  "splash": 775.918,
   "will": 0.8
  },
  "arcano · nível 200 · rocha · chefoes": {
@@ -372,7 +372,7 @@
   "crit": 0.604467,
   "dmg": 175.336,
   "every": 1,
-  "gain": 1.02958,
+  "gain": 1.24579,
   "guard": 0.24,
   "hp": 36364.1,
   "item": 1.57937,
@@ -382,7 +382,7 @@
   "reach": 32.6861,
   "slow": 0.05,
   "speed": 19.6816,
-  "splash": 970.583,
+  "splash": 775.918,
   "will": 0.8
  },
  "arcano · nível 200 · rocha · covil": {
@@ -390,7 +390,7 @@
   "crit": 0.604467,
   "dmg": 1.03271e+31,
   "every": 1,
-  "gain": 1.02958,
+  "gain": 1.24579,
   "guard": 0.24,
   "hp": 1.66533e+32,
   "item": 9.3023e+28,
@@ -399,7 +399,7 @@
   "reach": 32.6861,
   "slow": 0.05,
   "speed": 19.6816,
-  "splash": 4.23021e+31,
+  "splash": 3.38178e+31,
   "will": 0.8
  },
  "arcano · nível 200 · rocha · defesa": {
@@ -407,7 +407,7 @@
   "crit": 0.607133,
   "dmg": 1.24655e+31,
   "every": 1,
-  "gain": 1.02958,
+  "gain": 1.24579,
   "guard": 0.24,
   "hp": 2.43114e+32,
   "item": 9.3023e+28,
@@ -416,7 +416,7 @@
   "reach": 31.6861,
   "slow": 0.4535,
   "speed": 19.6816,
-  "splash": 1.37768e+32,
+  "splash": 1.10137e+32,
   "will": 0.8
  },
  "arcano · nível 400 · brasa · arena": {
@@ -424,7 +424,7 @@
   "crit": 2.858,
   "dmg": 675.259,
   "every": 1,
-  "gain": 0.901283,
+  "gain": 1.19961,
   "guard": 0.0,
   "hp": 108606.0,
   "item": 2.40131,
@@ -434,7 +434,7 @@
   "reach": 33.6541,
   "slow": 0.1,
   "speed": 22.626,
-  "splash": 3217.52,
+  "splash": 2407.53,
   "will": 0.8
  },
  "arcano · nível 400 · brasa · chefoes": {
@@ -442,7 +442,7 @@
   "crit": 0.645267,
   "dmg": 675.259,
   "every": 1,
-  "gain": 0.901283,
+  "gain": 1.19961,
   "guard": 0.0,
   "hp": 108606.0,
   "item": 2.40131,
@@ -452,7 +452,7 @@
   "reach": 33.6541,
   "slow": 0.1,
   "speed": 22.626,
-  "splash": 3217.52,
+  "splash": 2407.53,
   "will": 0.8
  },
  "arcano · nível 400 · brasa · covil": {
@@ -460,7 +460,7 @@
   "crit": 0.645267,
   "dmg": 3.26842e+72,
   "every": 1,
-  "gain": 0.901283,
+  "gain": 1.19961,
   "guard": 0.0,
   "hp": 2.64581e+73,
   "item": 1.16229e+70,
@@ -469,7 +469,7 @@
   "reach": 33.6541,
   "slow": 0.1,
   "speed": 22.626,
-  "splash": 1.0581e+73,
+  "splash": 7.91732e+72,
   "will": 0.8
  },
  "arcano · nível 400 · brasa · defesa": {
@@ -477,7 +477,7 @@
   "crit": 0.647933,
   "dmg": 4.00493e+72,
   "every": 1,
-  "gain": 0.901283,
+  "gain": 1.19961,
   "guard": 0.0,
   "hp": 3.68916e+73,
   "item": 1.16229e+70,
@@ -486,7 +486,7 @@
   "reach": 32.6541,
   "slow": 0.5597,
   "speed": 22.626,
-  "splash": 4.08825e+73,
+  "splash": 3.05905e+73,
   "will": 0.8
  },
  "arcano · nível 400 · mare · arena": {
@@ -494,7 +494,7 @@
   "crit": 2.244,
   "dmg": 468.816,
   "every": 1,
-  "gain": 1.13635,
+  "gain": 1.37498,
   "guard": 0.12,
   "hp": 156359.0,
   "item": 2.40131,
@@ -504,7 +504,7 @@
   "reach": 29.0019,
   "slow": 0.1,
   "speed": 18.0014,
-  "splash": 2934.72,
+  "splash": 2125.68,
   "will": 0.8
  },
  "arcano · nível 400 · mare · chefoes": {
@@ -512,7 +512,7 @@
   "crit": 0.6248,
   "dmg": 468.816,
   "every": 1,
-  "gain": 1.13635,
+  "gain": 1.37498,
   "guard": 0.12,
   "hp": 156359.0,
   "item": 2.40131,
@@ -522,7 +522,7 @@
   "reach": 29.0019,
   "slow": 0.1,
   "speed": 18.0014,
-  "splash": 2934.72,
+  "splash": 2125.68,
   "will": 0.8
  },
  "arcano · nível 400 · mare · covil": {
@@ -530,7 +530,7 @@
   "crit": 0.6248,
   "dmg": 2.26919e+72,
   "every": 1,
-  "gain": 1.13635,
+  "gain": 1.37498,
   "guard": 0.12,
   "hp": 3.80914e+73,
   "item": 1.16229e+70,
@@ -539,7 +539,7 @@
   "reach": 29.0019,
   "slow": 0.1,
   "speed": 18.0014,
-  "splash": 9.65102e+72,
+  "splash": 6.99044e+72,
   "will": 0.8
  },
  "arcano · nível 400 · mare · defesa": {
@@ -547,7 +547,7 @@
   "crit": 0.627467,
   "dmg": 2.78053e+72,
   "every": 1,
-  "gain": 1.13635,
+  "gain": 1.37498,
   "guard": 0.12,
   "hp": 5.41108e+73,
   "item": 1.16229e+70,
@@ -556,7 +556,7 @@
   "reach": 29.0019,
   "slow": 0.5861,
   "speed": 18.0014,
-  "splash": 3.17703e+73,
+  "splash": 2.30119e+73,
   "will": 0.8
  },
  "arcano · nível 400 · rocha · arena": {
@@ -564,7 +564,7 @@
   "crit": 2.586,
   "dmg": 416.604,
   "every": 1,
-  "gain": 1.04382,
+  "gain": 1.52826,
   "guard": 0.24,
   "hp": 132566.0,
   "item": 2.40131,
@@ -574,7 +574,7 @@
   "reach": 32.5372,
   "slow": 0.05,
   "speed": 19.4986,
-  "splash": 3149.83,
+  "splash": 2052.67,
   "will": 0.8
  },
  "arcano · nível 400 · rocha · chefoes": {
@@ -582,7 +582,7 @@
   "crit": 0.6362,
   "dmg": 416.604,
   "every": 1,
-  "gain": 1.04382,
+  "gain": 1.52826,
   "guard": 0.24,
   "hp": 132566.0,
   "item": 2.40131,
@@ -592,7 +592,7 @@
   "reach": 32.5372,
   "slow": 0.05,
   "speed": 19.4986,
-  "splash": 3149.83,
+  "splash": 2052.67,
   "will": 0.8
  },
  "arcano · nível 400 · rocha · covil": {
@@ -600,7 +600,7 @@
   "crit": 0.6362,
   "dmg": 2.01647e+72,
   "every": 1,
-  "gain": 1.04382,
+  "gain": 1.52826,
   "guard": 0.24,
   "hp": 3.2295e+73,
   "item": 1.16229e+70,
@@ -609,7 +609,7 @@
   "reach": 32.5372,
   "slow": 0.05,
   "speed": 19.4986,
-  "splash": 1.03584e+73,
+  "splash": 6.75033e+72,
   "will": 0.8
  },
  "arcano · nível 400 · rocha · defesa": {
@@ -617,7 +617,7 @@
   "crit": 0.638867,
   "dmg": 2.46519e+72,
   "every": 1,
-  "gain": 1.04382,
+  "gain": 1.52826,
   "guard": 0.24,
   "hp": 4.83993e+73,
   "item": 1.16229e+70,
@@ -626,7 +626,7 @@
   "reach": 31.5372,
   "slow": 0.51665,
   "speed": 19.4986,
-  "splash": 4.71958e+73,
+  "splash": 3.07564e+73,
   "will": 0.8
  },
  "arcano · nível 60 · brasa · arena": {
@@ -644,7 +644,7 @@
   "reach": 20.9091,
   "slow": 0.05,
   "speed": 14.6,
-  "splash": 150.217,
+  "splash": 177.423,
   "will": 0.5
  },
  "arcano · nível 60 · brasa · chefoes": {
@@ -662,7 +662,7 @@
   "reach": 20.9091,
   "slow": 0.05,
   "speed": 14.6,
-  "splash": 150.217,
+  "splash": 177.423,
   "will": 0.5
  },
  "arcano · nível 60 · brasa · covil": {
@@ -679,7 +679,7 @@
   "reach": 20.9091,
   "slow": 0.05,
   "speed": 14.6,
-  "splash": 2376990000000.0,
+  "splash": 2807490000000.0,
   "will": 0.5
  },
  "arcano · nível 60 · brasa · defesa": {
@@ -696,7 +696,7 @@
   "reach": 20.9091,
   "slow": 0.1855,
   "speed": 14.6,
-  "splash": 3183000000000.0,
+  "splash": 3759490000000.0,
   "will": 0.5
  },
  "arcano · nível 60 · mare · arena": {
@@ -714,7 +714,7 @@
   "reach": 23.3486,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 130.624,
+  "splash": 154.281,
   "will": 0.5
  },
  "arcano · nível 60 · mare · chefoes": {
@@ -732,7 +732,7 @@
   "reach": 23.3486,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 130.624,
+  "splash": 154.281,
   "will": 0.5
  },
  "arcano · nível 60 · mare · covil": {
@@ -749,7 +749,7 @@
   "reach": 23.3486,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 2066950000000.0,
+  "splash": 2441300000000.0,
   "will": 0.5
  },
  "arcano · nível 60 · mare · defesa": {
@@ -766,7 +766,7 @@
   "reach": 23.3486,
   "slow": 0.188,
   "speed": 12.7,
-  "splash": 2767830000000.0,
+  "splash": 3269120000000.0,
   "will": 0.5
  },
  "arcano · nível 60 · rocha · arena": {
@@ -784,7 +784,7 @@
   "reach": 24.2748,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 123.061,
+  "splash": 145.349,
   "will": 0.5
  },
  "arcano · nível 60 · rocha · chefoes": {
@@ -802,7 +802,7 @@
   "reach": 24.2748,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 123.061,
+  "splash": 145.349,
   "will": 0.5
  },
  "arcano · nível 60 · rocha · covil": {
@@ -819,7 +819,7 @@
   "reach": 24.2748,
   "slow": 0.05,
   "speed": 12.7,
-  "splash": 1947280000000.0,
+  "splash": 2299960000000.0,
   "will": 0.5
  },
  "arcano · nível 60 · rocha · defesa": {
@@ -836,7 +836,7 @@
   "reach": 24.2748,
   "slow": 0.176,
   "speed": 12.7,
-  "splash": 3099970000000.0,
+  "splash": 3661410000000.0,
   "will": 0.5
  },
  "golpe · nível 120 · brasa · arena": {
@@ -1051,7 +1051,7 @@
  },
  "golpe · nível 200 · brasa · arena": {
   "armor": 623.0,
-  "crit": 2.114,
+  "crit": 2.034,
   "dmg": 1116.77,
   "every": 8,
   "gain": 0.915647,
@@ -1069,7 +1069,7 @@
  },
  "golpe · nível 200 · brasa · chefoes": {
   "armor": 623.0,
-  "crit": 0.620467,
+  "crit": 0.695133,
   "dmg": 1116.77,
   "every": 8,
   "gain": 0.915647,
@@ -1087,7 +1087,7 @@
  },
  "golpe · nível 200 · brasa · covil": {
   "armor": 623.0,
-  "crit": 0.620467,
+  "crit": 0.695133,
   "dmg": 6.57763e+31,
   "every": 8,
   "gain": 0.915647,
@@ -1104,7 +1104,7 @@
  },
  "golpe · nível 200 · brasa · defesa": {
   "armor": 623.0,
-  "crit": 0.623133,
+  "crit": 0.6978,
   "dmg": 8.03116e+31,
   "every": 8,
   "gain": 0.915647,
@@ -1121,7 +1121,7 @@
  },
  "golpe · nível 200 · mare · arena": {
   "armor": 792.0,
-  "crit": 1.806,
+  "crit": 1.726,
   "dmg": 775.346,
   "every": 9,
   "gain": 1.11754,
@@ -1139,7 +1139,7 @@
  },
  "golpe · nível 200 · mare · chefoes": {
   "armor": 792.0,
-  "crit": 0.6102,
+  "crit": 0.684867,
   "dmg": 775.346,
   "every": 9,
   "gain": 1.11754,
@@ -1157,7 +1157,7 @@
  },
  "golpe · nível 200 · mare · covil": {
   "armor": 792.0,
-  "crit": 0.6102,
+  "crit": 0.684867,
   "dmg": 4.56669e+31,
   "every": 9,
   "gain": 1.11754,
@@ -1174,7 +1174,7 @@
  },
  "golpe · nível 200 · mare · defesa": {
   "armor": 792.0,
-  "crit": 0.612867,
+  "crit": 0.687533,
   "dmg": 5.57585e+31,
   "every": 9,
   "gain": 1.11754,
@@ -1191,7 +1191,7 @@
  },
  "golpe · nível 200 · rocha · arena": {
   "armor": 707.0,
-  "crit": 1.944,
+  "crit": 1.864,
   "dmg": 688.804,
   "every": 7,
   "gain": 1.03381,
@@ -1209,7 +1209,7 @@
  },
  "golpe · nível 200 · rocha · chefoes": {
   "armor": 707.0,
-  "crit": 0.6148,
+  "crit": 0.689467,
   "dmg": 688.804,
   "every": 7,
   "gain": 1.03381,
@@ -1227,7 +1227,7 @@
  },
  "golpe · nível 200 · rocha · covil": {
   "armor": 707.0,
-  "crit": 0.6148,
+  "crit": 0.689467,
   "dmg": 4.05697e+31,
   "every": 7,
   "gain": 1.03381,
@@ -1244,7 +1244,7 @@
  },
  "golpe · nível 200 · rocha · defesa": {
   "armor": 707.0,
-  "crit": 0.617467,
+  "crit": 0.692133,
   "dmg": 4.94001e+31,
   "every": 7,
   "gain": 1.03381,
@@ -1261,17 +1261,17 @@
  },
  "golpe · nível 400 · brasa · arena": {
   "armor": 997.0,
-  "crit": 3.228,
-  "dmg": 4042.05,
+  "crit": 3.118,
+  "dmg": 3554.96,
   "every": 10,
   "gain": 0.916012,
   "guard": 0.0,
   "hp": 108606.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 2.83709,
+  "rate": 3.41663,
   "rating": 700.653,
-  "reach": 38.0094,
+  "reach": 40.6288,
   "slow": 0.1,
   "speed": 22.2298,
   "splash": 1201.38,
@@ -1279,17 +1279,17 @@
  },
  "golpe · nível 400 · brasa · chefoes": {
   "armor": 997.0,
-  "crit": 0.6576,
-  "dmg": 4042.05,
+  "crit": 0.760267,
+  "dmg": 3554.96,
   "every": 10,
   "gain": 0.916012,
   "guard": 0.0,
   "hp": 108606.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 2.83709,
+  "rate": 3.41663,
   "rating": 700.653,
-  "reach": 38.0094,
+  "reach": 40.6288,
   "slow": 0.1,
   "speed": 22.2298,
   "splash": 1201.38,
@@ -1297,16 +1297,16 @@
  },
  "golpe · nível 400 · brasa · covil": {
   "armor": 997.0,
-  "crit": 0.6576,
-  "dmg": 1.95645e+73,
+  "crit": 0.760267,
+  "dmg": 1.72069e+73,
   "every": 10,
   "gain": 0.916012,
   "guard": 0.0,
   "hp": 2.64581e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 2.83709,
-  "reach": 38.0094,
+  "rate": 3.41663,
+  "reach": 40.6288,
   "slow": 0.1,
   "speed": 22.2298,
   "splash": 3.95082e+72,
@@ -1314,16 +1314,16 @@
  },
  "golpe · nível 400 · brasa · defesa": {
   "armor": 997.0,
-  "crit": 0.660267,
-  "dmg": 2.41207e+73,
+  "crit": 0.762933,
+  "dmg": 2.1214e+73,
   "every": 10,
   "gain": 0.916012,
   "guard": 0.0,
   "hp": 3.68916e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 2.83709,
-  "reach": 37.0094,
+  "rate": 3.41663,
+  "reach": 39.6288,
   "slow": 0.5597,
   "speed": 22.2298,
   "splash": 4.12737e+72,
@@ -1331,17 +1331,17 @@
  },
  "golpe · nível 400 · mare · arena": {
   "armor": 1268.0,
-  "crit": 2.614,
-  "dmg": 2806.3,
+  "crit": 2.504,
+  "dmg": 2468.13,
   "every": 11,
   "gain": 1.14998,
   "guard": 0.12,
   "hp": 156359.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 1.88268,
+  "rate": 2.26726,
   "rating": 700.653,
-  "reach": 34.1983,
+  "reach": 36.7451,
   "slow": 0.1,
   "speed": 17.8149,
   "splash": 900.171,
@@ -1349,17 +1349,17 @@
  },
  "golpe · nível 400 · mare · chefoes": {
   "armor": 1268.0,
-  "crit": 0.637133,
-  "dmg": 2806.3,
+  "crit": 0.7398,
+  "dmg": 2468.13,
   "every": 11,
   "gain": 1.14998,
   "guard": 0.12,
   "hp": 156359.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 1.88268,
+  "rate": 2.26726,
   "rating": 700.653,
-  "reach": 34.1983,
+  "reach": 36.7451,
   "slow": 0.1,
   "speed": 17.8149,
   "splash": 900.171,
@@ -1367,16 +1367,16 @@
  },
  "golpe · nível 400 · mare · covil": {
   "armor": 1268.0,
-  "crit": 0.637133,
-  "dmg": 1.35832e+73,
+  "crit": 0.7398,
+  "dmg": 1.19464e+73,
   "every": 11,
   "gain": 1.14998,
   "guard": 0.12,
   "hp": 3.80914e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 1.88268,
-  "reach": 34.1983,
+  "rate": 2.26726,
+  "reach": 36.7451,
   "slow": 0.1,
   "speed": 17.8149,
   "splash": 2.96027e+72,
@@ -1384,16 +1384,16 @@
  },
  "golpe · nível 400 · mare · defesa": {
   "armor": 1268.0,
-  "crit": 0.6398,
-  "dmg": 1.67464e+73,
+  "crit": 0.742467,
+  "dmg": 1.47284e+73,
   "every": 11,
   "gain": 1.14998,
   "guard": 0.12,
   "hp": 5.41108e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 1.88268,
-  "reach": 33.1983,
+  "rate": 2.26726,
+  "reach": 35.7451,
   "slow": 0.5861,
   "speed": 17.8149,
   "splash": 3.10298e+72,
@@ -1401,17 +1401,17 @@
  },
  "golpe · nível 400 · rocha · arena": {
   "armor": 1133.0,
-  "crit": 2.956,
-  "dmg": 2488.51,
+  "crit": 2.846,
+  "dmg": 2188.63,
   "every": 9,
   "gain": 1.04984,
   "guard": 0.24,
   "hp": 132566.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 2.71765,
+  "rate": 3.27279,
   "rating": 700.653,
-  "reach": 36.8349,
+  "reach": 39.4319,
   "slow": 0.05,
   "speed": 19.3927,
   "splash": 1203.12,
@@ -1419,17 +1419,17 @@
  },
  "golpe · nível 400 · rocha · chefoes": {
   "armor": 1133.0,
-  "crit": 0.648533,
-  "dmg": 2488.51,
+  "crit": 0.7512,
+  "dmg": 2188.63,
   "every": 9,
   "gain": 1.04984,
   "guard": 0.24,
   "hp": 132566.0,
   "item": 2.40131,
   "miss": 0.0,
-  "rate": 2.71765,
+  "rate": 3.27279,
   "rating": 700.653,
-  "reach": 36.8349,
+  "reach": 39.4319,
   "slow": 0.05,
   "speed": 19.3927,
   "splash": 1203.12,
@@ -1437,16 +1437,16 @@
  },
  "golpe · nível 400 · rocha · covil": {
   "armor": 1133.0,
-  "crit": 0.648533,
-  "dmg": 1.2045e+73,
+  "crit": 0.7512,
+  "dmg": 1.05935e+73,
   "every": 9,
   "gain": 1.04984,
   "guard": 0.24,
   "hp": 3.2295e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 2.71765,
-  "reach": 36.8349,
+  "rate": 3.27279,
+  "reach": 39.4319,
   "slow": 0.05,
   "speed": 19.3927,
   "splash": 3.95653e+72,
@@ -1454,16 +1454,16 @@
  },
  "golpe · nível 400 · rocha · defesa": {
   "armor": 1133.0,
-  "crit": 0.6512,
-  "dmg": 1.4826e+73,
+  "crit": 0.753867,
+  "dmg": 1.30394e+73,
   "every": 9,
   "gain": 1.04984,
   "guard": 0.24,
   "hp": 4.83993e+73,
   "item": 1.16229e+70,
   "miss": 0.0,
-  "rate": 2.71765,
-  "reach": 35.8349,
+  "rate": 3.27279,
+  "reach": 38.4319,
   "slow": 0.51665,
   "speed": 19.3927,
   "splash": 4.14727e+72,
@@ -1902,7 +1902,7 @@
   "rate": 2.21827,
   "rating": 289.686,
   "reach": 33.791,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 22.8268,
   "splash": 482.176,
   "will": 0.8
@@ -1920,7 +1920,7 @@
   "rate": 2.21827,
   "rating": 289.686,
   "reach": 33.791,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 22.8268,
   "splash": 482.176,
   "will": 0.8
@@ -1937,7 +1937,7 @@
   "miss": 0.0,
   "rate": 2.21827,
   "reach": 33.791,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 22.8268,
   "splash": 2.10153e+31,
   "will": 0.8
@@ -1954,7 +1954,7 @@
   "miss": 0.0,
   "rate": 2.21827,
   "reach": 32.791,
-  "slow": 0.603173,
+  "slow": 0.638719,
   "speed": 22.8268,
   "splash": 2.54565e+31,
   "will": 0.8
@@ -1972,7 +1972,7 @@
   "rate": 1.48234,
   "rating": 289.686,
   "reach": 29.0262,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 18.0192,
   "splash": 423.748,
   "will": 0.8
@@ -1990,7 +1990,7 @@
   "rate": 1.48234,
   "rating": 289.686,
   "reach": 29.0262,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 18.0192,
   "splash": 423.748,
   "will": 0.8
@@ -2007,7 +2007,7 @@
   "miss": 0.0,
   "rate": 1.48234,
   "reach": 29.0262,
-  "slow": 0.24,
+  "slow": 0.411165,
   "speed": 18.0192,
   "splash": 1.84687e+31,
   "will": 0.8
@@ -2024,7 +2024,7 @@
   "miss": 0.0,
   "rate": 1.48234,
   "reach": 29.0262,
-  "slow": 0.61646,
+  "slow": 0.661648,
   "speed": 18.0192,
   "splash": 1.91156e+31,
   "will": 0.8
@@ -2042,7 +2042,7 @@
   "rate": 2.11244,
   "rating": 289.686,
   "reach": 32.6192,
-  "slow": 0.12,
+  "slow": 0.205582,
   "speed": 19.5941,
   "splash": 409.193,
   "will": 0.8
@@ -2060,7 +2060,7 @@
   "rate": 2.11244,
   "rating": 289.686,
   "reach": 32.6192,
-  "slow": 0.12,
+  "slow": 0.205582,
   "speed": 19.5941,
   "splash": 409.193,
   "will": 0.8
@@ -2077,7 +2077,7 @@
   "miss": 0.0,
   "rate": 2.11244,
   "reach": 32.6192,
-  "slow": 0.12,
+  "slow": 0.205582,
   "speed": 19.5941,
   "splash": 1.78344e+31,
   "will": 0.8
@@ -2094,7 +2094,7 @@
   "miss": 0.0,
   "rate": 2.11244,
   "reach": 31.6192,
-  "slow": 0.54484,
+  "slow": 0.601782,
   "speed": 19.5941,
   "splash": 2.55488e+31,
   "will": 0.8
@@ -2112,7 +2112,7 @@
   "rate": 2.00778,
   "rating": 700.653,
   "reach": 33.6541,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 22.626,
   "splash": 1624.32,
   "will": 0.8
@@ -2130,7 +2130,7 @@
   "rate": 2.00778,
   "rating": 700.653,
   "reach": 33.6541,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 22.626,
   "splash": 1624.32,
   "will": 0.8
@@ -2147,7 +2147,7 @@
   "miss": 0.0,
   "rate": 2.00778,
   "reach": 33.6541,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 22.626,
   "splash": 5.34169e+72,
   "will": 0.8
@@ -2164,7 +2164,7 @@
   "miss": 0.0,
   "rate": 2.00778,
   "reach": 32.6541,
-  "slow": 0.955888,
+  "slow": 0.809039,
   "speed": 22.626,
   "splash": 6.56517e+72,
   "will": 0.8
@@ -2182,7 +2182,7 @@
   "rate": 1.29857,
   "rating": 700.653,
   "reach": 28.7476,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 17.8149,
   "splash": 1431.85,
   "will": 0.8
@@ -2200,7 +2200,7 @@
   "rate": 1.29857,
   "rating": 700.653,
   "reach": 28.7476,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 17.8149,
   "splash": 1431.85,
   "will": 0.8
@@ -2217,7 +2217,7 @@
   "miss": 0.0,
   "rate": 1.29857,
   "reach": 28.7476,
-  "slow": 2.2055,
+  "slow": 1.00629,
   "speed": 17.8149,
   "splash": 4.70874e+72,
   "will": 0.8
@@ -2234,7 +2234,7 @@
   "miss": 0.0,
   "rate": 1.29857,
   "reach": 28.7476,
-  "slow": 1.0,
+  "slow": 0.847896,
   "speed": 17.8149,
   "splash": 4.93574e+72,
   "will": 0.8
@@ -2252,7 +2252,7 @@
   "rate": 1.87449,
   "rating": 700.653,
   "reach": 32.4563,
-  "slow": 1.10275,
+  "slow": 0.503145,
   "speed": 19.3927,
   "splash": 1382.67,
   "will": 0.8
@@ -2270,7 +2270,7 @@
   "rate": 1.87449,
   "rating": 700.653,
   "reach": 32.4563,
-  "slow": 1.10275,
+  "slow": 0.503145,
   "speed": 19.3927,
   "splash": 1382.67,
   "will": 0.8
@@ -2287,7 +2287,7 @@
   "miss": 0.0,
   "rate": 1.87449,
   "reach": 32.4563,
-  "slow": 1.10275,
+  "slow": 0.503145,
   "speed": 19.3927,
   "splash": 4.54701e+72,
   "will": 0.8
@@ -2304,7 +2304,7 @@
   "miss": 0.0,
   "rate": 1.87449,
   "reach": 31.4563,
-  "slow": 0.844202,
+  "slow": 0.726013,
   "speed": 19.3927,
   "splash": 6.59683e+72,
   "will": 0.8

@@ -16,10 +16,10 @@ import html
 import math
 import re
 
-from . import pet, petarena, petcall, pethora, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petranch, petreunion, petshop, pettalents
+from . import pet, petarena, petcall, pethora, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.15"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -272,6 +272,7 @@ somam no atributo do ramo: {gates}.
 - **As escolhas únicas:** cada talento completo (os quatro nós) libera a próxima escolha única, na ordem: {paths}.
 - **Refazer:** ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de
   novo. O boticário vende um por semana por conta ({_n(petshop.POTIONS[petshop.ESQUECER][2])} moedas).
+{_arvore_nova()}
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
   entre os aliados ao alcance. Ombro Amigo assume parte da pancada e Partilha de Fôlego entrega garra. Limpar a Ferida
   remove veneno, queimadura ou sangramento. Abrir a Guarda prepara o golpe do companheiro. Passo de Resgate aproxima o suporte
@@ -287,6 +288,33 @@ somam no atributo do ramo: {gates}.
   30% do tempo de retorno que resta ao aliado. O chamado só vale uma vez por queda e enquanto a luta permite voltar.
 - **A lembrança:** o bichinho novo pode nascer sabendo um talento do último que se foi (uma de
   {petlegacy.MEMORY} opções)."""
+
+
+def _arvore_nova() -> str:
+    """A árvore nova (a v2 dos talentos, no ar desde a publicação de 21/12/2026), com os números de `petskills`."""
+    if not petskills.ON:
+        return ""
+    stones = {b: [x for x in petskills.STONES.values() if x["build"] == b] for b in petskills.MENU}
+    menu = "; ".join(f"{petpower.BUILDS[b].lower()}: " + ", ".join(petskills.SKILLS[k]["label"] for k in keys)
+                     for b, keys in petskills.MENU.items())
+    pedras = "; ".join(f"{petpower.BUILDS[b].lower()}: " + " e ".join(f"{x['label']} ({x['need']})" for x in xs) for b, xs in stones.items())
+    fused = ", ".join(f"{petpower.TALENTS[o]['label'] if o in petpower.TALENTS else o} → {petpower.TALENTS[i]['label']}"
+                      for o, i in pettalents.INTO.items())
+    return f"""- **A árvore nova:** alguns talentos se juntaram ({fused}); o Aparo e o Alento Arcano saíram, e os pontos deles
+  voltaram. Na troca, cada bichinho que tinha pontos ganhou **um refazer grátis**, uma vez na vida, que não gasta o elixir.
+- **A faixa pessoal:** quem investe no crítico (o Certeiro) ou no alcance (o Olho de águia) alarga a própria faixa, então o
+  talento rende mais para quem é daquele galho.
+- **A trava de outro galho:** o grau III de um talento de outro galho pede {petskills.LOCK_NEED} pontos no galho dele.
+- **As pedras-chave:** um grau só, que custa {petskills.STONE_COST} pontos e pede pontos no galho ({pedras}).
+- **A habilidade da build:** com {petskills.NEED} pontos no galho de luta dele, o bichinho leva uma habilidade ({menu}).
+  Ela gasta a garra e tem recarga; a rede decide a hora certa (a ocasião). Trocar é livre, na aba de talentos. Os talentos
+  do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
+  {petskills.GARRA_TOP} poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
+- **A sequência da Fúria:** {petskills.SKILLS["furia"]["hits"]} acertos seguidos no mesmo alvo. Qualquer erro zera a conta, de
+  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra ou pelo Devorador sumidos no
+  escuro. A fúria já aberta segue: só trocar de alvo ou acabar a garra a encerram.
+- **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
+  bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele."""
 
 
 def _lugares() -> str:
@@ -476,14 +504,22 @@ def _chefoes() -> str:
     defense = _and([f"o **{k}** {v}" for k, v in petreunion.DEFENSE_KINDS.items()])
     return f"""\
 Há quatro jeitos de enfrentar os chefões: o de **evento** (vem sozinho), o do **covil** (você chama), a **Rainha das
-Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela parte do
-dano, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta o dano de todos quando ele cai. No mesmo
+Doze** (só na Reunião, pela oferenda) e a **Reunião dos Filhos** (seção própria). Em todos, quem está no lugar bate junto, e o prêmio vem pela
+**participação**, logo depois da queda (no sino e no baú do lugar): a luta ao vivo já conta a de todos quando ele cai. No mesmo
 segundo ele sai do mapa e o lugar fica livre: dá para chamar o covil ou tocar a trombeta logo em seguida, mesmo
 que a hora dele ainda não tenha acabado.
 
 **O relato:** junto com o prêmio, o diário de cada um que lutou conta a luta inteira: quando começou (e quem chamou, no
 covil), a hora da queda e o tempo de luta (ou com quanta vida o chefão foi embora), quantos bichinhos lutaram, quem mais
-bateu, quem mais caiu, quem mais fez combos e a sua parte.
+participou, quem mais caiu, quem mais fez combos e a sua parte.
+
+**A participação:** o prêmio de cada chefão se divide em três fatias. {_pct(1 - petlive.PART_HELD - petlive.PART_AID)} pelo
+**dano**, {_pct(petlive.PART_HELD)} pelo que cada um **segurou** (o golpe do chefão que veio no bichinho enquanto ele era o
+alvo do chefão, do tamanho que veio, até a vida inteira dele: o que ele levou no lugar de um amigo; a Provocação puxa o
+chefão) e {_pct(petlive.PART_AID)} pelo que cada um **ajudou** (a cura, a bolha, o ombro e a abertura do suporte), cada fatia
+dividida pela parte de cada um nela. A fatia em que ninguém entrou volta para o dano. O que segurou e ajudou vale, junto, no
+máximo a parte média da sala (um prêmio dividido pelo número de contas): quem só aguenta, sem bater, não leva mais que quem
+bate. O total pago é o mesmo; só a divisão muda.
 
 **A luta é ao vivo e a mesma para todos:** cada rodada ({_h(petdefense.LEVEL_TIME)}) é uma só para quem está no lugar, e
 todo mundo vê a mesma cena. Quem chega no meio da rodada entra no segundo seguinte, quem vai embora sai, e o que já
@@ -597,10 +633,10 @@ carapaça dele.
   vencido e {_pct(petlair.week_odds(True))} no grau novo, então abrir um grau novo nunca vale menos que repetir. A comida do grau novo é {_pct(petlair.COST_PART)} da de um chamado;
   depois de vencido, ele come a comida inteira. Do grau 11 em diante, o número vem em algarismos.
 - **Os fragmentos** do grau já vencido só vêm nos {petlair.FRAG_CALLS} primeiros chamados do dia de cada chefão.
-- **Pela sua parte do dano:** quem chama leva {_pct(petlair.SHARE_FIXED)} do prêmio garantido e o resto pela parte do
-  dano do bichinho na luta: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do
-  ovo. Com 0% do dano, metade; com todo o dano, o prêmio inteiro. No salto, a parte vale para cada grau do caminho.
-- Quem ajudou leva fragmentos pela parte do dano e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
+- **Pela sua participação:** quem chama leva {_pct(petlair.SHARE_FIXED)} do prêmio garantido e o resto pela
+  participação do bichinho na luta: o pó, os fragmentos, as moedas, a experiência e a chance do item, da pedra, da relíquia e do
+  ovo. Com 0% da participação, metade; com toda ela, o prêmio inteiro. No salto, a parte vale para cada grau do caminho.
+- Quem ajudou leva fragmentos pela participação e pó: o de um chamado do grau vezes {_n(petlair.HELP_PO[0])} (estar lá) mais
   {_n(petlair.HELP_PO[1])} × a sua parte, nos mesmos chamados que dão os fragmentos. A vida dele cai a soma do que cada
   bichinho tirou, uma vez só.
 - Chame com o time forte no lugar: sozinho, o chefão pode ficar de pé a hora inteira.
@@ -645,7 +681,7 @@ fica onde você deixar. Uma hora antes, o aviso chega no sino.
 horas do que todo mundo junto num só.
 
 **A recompensa:** quando a Hora acaba (ou quando o último cai), quem bateu em algum chefão que caiu leva o **baú da Hora**,
-na Praça: {petreunion.COINS[0]} moedas mais até {petreunion.COINS[1]} pela parte do dano da conta na Hora inteira, o pó de
+na Praça: {petreunion.COINS[0]} moedas mais até {petreunion.COINS[1]} pela participação da conta na Hora inteira, o pó de
 meio chamado do covil no grau do seu recorde mais o da parte, e uma pedra de proteção (as moedas nunca ficam abaixo de
 {_n(petnoite.FLOOR)} vez o que a defesa da conta daria nas três horas). Cada chefão que caiu com a sua conta batendo vale
 {_pct(pethora.EGG_STEP)} de chance de um ovo do raro para cima, com um cristal de memória: {full} quedas, o ovo é certo. Um item
@@ -715,15 +751,16 @@ depois do fim). Nada sai antes, nem na queda de cada um. Por irmão que caiu: o 
   peso das quedas que viu (quem viu as três tem o triplo da chance de quem viu uma). O sorteio é na hora do baú, e o
   lendário vem dentro dele, junto com o resto, mesmo com o baú cheio. Quem ganha recebe um aviso.
 - **O relato:** quando o baú sai, o diário de cada um que lutou conta a Reunião inteira: a hora de cada queda, quem mais
-  bateu, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
-  para ver a parte do dano, a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas
-  de cada participante. Os prêmios seguem a parte do dano por irmão e a presença nas quedas.
+  participou, quem mais caiu, quem mais fez combos e quem levou o lendário. No baú e no Diário, abra **Contribuição do grupo**
+  para ver a parte de cada participante no prêmio e o porquê dela (quanto veio do dano, do que segurou e do que ajudou, na
+  barra de três cores), a vida perdida após a defesa, a vida recuperada pelo próprio bichinho, os combos e as quedas. Os
+  prêmios seguem a participação em cada irmão (veja **A participação**, na seção dos chefões) e a presença nas quedas.
 - Se nenhum irmão cair, não há prêmio, ovo nem lendário.
 
 ### O prêmio da Rainha (a fase 2)
 O baú da Reunião não muda: quem derrubou os três e perdeu a Rainha leva tudo o que está acima. A Rainha só paga se cair, numa
 arca dela, no lugar:
-- **Pelo dano:** o pó e as moedas de um irmão (as mesmas contas de cima, pela sua parte nela) e
+- **Pela participação:** o pó e as moedas de um irmão (as mesmas contas de cima, pela sua parte nela) e
   {petlair.QUEEN_HELP} × a sua parte em fragmentos dela.
 - **Pela presença na queda:** ela choca o ovo da noite. O seu ovo da Reunião, se ainda não foi aberto, passa a sair só do
   épico para cima (o lendário vai de {_pct(petreunion.egg_odds()['lendario'])} para
@@ -988,9 +1025,10 @@ SECTIONS: list[dict] = [
     {"key": "crescer", "title": "Níveis, fases e talentos", "summary": "As fases, a árvore, os nós de atributo e as escolhas únicas.",
      "body": _crescer, "api": "`/api/pet/act`: `talento` com `chave:grau` (o grau que vai aprender; no V com duas versões, "
      "`chave:5:versao`), `atributo_talento` com `chave:etapa:atributo` (etapa 1 a 4; o atributo do ramo, ex.: "
-     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`. "
+     "`brilho:1:inteligencia`), `caminho` com a chave da escolha única, `refazer` (bebe o Elixir do esquecimento; o `arg` não conta), `lembranca`, "
+     "`habilidade` com a chave da habilidade (`pet.talents.ability.options`). "
      "A árvore em `pet.talents`; o valor de verdade de cada talento em `GET /api/pet/talentos/valor`.",
-     "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy")},
+     "sources": ("pet", "pettalents", "petpower", "petsupport", "petlegacy", "petskills")},
     {"key": "lugares", "title": "Os lugares e a defesa", "summary": "O mapa, a fronteira, a defesa que anda sozinha e os conjuntos.",
      "body": _lugares, "api": "`/api/pet/act` `ir` com a chave do lugar (`pet.places[].key`). A defesa em `GET /api/pet/defense`; "
      "os postos em `POST /api/pet/defense/post`; os baús em `POST /api/pet/chests/open` com `place`. O boletim: as linhas do "
