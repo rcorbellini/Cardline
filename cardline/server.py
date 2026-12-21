@@ -662,6 +662,10 @@ class PetJewel(BaseModel):
     tier: int  # o grau
 
 
+class PetReunionLineup(BaseModel):
+    on: bool = True  # true escala o ativo na Reunião dos Filhos; false tira a escalação
+
+
 class PetFocus(BaseModel):
     focus: str  # auto, escudo, cura ou golpe
 
@@ -2092,6 +2096,14 @@ def create_app(settings: Settings) -> FastAPI:
         pet_mod.view(c, me(), viewer().user)  # a luta anda até agora antes da troca: o alvo novo vale só daqui em diante
         pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
         return pet_mod.view(c, me(), viewer().user)
+
+    @app.post("/api/pet/reuniao/escalar")
+    def pet_reunion_lineup(body: PetReunionLineup):
+        """Escala o ativo na Reunião dos Filhos anunciada ou na de agora (`on: true`), ou tira a escalação (`on: false`): na hora
+        do começo, ele vai sozinho para o lugar dela. Devolve a tela de novo, com o `result`."""
+        c = con()
+        text = pet_call(pet_reunion_mod.lineup, c, me(), body.on, time.time())
+        return pet_mod.view(c, me(), viewer().user) | {"result": {"text": text, "pose": "happy"}}
 
     @app.post("/api/pet/reuniao/comando")
     def pet_reunion_command(body: PetFocus):
@@ -4391,6 +4403,7 @@ def create_app(settings: Settings) -> FastAPI:
                 with c:
                     petrupture_live.advance(c, when)
                 petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
+                pet_reunion_mod.drive(c, when)  # e o escalado da Reunião dos Filhos, quando ela começa
                 if petrupture.settle_ready(c, when):
                     push_job.wake()
                 if turn % 20 == 0 and pet_mod.sweep(c):

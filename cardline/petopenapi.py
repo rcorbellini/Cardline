@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.12"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.13"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -84,7 +84,9 @@ bichinho. As atualizações do jogo estão em `GET /api/pet/changelog`.
 (o chefão de evento, o da Trombeta do Desafiante, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil,
 com o grau, a vida em %, até que horas ficam e quem chamou, em `by`); em `next`, o que vem nos próximos sete dias, com o lugar e a hora.
 A Reunião dos Filhos traz `queen`: `oferecida` (alguém ofereceu as doze relíquias e a Rainha das Doze desce se os três
-caírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. É a
+caírem), `aberta` (a oferenda ainda pode ser feita, `POST /api/pet/reuniao/oferenda`) ou null. Do selo ao fim,
+`POST /api/pet/reuniao/escalar` com `on: true` escala o ativo: quando ela começa, ele vai sozinho para o lugar dela
+(`pet.reunion.lineup` traz `on`, `open`, `last` e `why`). É a
 fonte da verdade: **antes de anunciar um chefão no chat, leia a agenda**, porque quem caiu sai de `now` na hora. Os
 itens com `experimental: true` são sessões do painel da equipe, para validar o jogo: a `power` muda a luta (2 = o chefão
 aguenta e bate o dobro), e o prêmio sai igual.
@@ -301,6 +303,14 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                             "(o lendário, a chance da relíquia lendária, os fragmentos, os cristais, o pó, a pedra e o ovo lendário) "
                                             "além do da fase 2. O aviso vai ao sino de todas as contas. `reunion.offering` (`by`, `at`, `mine`) diz "
                                             "quem ofereceu; `reunion.offer` (`have`, `need`, `can`) diz se a sua conta pode."),
+    ("POST", "/api/pet/reuniao/escalar"): ("Chefões", "Escalar o bichinho na Reunião dos Filhos",
+                                           "`on: true` escala o ativo na Reunião anunciada (do selo no mapa, 48 h antes) ou na de "
+                                           "agora; `on: false` tira a escalação. Quando ela começa, ele vai sozinho para o lugar dela, "
+                                           "uma vez: dormindo, acorda; numa expedição, vai quando voltar; morto, não vai. Escalar com a "
+                                           "Reunião em andamento manda na hora. O lugar da fronteira que não abriu para ele abre como "
+                                           "na ida à mão, e ele volta quando ela acaba. Mudar de lugar à mão depois vale. A escalação vale "
+                                           "para uma Reunião. Devolve a tela, com `result.text`; `pet.reunion.lineup` traz `open`, `on`, "
+                                           "`placed_at`, `why` (o que impede a ida agora) e `last` (a ida feita)."),
     ("POST", "/api/pet/reuniao/foco"): ("Chefões", "O foco na Reunião dos Filhos (terça, 16h às 21h)",
                                         "`auto`, `escudo`, `cura` ou `golpe`: em quem os bichinhos da conta batem. Na Reunião "
                                         "de agora, vale do segundo seguinte em diante (o que já passou na rodada fica como foi). "
@@ -482,7 +492,7 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
-          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
+          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/escalar"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

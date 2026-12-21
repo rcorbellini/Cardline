@@ -83,9 +83,11 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-21d: o ganho por nível cai com o nível (`pet.LEVEL_STAGE_GAIN`, `pet.GAIN_LEVELS`): cheio até o 199, a metade do
 # 200 ao 399 e um décimo do 400 em diante. Quem já tinha passado do 200 é convertido uma vez (`gain_v`): as forças perdem o
 # que a regra nova não daria, para quem já jogou e quem chega depois ficarem iguais no mesmo nível
-# 2026-12-21e: o fim de jogo do 6.000 no Pico (`petlate`: as levas juntas, a joia da vaga, a essência) e a segurada no item
+# 2026-12-21e: a escalação da Reunião dos Filhos (`petreunion.drive`, na varredura e na agenda do servidor): o ativo escalado vai
+# sozinho para o lugar dela quando ela começa. Nenhum número muda; a presença na terça pode subir
+# 2026-12-21f: o fim de jogo do 6.000 no Pico (`petlate`: as levas juntas, a joia da vaga, a essência) e a segurada no item
 # que cai depois do 6.000 (`petgear.late_level`, 85% de cada nível acima, na defesa, no ferreiro, no covil e no marco)
-BALANCE = "2026-12-21e"
+BALANCE = "2026-12-21f"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
