@@ -4525,6 +4525,18 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .petrupturemapnotice .petmapalert { width: 100%; }
 .petrupturefront { display: grid; gap: 4px; padding: 9px 11px; border: 1px solid var(--line); border-left: 3px solid #965ac2; border-radius: 9px; }
 .petrupturefront p { margin: 0; }
+.petrupturelineup { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.petrupturelineup p { margin: 0; }
+.petrupturelineup .actions { margin: 0; }
+.petlineupgrid { display: flex; flex-wrap: wrap; gap: 6px; }
+.petlineupopt { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--line);
+  border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.petlineupopt.on { border-color: #965ac2; background: color-mix(in srgb, #965ac2 16%, transparent); }
+.petlineupopt:disabled { opacity: .5; cursor: default; }
+.petlineupopt small { color: var(--muted); }
+.petlineupn { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, var(--text) 8%, transparent); }
+.petlineupopt.on .petlineupn { background: #965ac2; color: #fff; }
 .petruptureline { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 10px; }
 .petruptureline small { color: var(--muted); }
 .pethud .petrupturehud { grid-column: 1 / -1; grid-row: 2; justify-self: start; display: inline-flex; align-items: center; gap: 4px; background: #542875; }

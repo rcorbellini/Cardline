@@ -733,3 +733,30 @@ def test_panel_reunion_without_queen(settings):
         assert not petreunion.descend(con, rv)
     assert petreunion.queen_row(con, rv) is None
     assert petreunion.finished(con, rv, start + 601)
+
+
+def test_the_night_lineup_wakes_the_pet_takes_it_to_the_arena_and_waits_for_the_trip(tmp_path):
+    """A ida da Noite da Arena é a ida sozinha de sempre (`pet.go_alone`, a mesma da Grande Ruptura): acorda, sai de onde
+    estiver e guarda para onde voltar; quem está numa expedição fica, com o porquê, e a varredura tenta de novo."""
+    from cardline import petnoite
+    con = db.connect(tmp_path / "db.sqlite")
+    night = petnoite.upcoming(1_800_000_000.0)
+    start = night["start"]
+    (ana, ana_pet), (bia, bia_pet) = crowd(con, "praca", ["Ana", "Bia"], start - 7200)
+    for user, pid in ((ana, ana_pet), (bia, bia_pet)):
+        with con:
+            row = row_of(con, pid)
+            st = pet._open(row, start - 3600)
+            petnoite.escalate(con, row, st, pid, start - 3600)
+            pet._save(con, row, st, start - 3600)
+    with con:  # a Ana dorme na hora; a Bia está numa expedição
+        con.execute("UPDATE pets SET state = json_set(state, '$.sleep_until', ?) WHERE id = ?", (start + 3600, ana_pet))
+        con.execute("UPDATE pets SET state = json_set(state, '$.trip', json(?)) WHERE id = ?",
+                    (json.dumps({"to": next(iter(pet.TRIPS)), "start": start - 60, "end": start + 600}), bia_pet))
+    assert petnoite.drive(con, start + 5)
+    ana_state = state_of(con, ana_pet)
+    assert row_of(con, ana_pet)["place"] == pet.ARENA and not pet.asleep(ana_state, start + 6)
+    assert ana_state[petnoite.MARK]["from"] == "praca" and ana_state[petnoite.MARK]["went"] == start + 5
+    bia_state = state_of(con, bia_pet)
+    assert row_of(con, bia_pet)["place"] == "praca"
+    assert bia_state[petnoite.MARK]["why"] == "está numa expedição" and "went" not in bia_state[petnoite.MARK]

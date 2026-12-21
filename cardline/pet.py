@@ -2108,6 +2108,7 @@ def _sweep(con: sqlite3.Connection, now: float | None = None) -> int:
     with con:
         petrupture.reserve(con, now)
         petrupture_live.advance(con, now)
+    petrupture.drive(con, now)  # a escalação da Ruptura
     petsessions.refresh(con)  # as sessões do painel ficam na memória do processo: a varredura relê o banco
     for row in con.execute("SELECT * FROM pets WHERE retired_at IS NULL AND stash IS NULL").fetchall():
         state = _open(row, now)
@@ -3521,6 +3522,7 @@ def view(con: sqlite3.Connection, owner_id: int, viewer: auth.User, now: float |
     if mine:
         with con:
             petrupture_live.advance(con, now)
+        petrupture.drive(con, now, owner_id)
     row = active(con, owner_id)
     state = _open(row, now) if row else None
     if row is not None and state["dead"]:
@@ -4586,6 +4588,28 @@ def _called_view(state: dict, now: float) -> dict | None:
         return None
     return {"by": c["by_handle"], "place": c["place"], "from": c["from"], "from_label": PLACES.get(c["from"], PLACES["praca"])["label"],
             "until": _iso(c["until"]), "slot": c["slot"], "goal": c.get("goal")}
+
+
+def go_alone(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float) -> dict:
+    """A ida sozinha do ativo para um evento (21/12/2026, o dono: as escalações numa função só): a escalação da Noite da
+    Arena (`petnoite.go`), a da Grande Ruptura (`petrupture.drive`) e a de quem mais levar o bichinho pela ordem do dono.
+    Morto ou numa expedição, ele não vai (`blocked`: "dead" ou "trip", e quem chama diz o porquê do jeito dele). Senão,
+    acorda (dormindo ele não luta), sai da feira e viaja pela viagem de sempre (`_travel`, sem energia), se já não está lá.
+    Devolve `woke`, `was` (onde estava), `origin` (para onde voltaria: da feira, o lugar de antes dela) e `moved`.
+    `state` é o estado dele: quem chama grava."""
+    if state.get("dead"):
+        return {"blocked": "dead"}
+    if state.get("trip"):
+        return {"blocked": "trip"}
+    woke = asleep(state, now)
+    if woke:
+        state["sleep_until"] = now
+    was = state["place"]
+    origin = ((state.get("shopping") or {}).get("from") or "rancho") if was == SHOP else was
+    state.pop("shopping", None)
+    if was != dest:
+        _travel(con, row, state, dest, now)
+    return {"blocked": None, "woke": woke, "was": was, "origin": origin, "moved": was != dest}
 
 
 def _travel(con: sqlite3.Connection, row: sqlite3.Row, state: dict, dest: str, now: float, *, call_return: bool = False) -> None:
