@@ -1,6 +1,7 @@
 {
  "a agenda do servidor roda · pet_mod.arena_round": "sim",
  "a agenda do servidor roda · pet_mod.sweep": "sim",
+ "a agenda do servidor roda · pet_reunion_mod.drive": "sim",
  "a agenda do servidor roda · petrupture.drive": "sim",
  "a agenda do servidor roda · petrupture.reserve": "sim",
  "a agenda do servidor roda · petrupture.settle_ready": "sim",
@@ -26,6 +27,7 @@
  "a varredura roda · petmetrics.summarize_bosses": "sim",
  "a varredura roda · petnoite.drive": "sim",
  "a varredura roda · petnoite.warn": "sim",
+ "a varredura roda · petreunion.drive": "sim",
  "a varredura roda · petreunion.warn": "sim",
  "a varredura roda · visit_home": "sim",
  "agenda · arena": "Noite da Arena",
