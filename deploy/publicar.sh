@@ -43,6 +43,20 @@ ativa_agora() {
   sed -n 's|^Environment=PYTHONPATH=||p' "$DROPIN" | head -n1
 }
 
+# a trava do runner (deploy/runner-guard.sh): instalada à mão no PC, fora do repositório. A publicação só avisa quando ela
+# falta ou ficou para trás da main, e o aviso sai na issue; quem instala é o dono ou uma sessão local (CLAUDE.md, Segurança)
+TRAVA="${CARDLINE_TRAVA:-$HOME/.config/cardline/runner-guard.sh}"
+SERVICO="${CARDLINE_RUNNER_SERVICO:-$HOME/.config/systemd/user/github-runner.service}"
+if [ ! -x "$TRAVA" ] || ! grep -q "^Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=" "$SERVICO" 2>/dev/null; then
+  echo "AVISO: a trava do runner não está instalada (docs/operacao.md, Publicar pela issue)."
+  saida trava faltando
+elif ! cmp -s "$TRAVA" "$(dirname "$0")/runner-guard.sh"; then
+  echo "AVISO: a trava do runner instalada é diferente da main: instale a nova (docs/operacao.md)."
+  saida trava desatualizada
+else
+  saida trava instalada
+fi
+
 ATIVA="$(ativa_agora)"
 ANTERIOR_SHA="$(basename "$ATIVA")"
 saida commit "$SHA"
