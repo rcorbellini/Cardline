@@ -59,3 +59,14 @@ defesa foram feitas. Trocar é uma linha.
 - A segurada tem faixa estreita: com o item caindo em 6.000 + k × (nível − 6.000), o trio para em uns 6.200 com k = 0,8 e
   uns 6.480 com k = 0,85; com k de 0,885 para cima, não para. Sozinho, o bichinho com o item só do drop para perto do
   6.100. O que já está no baú continua servindo de combustível até acabar.
+
+## A medida de novo com o ganho por fase (#16, 21/12/2026)
+
+Com a main de 21/12 (o ganho por nível cheio até o 199, metade do 200 ao 399, 10% do 400 em diante), os mesmos bichinhos de
+teste no nível 550 mudam pouco, porque no 6.000 quem segura é o item:
+
+- **O muro pelo item:** cai de 0 a 25 níveis (itens 6.600: golpe 6.677 → 6.652; itens 8.000: 8.244 → 8.221). Itens 6.000
+  seguem parando no 6.001–6.009.
+- **As levas juntas:** iguais (golpe 3, às vezes 4; arcano 5). A regra de 2 levas do 6.000 e 3 do 8.000 segue ao alcance.
+- **O drop de 85%:** subindo só com o item que cai, sozinho, dupla e trio param no 6.001–6.017, antes e depois; o quarteto
+  parava no 6.295 e agora no 6.049. O freio ficou um pouco mais firme, não mais frouxo; nada no 85% precisa mudar.

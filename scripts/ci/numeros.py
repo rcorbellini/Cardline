@@ -4,7 +4,7 @@
     uv run python scripts/ci/numeros.py --gravar     # grava a fotografia nova, depois de mudar um número de propósito
 
 O pedido do dono (19/12/2026): mexer no balanceamento ou na economia de qualquer recurso desencadeia a aprovação dele.
-O código fica livre; quem pede a aprovação é o teste. Três fotografias ficam em `tests/numeros/` (do dono, no CODEOWNERS):
+O código fica livre; quem pede a aprovação é o teste. As fotografias ficam em `tests/numeros/` (do dono, no CODEOWNERS):
 
 - `balanceamento.json`: as constantes de número dos módulos da luta e da progressão (a força, os talentos, o lutador, a
   rede, a arena, a defesa, o covil, a Reunião e a Rainha, a luta ao vivo, a Noite, os únicos, o suporte, as sessões, a
@@ -17,6 +17,11 @@ O código fica livre; quem pede a aprovação é o teste. Três fotografias fica
 - `premios.json`: o que cada prêmio paga em pontos fixos, pela função do jogo (`scripts/ci/premios.py`): o covil de quem
   chama por grau e parte do dano, a tabela do grau, quem ajuda, a Rainha da Reunião, a Noite e a liga. Pega a fórmula de um
   prêmio que mudou sem mexer em constante (o PR #10, 20/12/2026).
+- `recursos.json` e `eventos.json`: a lista de cada recurso e de cada evento do jogo, tirada do código (`scripts/ci/catalogo.py`).
+  Recurso ou evento novo muda a lista (o pedido do dono, 20/12/2026: nenhum dos dois nasce sem a autorização dele).
+- `efeitos.json`: o que cada item faz no bichinho (a fome, a alegria, a energia, a saúde, a experiência, os dias, as
+  forças), o que cada item do rancho muda e quanto cada necessidade cai com o tempo, por elemento e por lugar
+  (`scripts/ci/efeitos.py`).
 
 Mudou um número ou uma fórmula: o teste `tests/numeros/test_numeros_do_jogo.py` quebra e diz o que mudou. Para passar, o
 PR grava a fotografia nova, e o arquivo novo pede a aprovação do dono. Os números de ponto flutuante entram com 6
@@ -89,9 +94,12 @@ def sheets() -> dict:
 
 
 def current() -> dict[str, dict]:
+    import catalogo
+    import efeitos
     import premios
     balance, economy = constants()
-    return {"balanceamento": balance, "economia": economy, "fichas": sheets(), "premios": premios.prizes()}
+    return {"balanceamento": balance, "economia": economy, "fichas": sheets(), "premios": premios.prizes(),
+            "recursos": catalogo.resources(), "eventos": catalogo.events(), "efeitos": efeitos.effects()}
 
 
 def stored(name: str) -> dict:

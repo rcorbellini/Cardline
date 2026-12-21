@@ -4076,7 +4076,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       const grade = ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : '';
       head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
       const pct = Math.round((ch.share || 0) * 100);
-      story = `<div class="pettriphead"><b>Você fez ${pct}% do dano</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : [])].join(' · '))}</small></div>
+      story = `<div class="pettriphead"><b>Você fez ${pct}% do dano</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : []), ...(ch.cut ? [`${Math.round(ch.cut * 100)}% do prêmio pela sua parte`] : [])].join(' · '))}</small></div>
         <span class="petstatbar" role="meter" aria-label="Sua parte do dano" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
     }
     return `<section class="petloot${petRar(ch.tier || 'comum')}"><div class="petloothead">${petLootImg(ch)}<span class="petoptname"><b>${esc(head[0])}</b><small>${esc(head[1])}</small></span></div>
@@ -12438,12 +12438,15 @@ function petCastAim(log, slot, time, combo = false) {
     && (combo ? event[1].includes(slot) : event[1] === slot));
 }
 async function loadDefense(force = false) {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  // a luta do chamado mostrada do começo (`petDefReprise`) segue até o tombo do chefão: o aviso ao vivo da queda não a corta
+  if (PET.def?.hold && PET.def.place === S.pet?.pet?.scene?.place && petDefTime() < PET.def.data.round) return;  // mudou de lugar: solta
   if (force) PET.defAt = 0;  // o chamado troca a luta, mesmo com uma leitura da rodada anterior em curso
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
   PET.defBusy = true;
   PET.defAt = Date.now();
+  const want = PET.reprise;  // a luta do chamado que a página acabou de fazer: se ele já caiu, o servidor manda a rodada dele
   try {
-    const r = await api('/api/pet/defense'), prev = PET.def?.data;
+    const r = await api(want ? `/api/pet/defense?reprise=${encodeURIComponent(want)}` : '/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
     // a luta ao vivo: a mesma rodada com uma ação nova (alguém entrou, saiu ou trocou o foco) tem o mesmo passado, então a
@@ -12451,6 +12454,7 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
     const same = d && PET.def && prev?.live && d.live && PET.def.place === d.place && prev.replay_since === d.replay_since;
     PET.def = !d ? null : same ? Object.assign(PET.def, { data: d, base: performance.now(), offset: d.now - d.replay_since })
       : { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place };
+    if (want && PET.reprise === want) { PET.reprise = null; petDefReprise(want); }
     petLiveCast(d);
     const p = S.pet?.pet, boss = p?.scene?.boss;
     const bossChanged = d && d.place === p?.scene.place
@@ -12465,6 +12469,22 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   if (!PET.defAt) return loadDefense();
   petLiveSync();
   if (petTab === 'lugares') renderPet();
+}
+// A luta do chamado do covil, do começo (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra derrotar,
+// ficaram tudo parado, mas a batalha aconteceu"). O chamado começa a luta na hora, e o chefão que cai em poucos segundos
+// caía antes de a página pedir a luta (ou logo depois): a cena pegava a rodada do segundo de agora, ou já as levas. Quando
+// a rodada que chega é a do chamado e ele cai nela, a cena a mostra do começo (o servidor já manda do começo a que caiu
+// antes, `defense.reprise`) e a segura até o tombo dele; depois a página busca as levas.
+// Na luta ainda de pé, só a que cai logo volta ao começo: a cena fica uns segundos atrás da de todos, e a página não troca a
+// rodada até o tombo; a luta mais longa segue ao vivo, do segundo de agora.
+const PET_REPRISE_LATE = 20, PET_REPRISE_SHORT = 30;
+function petDefReprise(key) {
+  const D = PET.def, d = D?.data;
+  if (!d?.replay?.free || d.live?.fight !== key) return;
+  const fell = d.reprise ? d.reprise.fell : d.replay.bro_downs?.[0]?.[0];
+  if (fell == null || (!d.reprise && (fell > PET_REPRISE_SHORT || D.offset > PET_REPRISE_LATE))) return;
+  Object.assign(D, { offset: 0, base: performance.now(), hold: true });
+  d.round = Math.min(d.round, fell + 3);  // o tombo (a cauda da reprise, `petlive._FALL_TAIL`)
 }
 // A luta ao vivo (05/12/2026, o dono: "ambos ver a mesma", "gosto da ideia do SSE"): com a Reunião ou um chefão no lugar,
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
@@ -16800,7 +16820,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
-        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Depois do +15, a chance fica em 10%, e "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. O pó vem de desmontar.</p></details>
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Do +${data ? nint(data.refine.regress) : 10} em diante, "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. Depois do +15, a chance fica em 10%. O pó vem de desmontar.</p></details>
       ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
     for (const select of body.querySelectorAll('select[data-assim]')) {  // o doador e o atributo da assimilação
@@ -17333,8 +17353,8 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <details class="petmore pethow"><summary>Como evolui</summary>
       ${p.level ? `<p class="kvnote">A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
-        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</p>` : ''}
-      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
+        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Agora, cada nível dá +${nint(p.level.gain)} em todas as forças${p.level.by_stage ? `, e o ganho cai com o nível: ${p.level.by_stage.map(g => `do nível ${nint(g.from)}, +${nint(g.gain)}`).join(', ')}` : ''}.</p>` : ''}
+      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível (cheio até o nível 199) e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
       ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
   const temper = `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Jeito</h3></div>
@@ -18198,8 +18218,77 @@ function petRuptureAgendaHtml(R) {
     <ul class="petagenda">${(E.fronts || []).map(f => `<li><button type="button" class="petagendarow${live && !f.purified ? ' live' : ''}" data-pet-event-map="${esc(f.place)}">
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
-      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
+      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul>${petRuptureLineupHtml(E)}</section>`;
   return event(active, true) + event(announced, false) + petRuptureResultCard(last);
+}
+
+// -- a escalação da Ruptura (petrupture.lineup, 20/12/2026, o pedido do dono): na prévia ou durante a edição, a ordem das
+//    frentes. Na hora, o jogo leva o ativo para a primeira que ainda não foi purificada, e de novo quando a dele for purificada.
+//    O editor guarda a ordem em montagem em `PET_LINEUP` até salvar (POST /api/pet/ruptura/escalar)
+const PET_LINEUP = { event: null, draft: null };
+function petRuptureLineupHtml(E) {
+  const L = E.lineup;
+  if (!L?.open || RO()) return '';
+  const name = S.pet?.pet?.name || 'O bichinho', live = E.status === 'active';
+  const label = place => petRuptureRoom(E, place);
+  const draft = PET_LINEUP.event === E.id ? PET_LINEUP.draft : null;
+  if (draft) {
+    return `<div class="petrupturelineup" role="group" aria-label="Escalação da Grande Ruptura">
+      <p class="kvnote">Toque nas frentes na ordem em que ${esc(name)} deve ir. Toque de novo para tirar.</p>
+      <div class="petlineupgrid">${(E.fronts || []).map(f => {
+        const i = draft.indexOf(f.place);
+        return `<button type="button" class="petlineupopt${i >= 0 ? ' on' : ''}" data-pet-lineup-pick="${esc(f.place)}" aria-pressed="${i >= 0}"${f.purified ? ' disabled' : ''}>
+          <span class="petlineupn num" aria-hidden="true">${i >= 0 ? i + 1 : ''}</span>${esc(f.label)}${f.purified ? ' <small>purificada</small>' : ''}</button>`;
+      }).join('')}</div>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-save data-write${draft.length ? '' : ' disabled'}>Salvar escalação</button>
+        ${L.order.length ? '<button type="button" class="btn ghost small" data-pet-lineup-clear data-write>Tirar escalação</button>' : ''}
+        <button type="button" class="btn ghost small" data-pet-lineup-cancel>Cancelar</button></div></div>`;
+  }
+  if (!L.order.length) {
+    return `<div class="petrupturelineup"><p class="kvnote">${esc(live
+      ? `Monte a escalação e ${name} vai agora para a primeira frente da ordem que ainda não foi purificada.`
+      : `Monte a escalação: quando a Ruptura começar, ${name} vai sozinho para a primeira frente da ordem que ainda não foi purificada.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Montar escalação</button></div></div>`;
+  }
+  const status = L.why || (live && L.last ? `Última ida pelo jogo: ${L.last.label}.` : live ? '' :
+    `Primeira parada quando começar: ${label(L.next || L.order[0])}.`);
+  return `<div class="petrupturelineup"><p class="kvnote"><b>Sua escalação:</b> ${esc(L.order.map((place, i) => `${i + 1}. ${label(place)}`).join(' › '))}</p>
+    ${status ? `<p class="kvnote">${esc(status)}${live && L.next ? ` ${esc(`Quando a frente dele for purificada, ele vai para a próxima da ordem que estiver aberta.`)}` : ''}</p>` : ''}
+    <div class="actions"><button type="button" class="btn ghost small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Mudar escalação</button></div></div>`;
+}
+
+function petRuptureLineupEvent(id) {
+  const R = S.agenda?.rupture || petRupture(S.pet?.pet);
+  return [R.active, R.announced].find(E => E && String(E.id) === String(id));
+}
+
+async function petRuptureLineupClick(hit) {
+  const edit = hit('[data-pet-lineup-edit]'), pick = hit('[data-pet-lineup-pick]');
+  if (edit) {
+    const E = petRuptureLineupEvent(edit.dataset.petLineupEdit);
+    Object.assign(PET_LINEUP, { event: E?.id ?? null, draft: E ? [...(E.lineup?.order || [])] : null });
+  } else if (pick) {
+    const place = pick.dataset.petLineupPick, d = PET_LINEUP.draft || [];
+    PET_LINEUP.draft = d.includes(place) ? d.filter(x => x !== place) : [...d, place];
+  } else if (hit('[data-pet-lineup-cancel]')) {
+    Object.assign(PET_LINEUP, { event: null, draft: null });
+  } else {
+    const button = hit('[data-pet-lineup-save]') || hit('[data-pet-lineup-clear]');
+    const order = button.matches('[data-pet-lineup-clear]') ? [] : PET_LINEUP.draft || [];
+    button.disabled = true;
+    try {
+      const result = await api('/api/pet/ruptura/escalar', json({ order }));
+      Object.assign(PET_LINEUP, { event: null, draft: null });
+      if (S.agenda?.rupture && result.rupture) S.agenda.rupture = { ...result.rupture, upcoming: S.agenda.rupture.upcoming };
+      if (result.rupture && S.pet?.pet) S.pet.pet.rupture = result.rupture;
+      if (result.message) petSay({ text: result.message });
+      await loadPet(true);
+      loadAgenda(true);
+    } catch (e) {
+      await notice(e.message);
+    } finally { button.disabled = false; }
+  }
+  renderPet();
 }
 
 async function petRuptureHold(button) {
@@ -18280,11 +18369,22 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
   const arena = key === 'arena' && !x.locked && p.arena_board;  // a Arena: a escolha de quem luta e o "Ver a arena", que leva o ciclo para a cena
   const loot = S.pet?.chests?.[key];  // os baús fechados do lugar: abrem daqui também, sem ir até lá
+  // a Trombeta do Desafiante (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum pra eu
+  // usar"; "precisa ficar nas opções iniciais do mapa ao selecionar um lugar"): toca onde o ativo está, então o botão vem com
+  // ele no lugar; longe, a linha diz para levá-lo
+  // quando ela não toca agora (o chefão de evento na próxima hora, a Reunião, a Ruptura), o botão fica desativado com o motivo
+  // (20/12/2026, o dono: "quando não der para tocar, dizer o motivo ... e desativar o botão")
+  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip, hornWhy = hornHere ? p.horn_why : null;
+  const horn = horns && x.horn && !x.locked ? `<div class="petlootrow pethorn">${petItemImg('trombeta', 'pethornimg')}<span class="petoptname"><b>${esc(plural(horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas'))}</b>
+      <small>${esc(hornWhy || (hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
+        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`))}</small></span>
+      ${hornHere ? `<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write${hornWhy ? ' disabled' : ''}>Tocar a trombeta</button>` : ''}</div>` : '';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
     ${petRuptureFrontHtml(p, key)}
     ${x.reunion ? petReunionHtml(x.reunion) : ''}
     ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
+    ${horn}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
     ${petDefensePrizesHtml(key, x.milestones)}
     ${arena ? petArenaPickHtml(p)
@@ -18843,6 +18943,7 @@ async function petLairFight(place, tier, useCake) {
   try {
     const r = await api('/api/pet/lair', json({ place, tier, use_cake: useCake }));
     S.pet = r; PET.lairResult = r.result; PET.lairJump = null; petSay({ text: r.result.text, pose: 'happy' });
+    PET.reprise = r.result.fight || null;  // a luta dele, do começo, mesmo que ele caia antes de a defesa chegar
     loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
@@ -18944,13 +19045,13 @@ function petLairHtml(p) {
       <small class="petlairrisk">Se não cair em ${L.stay === 3600 ? 'uma hora' : plural(Math.round(L.stay / 3600), 'hora', 'horas')}, a comida dos ${J.grades} graus se perde.</small></div>`;
     const prize = leap || `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
-        : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
+        : [['item', t.part < 1 ? petPct(t.part) : '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
           .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
       ${again ? '' : `<small class="petlairagain">${here.element ? `O ovo é de ${esc(here.egg_element)}` : 'O ovo não tem elemento'}: ${esc(eggSay)}</small>`}
       <small class="petlairagain">${!here.won.includes(t.tier) && t.big ? 'Grau novo: os fragmentos sempre saem.'
         : fragsLeft ? `Grau já vencido: os fragmentos saem em mais ${plural(fragsLeft, 'chamado', 'chamados')} hoje.` : 'Grau já vencido: os fragmentos voltam amanhã. O grau novo sempre dá.'}</small>
       <small class="petlairagain">Repetição até segunda · ${ico('frag')}<b class="num">${nint(t.repeat)}</b>
-        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
+        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas, na metade do que paga um grau novo. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
     const rl = here.relic, need = rl.need;
     const relic = `<div class="petlairrelic">${ico('reliquia')}<span class="rowtitle"><b>${esc(rl.label)}</b>${rl.text ? infoBtn(rl.text, `Sobre a relíquia ${rl.label}`) : ''}</span>
       ${petLairStars(rl, L.stars_max)}
@@ -18970,7 +19071,7 @@ function petLairHtml(p) {
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. ${L.cake ? `Faltou rara? Ligue "Completar com bolo", ao lado do custo: cada rara que falta vale ${nint(L.cake.per_rare)} bolos de festa, e o bolo só sai se faltar. ` : ''}A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa e paga a parte dele: a comida do chamado e o prêmio grande (as quantidades e as chances); nas semanas seguintes, inteiro.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro, mas subir paga mais: o grau ainda não vencido paga o dobro de um já vencido, e a pedra, a relíquia e o ovo dele saem com uma chance maior que a do grau já vencido. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa só a parte da comida dele; nas semanas seguintes, a comida inteira. Os números são do prêmio cheio, de quem faz todo o dano: quem chama leva metade garantida e a outra metade pela parte do dano dele na luta.</p>
       ${L.jump ? `<p class="kvnote">O salto chama direto um grau mais alto, até ${nint(L.jump)} acima do seu melhor (o ×5 e o ×10 na grade). Ele come a comida de cada grau do caminho e, se o chefão cair, paga o prêmio de cada um, como se você vencesse um a um, numa arca só. Se ele não cair na hora, a comida de todos os graus foi gasta.</p>` : ''}</details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
@@ -20001,7 +20102,7 @@ function petGoalsHtml(p) {
     <div class="petgoalband"><div class="petgoalhead"><h4>A semana</h4>${count(G.week)}<small>viram na segunda</small></div>${lines(G.week, 'po')}${bonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A vida de ${esc(p.name)}</h4><span class="kindchip num">${nint(G.life_done)}/${nint(life.length)}</span></div>${medals}
       <p class="petgoalworth">${petIcon('cristal')}<span>${worth ? `Já valem <b class="num">${plural(worth, 'cristal', 'cristais')}</b> de memória na despedida` : `Cada marco vale ${plural(G.life_crystals, 'cristal', 'cristais')} de memória na despedida`}</span></p></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, girar a máquina no rancho, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, elevar e forjar os itens, enfrentar os chefões, comprar na feira), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
       <p class="kvnote">A vida: dez marcos de ${esc(p.name)}, cada um uma vez. Eles não pagam agora: cada um soma ${plural(G.life_crystals, 'cristal', 'cristais')} de memória quando ele for para o salão. Com todos, o próximo ganha a volta rápida até 85% do nível dele, em vez de 70%.</p></details></section>`;
 }
 function petMemoryHtml(p) {  // a lembrança: o bichinho novo escolhe um talento do último que se foi, uma vez só
@@ -23987,6 +24088,10 @@ $('#home-bichinho').addEventListener('click', ev => {
   const sub = hit('[data-petsub]');
   const rupture = hit('[data-pet-rupture-hold]'), ruptureReport = hit('[data-pet-rupture-report]');
   if (rupture) { petRuptureHold(rupture); return; }
+  if (hit('[data-pet-lineup-edit], [data-pet-lineup-pick], [data-pet-lineup-cancel], [data-pet-lineup-save], [data-pet-lineup-clear]')) {
+    petRuptureLineupClick(hit);
+    return;
+  }
   if (hit('[data-pet-rupture-result]')) { openRuptureReport(S.agenda?.rupture?.last || petRupture(S.pet?.pet).last); return; }
   if (ruptureReport) {
     const R = petRupture(S.pet?.pet);

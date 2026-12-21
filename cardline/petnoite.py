@@ -175,7 +175,7 @@ def _set_mat(con: sqlite3.Connection, user_id: int, key: str, n: int) -> None:
 def settle(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """O prêmio das Noites que acabaram e ainda não pagaram esta conta (até `BACK` para trás), no bichinho vivo dela: as
     moedas no bolso dele, o pó e a pedra na conta, o lendário no baú de itens; o que entrou fica num baú na Arena."""
-    from . import pet, petchest, petgear, petlair
+    from . import pet, petchest, petgear, petgoals, petlair
     uid = row["user_id"]
     paid = _mat(con, uid, PAID_KEY)
     due = [n for n in nights(now - BACK, now - SETTLE) if n["end"] + SETTLE <= now and int(n["start"] // 60) > paid]
@@ -655,23 +655,14 @@ def go(con: sqlite3.Connection, row: sqlite3.Row, st: dict, role: str, now: floa
     from . import pet, petlive, petranch
     m = st[MARK]
     if role == "ativo":
-        if st.get("dead"):
-            m["why"] = "morreu"
+        went = pet.go_alone(con, row, st, pet.ARENA, now)  # a ida sozinha de sempre (a da Ruptura também)
+        if went["blocked"]:
+            m["why"] = "morreu" if went["blocked"] == "dead" else "está numa expedição"
             return False
-        if st.get("trip"):
-            m["why"] = "está numa expedição"
-            return False
-        woke = pet.asleep(st, now)
-        if woke:
-            st["sleep_until"] = now
-        was = st["place"]
-        origin = (st.get("shopping") or {}).get("from") or "rancho" if was == pet.SHOP else was
-        st.pop("shopping", None)
-        m.update(went=now, **{"from": origin})
+        woke, was = went["woke"], went["was"]
+        m.update(went=now, **{"from": went["origin"]})
         m.pop("why", None)
-        if was != pet.ARENA:
-            pet._travel(con, row, st, pet.ARENA, now)
-        else:
+        if not went["moved"]:
             pet.arena_join(con, row, st, False, now)
         text = (f"{row['name']} {'acordou e ' if woke else ''}saiu {pet._from(was)} para a {LABEL}" if was != pet.ARENA
                 else f"{row['name']} começou a {LABEL} na Arena")

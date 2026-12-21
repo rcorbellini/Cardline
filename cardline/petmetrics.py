@@ -69,9 +69,23 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # "covil"), e o chefão cresce com o grau (a carapaça, o golpe e a vida; `LAIR_SCALE`, `LAIR_MID`, `LAIR_DPS`)
 # 2026-12-20a: o item sorteado da Noite da Arena sai de um conjunto sorteado entre os que existem, pela semente
 # (`petgear.set_of`); antes saía sem conjunto. Vale para os que já caíram
-# 2026-12-21a: o fim de jogo do 6.000 no Pico (`petlate`: as levas juntas, a joia da vaga, a essência) e a segurada no item
+# 2026-12-20b: a pedra contra a volta ("Não voltar") abre no +10, não mais no +16 (`petgear.REGRESS_FROM`), pelo mesmo
+# preço: tantas pedras quanto o + de destino
+# 2026-12-21a: o covil paga mais por subir que por repetir (`petlair.NEW_PART` 25% do prêmio inteiro, era 20%;
+# `REPEAT_PART` 12,5% no grau já vencido, era o inteiro), o bônus da semana soma no grau novo com a base `WEEK_BASE`
+# (0,25 da chance cheia no novo, 0,2 no já vencido), e quem chama leva metade fixa e metade pela parte do dano (`SHARE_FIXED`)
+# 2026-12-21b: os objetivos sem a pipeline (o primeiro corte do bichinho para o aidlepets): de 28/12 em diante (a semana 53),
+# o dia sorteia entre elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no
+# ferreiro, além dos de antes; a semana, entre elevar itens, os chefões e a Reunião (`petgoals.ITEMS_FROM`)
+# 2026-12-21c: o prêmio do chefão de evento paga a defesa que ficou parada: as moedas cheias são as da defesa da conta no
+# recorde do lugar pelo tempo em que o chefão segurou o lugar (`petdefense.event_prize`), metade garantida e metade pela
+# parte justa do dano (a parte vezes quem bateu); a experiência vai de 60 a 120 pela mesma parte. Antes, 60 + 240 × a parte
+# 2026-12-21d: o ganho por nível cai com o nível (`pet.LEVEL_STAGE_GAIN`, `pet.GAIN_LEVELS`): cheio até o 199, a metade do
+# 200 ao 399 e um décimo do 400 em diante. Quem já tinha passado do 200 é convertido uma vez (`gain_v`): as forças perdem o
+# que a regra nova não daria, para quem já jogou e quem chega depois ficarem iguais no mesmo nível
+# 2026-12-21e: o fim de jogo do 6.000 no Pico (`petlate`: as levas juntas, a joia da vaga, a essência) e a segurada no item
 # que cai depois do 6.000 (`petgear.late_level`, 85% de cada nível acima, na defesa, no ferreiro, no covil e no marco)
-BALANCE = "2026-12-21a"
+BALANCE = "2026-12-21e"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

@@ -1,0 +1,28 @@
+# O pedido de publicação: o título já vem com "[publicar]" e a etiqueta `publicar`, que disparam a esteira "Publicar"
+# (.github/workflows/publicar.yml). Só vale aberta pelo rcorbellini; de outra conta, a esteira falha sem tocar na produção.
+name: Publicar em produção
+description: Publica o último commit da main no cardline.com.br (só o rcorbellini)
+title: "[publicar] "
+labels: [publicar]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ao abrir, a esteira **Publicar** leva o **último commit da main** para a produção, pela rotina de `deploy/publicar.sh`:
+        - extrai o commit em `~/cardline-releases/<commit>`;
+        - roda a suíte e confere o contrato das automações dentro da cópia (~20 min);
+        - espera a fila de pipelines e atualizações esvaziar, por até 1 h; se não esvaziar, não publica;
+        - faz o backup se o esquema do banco sobe, reinicia e confere;
+        - se a versão nova não subir, volta para a anterior.
+
+        No fim ela comenta na issue o commit publicado e o status, e fecha a issue.
+
+        Antes de abrir: se o `uv.lock` mudou, rode `uv sync` na pasta de trabalho. Só o rcorbellini pode publicar: aberta
+        por outra conta, a esteira falha e nada roda na máquina de produção.
+  - type: textarea
+    id: nota
+    attributes:
+      label: Nota (opcional)
+      description: Só para o histórico. A esteira não lê este texto.
+    validations:
+      required: false

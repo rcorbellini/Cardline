@@ -21,7 +21,8 @@
 - **O chefão de evento:** a cada seis horas, um chefão aparece num lugar (o mesmo para todo mundo) por três horas, com
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele, na
   luta solta (`petlive`, `petreunion.fight`; o cerco, o time batendo dos postos, saiu em 14/12/2026). Quando ele cai, quem
-  bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
+  bateu recebe (moedas pelo recorde da conta na defesa do lugar e pela parte do dano, experiência pela parte, o bolo e o
+  visual do chefão, que não se vende; `event_prize`), quando o dono
   olhar, logo depois da queda (`BOSS_SETTLE`): a rodada ao vivo grava a parte de todos quando fecha, e a parte é desse
   total; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
@@ -41,7 +42,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlate, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petgoals, petlate, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -1857,6 +1858,22 @@ SIEGE_U = (16.0, 38.0, 60.0, 82.0, 27.0, 49.0, 71.0, 93.0)  # onde cada posto fi
 BOSS_SETTLE = 0.0  # a espera do prêmio depois da queda. Era 1.200 s (20 min), para a varredura andar a defesa de todos e o dano
 # de cada um entrar na conta. Desde a luta ao vivo (`petlive`), a rodada fecha de uma vez para todo mundo, e a queda é
 # marcada nesse fechamento: o dano de todos já está contado. O prêmio sai na hora (08/12/2026, o dono)
+# o prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio pelo maior lvl do local do evento e também fazer a fração
+# por participação algo semelhante ao que fizemos com covil"). Antes: 60 + 240 × a parte em moedas e 60 de experiência, iguais
+# em qualquer nível. Meia hora a 40 minutos de chefão (com as levas paradas no lugar) pagava 85 a 97 moedas, contra mais de mil
+# de uma hora subindo a defesa no nível 300. Agora as moedas cheias (com todo o dano) valem `EVENT_HOURS` horas da defesa subindo
+# no recorde da conta no lugar do evento (`defense_hour`), e a conta leva `EVENT_FIXED` delas garantida e o resto pela parte do
+# dano (a regra do covil, `event_cut`). A experiência segue a mesma parte sobre o dobro da de antes (`EVENT_XP`): a da defesa não
+# cresce com o nível (um por nível), então ela só escala com a participação. Nunca menos que o prêmio de antes (`EVENT_FLOOR`)
+# Refeito em 21/12/2026 (o dono: "a ideia desse PR não é aumentar a quantidade de ouro que entra"; a régua das arcas de
+# verdade mediu 119 → 6.512 moedas por arca com as duas horas): as moedas cheias são as da defesa da conta no recorde do
+# lugar **pelo tempo em que o chefão segurou o lugar** (da chegada à queda, no máximo `BOSS_STAY`), o que a defesa parada
+# deixou de pagar. A parte vai pela parte justa do dano (`event_cut`: a parte vezes quantas contas bateram), então quem fez a
+# parte dele leva a defesa inteira que perdeu, e a sala toda junta nunca leva mais que as defesas paradas: o chefão vira
+# um lugar para ciclar sem ser a torneira de ouro. A régua: `scripts/bichinho_premios_reais.py`
+EVENT_FIXED = .5
+EVENT_XP = 120
+EVENT_FLOOR = (60, 240, 60)  # as moedas de antes (a base e o quanto a parte soma) e a experiência de antes
 BOSS_LOOKS = ("rastro_chefao",)  # a coroa do chefão saiu com os chapéus (03/12/2026)
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -2192,6 +2209,36 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
                            link="#/inicio/bichinho?aba=lugares")
 
 
+def defense_hour(worth: int) -> int:
+    """As moedas de uma hora da defesa subindo um nível por rodada (`LEVEL_TIME`) no nível `worth` (o recorde mais o começo da
+    fronteira), pela conta de `_reward`, sem o troféu da Arena nem a Grande Ruptura."""
+    return round(3600 / LEVEL_TIME) * (1 + min(max(0, worth), COIN_TOP) // 10)
+
+
+def event_worth(con: sqlite3.Connection, user_id: int, place: str) -> int:
+    """O nível que o prêmio do chefão de evento lê: o maior nível que a conta já venceu na defesa do lugar do evento (o recorde
+    de lá), mais o começo da fronteira, como a moeda da defesa daquele lugar (`_reward`)."""
+    return load(con, user_id, place)["best"] + REGIONS.get(place, {}).get("start", 0)
+
+
+def event_cut(share: float, hitters: int = 1) -> float:
+    """A parte do prêmio do chefão de evento pela parte justa do dano: a parte (`share`, de 0 a 1) vezes quantas contas bateram
+    (`hitters`), até 1. `EVENT_FIXED` garantida e o resto por ela: quem fez a sua parte leva o prêmio cheio."""
+    fair = min(1.0, max(0.0, share) * max(1, hitters))
+    return EVENT_FIXED + (1 - EVENT_FIXED) * fair
+
+
+def event_prize(worth: int, share: float, held: float = BOSS_STAY, hitters: int = 1) -> dict:
+    """As moedas e a experiência do chefão de evento para quem bateu (`collect_boss`): a defesa no nível `worth` pelo tempo em que
+    o chefão segurou o lugar (`held`, em segundos, até `BOSS_STAY`) e a `EVENT_XP`, vezes a parte justa do dano (`event_cut`),
+    nunca menos que o prêmio fixo de antes (`EVENT_FLOOR`)."""
+    k = event_cut(share, hitters)
+    base, by_share, xp = EVENT_FLOOR
+    hours = min(max(0.0, held), BOSS_STAY) / 3600
+    return {"coins": max(base + round(by_share * share), round(hours * defense_hour(worth) * k)),
+            "xp": max(xp, round(EVENT_XP * k)), "cut": round(k, 3)}
+
+
 def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
     """O prêmio dos chefões em que a conta bateu: pela parte do dano (moedas), mais a experiência, o bolo e o visual do
     chefão (o néctar saiu daqui em 17/11/2026: com tantos chefões, ele deixava de ser raro). O que foi embora sem cair
@@ -2203,7 +2250,10 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     from . import petreunion
     for hit in found:
         if hit["slot"] >= petreunion.BASE:  # um irmão da Reunião dos Filhos: o prêmio dele (e o de quem bateu nos três)
-            changed |= petreunion.settle(con, row, state, hit, now)
+            if petreunion.settle(con, row, state, hit, now):
+                changed = True
+                petgoals.tick(con, row, state, "chefao", now)  # os objetivos (20/12/2026): a Reunião conta como um chefão
+                petgoals.tick(con, row, state, "reuniao", now)
             continue
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
@@ -2252,9 +2302,15 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                                f": num grau já vencido, os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
                 pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+                petgoals.tick(con, row, state, "chefao", now)  # o chamado do covil (quem chamou e quem ajudou)
                 changed = True
                 continue
-            coins, xp = 60 + round(240 * share), 60
+            worth = event_worth(con, row["user_id"], hit["place"])  # o recorde da conta no lugar do evento
+            came = con.execute("SELECT starts_at FROM pet_bosses WHERE slot = ?", (hit["slot"],)).fetchone()[0]
+            held = hit["done"] - datetime.fromisoformat(came).timestamp()  # o tempo em que a defesa do lugar ficou parada
+            hitters = con.execute("SELECT COUNT(*) FROM pet_boss_hits WHERE slot = ? AND dmg > 0", (hit["slot"],)).fetchone()[0]
+            pz = event_prize(worth, share, held, hitters)
+            coins, xp = pz["coins"], pz["xp"]
             state["coins"] += coins
             petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
             state["xp"] += xp
@@ -2284,10 +2340,11 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             pos, of = petchest.rank(con, hit["slot"], row["user_id"])
             petchest.boss(con, row["user_id"], hit["place"], "chefao", now, {
                 "boss": BOSSES[hit["place"]]["key"], "label": label, "share": round(share, 3), "place_rank": pos, "of": of, "combos": hit["combos"],
-                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
+                "coins": coins, "xp": xp, "worth": worth, "cut": pz["cut"], "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
                 "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
-                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
+                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}. As moedas seguem o seu recorde {there} "
+                       f"(nível {worth}) e o tempo em que ele segurou o lugar, com {round(pz['cut'] * 100)}% do prêmio cheio: metade garantida e a outra metade pela sua parte do dano na sala.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
             if hit["owner"] is not None and hit["tier"] == 0:
@@ -2302,6 +2359,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             continue
         pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+        petgoals.tick(con, row, state, "chefao", now)  # lutou contra o chefão de evento: conta caindo ou não (bater é participar)
         changed = True
     petreunion.chronicle_support(con, row, now)
     return changed
@@ -2777,9 +2835,13 @@ _MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.
              "protegido": "Uns não sentem o próprio elemento; o combo com um amigo passa."}
 
 
-def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+def view(con: sqlite3.Connection, user: auth.User, now: float, reprise: str | None = None) -> dict:
     """A defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time, o que rendeu enquanto a pessoa
-    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`)."""
+    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`).
+
+    `reprise` é a luta de chefão que a página espera (a do chamado que ela acabou de fazer, `chefao:<slot>`): se ele já caiu
+    antes de ela pedir (`petlive.fallen`), vem a rodada dele do começo, com `reprise` e a rodada (`round`) até o tombo, em
+    vez das levas."""
     found = pet._living(con, user.id, now)
     if found is None:
         return {"defense": None, "records": records(con, user.id, now)}
@@ -2787,7 +2849,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     from . import petcall
     with con, petmetrics.source("defesa"):  # o que a defesa rendeu entra no fluxo como dela (o gatilho anota na gravação)
         if pet._plaza_changed(con, row):
-            return view(con, user, now)
+            return view(con, user, now, reprise)
         before = pet.stage_of(state["xp"])[0]
         returned = "goal" in (state.get("called") or {}) and petcall.home(con, row, state, now)
         d, changed = advance(con, row, state, now)
@@ -2810,12 +2872,17 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora
+    again = None  # o segundo da queda, na reprise da luta que a página pediu e que caiu antes de ela ver (`petlive.fallen`)
+    if reprise and not (live and F["key"] == reprise) and (found := petlive.fallen(con, d["place"], reprise, now)):
+        F, live = found
+        again = live["ended"]
+    seen = now if again is None else live["t0"] + again - 1e-3  # a hora da luta mostrada: agora, ou o último instante antes da queda
     rupture = F if F and F["kind"] in ("ruptura", "ruptura_chefe") else None
     waves = bool(live) and F["kind"] in ("levas", "ruptura")  # as levas da defesa (a sala de todos)
     room_level = (live["args"].get("level") if live["args"].get("level") is not None else live["args"].get("show")) if waves else None
     shown = room_level if room_level is not None else d["level"]  # o nível que a cena mostra: o da sala
     rv = F["rv"] if live and F["kind"] == "reuniao" else None
-    ev = (event_for(con, d["place"], now) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
+    ev = (event_for(con, d["place"], seen) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
     meter = None
     rupture_boss = None
     if live:
@@ -2840,6 +2907,10 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         if rupture and F["kind"] == "ruptura" and F["state"].get("pace"):
             T = max(DT, min(T, replay.get("time") or T, F["end"] - live["t0"]))
         replay_since, replay_pace = live["t0"], 1.0
+        if again is not None:  # a reprise começa agora, do começo da rodada, e acaba no tombo dele (a página busca as levas depois)
+            T = live["until"]
+            replay["time"] = min(replay.get("time") or T, T)
+            replay_since = now
     elif rupture:
         fighters = []
         replay = {"held": True, "level": rupture["front"]["level"], "tracks": [], "time": 0.0, "passed": False,
@@ -2910,6 +2981,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if live:  # a luta de todos: quem a conta não vê aparece sem nome, e cada um diz quando entrou e saiu da rodada
         visible = (feed.visible(con, user) if user.id else set()) | {user.id}
         out["defense"]["live"] = {"fight": F["key"], "ver": petlive.version(d["place"])}
+        if again is not None:
+            out["defense"]["reprise"] = {"fight": F["key"], "fell": round(again, 2)}
         for i, (e, m) in enumerate(zip(out["defense"]["team"], live["members"])):
             if m["user"] not in visible:
                 e.update(name="", owner=None, anon=True, look=petlive.look(con, m["pet"], now))
