@@ -190,7 +190,7 @@ def shell_back(f: dict) -> float:
 
 def _fresh_skill(f: dict) -> None:
     """O estado da habilidade de cada vida (`petskills`; sem ela, nada): a recarga, o modo, a sequência no alvo e a casca."""
-    f.update(sk_ready=0.0, sk_mode=None, sk_until=0.0, sk_hits=0, sk_tgt=None, sk_sure=False, sk_crit=False, shell=None)
+    f.update(sk_ready=0.0, sk_mode=None, sk_until=0.0, sk_hits=0, sk_tgt=None, sk_sure=False, sk_crit=False, shell=None, surplus=0.0)
 
 
 def power_scale(rating: float) -> float:
@@ -344,7 +344,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
             f["hp_max"] = support.reserve(i, full)
         x, y = f.get("spot") or spots[i % len(spots)]
         _fresh_skill(f)
-        f.update(hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
+        f.update(splash0=f["splash"], hp=f["hp_max"], x=x, y=y, st={}, charge=f["every"] // 2, cd=0.0 if f.get("join") else rng.uniform(.3, .8), back=False, stance="ataca",
                  guards=0, target=None, mood={}, next=DT * i, hit_at=-STUNG - 1, trace={}, keys=[[0.0, round(x, 1), round(y, 1)]], vx=0.0, vy=0.0,
                  breath=0.0, pain=0.0, combos={}, down=None, out=False)
         if f.get("join"):  # ainda não chegou: fora da luta, sem contar como queda
@@ -651,9 +651,10 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         focus *= pettalents.ranged(f.get("far_spell", 0.0), dist(f, fighters[target]), reach(f))  # o poder de longe (o lendário)
         restore = f.get("spell_heal", 0.0)
         spill = 0.0
+        extra = petskills.take_surplus(f) * f.get("splash0", f["splash"])  # a sobra da garra (o I12): poderes inteiros a mais neste estouro
         for j in hit:
             g = fighters[j]
-            size = f["splash"] * petpower.POWER_K * star * echo
+            size = (f["splash"] + extra) * petpower.POWER_K * star * echo
             if f.get("spell_crit") and rng.random() < petpower.crit(f["crit"], 100 * f.get("crit_band", 0.0)) * f["spell_crit"]:  # o poder que acerta crítico (o lendário)
                 size *= CRIT_K + f["critdmg"]
             dmg = size * edge(f, g) * mitigate(g, True, size) * resist(f, g)
@@ -939,7 +940,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 continue
             sk = f["skill"]
             hit = [j for j in foes_of(i) if math.hypot(fighters[j]["x"] - m[2], fighters[j]["y"] - m[3]) <= petpower.POWER_RADIUS * f["radius"] * sk["radius"]]
-            size = f["splash"] * petpower.POWER_K * sk["k"]
+            size = f["splash"] * petpower.POWER_K * (sk["k"] + petskills.take_surplus(f))  # a sobra da garra: o Meteoro maior (o I12)
             for j in hit:
                 hurt(i, j, size * edge(f, fighters[j]) * mitigate(fighters[j], True, size) * resist(f, fighters[j]), 2)
             fx = petpower.power(f["element"])["fx"]
@@ -1311,9 +1312,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                 model = petskills.garra_model()  # o modelo da garra da v2 (o I12): o teto de todos, em poderes
                 if model:
                     top = full(f) if model == 1 else max(float(every(f)), petskills.ceiling(f, every(f)) if petskills.holds_power(f, t) else 0.0)
-                    if f["charge"] > top:
-                        f["lost"] = f.get("lost", 0.0) + (f["charge"] - top) / every(f)  # a garra perdida no teto (a régua mede)
-                        f["charge"] = top
+                    if f["charge"] > top:  # o que passa do teto vira a sobra do próximo estouro (o I12); o resto se perde (a régua mede)
+                        f["lost"] = f.get("lost", 0.0) + petskills.overflow(f, top, every(f))
                 sk = f.get("skill")
                 if sk and skill_ready(i, j) and use_skill(i, j):  # a habilidade (`petskills`) toma o lugar do golpe
                     continue

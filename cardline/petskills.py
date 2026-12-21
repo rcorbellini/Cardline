@@ -180,6 +180,36 @@ def garra_model() -> float:
     return petpower.V2.get("garra", 1.0 if "garra" in LIVE else 0.0)
 
 
+# a sobra da garra (o I12, o dono aprovou em 16/12/2026: "a garra que passa do teto vira estouro ou um Meteoro maior, em vez de se
+# perder"). O que passa do teto de dois poderes fica guardado, até `SURPLUS_TOP` poderes, e sai somado ao próximo estouro dele: o
+# poder comum, o estouro do Avatar ou o Meteoro que cai (a mesma regra para os três, a mais legível: "o que transborda vai no
+# próximo"). O resto, acima disso, se perde (a régua conta). Peça "garra" da v2; a régua compara com `V2["sobra"] = 0`
+SURPLUS_TOP = 1.0
+
+
+def overflow(f: dict, top: float, every: int, key: str = "charge") -> float:
+    """A garra acima de `top` vira sobra (`f["surplus"]`, em poderes, até `SURPLUS_TOP`): devolve o que se perdeu, em poderes. A
+    garra fica no teto. `key` é onde o campo de luta guarda a garra (a arena, `charge`; a defesa e os chefões, `hits`)."""
+    if f[key] <= top:
+        return 0.0
+    extra = (f[key] - top) / every
+    f[key] = top
+    if not petpower.V2.get("sobra", 1.0 if "garra" in LIVE else 0.0):
+        return extra
+    keep = min(extra, max(0.0, SURPLUS_TOP - f.get("surplus", 0.0)))
+    f["surplus"] = f.get("surplus", 0.0) + keep
+    return extra - keep
+
+
+def take_surplus(f: dict) -> float:
+    """A sobra guardada sai no estouro que sai agora (em poderes, somada ao tamanho dele) e zera."""
+    extra = f.get("surplus", 0.0)
+    if extra:
+        f["surplus"] = 0.0
+        f["surplus_out"] = f.get("surplus_out", 0.0) + extra  # a régua mede quanto da sobra virou estouro
+    return extra
+
+
 def ceiling(f: dict, every: int) -> float:
     """O máximo de garra: o preço do poder (no modelo da v2, `GARRA_TOP` poderes), ou o da habilidade que guarda mais (o Meteoro
     guarda dois poderes)."""

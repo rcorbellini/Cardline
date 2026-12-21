@@ -8835,3 +8835,33 @@ def test_the_wall_counts_the_protected_that_passed_by_the_element_they_shrug_off
     assert "you" not in next(b for b in petdefense.bestiary(1_000, place) if b["key"] == "protegido")
     plain = row | {"element": "neutro"}  # o protegido sai da roda: quem não tem elemento não tem um que ele não fere
     assert "you" not in next(b for b in petdefense.bestiary(1_000, place, plain, state | {"element": "neutro"}) if b["key"] == "protegido")
+
+
+# --- a rodada 5 dos talentos v2: o combate (o I12 e o P1; docs/bichinho-talentos-v2-rodada5-combate.md) ----------------------
+
+def test_the_garra_over_the_top_feeds_the_next_burst_instead_of_vanishing(skills_on):
+    """A sobra da garra (o I12, o dono aprovou em 16/12/2026): o que passa do teto fica guardado, até um poder, e sai somado ao
+    próximo estouro; o resto se perde. Sem a peça (`V2["sobra"] = 0`), tudo o que passa se perde, como antes."""
+    f = {"charge": 35.0}
+    assert skills_on.overflow(f, 20.0, 10) == pytest.approx(.5)  # 1,5 poder acima: um vira sobra, meio se perde
+    assert f["charge"] == 20.0 and f["surplus"] == pytest.approx(1.0)
+    f["charge"] = 25.0
+    assert skills_on.overflow(f, 20.0, 10) == pytest.approx(.5)  # a sobra já está cheia
+    assert skills_on.take_surplus(f) == pytest.approx(1.0) and f["surplus"] == 0.0 and skills_on.take_surplus(f) == 0.0
+    skills_on.petpower.V2["sobra"] = 0.0
+    g = {"charge": 35.0, "hits": 35.0}
+    assert skills_on.overflow(g, 20.0, 10) == pytest.approx(1.5) and not g.get("surplus")
+    assert skills_on.overflow(g, 20.0, 10, "hits") == pytest.approx(1.5) and g["hits"] == 20.0  # a defesa e os chefões guardam em `hits`
+
+
+def test_the_arena_spends_the_surplus_on_the_power(skills_on):
+    """Na arena, quem enche mais garra do que o teto guarda bate mais forte com a sobra (o mesmo combate, a mesma semente)."""
+    def left(sobra: float) -> float:
+        skills_on.petpower.V2["sobra"] = sobra
+        me = _sturdy(petarena.fighter(ROW, _skilled("arcano", 0), [], T0))
+        foe = _sturdy(petarena.fighter(ROW | {"id": 2, "seed": 8}, _skilled("golpe", 0), [], T0), 200.0)
+        me["rate"], me["gain"] = 0.3, 3.0 * me["every"]  # três poderes de garra por golpe: um passa do teto de dois
+        foe["rate"] = .01
+        petarena.brawl([me, foe], [0, 1], T0, 5)
+        return foe["hp"]
+    assert left(1.0) < left(0.0)
