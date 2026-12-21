@@ -1,0 +1,35 @@
+# O check "Aprovação do dono" (obrigatório na proteção da main): vermelho em todo PR que mexe numa área do dono (o
+# CODEOWNERS) até o dono pôr a etiqueta `dono-aprovou`; um push novo tira a etiqueta. As regras estão em
+# `scripts/ci/dono.py`. Roda pelo `pull_request_target`, com o código da main (nunca o do PR): o PR não muda quem o julga.
+name: Aprovação do dono
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+
+concurrency:
+  group: dono-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write  # tirar a etiqueta depois de um push novo
+  issues: write
+
+jobs:
+  dono:
+    name: Aprovação do dono
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4  # a main: o CODEOWNERS e o script de confiança
+        with:
+          sparse-checkout: |
+            .github/CODEOWNERS
+            scripts/ci/dono.py
+          sparse-checkout-cone-mode: false
+      - name: O PR mexe em área do dono? Se mexe, o dono aprovou?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/dono.py

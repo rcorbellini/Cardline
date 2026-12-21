@@ -2,7 +2,8 @@
   {
     "date": "2026-12-20",
     "changes": [
-      "Na forja, \"Não voltar\" agora aparece do +10 em diante, e não só depois do +15: se o refino falhar, as pedras de proteção seguram o + de agora (tantas quanto o + que você tenta, só na falha)."
+      "Na forja, \"Não voltar\" agora aparece do +10 em diante, e não só depois do +15: se o refino falhar, as pedras de proteção seguram o + de agora (tantas quanto o + que você tenta, só na falha).",
+      "O chefão chamado no Covil que cai em poucos segundos agora aparece na cena: a luta é mostrada do começo até a queda, mesmo quando ele cai antes de a tela carregar."
     ]
   },
   {
