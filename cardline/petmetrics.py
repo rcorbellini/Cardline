@@ -85,7 +85,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # que a regra nova não daria, para quem já jogou e quem chega depois ficarem iguais no mesmo nível
 # 2026-12-21e: a escalação da Reunião dos Filhos (`petreunion.drive`, na varredura e na agenda do servidor): o ativo escalado vai
 # sozinho para o lugar dela quando ela começa. Nenhum número muda; a presença na terça pode subir
-BALANCE = "2026-12-21e"
+# 2026-12-21f: a Hora dos Chefes (`pethora`): todo domingo das 21h à meia-noite, os chefões de evento todos juntos, um por
+# lugar, e o baú da Hora (as moedas e o pó da Noite pela parte do dano da Hora, a pedra, o ovo da Reunião por queda e o item)
+BALANCE = "2026-12-21f"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
@@ -234,7 +236,9 @@ def summarize_bosses(con: sqlite3.Connection, now: float) -> int:
         from . import petreunion
         bro = petreunion.of_slot(b["slot"])  # um irmão da Reunião: o lugar da linha é o da Reunião, o chefão é o irmão
         bro = bro if bro and bro[1] < len(petreunion.ORDER) else None
-        ctx = "reuniao_rainha_fim" if queen and b["owner"] is None else "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None else "reuniao_fim" if bro else "evento_fim"
+        from . import pethora
+        ctx = ("reuniao_rainha_fim" if queen and b["owner"] is None else "rainha_fim" if queen else "chamado_fim" if b["owner"] is not None
+               else "reuniao_fim" if bro else "hora_fim" if pethora.of_slot(b["slot"]) else "evento_fim")
         key = ("rainha" if queen else petdefense.BOSSES[bro[0]["trio"][bro[1]]]["key"] if bro
                else petdefense.BOSSES.get(b["place"], {}).get("key", b["place"]))
         fight(con, ctx, b["place"], key, b["tier"] or 0, b["owner"], None, b["done"] is not None, end - start, b["hp_max"], {

@@ -16,10 +16,10 @@ import html
 import math
 import re
 
-from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
+from . import pet, petarena, petcall, pethora, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.21.12"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.13"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -497,7 +497,8 @@ e o poder, quando sai, toma o lugar do golpe. O que muda é o chefão: o jeito, 
 
 ### O chefão de evento
 A cada {_h(petdefense.BOSS_EVERY)} um chefão aparece num lugar do mapa e fica até {_h(petdefense.BOSS_STAY)} ou até cair.
-**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Trombeta, a Reunião, a Noite da Arena e os
+Todo domingo à noite, na Hora dos Chefes, vêm todos de uma vez, cada um no lugar dele (a seção dela conta como funciona).
+**Lugares → Eventos** mostra onde ele está agora e onde vem nos próximos sete dias, com a Trombeta, a Reunião, a Noite da Arena, a Hora dos Chefes e os
 chefões chamados no covil que estão no campo. O que tem o selo **Experimental** é uma sessão da equipe para validar o jogo: a
 potência dela pode deixar o chefão mais forte ou mais fraco, e o prêmio sai igual.
 Quando ele visita a fronteira, ela abre para quem ainda não tem o nível. Basta ir ao lugar e ficar: todo bichinho
@@ -624,6 +625,32 @@ Gosmatriz, deixa menos vida), nunca do tamanho da sala: um time mais forte derru
 garantido e {_pct(petlair.QUEEN_RELIC)} de chance de uma das três relíquias lendárias (só dela); na
 {petlair.QUEEN_PITY}ª vitória seguida sem ela, a relíquia vem garantida, uma que você ainda não tem. Quem lutou leva o
 prêmio da fase 2 (na Reunião, abaixo)."""
+
+
+def _hora() -> str:
+    n = len(pethora.places())
+    full = round(1 / pethora.EGG_STEP)
+    return f"""Todo domingo, das {pethora.HOUR}h à meia-noite (horário de Brasília), é a **Hora dos Chefes**: os {n} chefões de evento
+chegam juntos, cada um no lugar dele (a fronteira também, e ela abre para quem ainda não tem o nível), e ficam as
+{_h(pethora.STAY)} da Hora ou até cair. Cada um é o chefão de evento de sempre, nivelado, com os golpes e o momento dele, e
+paga a quem bateu o prêmio de sempre do chefão de evento. O chefão de evento comum que cairia nessa janela não vem.
+
+**A preparação:** dois dias antes, a Hora aparece em **Lugares → Eventos**, com os {n} chefões e os lugares, e a rota abre.
+Monte a rota do ativo: a ordem dos lugares em que você quer que ele bata. Na hora, ele acorda, sai sozinho de onde estiver e vai ao
+primeiro chefão de pé da rota; quando ele cai, vai ao próximo; quando a rota acaba (ou a Hora), volta para onde estava (ou
+para o rancho, se o lugar não abre mais para ele). Mandar o ativo para outro lugar com a mão durante a Hora tira a rota: ele
+fica onde você deixar. Uma hora antes, o aviso chega no sino.
+
+**Dividir a sala é o jogo:** a regra da multidão vale em cada lugar, então o time espalhado derruba mais chefões nas três
+horas do que todo mundo junto num só.
+
+**A recompensa:** quando a Hora acaba (ou quando o último cai), quem bateu em algum chefão que caiu leva o **baú da Hora**,
+na Praça: {petreunion.COINS[0]} moedas mais até {petreunion.COINS[1]} pela parte do dano da conta na Hora inteira, o pó de
+meio chamado do covil no grau do seu recorde mais o da parte, e uma pedra de proteção (as moedas nunca ficam abaixo de
+{_n(petnoite.FLOOR)} vez o que a defesa da conta daria nas três horas). Cada chefão que caiu com a sua conta batendo vale
+{_pct(pethora.EGG_STEP)} de chance de um ovo do raro para cima, com um cristal de memória: {full} quedas, o ovo é certo. Um item
+é sorteado entre quem bateu, com o peso das quedas; se todos os {n} chefões caírem (a **Hora cheia**, a meta de todos
+juntos), ele sai lendário."""
 
 
 def _reuniao() -> str:
@@ -990,6 +1017,10 @@ SECTIONS: list[dict] = [
      "body": _reuniao, "api": "`POST /api/pet/reuniao/foco` escolhe o alvo da conta. `POST /api/pet/reuniao/comando` escolhe o alvo de todos. Ambos recebem `focus` com `auto`, `escudo`, `cura` ou `golpe`. "
      "`POST /api/pet/reuniao/oferenda` (sem corpo) oferece as doze relíquias; `reunion.offering` diz quem ofereceu e `reunion.offer` se a sua conta pode.",
      "sources": ("petreunion", "petchest")},
+    {"key": "hora", "title": "A Hora dos Chefes", "summary": "Todo domingo à noite: todos os chefões de evento ao mesmo tempo, a rota e o baú.",
+     "body": _hora, "api": "A Hora em `GET /api/pet/eventos` (`hora`: quando, os chefões e os lugares, a vida de cada um na de agora, "
+     "`mine` com as quedas e a parte da conta, e a rota do ativo em `route`). `/api/pet/act`: `rota_hora` com os lugares na ordem, "
+     "separados por vírgula (`vulcao,pico,praca`), e `sem_rota_hora` tira a rota.", "sources": ("pethora", "petdefense", "petchest")},
     {"key": "arena", "title": "A Arena e a liga", "summary": "Os desafios, a Arena contínua, a liga do dia e o troféu.",
      "body": _arena, "api": "`POST /api/pet/{id}/battle` desafia; `ir` `arena` luta os ciclos; `arena_morador` (`ir:ID`, "
      "`voltar:ID`) põe um morador; `escalar` (o id) e `desescalar` cuidam da Noite (a escala em `arena_board.night.lineup`). A liga em "

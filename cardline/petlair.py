@@ -512,8 +512,8 @@ def _summon(con: sqlite3.Connection, user: auth.User, row: sqlite3.Row, state: d
     for at in (now, now + STAY):  # o de evento e a Reunião dos Filhos têm a vez deles: não se chama em cima (o que já caiu, sim)
         if (rv := petreunion.at(at)) is not None and rv["place"] == place and not petreunion.over(con, rv):
             raise pet.Limit(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesta hora: chame depois que ela acabar.")
-        ev = petdefense.boss_at(at)
-        if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
+        ev = petdefense.boss_here(at, place)
+        if ev is not None and not petdefense.fallen(con, ev):
             raise pet.Limit(f"{petdefense.boss_the(spec, cap=True)} de evento vem {petdefense.IN[place]} nesta hora: chame depois que ele for embora.")
     c = path_cost(place, best, tier)  # o grau novo come a parte dele; o salto, a de cada grau do caminho
     spent = _pay(state, c, use_cake)

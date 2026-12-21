@@ -138,7 +138,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   rodada só por lugar, a mesma para todos, em `pet_live`, com as ações no segundo exato e o aviso por SSE em
   `GET /api/pet/ao-vivo`) e `petsessions.py` (as sessões de chefão do Admin → Chefões: o evento, a Reunião e a Rainha na hora
   ou marcadas, com a potência só da sessão; a agenda as lê da memória do processo, `refresh` no começo, a cada mudança e na
-  varredura). Os mini jogos, os
+  varredura) e `pethora.py` (a Hora dos Chefes: todo domingo das 21h à meia-noite, os chefões de evento todos ao mesmo tempo, um
+  em cada lugar, com a rota do ativo e o baú da Hora; `petdefense.boss_here` dá o chefão de evento de um lugar e `event_bosses`
+  todos os de agora, porque `boss_at` sozinho vê um só). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
   - A caixa de sugestões do rancho (`ideas.py`, tabelas `ideas` e `idea_votes`): quem joga manda ideias, vota gostei ou não
     gostei, e a equipe responde com a decisão (`PATCH /api/ideas/{id}`, só o administrador). A tela fica no rancho, em `app.js`
