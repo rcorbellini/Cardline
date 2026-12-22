@@ -5,7 +5,8 @@ como os Stones of Jordan do Diablo 2). A análise está em `docs/bichinho-longo-
 - **O cristal de memória** (`pet_mats`, chave `cristal`): o bichinho que vai para o salão (de velhice, de doença ou
   aposentado) deixa cristais pela raridade e pelo quanto viveu (`crystals_of`). Quem sai da reserva deixa do raro para
   cima e o que o nível somou (`leaves`). A fonte é lenta e não se farma: o bichinho vive semanas. O cristal é gasto em trocar o
-  efeito único de um item e vai de presente para os amigos (um por dia, como a comida).
+  efeito único de um item, na pedra do lendário, na assimilação e no cubo. Não vai de presente (22/12/2026, a sugestão #80
+  da caixa).
 - **A linhagem**: quem chega a adulto deixa 1 ponto; veterano, 2; e o nível 100, mais 1 (`lineage_of`). Os pontos são
   da conta e dão 1% nas forças de cada bichinho que nasce depois (até `LINEAGE_MAX`), e a herança das forças do último
   sobe de 10% para até 25% (`heir_share`).

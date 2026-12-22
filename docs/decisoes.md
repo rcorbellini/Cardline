@@ -4711,3 +4711,21 @@ acontecer), mas a regra não tinha limite para o azar. A sugestão #74 já pedia
   em 13% das vezes, e não 17%.
 - **A troca de pedra do lendário** continua nos 50% do +10 de antes (`REFINE_CHANCE`).
 - **Cada tentativa fica gravada** (`pet_forge`), e `scripts/bichinho_refino.py --real` compara os acertos com a chance.
+
+## O cristal de memória não vai de presente (22/12/2026, a sugestão #80 da caixa)
+
+- **A regra:** o presente para o bichinho de outra conta é só comida. Desfaz o "vai de presente" de 17/11.
+- **Por quê:** o cristal é progressão (o cubo gasta até 12, a pedra do lendário 2, o efeito 3). Com um por dia de cada
+  conta, contas secundárias juntariam numa só o que devia nascer do que cada uma viveu.
+- **A medida** (banco de produção, só leitura): 172 presentes de 17/11 a 20/12, nenhum de cristal. Ninguém perde nada. No
+  jogo todo entraram 40 cristais nos últimos 7 dias; uma conta secundária mandando um por dia seria +7.
+- **O degrau:** 1, desligar a ligação. Cristal vinculado ou um por semana criavam regra nova para um uso que ninguém tem.
+
+## O presente chega a quem está dormindo (22/12/2026, pedido do dono)
+
+- **A regra:** o presente não é mais barrado pelo sono. O guaraná e o açaí acordam o bichinho, que fica acordado, como
+  no "Acordar"; com as outras comidas ele come e volta a dormir, para o gesto de um amigo não tirar o descanso de ninguém.
+- **A energia** (a auditoria): nenhuma fonte nova. O item sai da sacola de quem dá, o limite é o mesmo (um presente por
+  dia em cada um), e o dono do bichinho já podia acordá-lo de graça e dar o mesmo item. O que muda é o energético chegar
+  sem esperar ele acordar. Dos 172 presentes até 20/12, 32 foram guaraná ou açaí.
+- **A saúde:** o energético continua cobrando saúde, como no presente a quem está acordado.

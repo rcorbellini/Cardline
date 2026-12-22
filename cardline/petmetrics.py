@@ -106,7 +106,8 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # em outro alvo ou espera pronto. Nenhum número muda
 # 2026-12-22b: a garantia da forja (`petgear.REFINE_LUCK`): do +10 em diante a chance começa em 80% da de antes e sobe com as
 # falhas do item naquele +, até ser certa; a média de pedras, pó e moedas é a de antes. E cada tentativa fica em `pet_forge`
-BALANCE = "2026-12-22b"
+# 2026-12-22c: o presente é só comida e chega a quem está dormindo
+BALANCE = "2026-12-22c"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

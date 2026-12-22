@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, pethora, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petidentity, petlean, petmind, petmoments, petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.22.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.22.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -1144,7 +1144,7 @@ def _amigos() -> str:
 Nos lugares aparecem os bichinhos das contas que você pode ver (até {pet.NEIGHBORS} por cena). Toque num deles para:
 - **Fazer carinho** (torcer): um por dia em cada um.
 - **Brincar junto:** no mesmo lugar, uma vez por dia em cada par.
-- **Dar um presente:** uma comida da sua sacola, que ele come na hora com todos os efeitos, ou um cristal de memória para a conta dele. Um presente por dia em cada um. A comida segue os limites normais de alimentação.
+- **Dar um presente:** uma comida da sua sacola, que ele come na hora com todos os efeitos, mesmo dormindo: com o guaraná ou o açaí ele acorda e fica acordado; com as outras comidas, come e volta a dormir. Um presente por dia em cada um. A comida segue os limites normais de alimentação. O cristal de memória não vai de presente.
 - **Desafiar:** veja *A Arena e a liga*.
 
 ### Os laços

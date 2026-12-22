@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.22.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.22.3. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -1083,7 +1083,7 @@ _Carinho, brincar, presentes, laços e defender junto._
 Nos lugares aparecem os bichinhos das contas que você pode ver (até 6 por cena). Toque num deles para:
 - **Fazer carinho** (torcer): um por dia em cada um.
 - **Brincar junto:** no mesmo lugar, uma vez por dia em cada par.
-- **Dar um presente:** uma comida da sua sacola, que ele come na hora com todos os efeitos, ou um cristal de memória para a conta dele. Um presente por dia em cada um. A comida segue os limites normais de alimentação.
+- **Dar um presente:** uma comida da sua sacola, que ele come na hora com todos os efeitos, mesmo dormindo: com o guaraná ou o açaí ele acorda e fica acordado; com as outras comidas, come e volta a dormir. Um presente por dia em cada um. A comida segue os limites normais de alimentação. O cristal de memória não vai de presente.
 - **Desafiar:** veja *A Arena e a liga*.
 
 ### Os laços
@@ -1106,7 +1106,7 @@ _De onde vem e para que serve cada coisa que a conta guarda._
 - **Moedas.** Vem de: A defesa (até o nível 300), as pipelines, as lutas, os chefões e a ajuda aos amigos. Serve para: A feira, a forja, o elevar, a máquina do rancho e o refazer.
 - **Pó de forja.** Vem de: Desmontar itens (mais na raridade alta), o covil e a liga. Serve para: Refinar, elevar e refazer os talentos.
 - **Pedra de proteção.** Vem de: O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (uma a cada 3 dias cheios). Serve para: Segurar o item na forja do +10 em diante e refazer os talentos.
-- **Cristal de memória.** Vem de: Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião). Serve para: Trocar o efeito de um item, o cubo e o presente aos amigos.
+- **Cristal de memória.** Vem de: Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião). Serve para: Trocar o efeito de um item, a pedra do lendário, a assimilação e o cubo. Não vai de presente.
 - **Néctar dourado.** Vem de: A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga (um a cada 10 dias cheios). Serve para: Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho).
 - **Fragmentos de relíquia.** Vem de: O chefão de evento e o covil, de cada chefão. Serve para: Subir as estrelas da relíquia do mesmo chefão e fundir bichinhos.
 - **Cápsulas.** Vem de: Os chefões e as expedições de longe. Serve para: Uma volta grátis na máquina do rancho.

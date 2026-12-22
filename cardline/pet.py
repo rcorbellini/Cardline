@@ -3168,7 +3168,7 @@ RESOURCES = (  # a mochila (17/11/2026): o que a conta e o bichinho guardam, de 
     ("pedra", "Pedra de proteção", "O chefão da defesa (5%), o chefão de evento (sempre), o covil e a liga (uma a cada 3 dias cheios).",
      "Segurar o item na forja do +10 em diante e refazer os talentos."),
     ("cristal", "Cristal de memória", "Os bichinhos que vão para o salão, pela raridade e pelo nível, e as expedições (a Ilha, e o fim de quem passa o guardião).",
-     "Trocar o efeito de um item, o cubo e o presente aos amigos."),
+     "Trocar o efeito de um item, a pedra do lendário, a assimilação e o cubo. Não vai de presente."),
     ("nectar", "Néctar dourado", "A pipeline com carta rara (2%), o chefão de cem em cem níveis (10%) e a liga (um a cada 10 dias cheios).",
      "Devolver a saúde e dar dias de vida (3, 2 e 1 por bichinho)."),
     ("frag", "Fragmentos de relíquia", "O chefão de evento e o covil, de cada chefão.", "Subir as estrelas da relíquia do mesmo chefão e fundir bichinhos."),
@@ -5887,7 +5887,7 @@ def _play_block(con: sqlite3.Connection, me: sqlite3.Row | None, mine: dict | No
 def _gift_block(con: sqlite3.Connection, user: auth.User, me: sqlite3.Row | None, mine: dict | None, row: sqlite3.Row, now: float) -> str | None:
     if me is None or mine is None or mine["dead"]:
         return "Choque um ovo para dar presentes."
-    if not any(n > 0 and k in ITEMS and k != "racao" for k, n in mine["items"].items()) and not petgear.mats(con, user.id).get("cristal"):
+    if not any(n > 0 and k in ITEMS and k != "racao" for k, n in mine["items"].items()):
         return f"A sacola de {me['name']} está vazia: as comidas vêm das pipelines, dos lugares e da feira."
     if con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'gift' AND ref = ?", (row["id"], f"{user.id}:{_day(now)}")).fetchone():
         return f"Você já deu um presente para {row['name']} hoje."
@@ -5930,10 +5930,8 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
                     "revenge": bool(mine) and revenge_open(mine, row["id"]),
                     "play": play is None, "play_block": play, "gift": gift is None, "gift_block": gift},
         "bag": [{"key": k, "label": ITEMS[k]["label"], "n": n, "rarity": ITEMS[k].get("rarity", "comum"),
-                 "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")]} for k, n in sorted((mine or {}).get("items", {}).items())
-                if n > 0 and k in ITEMS and k != "racao"]
-               + ([{"key": "cristal", "label": "Cristal de memória", "n": petgear.mats(con, viewer.id)["cristal"], "rarity": "lendaria",
-                    "rarity_label": "da conta"}] if petgear.mats(con, viewer.id).get("cristal") else []),
+                 "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")], "wakes": bool(ITEMS[k].get("energy"))}
+                for k, n in sorted((mine or {}).get("items", {}).items()) if n > 0 and k in ITEMS and k != "racao"],
     }
 
 
@@ -5996,7 +5994,11 @@ def play_with(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float 
 
 
 def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: float | None = None) -> dict:
-    """Dar comida para o outro comer na hora ou enviar um cristal, uma vez por dia. O dono é avisado."""
+    """Dar uma comida para o outro comer na hora, uma vez por dia. O dono é avisado. O cristal de memória não vai de
+    presente (22/12/2026, a sugestão #80 da caixa): é progressão, e nasce só do que a própria conta viveu.
+
+    Quem está dormindo também recebe (22/12/2026, pedido do dono). Com o guaraná ou o açaí ele acorda e fica acordado,
+    como no "Acordar"; com as outras comidas, come e volta a dormir, para o presente não tirar o descanso de ninguém."""
     now = _ts(now)
     row, state = _visible(con, user, pet_id, now)
     found = _living(con, user.id, now)
@@ -6006,39 +6008,39 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
         raise Limit(block)
     if me is None or mine is None:
         raise ValueError(block or "Choque um ovo para dar presentes.")
-    crystal = key == "cristal"  # o cristal de memória sai da conta e vai para a conta do outro
-    if crystal and not petgear.mats(con, user.id).get("cristal"):
-        raise ValueError("Você não tem cristal de memória para dar.")
-    if not crystal and (key not in ITEMS or key == "racao" or mine["items"].get(key, 0) <= 0):
+    if key == "cristal":
+        raise ValueError("O cristal de memória não vai de presente. Escolha uma comida da sacola.")
+    if key not in ITEMS or key == "racao" or mine["items"].get(key, 0) <= 0:
         raise ValueError("Essa comida não está na sacola.")
-    label = "um cristal de memória" if crystal else ITEMS[key]["label"].lower()
+    label = ITEMS[key]["label"].lower()
     who = f"@{user.handle}" if user.handle else (user.name or "Alguém")
     out: dict = {"pose": "happy", "fx": {"kind": "comprar", "arg": key}}
     shown = False
     with con:
-        if crystal:
-            petgear.take(con, user.id, "cristal", 1, "presente")
-            petgear.give(con, row["user_id"], "cristal", 1, "presente")
-        else:
-            if asleep(state, now):
-                raise ValueError(f"{row['name']} está dormindo. Espere ele acordar para dar comida.")
-            before = stage_of(state["xp"])[0]
-            state["items"][key] = state["items"].get(key, 0) + 1
-            _eat(row, state, key, now, out)
-            mine["items"][key] -= 1
-            petgoals.tick(con, row, state, "cuidado", now)
-            _grow(con, row, state, before, now)
-            shown = _shown(state, out, now)
-        _event(con, row, "gift", f"{who} deu {label} para {row['name']}." + (f" {out['text']}" if not crystal else ""), now, f"{user.id}:{_day(now)}")
+        sleeping = asleep(state, now)
+        before = stage_of(state["xp"])[0]
+        state["items"][key] = state["items"].get(key, 0) + 1
+        _eat(row, state, key, now, out)
+        mine["items"][key] -= 1
+        if sleeping and ITEMS[key].get("energy"):
+            state["sleep_until"] = 0.0
+            out["text"] = f"{row['name']} acordou. {out['text']}"
+            from . import petlive
+            petlive.join(con, row, state, state["place"], now)
+        elif sleeping:
+            out["pose"] = "sleep"
+            out["text"] = f"{out['text']} Depois voltou a dormir."
+        petgoals.tick(con, row, state, "cuidado", now)
+        _grow(con, row, state, before, now)
+        shown = _shown(state, out, now)
+        _event(con, row, "gift", f"{who} deu {label} para {row['name']}. {out['text']}", now, f"{user.id}:{_day(now)}")
         _stim(state, "novidade", .5, now)
         _save(con, row, state, now)
         _event(con, me, "gift", f"{me['name']} deu {label} para {row['name']}.", now)
         _save(con, me, mine, now)
-        notify.add(con, row["user_id"], "pet", f"{who} deu {label} para {row['name']}." + (f" {out['text']}" if not crystal else ""), link="#/inicio/bichinho")
+        notify.add(con, row["user_id"], "pet", f"{who} deu {label} para {row['name']}. {out['text']}", link="#/inicio/bichinho")
     if shown:
         _scene_bump(state["place"])
-    if crystal:
-        out["text"] = f"{row['name']} ganhou {label} de {me['name']}."
     return out
 
 
