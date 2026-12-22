@@ -17,6 +17,11 @@ lendários), cada uma no elemento dela (`ELEMENT`). As sementes são fixas: a me
 - `chefoes`: cada chefão no evento (nivelado: o dano de cada build sozinha numa rodada, o dano do trio, que é a força dele, e
   as quedas por hora), na Reunião com os irmãos de pé e na fúria (os dois irmãos caídos), pela régua dos chefões
   (`scripts/bichinho_chefoes_habilidades.py`, a sala de nível 60);
+- `alvos`: o jeito de cada chefão (`scripts/bichinho_chefoes_alvos.py`, a régua de `scripts/bichinho_chefoes_habilidades.py
+  --conferir`) com o bichinho da árvore de verdade nos níveis 60, 120 e 400: cada alvo com a medida, o limite e o sinal (passa,
+  a exceção da Fúria do golpe, o ponto aberto ou não passa), e o total de cada chefão em cada nível. 8 sementes, como o teste;
+  a terça, a manhã de 09/12 e as salas da semana leem o banco de produção e ficam de fora (21/12/2026, o dono: "precisa pôr
+  nos checks da pipeline");
 - `ruptura`: o muro de cada build em cada frente da Grande Ruptura com a reação da corrupção daquela frente
   (`petrupture.REACTIONS`) e sem ela.
 
@@ -49,6 +54,10 @@ WHAT = {
     "chefoes": "O dano de cada build numa rodada contra o chefão (tanque, golpe e arcano do nível 60, itens épicos), o dano do "
                "trio (quanto maior, mais rápido ele cai) e as quedas por hora do trio. No evento ele luta sozinho e nivelado; na "
                "Reunião, com os irmãos de pé; na fúria, com os dois irmãos caídos.",
+    "alvos": "O jeito de cada chefão nos níveis 60, 120 e 400 (o bichinho da árvore de talentos de verdade de cada nível, o "
+             "tanque, o golpe e o arcano): cada alvo da ficha (`scripts/bichinho_chefoes_alvos.py`) com a medida de agora, o limite e "
+             "o sinal: ✓ passa, ≈ a exceção aceita pelo dono (a Fúria do golpe e as que ele aceitou em 21/12/2026), ○ um ponto aberto da ficha, ✗ não "
+             "passa. A linha \"no total\" de cada chefão conta os quatro.",
     "ruptura": "O muro de cada build em cada frente da Grande Ruptura com a reação da corrupção daquela frente, e sem ela entre "
                "parênteses.",
     "economia": "Uma semana de uma conta de referência por faixa (o golpe na brasa, pela árvore, com os itens da faixa) no laço "
@@ -70,6 +79,7 @@ TITLES = {
     "defesa": "🛡️ Builds contra cada defesa (o muro)",
     "covil": "🕳️ Builds contra cada chefão do covil (a beira)",
     "chefoes": "👑 A força de cada chefão: evento, Reunião e fúria",
+    "alvos": "🎯 O jeito de cada chefão (os alvos) nos níveis 60, 120 e 400",
     "ruptura": "🌀 Builds na Grande Ruptura (a corrupção de cada frente)",
     "economia": "💰 A economia de cada recurso: uma semana da conta de referência",
     "jeito": "🧠 O jeito: a rede nos chefões, a ficha que prevê, o dia e a noite, o sozinho e as vocações",
@@ -213,6 +223,34 @@ def chefoes(folder: Path, pool) -> dict:
     return out
 
 
+def _alvos_job(job):
+    folder, place, level = job
+    _load(folder)
+    import bichinho_chefoes_habilidades as CH
+    return place, level, CH.check(place, 8, skip=("terca", "manha", "semana"), level=level)
+
+
+def alvos(folder: Path, pool) -> dict:
+    _load(folder)
+    import bichinho_chefoes_habilidades as CH
+    from cardline import petdefense as D
+    jobs = [(folder, p, lv) for p in D.event_places() for lv in CH.LEVELS]
+    res = {(p, lv): rows for p, lv, rows in pool.map(_alvos_job, jobs)}
+    out: dict = {}
+    for place in D.event_places():
+        label = D.BOSSES[place]["label"]
+        total = out.setdefault(f"{label} · no total", {})
+        for lv in CH.LEVELS:
+            rows = res[(place, lv)]
+            marks = [CH.mark(r[6], r[7]) for r in rows]
+            total[f"nível {lv}"] = f"{marks.count('✓')} de {len(rows)}" + "".join(
+                f" · {marks.count(k)} {k}" for k in "≈○✗" if marks.count(k))
+            for (text, ctx, metric, value, op, limit, ok, note), mk in zip(rows, marks):
+                row = out.setdefault(f"{label} · {text} ({ctx}, `{metric}` {op})", {})
+                row[f"nível {lv}"] = f"{mk} {value:.2f} ({op} {limit:.2f})"
+    return out
+
+
 def _ruptura_job(job):
     folder, place, reaction, build, level, gear = job
     AB = _load(folder)
@@ -258,7 +296,7 @@ def jeito(folder: Path, pool) -> dict:
     return J.measure(pool)
 
 
-MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "ruptura": ruptura, "economia": economia, "jeito": jeito}
+MEASURES = {"defesa": defesa, "covil": covil, "chefoes": chefoes, "alvos": alvos, "ruptura": ruptura, "economia": economia, "jeito": jeito}
 
 
 # --- a comparação --------------------------------------------------------------------------------------------------------
@@ -295,12 +333,13 @@ def table(before: dict | None, after: dict) -> tuple[list[str], int]:
 
 
 def compare(name: str, base: str, procs: int) -> int:
-    builds = ("" if name in ("chefoes", "economia", "jeito") else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
+    builds = ("" if name in ("chefoes", "alvos", "economia", "jeito") else " As builds pela árvore de talentos (tanque na rocha, golpe na brasa, arcano na "
               "maré), nos níveis 60, 120, 200 e 400 com os itens de cada faixa.")
     report = [f"### {TITLES[name]}", "", f"_{WHAT[name]}{builds} Só informa: não trava o merge._", ""]
     after = run_measure(name, ROOT, procs)
     if after is None:
-        return write(report + ["", "❌ A régua não rodou neste PR (o código do PR quebrou o que ela usa). Veja o log do passo."], 1)
+        broke = ["", "❌ A régua não rodou neste PR (o código do PR quebrou o que ela usa). Veja o log do passo."]
+        return write(report + broke, 1, [f"### {TITLES[name]}", *broke])
     with tempfile.TemporaryDirectory() as tmp:
         before_dir = Path(tmp) / "main"
         git("worktree", "add", "--detach", str(before_dir), git("merge-base", base, "HEAD").strip())
@@ -312,13 +351,17 @@ def compare(name: str, base: str, procs: int) -> int:
     head = ("A main de antes não tem o que a régua usa: só os números do PR." if before is None else
             f"**{changed} {'número mudou' if changed == 1 else 'números mudaram'}** em relação à main (em negrito, main → PR)."
             if changed else "Nenhum número mudou em relação à main.")
-    return write(report + [head, "", *lines], 0)
+    # o comentário no PR: só as linhas que mudaram (o cabeçalho da tabela e elas); sem mudança, nada
+    moved = [line for line in lines[2:] if "→" in line]
+    comment = [f"### {TITLES[name]}", "", head, "", *lines[:2], *moved, "",
+               f"_{WHAT[name]}{builds} Só as linhas que mudaram; a tabela inteira está na rodada._"] if moved else None
+    return write(report + [head, "", *lines], 0, comment)
 
 
-def write(lines: list[str], code: int) -> int:
+def write(lines: list[str], code: int, comment: list[str] | None = None) -> int:
     text = "\n".join(x for x in lines if x is not None) + "\n"
     import resumo  # a pasta scripts/ci entra no caminho por ser a do próprio script
-    resumo.write(text)
+    resumo.write(text, "\n".join(comment) + "\n" if comment else None)
     return code
 
 

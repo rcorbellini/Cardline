@@ -2,8 +2,9 @@
 
 O pedido do dono (19/12/2026): "os números do balanceamento, conforme ele vai fazendo os testes, dá pra pôr os comparativos
 nos comentários? Lá nas actions fica ruim de acompanhar". Cada régua tem um comentário só no PR, marcado com a chave dela
-(`<!-- cardline-regua:CHAVE -->`): o primeiro push cria, os seguintes trocam o texto no mesmo lugar. Quando a régua começa,
-o comentário diz que ela está medindo; quando termina, ganha a tabela.
+(`<!-- cardline-regua:CHAVE -->`): o primeiro push cria, os seguintes trocam o texto no mesmo lugar. Desde 20/12/2026 (o
+dono: "trazer pros comentários só o que alterou nos números"), o comentário só existe quando algum número mudou e traz só
+as linhas que mudaram; o push que não muda mais nada tira o comentário antigo. A régua que falha avisa.
 
 PR que não toca no bichinho nem na esteira não ganha comentário (as réguas só repetem a main). PR de um fork não tem o
 token para comentar: o texto fica no artefato da rodada, e a esteira `comentarios.yml` comenta depois, sem rodar o código
@@ -27,7 +28,8 @@ import urllib.request
 
 KEYS = {"areas": "📸 A fotografia dos números", "triangulo": "🔺 O triângulo das builds na arena",
         "defesa": "🛡️ Builds contra cada defesa", "covil": "🕳️ Builds contra cada chefão do covil",
-        "chefoes": "👑 A força de cada chefão", "ruptura": "🌀 Builds na Grande Ruptura",
+        "chefoes": "👑 A força de cada chefão", "alvos": "🎯 O jeito de cada chefão nos níveis 60, 120 e 400",
+        "ruptura": "🌀 Builds na Grande Ruptura",
         "economia": "💰 A economia de cada recurso", "jeito": "🧠 O jeito da Rede Neural v2"}
 # o que faz a régua valer: o código do bichinho, as réguas e a esteira, a fotografia dos números
 TOUCH = re.compile(r"^(cardline/pet\w*\.py|scripts/ci/|scripts/arena_balance\.py|scripts/bichinho_\w+\.py|tests/numeros/|\.github/)")
@@ -90,6 +92,21 @@ def upsert(repo: str, pr: int, token: str, key: str, text: str) -> str:
     return "criado"
 
 
+def remove(repo: str, pr: int, token: str, key: str) -> str:
+    """Tira o comentário da régua (achado pela marca), quando o push novo não muda mais nenhum número."""
+    api = f"https://api.github.com/repos/{repo}"
+    page = 1
+    while True:
+        comments = _api("GET", f"{api}/issues/{pr}/comments?per_page=100&page={page}", token)
+        for c in comments:
+            if c.get("body", "").startswith(marker(key)):
+                _api("DELETE", f"{api}/issues/comments/{c['id']}", token)
+                return "o comentário antigo saiu"
+        if len(comments) < 100:
+            return "não havia comentário"
+        page += 1
+
+
 def pr_number() -> int | None:
     path = os.environ.get("GITHUB_EVENT_PATH")
     if not path or not os.path.exists(path):
@@ -123,8 +140,15 @@ def main() -> int:
                 text = f.read()
         elif a.falhou:
             text = "❌ A régua não terminou. O erro está na rodada da esteira."
-        else:
-            print("A régua não deixou o texto: sem comentário.")
+        else:  # nenhum número mudou: sem comentário, e o de um push anterior (que tinha mudança) sai
+            token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+            if token and repo and not a.pronto:
+                try:
+                    print(f"Nenhum número mudou: {remove(repo, pr, token, a.chave)}.")
+                except urllib.error.HTTPError as e:
+                    print(f"Nenhum número mudou; não deu para tirar o comentário antigo ({e.code}).")
+            else:
+                print("Nenhum número mudou: sem comentário.")
             return 0
     if a.pronto:  # o texto veio do artefato de um fork: só a marca dele, e nenhuma menção vira aviso a alguém
         if text is None or not text.startswith(marker(a.chave)):

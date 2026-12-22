@@ -15,6 +15,10 @@ As partes:
 - **carregar**: quantas subidas de cada conta vieram de uma sala acima do nível dela (o amigo que leva).
 - **economia** (as torneiras e os ralos, como o relatório mensal de economia dos jogos online): por recurso, o que entrou
   e saiu, de onde e para onde, e o saldo por dia.
+- **hora** (a Hora dos Chefes, `cardline/pethora.py`, desde 21/12/2026; o dono: "deixar farmar os chefes [...] se sobrar muito
+  Gold aí vemos alguma forma de contornar"): por dia com Hora, as contas que levaram moedas dela, as moedas dos chefões
+  (`hora_chefoes`) e do baú (`hora`), a mediana e o p90 por conta, e quantos dias de moedas da própria conta a Hora valeu
+  (a Hora sobre a mediana diária da conta nos outros dias da janela); e as lutas dos chefões dela (quantos caíram e o tempo).
 - **estoque**: a distribuição do que as contas guardam (a mediana, o p90 e o maior), da foto do dia.
 - **uso**: as contas ativas por dia, as rotas mais chamadas e a energia gasta em cada coisa.
 - **motor** (o motor único, `cardline/petfighter.py`, desde 10/12/2026): por entrada (a defesa, a arena, os chefões), quem
@@ -169,6 +173,39 @@ def economy(con: sqlite3.Connection, since: str) -> None:
     print()
 
 
+def hour(con: sqlite3.Connection, since: str) -> None:
+    print("## A Hora dos Chefes: o ouro que ela solta\n")
+    srcs = ("hora_chefoes", "hora")
+    rows = con.execute("SELECT day, user_id, src, SUM(gain) g FROM pet_flow WHERE day >= ? AND res = 'moedas' AND src IN (?, ?)"
+                       " GROUP BY day, user_id, src", (since, *srcs)).fetchall()
+    if not rows:
+        print("Nenhuma moeda da Hora na janela.\n")
+        return
+    other: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))  # as moedas de cada conta, por dia, sem a Hora
+    for r in con.execute("SELECT day, user_id, SUM(gain) g FROM pet_flow WHERE day >= ? AND res = 'moedas' AND src NOT IN (?, ?)"
+                         " GROUP BY day, user_id", (since, *srcs)):
+        other[r["user_id"]][r["day"]] += r["g"]
+    by: dict[str, dict[int, dict[str, int]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
+    for r in rows:
+        by[r["day"]][r["user_id"]][r["src"]] += r["g"]
+    print(f"{'dia':10} {'contas':>6} {'chefões':>9} {'baú':>8} {'mediana':>8} {'p90':>8} {'dias de moedas (mediana · p90)':>32}")
+    for day, users in sorted(by.items()):
+        totals = [sum(v.values()) for v in users.values()]
+        worth = []  # a Hora em dias de moedas da própria conta (a mediana dos outros dias dela na janela)
+        for uid, v in users.items():
+            days = [g for d, g in other[uid].items() if d != day]
+            if days and statistics.median(days) > 0:
+                worth.append(sum(v.values()) / statistics.median(days))
+        print(f"{day:10} {len(users):>6} {sum(v['hora_chefoes'] for v in users.values()):>9} {sum(v['hora'] for v in users.values()):>8}"
+              f" {statistics.median(totals):>8.0f} {pct(totals, .9):>8.0f} {f'{pct(worth, .5):.1f} · {pct(worth, .9):.1f}' if worth else '-':>32}")
+    fights = con.execute("SELECT won, secs FROM pet_fights WHERE ctx = 'hora_fim' AND day >= ?", (since,)).fetchall()
+    if fights:
+        fell = [f["secs"] / 60 for f in fights if f["won"]]
+        word = "luta" if len(fights) == 1 else "lutas"
+        print(f"\nOs chefões da Hora: {len(fights)} {word}, {len(fell)} caíram" + (f", em {statistics.median(fell):.0f} min (mediana)" if fell else "") + ".")
+    print()
+
+
 def stock(con: sqlite3.Connection) -> None:
     print("## O estoque: o que as contas guardam (a foto do dia mais recente)\n")
     day = con.execute("SELECT MAX(day) FROM pet_snapshots").fetchone()[0]
@@ -242,7 +279,7 @@ def motor(con: sqlite3.Connection, since: str) -> None:
     print()
 
 
-PARTS = {"defesa": defense, "builds": builds, "carregar": carry, "economia": economy, "estoque": stock, "uso": usage, "motor": motor}
+PARTS = {"defesa": defense, "builds": builds, "carregar": carry, "economia": economy, "hora": hour, "estoque": stock, "uso": usage, "motor": motor}
 
 
 def main() -> None:
@@ -266,7 +303,7 @@ def main() -> None:
             fn(con, since, a.versao, a.faixa)
         elif name in ("builds", "carregar"):
             fn(con, since, a.versao)
-        elif name in ("economia", "uso", "motor"):
+        elif name in ("economia", "hora", "uso", "motor"):
             fn(con, since)
         else:
             fn(con)

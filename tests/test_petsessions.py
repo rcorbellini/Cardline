@@ -193,7 +193,7 @@ def test_the_admin_routes(settings, monkeypatch):
     monkeypatch.setattr("cardline.server.time.time", lambda: now)
     client = TestClient(create_app(settings))
     v = client.get("/api/admin/chefoes").json()
-    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha", "arena", "ruptura"] and v["items"] == []
+    assert [k["key"] for k in v["kinds"]] == ["evento", "reuniao", "rainha", "arena", "ruptura", "hora"] and v["items"] == []
     r = client.post("/api/admin/chefoes", json={"kind": "evento", "place": "vulcao", "power": 1.5, "minutes": 45})
     assert r.status_code == 201
     item = r.json()["items"][0]
@@ -288,8 +288,10 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     assert all(state_of(con, pid)["coins"] > before[pid] for _, pid in people[:2])
     legend = [uid for uid in fought if chests[uid][0]["night"]["legend"]]
     assert len(legend) == 1
-    item = con.execute("SELECT rarity FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
+    item = con.execute("SELECT * FROM pet_gear WHERE id = ?", (chests[legend[0]][0]["gear"][0],)).fetchone()
     assert item["rarity"] == "lendario"
+    # o item da Noite não é de lugar nenhum: sai de um conjunto sorteado entre os que existem (20/12/2026, o dono)
+    assert petgear.set_of(item) in petgear.SETS and petgear.describe(item)["set"]["key"] == petgear.set_of(item)
     for u, pid in people:  # abrir de novo não paga de novo
         pet.view(con, u.id, u, now=later + HOUR)
     assert all(sum("night" in json.loads(r["data"]) for r in con.execute("SELECT data FROM pet_chests WHERE user_id = ?", (uid,))) == 1 for uid in fought)
@@ -343,6 +345,39 @@ def test_who_fought_the_arena_night_gets_the_chest_once_and_one_of_them_the_lege
     with TestClient(create_app(settings)) as client:
         got = client.get("/api/pet/arena/noite", headers={"Authorization": f"Bearer {token}"})
         assert got.status_code == 200 and next(p for p in got.json()["players"] if p["me"])["ciclos"] >= 2
+
+
+def test_the_challenger_horn_shows_on_the_map_places_it_plays_and_plays_by_the_bichinho_token(settings, monkeypatch):
+    """A Trombeta no mapa (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum"): o
+    bichinho diz em quais lugares ela toca (`places[].horn`, os do chefão de evento) e quantas a conta guarda
+    (`arena_board.night.horns`), para o cartão do lugar mostrar o botão. Pelo token do escopo `bichinho` também."""
+    from cardline import petgear, petnoite
+    con = db.connect(settings.db_path)
+    now = quiet_time() + petdefense.BOSS_DELAY + petdefense.BOSS_STAY
+    ((u, pid),) = crowd(con, "praca", ["Ana"], now)
+    with con:
+        petgear.give(con, u.id, petnoite.HORN_KEY, 2, "teste")
+    monkeypatch.setattr(pet, "_ts", lambda t=None: now + 5 if t is None else float(t))
+    token, _ = auth.new_token(con, u.id, "robô", "bichinho", 30)
+    head = {"Authorization": f"Bearer {token}"}
+    with TestClient(create_app(settings)) as client:
+        got = client.get("/api/pet", headers=head)
+        assert got.status_code == 200
+        p = got.json()["pet"]
+        horn = {x["key"] for x in p["places"] if x["horn"]}
+        assert horn == set(petsessions.places(petsessions.HORN)) and "praca" in horn
+        assert not {"rancho", "arena", "feira", "forte"} & horn
+        assert p["arena_board"]["night"]["horns"] == 2 and p["horn_why"] is None  # toca: o botão fica ativo
+        out = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert out.status_code == 200 and "para todos" in out.json()["result"]["text"]
+        after = out.json()["pet"]
+        assert after["arena_board"]["night"]["horns"] == 1
+        # o chefão dela está aqui agora: o motivo, com a hora em que dá para tocar de novo (o botão desativado)
+        assert after["horn_why"].startswith("Tem chefão de evento agora: tente depois das ")
+        again = client.post("/api/pet/act", json={"action": "trombeta"}, headers=head)
+        assert again.status_code != 200 and after["arena_board"]["night"]["horns"] == 1
+    boss = petdefense.boss_at(now + 60)
+    assert boss and boss["place"] == "praca" and petsessions.horn_host(boss["slot"]) == u.id
 
 
 def test_the_challenger_horn_calls_an_event_boss_for_everyone_outside_the_schedule(settings):
@@ -698,3 +733,30 @@ def test_panel_reunion_without_queen(settings):
         assert not petreunion.descend(con, rv)
     assert petreunion.queen_row(con, rv) is None
     assert petreunion.finished(con, rv, start + 601)
+
+
+def test_the_night_lineup_wakes_the_pet_takes_it_to_the_arena_and_waits_for_the_trip(tmp_path):
+    """A ida da Noite da Arena é a ida sozinha de sempre (`pet.go_alone`, a mesma da Grande Ruptura): acorda, sai de onde
+    estiver e guarda para onde voltar; quem está numa expedição fica, com o porquê, e a varredura tenta de novo."""
+    from cardline import petnoite
+    con = db.connect(tmp_path / "db.sqlite")
+    night = petnoite.upcoming(1_800_000_000.0)
+    start = night["start"]
+    (ana, ana_pet), (bia, bia_pet) = crowd(con, "praca", ["Ana", "Bia"], start - 7200)
+    for user, pid in ((ana, ana_pet), (bia, bia_pet)):
+        with con:
+            row = row_of(con, pid)
+            st = pet._open(row, start - 3600)
+            petnoite.escalate(con, row, st, pid, start - 3600)
+            pet._save(con, row, st, start - 3600)
+    with con:  # a Ana dorme na hora; a Bia está numa expedição
+        con.execute("UPDATE pets SET state = json_set(state, '$.sleep_until', ?) WHERE id = ?", (start + 3600, ana_pet))
+        con.execute("UPDATE pets SET state = json_set(state, '$.trip', json(?)) WHERE id = ?",
+                    (json.dumps({"to": next(iter(pet.TRIPS)), "start": start - 60, "end": start + 600}), bia_pet))
+    assert petnoite.drive(con, start + 5)
+    ana_state = state_of(con, ana_pet)
+    assert row_of(con, ana_pet)["place"] == pet.ARENA and not pet.asleep(ana_state, start + 6)
+    assert ana_state[petnoite.MARK]["from"] == "praca" and ana_state[petnoite.MARK]["went"] == start + 5
+    bia_state = state_of(con, bia_pet)
+    assert row_of(con, bia_pet)["place"] == "praca"
+    assert bia_state[petnoite.MARK]["why"] == "está numa expedição" and "went" not in bia_state[petnoite.MARK]

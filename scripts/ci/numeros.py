@@ -4,7 +4,7 @@
     uv run python scripts/ci/numeros.py --gravar     # grava a fotografia nova, depois de mudar um número de propósito
 
 O pedido do dono (19/12/2026): mexer no balanceamento ou na economia de qualquer recurso desencadeia a aprovação dele.
-O código fica livre; quem pede a aprovação é o teste. Três fotografias ficam em `tests/numeros/` (do dono, no CODEOWNERS):
+O código fica livre; quem pede a aprovação é o teste. As fotografias ficam em `tests/numeros/` (do dono, no CODEOWNERS):
 
 - `balanceamento.json`: as constantes de número dos módulos da luta e da progressão (a força, os talentos, o lutador, a
   rede, a arena, a defesa, o covil, a Reunião e a Rainha, a luta ao vivo, a Noite, os únicos, o suporte, as sessões, a
@@ -14,6 +14,14 @@ O código fica livre; quem pede a aprovação é o teste. Três fotografias fica
 - `fichas.json`: a ficha do lutador único (`petfighter.fighter`) das três builds da régua da arena (tanque, golpe e arcano,
   pela árvore de talentos, nas faixas de `arena_balance.TREE_LEVELS`), em cada perfil (a defesa, a arena, os chefões e o
   covil). Pega a mudança de fórmula, que não mexe em constante nenhuma.
+- `premios.json`: o que cada prêmio paga em pontos fixos, pela função do jogo (`scripts/ci/premios.py`): o covil de quem
+  chama por grau e parte do dano, a tabela do grau, quem ajuda, a Rainha da Reunião, a Noite e a liga. Pega a fórmula de um
+  prêmio que mudou sem mexer em constante (o PR #10, 20/12/2026).
+- `recursos.json` e `eventos.json`: a lista de cada recurso e de cada evento do jogo, tirada do código (`scripts/ci/catalogo.py`).
+  Recurso ou evento novo muda a lista (o pedido do dono, 20/12/2026: nenhum dos dois nasce sem a autorização dele).
+- `efeitos.json`: o que cada item faz no bichinho (a fome, a alegria, a energia, a saúde, a experiência, os dias, as
+  forças), o que cada item do rancho muda e quanto cada necessidade cai com o tempo, por elemento e por lugar
+  (`scripts/ci/efeitos.py`).
 
 Mudou um número ou uma fórmula: o teste `tests/numeros/test_numeros_do_jogo.py` quebra e diz o que mudou. Para passar, o
 PR grava a fotografia nova, e o arquivo novo pede a aprovação do dono. Os números de ponto flutuante entram com 6
@@ -23,10 +31,8 @@ algarismos significativos, para uma conta reescrita na mesma ordem de grandeza n
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import importlib
 import json
-import math
 import re
 import sys
 from pathlib import Path
@@ -35,55 +41,20 @@ ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "tests" / "numeros"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 BALANCE_MODULES = ("pet", "petpower", "pettalents", "petfighter", "petbrain", "petarena", "petdefense", "petlair",
                    "petreunion", "petlive", "petnoite", "petunique", "petsupport", "petsessions", "petrupture",
-                   "petrupture_live")
+                   "petrupture_live", "petidentity", "petbirth", "petlean", "petmoments", "petmind", "petbond")  # a ficha (o PR #1):
+# o jeito muda a decisão, nunca o dano, mas os pesos dele são números de equilíbrio que o dono aprova
 ECONOMY_MODULES = ("petgear", "petshop", "petchest", "petranch", "petlegacy", "petcall", "petgoals", "petleague", "petdex",
                    "petlook")
 # nos módulos da luta, a constante com nome de dinheiro é da economia (o preço do remédio no `pet.py`, o prêmio do covil)
 ECONOMY_NAME = re.compile(r"PRICE|COST|COIN|DUST|PRIZE|REWARD|PAY|LOOT|DROP|SELL|SHOP|CHEST|BOUNTY|FEE|GIFT|CRYSTAL|NECTAR"
                           r"|STONE|MONEY|SCRAP|POCKET|FRAGMENT|EGG")
-SIG = 6
 
 
-def _number(v) -> bool:
-    if isinstance(v, bool):
-        return False
-    if isinstance(v, (int, float)):
-        return True
-    if isinstance(v, dict):
-        return any(_number(x) for x in v.values()) or any(_number(k) for k in v)
-    if isinstance(v, (list, tuple, set, frozenset)):
-        return any(_number(x) for x in v)
-    return False
-
-
-def norm(v):
-    """O valor num formato que o JSON guarda igual em toda máquina."""
-    try:
-        import numpy as np
-        if isinstance(v, np.ndarray):
-            v = v.tolist()
-        elif isinstance(v, np.generic):
-            v = v.item()
-    except ImportError:  # pragma: no cover
-        pass
-    if dataclasses.is_dataclass(v) and not isinstance(v, type):
-        v = dataclasses.asdict(v)
-    if v is None or isinstance(v, (bool, str, int)):
-        return v
-    if isinstance(v, float):
-        if math.isnan(v) or math.isinf(v):
-            return str(v)
-        return float(f"{v:.{SIG}g}")
-    if isinstance(v, dict):
-        return {str(k): norm(x) for k, x in v.items()}
-    if isinstance(v, (set, frozenset)):
-        return sorted((norm(x) for x in v), key=lambda x: json.dumps(x, sort_keys=True))
-    if isinstance(v, (list, tuple)):
-        return [norm(x) for x in v]
-    raise TypeError(type(v).__name__)
+from ci_norm import _number, norm
 
 
 def constants() -> tuple[dict, dict]:
@@ -106,6 +77,7 @@ def constants() -> tuple[dict, dict]:
 def sheets() -> dict:
     """A ficha do lutador das três builds da régua, em cada faixa de nível e em cada perfil."""
     import arena_balance as AB
+
     from cardline import petfighter
 
     out = {}
@@ -123,8 +95,12 @@ def sheets() -> dict:
 
 
 def current() -> dict[str, dict]:
+    import catalogo
+    import efeitos
+    import premios
     balance, economy = constants()
-    return {"balanceamento": balance, "economia": economy, "fichas": sheets()}
+    return {"balanceamento": balance, "economia": economy, "fichas": sheets(), "premios": premios.prizes(),
+            "recursos": catalogo.resources(), "eventos": catalogo.events(), "efeitos": efeitos.effects()}
 
 
 def stored(name: str) -> dict:

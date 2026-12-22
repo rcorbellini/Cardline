@@ -649,6 +649,10 @@ class PetRuptureHold(BaseModel):
     place: str  # a frente que pode segurar a última leva
 
 
+class PetRuptureLineup(BaseModel):
+    order: list[str] = Field(default_factory=list, max_length=7)  # as frentes, da primeira à última; vazia tira a escalação
+
+
 class PetPost(BaseModel):
     pet: int | None = None  # sem ele, o bichinho de quem entrou
     slot: int
@@ -661,6 +665,10 @@ class PetIntentComplete(BaseModel):
 class PetMilestone(BaseModel):
     place: str
     level: int
+
+
+class PetReunionLineup(BaseModel):
+    on: bool = True  # true escala o ativo na Reunião dos Filhos; false tira a escalação
 
 
 class PetFocus(BaseModel):
@@ -772,7 +780,7 @@ class BotsBody(BaseModel):
 
 
 class BossSessionBody(BaseModel):
-    kind: str  # evento | reuniao | rainha | arena | ruptura
+    kind: str  # evento | reuniao | rainha | arena | ruptura | hora
     place: str = "praca"
     starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
     minutes: float | None = None  # a duração; vazio: a de sempre do tipo
@@ -1867,9 +1875,10 @@ def create_app(settings: Settings) -> FastAPI:
         return pet_mod.view(c, me(), viewer().user)
 
     @app.get("/api/pet/defense")
-    def pet_defense():
-        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora."""
-        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time())
+    def pet_defense(reprise: str | None = Query(None, max_length=40, pattern=r"^chefao:-?\d+$")):
+        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora. Com `reprise`
+        (a luta do chamado, `chefao:<slot>`), a luta dele do começo se ele caiu antes de a página pedir."""
+        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time(), reprise)
 
     @app.get("/api/pet/changelog", response_model=list[PetChangelogEntry])
     def pet_changelog():
@@ -1947,6 +1956,7 @@ def create_app(settings: Settings) -> FastAPI:
             with contextlib.closing(con()) as c:
                 with c:
                     petrupture_live.advance(c, time.time())
+                petrupture.drive(c, time.time())
                 r = pet_mod.active(c, uid)
                 return r["place"] if r else None
 
@@ -2029,6 +2039,7 @@ def create_app(settings: Settings) -> FastAPI:
         c, now, who = con(), time.time(), viewer().user
         with c:
             petrupture_live.advance(c, now)
+        petrupture.drive(c, now)
         petrupture.settle_ready(c, now, who.id)
         return pet_agenda_mod.view(c, now, who)
 
@@ -2038,6 +2049,15 @@ def create_app(settings: Settings) -> FastAPI:
         c, now, uid = con(), time.time(), me()
         with c:
             message = pet_call(petrupture_live.hold, c, uid, body.place, now)
+        return {"message": message, "rupture": petrupture.view(c, uid, now)}
+
+    @app.post("/api/pet/ruptura/escalar")
+    def pet_rupture_lineup(body: PetRuptureLineup):
+        """Salva a ordem das frentes para o ativo da conta (a lista vazia tira a escalação)."""
+        c, now, uid = con(), time.time(), me()
+        with c:
+            petrupture_live.advance(c, now)
+            message = pet_call(petrupture.lineup, c, uid, body.order, now)
         return {"message": message, "rupture": petrupture.view(c, uid, now)}
 
     @app.post("/api/pet/lair")
@@ -2054,6 +2074,14 @@ def create_app(settings: Settings) -> FastAPI:
         pet_mod.view(c, me(), viewer().user)  # a luta anda até agora antes da troca: o alvo novo vale só daqui em diante
         pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
         return pet_mod.view(c, me(), viewer().user)
+
+    @app.post("/api/pet/reuniao/escalar")
+    def pet_reunion_lineup(body: PetReunionLineup):
+        """Escala o ativo na Reunião dos Filhos anunciada ou na de agora (`on: true`), ou tira a escalação (`on: false`): na hora
+        do começo, ele vai sozinho para o lugar dela. Devolve a tela de novo, com o `result`."""
+        c = con()
+        text = pet_call(pet_reunion_mod.lineup, c, me(), body.on, time.time())
+        return pet_mod.view(c, me(), viewer().user) | {"result": {"text": text, "pose": "happy"}}
 
     @app.post("/api/pet/reuniao/comando")
     def pet_reunion_command(body: PetFocus):
@@ -4384,6 +4412,8 @@ def create_app(settings: Settings) -> FastAPI:
                 petrupture.reserve(c, when)
                 with c:
                     petrupture_live.advance(c, when)
+                petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
+                pet_reunion_mod.drive(c, when)  # e o escalado da Reunião dos Filhos, quando ela começa
                 if petrupture.settle_ready(c, when):
                     push_job.wake()
                 if turn % 20 == 0 and pet_mod.sweep(c):

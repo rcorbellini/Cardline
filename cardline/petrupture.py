@@ -154,8 +154,10 @@ def reserved(con: sqlite3.Connection, t0: float, t1: float, place: str | None = 
 
 
 def _calendar_conflict(con: sqlite3.Connection, start: float, end: float) -> str | None:
-    from . import petdefense, petnoite, petreunion
+    from . import petdefense, pethora, petnoite, petreunion
 
+    if pethora.hours(start, end):
+        return "A Hora dos Chefes cruza esse horário. Escolha outra hora."
     if con.execute("SELECT 1 FROM pet_sessions WHERE cancelled = 0 AND t0 < ? AND t1 > ? LIMIT 1",
                    (end, start)).fetchone():
         return "Já tem outra sessão nesse horário. Escolha outra hora."
@@ -519,6 +521,7 @@ def forget(con: sqlite3.Connection, uid: int) -> None:
         state.get("prizes", {}).pop(key, None)
         state["ranking"] = [None if u == uid else u for u in state.get("ranking", [])]
         state["boss_members"] = [u for u in state.get("boss_members", []) if u != uid]
+        (state.get("lineup") or {}).pop(key, None)
         for place, votes in state.get("hold_votes", {}).items():
             state["hold_votes"][place] = [u for u in votes if u != uid]
         if state.get("drawn") == uid:
@@ -537,6 +540,213 @@ def forget(con: sqlite3.Connection, uid: int) -> None:
                 room[members] = keep
                 con.execute("UPDATE pet_live SET room = ?, inputs = ? WHERE fight = ? AND idx = ?",
                             (json.dumps(room), json.dumps(moves), row["fight"], row["idx"]))
+
+
+# --- A escalação (20/12/2026, o dono: "escalo ele pra ir pico > vulcão > praça > praia e ele vai seguindo a ordem") --------
+# Na prévia ou durante a edição, a conta monta a ordem das frentes (`state["lineup"][uid]`). Quando a edição começa, o jogo
+# leva o ativo sozinho para o primeiro lugar da ordem que ainda não foi purificado. Quando a frente onde ele está é
+# purificada, ele vai para o primeiro da ordem que ainda está aberto, mesmo que tenha sido mudado à mão para ela. O dono
+# pode mudar o bichinho de lugar a qualquer momento: o jogo só o leva de novo quando a frente dele for purificada.
+# Nada novo no jogo: a ida é a viagem de sempre (`pet._travel`), como a escalação da Noite da Arena (`petnoite.go`).
+# A marca de cada conta:
+#   {"order": [...], "at"}   a ordem e quando foi salva
+#   + {"placed"}             quando o jogo cuidou da ida do começo (levou, ou ele já estava lá, ou o dono já tinha mudado)
+#   + {"why"}                o que impede a ida agora (o jogo tenta de novo)
+#   + {"last"}               a última ida feita pelo jogo: {"place", "at"}
+#   + {"done"}               as frentes purificadas onde ele ficou, porque a ordem acabou
+
+
+def _lineup_event(con: sqlite3.Connection, now: float) -> sqlite3.Row | None:
+    """A edição que aceita a escalação agora: a que está acontecendo, ou a anunciada (48 h antes)."""
+    return con.execute(
+        "SELECT * FROM pet_ruptures WHERE starts_at - ? <= ? AND ends_at > ? AND finished_at IS NULL ORDER BY starts_at LIMIT 1",
+        (TEASE, now, now),
+    ).fetchone()
+
+
+def _lineup_save(con: sqlite3.Connection, event_id: int, uid: int, mark: dict | None) -> None:
+    """Grava só a marca da conta: a luta (`petrupture_live.advance`) grava o resto do estado na mesma transação."""
+    path = f'$.lineup."{int(uid)}"'
+    if mark is None:
+        con.execute("UPDATE pet_ruptures SET state = json_remove(state, ?) WHERE id = ?", (path, event_id))
+        return
+    con.execute("UPDATE pet_ruptures SET state = json_set(state, '$.lineup', json(COALESCE(json_extract(state, '$.lineup'), '{}')))"
+                " WHERE id = ?", (event_id,))
+    con.execute("UPDATE pet_ruptures SET state = json_set(state, ?, json(?)) WHERE id = ?", (path, json.dumps(mark), event_id))
+
+
+def _lineup_target(state: dict, mark: dict, pet_state: dict) -> str | None:
+    """O primeiro lugar da ordem que ainda não foi purificado e que já abriu para ele."""
+    from . import pet
+
+    fronts = {f["place"] for f in state["fronts"]}
+    return next((p for p in mark["order"] if p in fronts and p not in state["cleared"] and not pet.locked_for(pet_state, p)), None)
+
+
+def _lineup_due(con: sqlite3.Connection, event: sqlite3.Row, state: dict, uid: int, mark: dict, now: float) -> bool:
+    """Se o jogo tem algo a fazer pela conta agora, lido do estado guardado (sem andar o tempo do bichinho)."""
+    from . import pet
+
+    row = pet.active(con, uid)
+    if row is None:
+        return False
+    stored = json.loads(row["state"])
+    if stored.get("dead") and mark.get("placed"):
+        return False
+    if stored.get("trip") and stored["trip"].get("end", math.inf) > now:
+        return mark.get("why") is None  # uma vez, para a escalação dizer por que ele ainda não foi
+    if not mark.get("placed"):
+        return True
+    place = row["place"]
+    cleared = state["cleared"].get(place)
+    return (cleared is not None and place not in mark.get("done", ())
+            and stored.get("stay", {}).get("at", 0) < cleared)
+
+
+def drive(con: sqlite3.Connection, now: float, user_id: int | None = None) -> int:
+    """Leva os escalados da edição em andamento: no começo, para o primeiro lugar aberto da ordem; quando a frente onde estão
+    é purificada, para o próximo. Devolve quantos bichinhos foram levados."""
+    event = con.execute("SELECT * FROM pet_ruptures WHERE starts_at <= ? AND ends_at > ? AND finished_at IS NULL"
+                        " ORDER BY starts_at LIMIT 1", (now, now)).fetchone()
+    if event is None:
+        return 0
+    state = load(event)
+    marks = {int(uid): m for uid, m in (state.get("lineup") or {}).items() if user_id is None or int(uid) == user_id}
+    if not any(_lineup_due(con, event, state, uid, m, now) for uid, m in marks.items()):
+        return 0
+    moved = 0
+    with _write(con):
+        if not con.execute("UPDATE pet_ruptures SET state = state WHERE id = ? AND finished_at IS NULL", (event["id"],)).rowcount:
+            return 0
+        event = con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()
+        state = load(event)
+        for key, mark in (state.get("lineup") or {}).items():
+            uid = int(key)
+            if (user_id is None or uid == user_id) and _lineup_due(con, event, state, uid, mark, now):
+                con.execute("SAVEPOINT lineup")
+                try:
+                    moved += _lineup_go(con, event, state, uid, mark, now)
+                except (ValueError, LookupError) as e:  # a viagem recusou: fica o porquê, e o jogo tenta de novo depois
+                    con.execute("ROLLBACK TO lineup")
+                    _lineup_save(con, event["id"], uid, mark | {"why": str(e)})
+                con.execute("RELEASE lineup")
+    return moved
+
+
+def _lineup_go(con: sqlite3.Connection, event: sqlite3.Row, state: dict, uid: int, mark: dict, now: float) -> int:
+    from . import notify, pet, petnoite
+
+    row = pet.active(con, uid)
+    st = pet._open(row, now)
+    start = not mark.get("placed")
+    was = st["place"]
+    if start and st.get("stay", {}).get("at", 0) > max(event["starts_at"], mark["at"]):  # o dono já mudou o lugar depois do começo: vale a dele
+        mark.update(placed=now, why=None)
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    target = _lineup_target(state, mark, st)
+    if target is None:
+        fronts = {f["place"] for f in state["fronts"]}
+        locked = [p for p in mark["order"] if p in fronts and p not in state["cleared"]]
+        why = ("Os lugares que faltam na escalação ainda não abriram para o nível dele, então ele fica onde está." if locked
+               else "Todos os lugares da escalação já foram purificados, então ele fica onde está.")
+        mark.update(placed=mark.get("placed") or now, why=why)
+        if not start:
+            mark["done"] = [*mark.get("done", []), was]
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    if petnoite.holding(st, now):
+        mark["why"] = petnoite.held_text(row["name"], st)
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    if target == was and not st["dead"] and not st.get("trip"):
+        mark.update(placed=mark.get("placed") or now, why=None)
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    went = pet.go_alone(con, row, st, target, now)  # a ida sozinha de sempre, a mesma da Noite da Arena (acorda e viaja)
+    if went["blocked"] == "dead":
+        mark.update(placed=now, why=f"{row['name']} não pode mais lutar.")
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    if went["blocked"] == "trip":
+        mark["why"] = f"{pet.away_text(row['name'], st['trip'])} Ele vai para {pet._to(target)} quando voltar."
+        _lineup_save(con, event["id"], uid, mark)
+        return 0
+    woke = went["woke"]
+    pet._save(con, row, st, now)
+    first = mark["order"].index(target) == 0
+    why = "o primeiro da sua escalação" if first else "o próximo da sua escalação que ainda não foi purificado"
+    if start:
+        text = f"{row['name']} {'acordou e ' if woke else ''}foi sozinho para {pet._to(target)} na {LABEL}: é {why}."
+    else:
+        text = (f"{pet._to(was).capitalize()} foi purificad{'a' if pet._to(was).startswith('a ') else 'o'}, e {row['name']} "
+                f"{'acordou e ' if woke else ''}foi sozinho para {pet._to(target)}: é {why}.")
+    pet._event(con, row, "fight", text, now)
+    notify.add(con, uid, "pet", text, link=LINK)
+    mark.update(placed=mark.get("placed") or now, why=None, last={"place": target, "at": now})
+    _lineup_save(con, event["id"], uid, mark)
+    return 1
+
+
+def lineup(con: sqlite3.Connection, user_id: int, order: list[str], now: float) -> str:
+    """Salva a escalação da conta para a edição anunciada ou em andamento (a ordem vazia tira a escalação). Durante a edição,
+    quem ainda não foi levado vai na hora; quem já foi fica onde está, e a ordem nova vale para a próxima purificação."""
+    from . import pet
+
+    event = _lineup_event(con, now)
+    if event is None:
+        raise ValueError(f"A escalação da {LABEL} abre quando as cinco frentes aparecem no mapa, dois dias antes.")
+    row = pet.active(con, user_id)
+    if row is None:
+        raise ValueError("Escale o seu bichinho ativo: a conta está sem nenhum agora.")
+    order = [str(p) for p in order]
+    fronts = {f["place"]: f for f in load(event)["fronts"]}
+    if len(set(order)) != len(order):
+        raise ValueError("Cada frente entra uma vez só na escalação.")
+    if unknown := [p for p in order if p not in fronts]:
+        label = pet.PLACES[unknown[0]]["label"] if unknown[0] in pet.PLACES else unknown[0]
+        raise ValueError(f"{label} não é uma das cinco frentes desta edição.")
+    with _write(con):
+        event = con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()
+        if event["finished_at"] is not None:
+            raise ValueError(f"Esta {LABEL} já acabou.")
+        state = load(event)
+        old = (state.get("lineup") or {}).get(str(user_id))
+        if not order:
+            if old is None:
+                raise ValueError(f"Você não tem escalação nesta {LABEL}.")
+            _lineup_save(con, event["id"], user_id, None)
+            return f"Sua escalação saiu da {LABEL}. {row['name']} fica onde você deixar."
+        mark = {"order": order, "at": now, "placed": (old or {}).get("placed"), "why": None}
+        if old and old.get("last"):
+            mark["last"] = old["last"]
+        _lineup_save(con, event["id"], user_id, mark)
+    names = " › ".join(pet.PLACES[p]["label"] for p in order)
+    if event["starts_at"] > now:
+        return (f"Escalação salva: {names}. Quando a {LABEL} começar, {row['name']} vai sozinho para o primeiro lugar que "
+                "ainda não foi purificado. Quando a frente dele for purificada, ele vai para o próximo da ordem.")
+    if drive(con, now, user_id):
+        mark = (load(con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()).get("lineup") or {})[str(user_id)]
+        return f"Escalação salva: {names}. {row['name']} já foi para {pet._to(mark['last']['place'])}."
+    if mark.get("placed"):
+        return f"Escalação salva: {names}. {row['name']} fica onde está e segue a ordem nova quando a frente dele for purificada."
+    mark = (load(con.execute("SELECT * FROM pet_ruptures WHERE id = ?", (event["id"],)).fetchone()).get("lineup") or {})[str(user_id)]
+    return f"Escalação salva: {names}. {mark.get('why') or ''}".strip()
+
+
+def _lineup_view(state: dict, user_id: int | None, can: bool) -> dict | None:
+    from . import pet
+
+    mark = (state.get("lineup") or {}).get(str(user_id)) if user_id is not None else None
+    if mark is None:
+        return {"open": can, "order": [], "labels": []} if user_id is not None else None
+    fronts = {f["place"] for f in state["fronts"]}
+    nxt = next((p for p in mark["order"] if p in fronts and p not in state["cleared"]), None)
+    last = mark.get("last")
+    return {"open": can, "order": mark["order"], "labels": [pet.PLACES[p]["label"] for p in mark["order"]],
+            "saved_at": _iso(mark["at"]), "placed_at": _iso(mark["placed"]) if mark.get("placed") else None,
+            "why": mark.get("why"), "next": nxt,
+            "last": {"place": last["place"], "label": pet.PLACES[last["place"]]["label"], "at": _iso(last["at"])} if last else None}
 
 
 def _labels(f: dict) -> dict:
@@ -669,7 +879,8 @@ def _view(con: sqlite3.Connection, event: sqlite3.Row | None, user_id: int | Non
             "fronts": fronts, "last_front": last_front, "boss": boss, "podium": podium, "drawn": drawn, "leaders": leaders,
             "my": mine, "players": players,
             "order": list(cleared), "pulses": sorted(pulses, key=lambda p: p["at"]), "participants": len(state["players"]),
-            "minimum_presence": PRESENCE, "chest_place": CHEST_PLACE}
+            "minimum_presence": PRESENCE, "chest_place": CHEST_PLACE,
+            "lineup": _lineup_view(state, user_id, status in ("announced", "active"))}
 
 
 def view(con: sqlite3.Connection, user_id: int | None, now: float) -> dict:

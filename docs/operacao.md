@@ -10,8 +10,11 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    Registre as mudanças que quem usa vai perceber, em frases curtas. Use a data da publicação no formato
    `AAAA-MM-DD`. Se já houver uma entrada para a data, acrescente as mudanças nela. Caso contrário, adicione uma
    entrada no topo. Valide com `uv run python -m json.tool cardline/web/bichinho-changelog.json` e inclua o arquivo no commit.
-2. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. Na instalação
-   com versão isolada, prepare a cópia do commit conforme `CLAUDE.local.md`.
+2. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit no branch, o `git push` e o PR. A
+   publicação é sempre de um commit que já está na `origin/main` (o merge do PR): confira com
+   `git merge-base --is-ancestor <commit> origin/main` antes de preparar a cópia. Branch, commit local e `main` local à
+   frente da do GitHub não se publicam (21/12/2026, o dono: o projeto caminha para inner source). Na instalação com
+   versão isolada, prepare a cópia do commit conforme `CLAUDE.local.md`.
    **Teste pelo token e revise o contrato das automações.** Toda função nova ou alterada do Bichinho que a página oferece
    ao jogador também precisa estar disponível pelo token do escopo `bichinho`. Use rotas `/api/pet/…` para funções
    novas. Exercite as operações com `Authorization: Bearer`, sem cookie de sessão. Documente as rotas, entradas e
@@ -76,6 +79,30 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
 Se o serviço lê a pasta de trabalho, uma mudança só em `app.js`, `app.css` ou `index.html` aparece sem reiniciar.
 O HTML é `no-cache` e pede o CSS e o JS por um endereço com a versão do arquivo. Na instalação isolada, reinicie
 depois de apontar para a cópia nova do commit. Logos e ícones (`/brand/`, `icon-*.png`) ficam um dia em cache.
+
+## Publicar pela issue
+
+Na instalação isolada, os passos 3 a 5 acima (a cópia do commit, a suíte e o contrato nela, a fila, o backup do esquema
+e o reinício) estão em `deploy/publicar.sh`. A esteira "Publicar" (`.github/workflows/publicar.yml`) roda esse script
+com o último commit da main quando o rcorbellini abre uma issue com o título começando por `[publicar]` (ou com a
+etiqueta `publicar`). Depois ela comenta o resultado na issue e a fecha. O corpo da issue não é lido.
+
+- **Quem pode:** só o rcorbellini. Uma issue de publicação aberta por outra conta falha no primeiro job, que roda numa
+  máquina do GitHub, e o runner da produção nem é acionado.
+- **O runner:** `~/actions-runner-cardline`, com o label `cardline-deploy`, como serviço de usuário
+  (`deploy/github-runner.service`; `systemctl --user status github-runner`). Só essa esteira roda nele, e quem garante
+  é a trava `deploy/runner-guard.sh` (pedido do dono, 21/12/2026): antes de cada job, o runner a roda, e ela só deixa
+  passar a esteira `publicar.yml` da main, pelo evento da issue. Qualquer outra (um branch de sessão ou um PR de fork com
+  `runs-on: self-hosted`) falha antes do primeiro passo. Instale a trava fora da pasta do runner e do repositório
+  (`install -D -m 0555 deploy/runner-guard.sh ~/.config/cardline/runner-guard.sh`), copie o serviço de novo e reinicie o
+  runner; confira com `deploy/runner-guard.sh --conferir` e uma publicação. Cada publicação confere a trava instalada
+  contra a da main e avisa na issue quando ela falta ou ficou para trás. O teste `tests/test_ci_seguranca.py` confere que nenhuma outra esteira pede o runner,
+  e a pasta `deploy/` é área do dono no CODEOWNERS (o check "Aprovação do dono" pede a etiqueta).
+- **Na mão:** `deploy/publicar.sh <commit> --ensaio` faz a cópia, os testes, a fila e o esquema numa pasta temporária,
+  sem trocar nada. Sem `--ensaio`, publica.
+- **Se falhar depois da troca,** o script volta para a cópia anterior e a issue diz em que versão a produção ficou.
+- **As dependências:** a cópia usa o `.venv` de `~/cardline`. Se o `uv.lock` mudou, rode `uv sync` (com os extras do
+  CLAUDE.md) na pasta de trabalho antes de pedir a publicação. A suíte da cópia acusa um pacote faltando.
 
 ## Conferir ao vivo com uma sessão temporária
 

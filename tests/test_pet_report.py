@@ -251,7 +251,7 @@ def test_a_lair_call_shows_in_the_diary_of_everyone_at_the_place(world, monkeypa
 
     until = datetime.fromtimestamp(T0 + 20 + petlair.STAY).strftime("%Hh%M")
     assert told(b.id) == [f"@dono chamou a Gosmatriz no grau I na Praça, onde Brasa está: fica até {until}, e quem estiver lá bate "
-                          f"junto e ganha pela parte do dano."]
+                          f"junto e ganha pela participação."]
     assert len(told(c.id)) == 1 and told(c.id)[0].startswith("Alguém chamou a Gosmatriz no grau I na Praça, onde Folha está")
     assert told(d.id) == [] and told(caller.id) == []  # em outro lugar, nada; quem chamou já tem a linha dele
     assert petlair.tell_here(con, caller, "praca", -1, "a Gosmatriz", T0 + HOUR, T0 + 30) == 0  # o mesmo chamado não se repete

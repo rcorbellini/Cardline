@@ -141,7 +141,8 @@ def memory_of(con: sqlite3.Connection, user_id: int) -> dict | None:
         return None
     seen: list[str] = []
     for k in reversed(gone[1].get("talents") or gone[1].get("talents_before_tree") or []):  # os mais recentes primeiro
-        if k in petpower.TALENTS and k not in seen:
+        k = pettalents.remembered(k)  # na árvore v2, o talento que saiu vira o que o absorveu (o que só saiu, e a pedra, não)
+        if k and k not in seen:
             seen.append(k)
     return {"from": gone[0]["name"], "options": seen[:MEMORY]} if seen else None
 
@@ -197,7 +198,7 @@ def fuse_back(plus: int) -> float:
 
 
 def _top_talent(state: dict) -> tuple[str, int] | None:
-    talents = [t for t in (state.get("talents") or state.get("talents_before_tree") or []) if t in petpower.TALENTS]
+    talents = [t for t in map(pettalents.remembered, state.get("talents") or state.get("talents_before_tree") or []) if t]
     if not talents:
         return None
     key = max(dict.fromkeys(talents), key=lambda k: (talents.count(k), -talents.index(k)))

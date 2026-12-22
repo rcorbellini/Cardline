@@ -1,0 +1,28 @@
+# O runner do GitHub Actions da produção (label cardline-deploy), como serviço de usuário: liga junto com o PC (linger)
+# e volta sozinho se cair. Só a esteira "Publicar" (.github/workflows/publicar.yml) roda nele.
+#   instalar: o runner em ~/actions-runner-cardline (./config.sh --labels cardline-deploy), a trava fora dele
+#   (install -D -m 0555 deploy/runner-guard.sh ~/.config/cardline/runner-guard.sh), depois
+#   cp deploy/github-runner.service ~/.config/systemd/user/ && systemctl --user enable --now github-runner
+# É de usuário (e não o svc.sh do runner, que pede sudo) para o `systemctl --user restart cardline` da publicação funcionar.
+[Unit]
+Description=GitHub Actions runner do cardline (cardline-deploy)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/actions-runner-cardline
+ExecStart=%h/actions-runner-cardline/run.sh
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# a trava: antes de cada job, o runner roda este script, e só a esteira Publicar da main passa (deploy/runner-guard.sh).
+# Depois de instalar, confira com uma publicação: o caminho tem de existir
+Environment=ACTIONS_RUNNER_HOOK_JOB_STARTED=%h/.config/cardline/runner-guard.sh
+# a suíte da cópia abre mais de 1024 arquivos (o padrão do systemd): sem isto, ~300 testes falham com "Too many open files"
+LimitNOFILE=65536
+Restart=always
+RestartSec=10
+# o runner termina o job em andamento antes de sair
+KillMode=process
+KillSignal=SIGTERM
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=default.target

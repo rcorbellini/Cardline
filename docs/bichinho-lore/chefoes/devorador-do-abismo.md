@@ -114,3 +114,5 @@ dele fechando, de cima e de baixo, com os dentes. Dentro dela, só a lanterna de
   (os dentes nas bordas, e dentro só a lanterna e a luz da isca acesas), a cabeça dele abre em volta de quem a luz achou e
   fecha, e ele segue sumido, com a lanterna apagada; quem foi mordido leva a boquinha dele presa na ponta da vida, que come a
   cura quando ela sobe (a bíblia, seção 8, "O escuro, a boca e a fome do Devorador na luta solta").
+- **21/12/2026:** o escuro também quebra a Fúria. O golpe que passa por ele sumido é um erro como outro: zera os acertos
+  seguidos de quem vinha juntando a fúria (o dono: todo erro quebra a sequência, de onde vier).

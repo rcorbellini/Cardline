@@ -1,0 +1,649 @@
+{
+ "Noite · grau 1 · 0% · defesa 0": {
+  "coins": 1000,
+  "pedra": 1,
+  "po": 60
+ },
+ "Noite · grau 1 · 0% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 60
+ },
+ "Noite · grau 1 · 100% · defesa 0": {
+  "coins": 3000,
+  "pedra": 1,
+  "po": 120
+ },
+ "Noite · grau 1 · 100% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 120
+ },
+ "Noite · grau 1 · 40% · defesa 0": {
+  "coins": 1800,
+  "pedra": 1,
+  "po": 84
+ },
+ "Noite · grau 1 · 40% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 84
+ },
+ "Noite · grau 141 · 0% · defesa 0": {
+  "coins": 1000,
+  "pedra": 1,
+  "po": 166
+ },
+ "Noite · grau 141 · 0% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 166
+ },
+ "Noite · grau 141 · 100% · defesa 0": {
+  "coins": 3000,
+  "pedra": 1,
+  "po": 496
+ },
+ "Noite · grau 141 · 100% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 496
+ },
+ "Noite · grau 141 · 40% · defesa 0": {
+  "coins": 1800,
+  "pedra": 1,
+  "po": 298
+ },
+ "Noite · grau 141 · 40% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 298
+ },
+ "Noite · grau 60 · 0% · defesa 0": {
+  "coins": 1000,
+  "pedra": 1,
+  "po": 110
+ },
+ "Noite · grau 60 · 0% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 110
+ },
+ "Noite · grau 60 · 100% · defesa 0": {
+  "coins": 3000,
+  "pedra": 1,
+  "po": 328
+ },
+ "Noite · grau 60 · 100% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 328
+ },
+ "Noite · grau 60 · 40% · defesa 0": {
+  "coins": 1800,
+  "pedra": 1,
+  "po": 197
+ },
+ "Noite · grau 60 · 40% · defesa 5000": {
+  "coins": 6250,
+  "pedra": 1,
+  "po": 197
+ },
+ "Reunião · Rainha · recorde 1000 · 0% do dano": {
+  "coins": 1000,
+  "mats": {
+   "frag:rainha": 1,
+   "po": 90
+  }
+ },
+ "Reunião · Rainha · recorde 1000 · 100% do dano": {
+  "coins": 3000,
+  "mats": {
+   "frag:rainha": 150,
+   "po": 270
+  }
+ },
+ "Reunião · Rainha · recorde 1000 · 40% do dano": {
+  "coins": 1800,
+  "mats": {
+   "frag:rainha": 60,
+   "po": 162
+  }
+ },
+ "Reunião · Rainha · recorde 2000 · 0% do dano": {
+  "coins": 1000,
+  "mats": {
+   "frag:rainha": 1,
+   "po": 166
+  }
+ },
+ "Reunião · Rainha · recorde 2000 · 100% do dano": {
+  "coins": 3000,
+  "mats": {
+   "frag:rainha": 150,
+   "po": 496
+  }
+ },
+ "Reunião · Rainha · recorde 2000 · 40% do dano": {
+  "coins": 1800,
+  "mats": {
+   "frag:rainha": 60,
+   "po": 298
+  }
+ },
+ "Reunião · Rainha · recorde 300 · 0% do dano": {
+  "coins": 1000,
+  "mats": {
+   "frag:rainha": 1,
+   "po": 60
+  }
+ },
+ "Reunião · Rainha · recorde 300 · 100% do dano": {
+  "coins": 3000,
+  "mats": {
+   "frag:rainha": 150,
+   "po": 120
+  }
+ },
+ "Reunião · Rainha · recorde 300 · 40% do dano": {
+  "coins": 1800,
+  "mats": {
+   "frag:rainha": 60,
+   "po": 84
+  }
+ },
+ "chefão de evento · recorde 0 · 0% do dano": {
+  "coins": 60,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 0 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 0 · 12% do dano": {
+  "coins": 89,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 0 · 40% do dano": {
+  "coins": 156,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 100 · 0% do dano": {
+  "coins": 132,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 100 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 100 · 12% do dano": {
+  "coins": 195,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 100 · 40% do dano": {
+  "coins": 264,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 1000 · 0% do dano": {
+  "coins": 372,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 1000 · 100% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 1000 · 12% do dano": {
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 1000 · 40% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 300 · 0% do dano": {
+  "coins": 372,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 300 · 100% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 300 · 12% do dano": {
+  "coins": 551,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 300 · 40% do dano": {
+  "coins": 744,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 50 · 0% do dano": {
+  "coins": 72,
+  "cut": 0.5,
+  "xp": 60
+ },
+ "chefão de evento · recorde 50 · 100% do dano": {
+  "coins": 300,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "chefão de evento · recorde 50 · 12% do dano": {
+  "coins": 107,
+  "cut": 0.74,
+  "xp": 89
+ },
+ "chefão de evento · recorde 50 · 40% do dano": {
+  "coins": 156,
+  "cut": 1.0,
+  "xp": 120
+ },
+ "covil · quem ajuda · grau 1 · 0% do dano · pó": 2,
+ "covil · quem ajuda · grau 1 · 100% do dano · pó": 10,
+ "covil · quem ajuda · grau 1 · 40% do dano · pó": 5,
+ "covil · quem ajuda · grau 10 · 0% do dano · pó": 6,
+ "covil · quem ajuda · grau 10 · 100% do dano · pó": 28,
+ "covil · quem ajuda · grau 10 · 40% do dano · pó": 15,
+ "covil · quem ajuda · grau 141 · 0% do dano · pó": 33,
+ "covil · quem ajuda · grau 141 · 100% do dano · pó": 166,
+ "covil · quem ajuda · grau 141 · 40% do dano · pó": 86,
+ "covil · quem ajuda · grau 60 · 0% do dano · pó": 22,
+ "covil · quem ajuda · grau 60 · 100% do dano · pó": 110,
+ "covil · quem ajuda · grau 60 · 40% do dano · pó": 57,
+ "covil · quem chama · grau novo 1 · 0% do dano": {
+  "bolsa: moedas": 6,
+  "experiência": 2,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 2,
+  "moedas": 6,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 1 · 100% do dano": {
+  "bolsa: moedas": 12,
+  "experiência": 5,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 5,
+  "moedas": 12,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 1 · 40% do dano": {
+  "bolsa: moedas": 9,
+  "experiência": 4,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 4,
+  "moedas": 9,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 10 · 0% do dano": {
+  "bolsa: moedas": 18,
+  "experiência": 7,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 7,
+  "moedas": 18,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 10 · 100% do dano": {
+  "bolsa: moedas": 35,
+  "experiência": 14,
+  "itens": 0,
+  "material frag:reigosma": 2,
+  "material po": 14,
+  "moedas": 35,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 10 · 40% do dano": {
+  "bolsa: moedas": 24,
+  "experiência": 10,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 10,
+  "moedas": 24,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 141 · 0% do dano": {
+  "bolsa: moedas": 181,
+  "experiência": 25,
+  "itens": 1,
+  "material frag:reigosma": 8,
+  "material po": 41,
+  "moedas": 181,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 141 · 100% do dano": {
+  "bolsa: moedas": 362,
+  "experiência": 50,
+  "itens": 1,
+  "material frag:reigosma": 15,
+  "material po": 83,
+  "moedas": 362,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 141 · 40% do dano": {
+  "bolsa: moedas": 254,
+  "experiência": 35,
+  "itens": 1,
+  "material frag:reigosma": 11,
+  "material po": 58,
+  "moedas": 254,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 60 · 0% do dano": {
+  "bolsa: moedas": 80,
+  "experiência": 25,
+  "itens": 0,
+  "material frag:reigosma": 4,
+  "material po": 27,
+  "moedas": 80,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 60 · 100% do dano": {
+  "bolsa: moedas": 160,
+  "experiência": 50,
+  "itens": 0,
+  "material frag:reigosma": 7,
+  "material po": 55,
+  "moedas": 160,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · grau novo 60 · 40% do dano": {
+  "bolsa: moedas": 112,
+  "experiência": 35,
+  "itens": 0,
+  "material frag:reigosma": 5,
+  "material po": 38,
+  "moedas": 112,
+  "ovo": false,
+  "parte do grau novo": 0.25,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 1 · 0% do dano": {
+  "bolsa: moedas": 3,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 1,
+  "material po": 1,
+  "moedas": 3,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 1 · 100% do dano": {
+  "bolsa: moedas": 6,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 2,
+  "material po": 2,
+  "moedas": 6,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 1 · 40% do dano": {
+  "bolsa: moedas": 4,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 2,
+  "material po": 2,
+  "moedas": 4,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 10 · 0% do dano": {
+  "bolsa: moedas": 9,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 3,
+  "material po": 4,
+  "moedas": 9,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 10 · 100% do dano": {
+  "bolsa: moedas": 18,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 6,
+  "material po": 7,
+  "moedas": 18,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 10 · 40% do dano": {
+  "bolsa: moedas": 12,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 4,
+  "material po": 5,
+  "moedas": 12,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 141 · 0% do dano": {
+  "bolsa: moedas": 91,
+  "experiência": 0,
+  "itens": 1,
+  "material frag:reigosma": 29,
+  "material po": 21,
+  "moedas": 91,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 141 · 100% do dano": {
+  "bolsa: moedas": 181,
+  "experiência": 0,
+  "itens": 1,
+  "material frag:reigosma": 58,
+  "material po": 41,
+  "moedas": 181,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 141 · 40% do dano": {
+  "bolsa: moedas": 127,
+  "experiência": 0,
+  "itens": 1,
+  "material frag:reigosma": 41,
+  "material po": 29,
+  "moedas": 127,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 60 · 0% do dano": {
+  "bolsa: moedas": 40,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 13,
+  "material po": 14,
+  "moedas": 40,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 60 · 100% do dano": {
+  "bolsa: moedas": 80,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 26,
+  "material po": 27,
+  "moedas": 80,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · quem chama · o melhor grau 60 · 40% do dano": {
+  "bolsa: moedas": 56,
+  "experiência": 0,
+  "itens": 0,
+  "material frag:reigosma": 18,
+  "material po": 19,
+  "moedas": 56,
+  "ovo": false,
+  "parte do grau novo": 1,
+  "relíquias": 0
+ },
+ "covil · tabela do grau 1": {
+  "coins": 50,
+  "frags": 2,
+  "odds": 1.0,
+  "part": 1.0,
+  "po": 20,
+  "repeat": 1,
+  "stone": 0.07,
+  "week": 0.2,
+  "xp": 0
+ },
+ "covil · tabela do grau 1 · grau novo": {
+  "coins": 12,
+  "frags": 1,
+  "odds": 0.25,
+  "part": 0.25,
+  "po": 5,
+  "repeat": 1,
+  "stone": 0.087,
+  "week": 0.25,
+  "xp": 5
+ },
+ "covil · tabela do grau 10": {
+  "coins": 140,
+  "frags": 6,
+  "odds": 1.0,
+  "part": 1.0,
+  "po": 56,
+  "repeat": 3,
+  "stone": 0.088,
+  "week": 0.2,
+  "xp": 0
+ },
+ "covil · tabela do grau 10 · grau novo": {
+  "coins": 35,
+  "frags": 2,
+  "odds": 0.25,
+  "part": 0.25,
+  "po": 14,
+  "repeat": 3,
+  "stone": 0.11,
+  "week": 0.25,
+  "xp": 14
+ },
+ "covil · tabela do grau 141": {
+  "coins": 1450,
+  "frags": 58,
+  "odds": 1.0,
+  "part": 1.0,
+  "po": 331,
+  "repeat": 29,
+  "stone": 0.16,
+  "week": 0.2,
+  "xp": 0
+ },
+ "covil · tabela do grau 141 · grau novo": {
+  "coins": 362,
+  "frags": 15,
+  "odds": 0.25,
+  "part": 0.25,
+  "po": 83,
+  "repeat": 29,
+  "stone": 0.2,
+  "week": 0.25,
+  "xp": 50
+ },
+ "covil · tabela do grau 60": {
+  "coins": 640,
+  "frags": 26,
+  "odds": 1.0,
+  "part": 1.0,
+  "po": 219,
+  "repeat": 13,
+  "stone": 0.16,
+  "week": 0.2,
+  "xp": 0
+ },
+ "covil · tabela do grau 60 · grau novo": {
+  "coins": 160,
+  "frags": 7,
+  "odds": 0.25,
+  "part": 0.25,
+  "po": 55,
+  "repeat": 13,
+  "stone": 0.2,
+  "week": 0.25,
+  "xp": 50
+ },
+ "liga · 0 pontos · 0 da Arena": {
+  "coins": 0,
+  "full": false,
+  "po": 0
+ },
+ "liga · 0 pontos · 5 da Arena": {
+  "coins": 150,
+  "full": false,
+  "po": 7
+ },
+ "liga · 15 pontos · 0 da Arena": {
+  "coins": 300,
+  "full": true,
+  "po": 15
+ },
+ "liga · 15 pontos · 5 da Arena": {
+  "coins": 450,
+  "full": true,
+  "po": 22
+ },
+ "liga · 3 pontos · 0 da Arena": {
+  "coins": 60,
+  "full": false,
+  "po": 3
+ },
+ "liga · 3 pontos · 5 da Arena": {
+  "coins": 210,
+  "full": false,
+  "po": 10
+ }
+}

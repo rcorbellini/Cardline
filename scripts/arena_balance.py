@@ -114,13 +114,23 @@ def make(seed: int, element: str = "mare", level: int = 30, build: str = "equili
     dos seis itens. `mood` espalha o que a rede aprendeu (0: nada; 1: muito), para os jeitos variarem como na vida; `learned`
     dá o que ela aprendeu, ligação por ligação (a régua da personalidade, `bichinho_matriz.py`). Com `unique` (uma chave de
     `petunique.UNIQUES`), a peça daquele tipo vira o lendário único (a regra dele vale)."""
-    stats = {s: 14 + level for s in pet.STATS}
+    stats = {s: 15 + pet.level_gain("comum", level) for s in pet.STATS}  # o começo de 15 e o que os níveis dão (pela fase)
     for s, k in BUILDS[build].items():
         stats[s] += round(k * level)
     st = pet._fresh(stats, NOW, seed)
     rng = random.Random(seed)
-    drawn = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC if b in petbrain.FIGHT and rng.random() < .5}
+    drawn = {f"{a}>{b}": round(rng.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC
+             if b in petbrain.FIGHT and a not in petbrain.LATE and rng.random() < .5}
+    # as ligações das populações que entraram depois (a ocasião da v2, `petbrain.LATE`) sorteiam à parte: sem isso, ligar a v2
+    # trocava os itens de todo bichinho da régua (a mesma `rng` sorteia as sementes dos itens logo abaixo), e o "antes e depois"
+    # media outro bichinho, não a regra nova (21/12/2026: na régua dos chefões, o arcano ganhava +24% e o golpe −6% só disso)
+    late = random.Random(f"{seed}:late")
+    drawn |= {f"{a}>{b}": round(late.uniform(-mood, mood), 3) for a, b in petbrain.PLASTIC
+              if b in petbrain.FIGHT and a in petbrain.LATE and late.random() < .5}
     learned = drawn if learned is None else learned
+    if pettalents.v2():  # com a v2, os talentos que saíram viram o que os absorveu, como na conversão de cada árvore viva
+        # (`pettalents._to_v2`): sem isso, o kit da régua com o Brilho levava o Brilho inteiro por cima do Canalizar que já o tem
+        talents = tuple(t for t in (pettalents.current(k) for k in talents) if t)
     st.update(xp=pet.xp_for(level), food=80.0, joy=80.0, energy=90.0, health=100.0, element2=element2, talents=list(talents),
               paths={str(10 * (i + 1)): p for i, p in enumerate(paths) if p}, learned=learned, bonds=bonds or {}, rivals=rivals or {})
     if talent_tree is not None:

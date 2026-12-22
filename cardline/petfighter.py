@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from . import pet, petarena, petdefense, petlean, petpower, pettalents, petsupport
+from . import pet, petarena, petdefense, petlean, petpower, petskills, pettalents, petsupport
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,12 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     md = lambda key: mood.get(key, 0.0)  # noqa: E731
     first, second = pet.lead(row, state)  # o par que vale (com o Elixir do avesso, a afinidade na frente)
     # a garra do poder sai dos talentos e da trilha (`petpower.garra`): a inteligência deixa o poder mais forte, não mais frequente
-    every, over = petpower.garra(pettalents.lean(state) == "arcano", m["every"], round(md("power")))
+    arcane = pettalents.lean(state) == "arcano"
+    every, over = petpower.garra(arcane, m["every"], round(md("power")))
+    ahead = max(0.0, -m["every"])  # os golpes que os talentos adiantam o poder (o `freq_k` de cada um deixa o poder mais fraco)
+    model = petskills.garra_model()  # o modelo da garra da v2 (o I12): 1, o poder sai pela garra; 2, a variante do teto de um poder
+    if petpower.V2.get("foco_teto"):  # a variante de teste do I5 (o Foco apagado no 400): só pesa o adiantamento que adianta
+        ahead = min(ahead, (petpower.GARRA_ARCANO if arcane else petpower.GARRA) - 1)  # de verdade; o que passa do teto vira força inteira
     if p.item == "log":
         rating = 10 * math.log10(max(1.0, k["power"]))  # o Poder dos itens, o número da Ficha (`petgear.rating`)
         item = 1 + petarena.GEAR_K * rating / 10
@@ -125,27 +130,40 @@ def fighter(row, state: dict, items, now: float, place: str, profile: str, ctx: 
     # o ritmo pelo foco e pelas faixas (`petpower.focus_k` e `cadence`): a parte da velocidade nas forças, não o tamanho dela,
     # e um teto que ninguém alcança; o que as faixas tiram vira força no golpe e no poder (`push`)
     pace, push = petpower.cadence(p.rate[0] * (1 + s["velocidade"] / p.rate[1]) * petpower.focus_k(s) * (1 - .1 * traits["dorminhoco"] * will)
-                                  * m["rate"] ** stack * (1 + md("rate")))
+                                  * m["rate"] ** stack * m["haste"] * (1 + md("rate")))
     # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): o ritmo com a velocidade na média das forças; cada golpe enche o
     # centro ÷ o próprio, e a sobra de quem já solta um poder por golpe vira força do poder (`floor`)
     c = petpower.centered(s)
     center, _ = petpower.cadence(p.rate[0] * (1 + c["velocidade"] / p.rate[1]) * petpower.focus_k(c) * (1 - .1 * traits["dorminhoco"] * will)
-                                 * m["rate"] ** stack * (1 + md("rate")))
+                                 * m["rate"] ** stack * m["haste"] * (1 + md("rate")))
     gain, floor = petpower.garra_gain(pace, center, every)
+    if model:  # no modelo da v2, o que passa de um poder por golpe enche a garra (não vira força): o Foco enche mais depressa
+        gain, over, floor = gain * over, 1.0, 1.0
     on = awake or not p.asleep
     dmg = ((p.dmg[0] + p.dmg[1] * (s["forca"] + m["def_dmg"] * s["defesa"])) * item * heart * (1 + .15 * traits["valente"] * will)
-           * (1 + md("dmg")) * m["dmg"] ** stack * push)
+           * (1 + md("dmg")) * m["dmg"] ** stack * m["dmg_id"] * push)
     # o poder: o que passa de um por golpe vira força (`over`); cada golpe adiantado pelos talentos o deixa mais fraco (`freq_k`)
     splash = ((p.splash[0] + p.splash[1] * (s["inteligencia"] + m["vel_spell"] * s["velocidade"])) * item * scale ** p.spell_scale * heart
-              * m["splash"] ** stack_spell * over * p.freq_k ** max(0.0, -m["every"]) * push * floor)
+              * m["splash"] ** stack_spell * m["splash_id"] * over * p.freq_k ** ahead * push * floor)
     crit = p.crit[0] + s["destreza"] / p.crit[1] + m["crit"] + md("crit") + (p.star if not petpower.basic(first)["fx"] else 0.0)
-    crit = petpower.crit(crit) if p.crit_rule == "faixas" else crit
+    crit = petpower.crit(crit, 100 * m["crit_band"]) if p.crit_rule == "faixas" else crit
+    splash_k = 1.0
+    if m["caster"]:  # o Lançador (o protótipo): mais estouros, cada um menor (a conta sobe pouco: a pressa vale `CASTER_K`)
+        if model:  # no modelo da v2, o Lançador acelera a garra, não o golpe (o golpe segue o mais rápido)
+            gain *= 1 + m["caster"]
+        else:
+            pace *= 1 + m["caster"]
+        splash_k = (1 + m["caster"]) ** -petpower.V2.get("caster_k", .4)
+    if model == 2 and gain > every:  # o modelo 2: um poder por golpe, e o que passa disso vira força do poder (a regra de hoje)
+        splash_k *= gain / every
+        gain = float(every)
     slow = petpower.slow(s["defesa"] / p.slow_d * m["slow"] + md("slow")) if p.slow == "faixas" else petarena.AURA0 * m["slow"]
-    hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * (1 + p.lives_k * m["lives"])
+    hp = (p.hp[0] + p.hp[1] * s["vida"]) * (k["power"] if p.item == "inteiro" else scale) * (k["cond"] if p.cond_hp else 1.0) * m["hp"] ** stack * m["hp_id"] * (1 + p.lives_k * m["lives"])
     return {"profile": p.name, "row": row, "state": state, "items": items, "kit": k, "mind": mind, "traits": traits, "will": will,
             "awake": awake, "element": first, "element2": second, "rating": rating, "item": item,
-            "dmg": dmg if on else 0.0, "splash": splash if on else 0.0, "every": every, "rate": pace, "gain": gain,
-            "reach": petpower.reach((p.reach[0] + petpower.focus(s, "destreza") / p.reach[1]) * m["reach"] ** stack_reach * (1 + md("reach")), p.screen),
+            "dmg": dmg if on else 0.0, "splash": splash * splash_k if on else 0.0, "every": every, "rate": pace, "gain": gain,
+            "reach": petpower.reach((p.reach[0] + petpower.focus(s, "destreza") / p.reach[1]) * m["reach"] ** stack_reach * m["far"] * (1 + md("reach")),
+                                    p.screen, m["reach_band"]),
             "speed": p.speed[0] + petpower.focus(s, "velocidade") / p.speed[1], "crit": crit, "miss": md("miss"), "slow": slow,
             "hp": hp if on else 0.0, "armor": s["defesa"] + m["vel_armor"] * s["velocidade"],
             "guard": m["guard"]}
@@ -171,7 +189,15 @@ def as_defense(f: dict, owner: bool, place: str, ctx: str | None) -> dict:
             "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
             "basic_chance": m["basic_chance"], "talents": k["talents"], "bonds": k["bonds"], "hp": round(f["hp"], 3),
             "defense_stat": s["defesa"], "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
-            **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}
+            **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}, **_skill(f)}
+
+
+def _skill(f: dict) -> dict:
+    """A habilidade da v2 na ficha (o P1, a regra do motor único: a mesma conta para os três campos, `petskills.sheet`). Com a chave
+    desligada, a ficha da defesa e a dos chefões não ganham campo nenhum (o jogo de hoje, byte a byte)."""
+    if not petskills.ON:
+        return {}
+    return {"skill": petskills.sheet(f["state"], pettalents.lean(f["state"]), f["every"])}
 
 
 def as_arena(f: dict) -> dict:
@@ -184,7 +210,9 @@ def as_arena(f: dict) -> dict:
             "hp_max": round(f["hp"]), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "gain": f["gain"], "reach": f["reach"], "crit": f["crit"],
             "every": f["every"], "slow": f["slow"], "speed": f["speed"], "armor": f["armor"], "dex": s["destreza"], "stats": s,
             "vel": s["velocidade"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"], "basic_chance": m["basic_chance"],
-            "guard": f["guard"], **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}
+            "guard": f["guard"], "lean": pettalents.lean(f["state"]),
+            "skill": petskills.sheet(f["state"], pettalents.lean(f["state"]), f["every"]) if petskills.ON else None,
+            **{key: m[key] for key in _MODS}, **{key: m[key] for key in petpower.COMBAT_MODS}}
 
 
 def as_brawler(f: dict) -> dict:
@@ -200,7 +228,7 @@ def as_brawler(f: dict) -> dict:
             "taunt": m["taunt"], "echo": m["echo"], "bleed": m["bleed"], "double": m["double"], "disrupt": m["disrupt"],
             "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0) + lean["pref"])),
             "brave": traits.get("valente", 0.0), "escape_k": lean["escape"], "wounded": lean["wounded"],
-            "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}}
+            "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}, **_skill(f)}
 
 
 def defense(row, state: dict, items, now: float, owner: bool, place: str, ctx: str | None = None) -> dict:

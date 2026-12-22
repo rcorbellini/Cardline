@@ -21,7 +21,8 @@
 - **O chefão de evento:** a cada seis horas, um chefão aparece num lugar (o mesmo para todo mundo) por três horas, com
   a vida dividida por todos. Enquanto ele está no lugar, as levas param (o nível não anda) e o time inteiro bate nele, na
   luta solta (`petlive`, `petreunion.fight`; o cerco, o time batendo dos postos, saiu em 14/12/2026). Quando ele cai, quem
-  bateu recebe (moedas pela parte do dano, experiência, o bolo e o visual do chefão, que não se vende), quando o dono
+  bateu recebe (moedas pelo recorde da conta na defesa do lugar e pela parte do dano, experiência pela parte, o bolo e o
+  visual do chefão, que não se vende; `event_prize`), quando o dono
   olhar, logo depois da queda (`BOSS_SETTLE`): a rodada ao vivo grava a parte de todos quando fecha, e a parte é desse
   total; se a janela passa, ele vai embora.
 - **O que rende:** o nível passado pela primeira vez dá moedas, às vezes comida (a rara de vez em quando), guaraná e
@@ -41,7 +42,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petlean, petlegacy, petlook, petmetrics, petpower, petreport, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petgoals, petlean, petlegacy, petlook, petmetrics, petpower, petreport, petskills, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -595,7 +596,8 @@ def roster(place: str, level: int) -> list[dict]:
     gap = max(.7, 1.6 - level / 250)
     base = hp_at(level + grade_hp(shown))
     out, t = [], 0.0
-    weights = WAVES.get(place)
+    from . import petskills  # a mistura da v2 (o contra de cada build pelo lugar; desligada no jogo)
+    weights = petskills.place_mix(place) or WAVES.get(place)
     guard = next((n for lv, n in PROTECTED if shown >= lv), 0) if place not in FORTS else 0
     for _ in range(waves):
         if weights:  # a mistura de cada lugar puxa para os tipos de lá
@@ -979,6 +981,17 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             tracks.append(one)
 
     blindk = [.5] * len(posts)  # o quanto erra quem está de tinta (metade; a tinta do Kraken, mais)
+    # as habilidades da v2 (`petskills`, desligadas no jogo; o P1 dos talentos v2): a ficha do lutador, a garra da v2 e o Automático
+    # (cada uma sai pronta e na ocasião dela neste campo, `petskills.FIELDS`). O estado fica aqui, fora da ficha (a ficha serve a
+    # muitas rodadas). Sem habilidade, nada daqui
+    skilled = any(f.get("skill") for _, f in posts)
+    model = petskills.garra_model()  # a garra da v2 vale para todos, com ou sem habilidade (o dono, 16/12/2026, a opção 1)
+    sks = [{"skill": f.get("skill"), "sk_ready": 0.0, "sk_mode": None, "sk_until": 0.0, "sk_hits": 0, "sk_tgt": None, "sk_sure": False,
+            "sk_crit": False, "shell": None, "shell_by": {}, "surplus": 0.0, "tguard": (0.0, 0.0), "stance": "especial", "hits": 0.0,
+            "lost": 0.0, "uses": Counter()} if model or skilled else None for _, f in posts]
+    meteors: list[list] = []  # [hora da queda, posto, o ponto (um monstrinho de mentira, para `mdist`)]
+    skill_log: list[list] = []
+    open_modes: dict[int, list] = {}  # o modo aberto de cada posto (a linha dele no `skill_log`): ganha a hora em que acabou, para o desenho
     def slow_at(m: dict) -> float:
         slow = max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
         return min(.75, slow * 1.5) if m.get("rush") else slow
@@ -1041,8 +1054,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         live = standing() if live is None else live
         if not live:
             return
-        taunt = [i for i in live if posts[i][1].get("taunt")]
-        i = min(taunt or live, key=lambda j: (pdist(j, m), j))
+        called = m.get("called")  # o Brado (a v2): quem chamou leva a mordida enquanto o chamado dura
+        if called and called[0] > t and called[1] in live:
+            i = called[1]
+        else:
+            taunt = [i for i in live if posts[i][1].get("taunt")]
+            i = min(taunt or live, key=lambda j: (pdist(j, m), j))
         if support.active:
             guards = [j for j in live if fronts[j] and fronts[j][0] == i and fronts[j][1] > t]
             if guards:
@@ -1051,8 +1068,16 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         bulk = m["minion"] * BOSS_BITE * m.get("bite_k", 1.0) if m.get("boss") else m["max"]  # o chefão morde pela força do nível (a vida dele é enorme), muito mais
         if m.get("rush"):
             bulk *= 1.25
-        dmg = bulk * ATK_K * (1 - f.get("guard", 0.0) + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
+        st = sks[i]
+        extra = st["tguard"][1] if st and t < st["tguard"][0] else 0.0  # a pedra da Investida, o Brado (a v2)
+        dmg = bulk * ATK_K * max(0.0, 1 - f.get("guard", 0.0) - extra + .5 * f.get("spell_guard", 0.0)) * 100 / (100 + .5 * f.get("defense", 0.0))
         dmg = protected(i, dmg)
+        sh = st["shell"] if st else None
+        if sh and t < sh[0] and sh[2] < sh[1]:  # a Carapaça segura até o teto, e guarda quem mordeu (a volta)
+            held = min(dmg, sh[1] - sh[2])
+            sh[2] += held
+            dmg -= held
+            st["shell_by"][m["id"]] = st["shell_by"].get(m["id"], 0.0) + held
         php[i] -= dmg
         pst[i]["recebido"] += dmg
         if php[i] > 0:
@@ -1320,6 +1345,29 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             powers.append([round(t, 1), j, round(target["x"], 1), f["element"] or "neutro", hops, second, f["spice"] if second else 0.0])
 
+    def skill_fire(j: int, target: dict, near: list[dict], k: float, avatar: bool = False) -> None:
+        """O poder de quem tem habilidade (a v2): `k` poderes de uma vez (dois na garra cheia; o Leque em vários alvos, cada um
+        menor; o estouro do Avatar, num raio menor), mais a sobra da garra (o I12). O mesmo `fire` de todos, com o tamanho dele."""
+        st, f = sks[j], posts[j][1]
+        keep_s, keep_r = f["splash"], f.get("radius", 1.0)
+        extra = petskills.take_surplus(st, True) * keep_s
+        mode = st["sk_mode"] if t < st["sk_until"] else None
+        if mode == "leque" and not avatar:
+            sk = st["skill"]
+            others = sorted((m for m in near if m is not target and m["hp"] > 0),  # primeiro os que ele fere (o protegido por último, o P2)
+                            key=lambda m: (shielded(m, j), mdist(m, target), m["id"]))[:sk["targets"] - 1]
+            f["splash"] = keep_s * k * sk["k"] + extra
+            for m in [target] + others:
+                fire(j, m)
+                f["splash"] = keep_s * k * sk["k"]
+            skill_log.append([round(t, 1), j, "leque", 1 + len(others)])
+        else:
+            f["splash"] = keep_s * k + extra
+            if avatar:
+                f["radius"] = keep_r * st["skill"]["radius"]
+            fire(j, target)
+        f["splash"], f["radius"] = keep_s, keep_r
+
     def together(group: list[int], target: dict) -> None:
         """O combo: o estouro maior, com a soma de quem soltou, e o efeito do par de elementos."""
         els = [posts[j][1]["element"] for j in group]
@@ -1356,6 +1404,117 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         if record:
             combos.append([round(t, 1), group, round(target["x"], 1), c["key"], hops, tie, round(boom)])
 
+    def skill_use(i: int, target: dict, near: list[dict], add: float) -> bool | str:
+        """A habilidade de quem está no posto `i` sai no Automático: pronta (a garra, a recarga, sem modo aberto) e na ocasião dela
+        neste campo (`petskills.FIELDS`). Devolve se ela tomou o lugar do golpe deste passo, ou "modo" (o modo abriu e o golpe segue,
+        já sem a garra dele, que entrou aqui)."""
+        st, f = sks[i], posts[i][1]
+        sk = st["skill"]
+        key_ = sk["key"]
+        if t < st["sk_ready"] or hits[i] + add < sk["garra"] - 1e-9 or (st["sk_mode"] and t < st["sk_until"]):
+            return False
+        bitten = [m for m in active if m["hp"] > 0 and m.get("bite") is not None and pdist(i, m) <= SURV_STOP + 1e-6] if surv else []
+        close = bitten if surv else [m for m in near if pdist(i, m) <= f["reach"] * .35]
+        if key_ == "furia" and not (st["sk_tgt"] == target["id"] and st["sk_hits"] >= sk["hits"] and hits[i] >= sk["spend"]):
+            return False
+        if key_ == "leque" and len(near) < 2:
+            return False  # um alvo só: o Leque espera os espalhados
+        if key_ == "cambalhota" and not close:
+            return False  # ninguém colado nele
+        if key_ == "brado" and not (surv and len(standing()) >= 2 and any(
+                m.get("bite") is not None and min(standing(), key=lambda j: (pdist(j, m), j)) != i for m in active if m["hp"] > 0)):
+            return False  # um amigo sendo mordido (sozinho, ele já leva tudo; no caminho, ninguém morde o posto: não sai, como a Carapaça)
+        if key_ == "carapaca" and not bitten:
+            return False  # ninguém mordendo ele (no caminho, ninguém chega no posto: a Carapaça não sai)
+        if key_ == "investida" and shielded(target, i):  # o salto mira quem ele fere (o P2): o vizinho do protegido, ou espera
+            target = next((m for m in sorted(near, key=lambda m: (mdist(m, target), m["id"])) if m["hp"] > 0 and not shielded(m, i)), None)
+            if target is None:
+                return False
+        hits[i] += add - sk["garra"]
+        st["sk_ready"] = t + sk["cd"]
+        st["uses"][key_] += 1
+        if record:
+            petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], hits[i] + sk["garra"])
+        if key_ in petskills.MODES:
+            st["sk_mode"], st["sk_until"] = key_, t + sk["dur"]
+            open_modes[i] = [round(t, 1), i, key_, 0]
+            skill_log.append(open_modes[i])
+            return "modo"
+        if key_ == "tiro":
+            st["sk_sure"] = True
+            cool[i] = max(cool[i], sk["aim"])
+            return True
+        if key_ == "cambalhota":  # salta para longe: quem mordia perde a mordida, e o golpe seguinte crita
+            for m in close:
+                if m.get("bite") is not None:
+                    m["bite"] = SURV_BITE
+            st["sk_crit"] = True
+            skill_log.append([round(t, 1), i, key_, len(close)])
+            return True
+        if key_ == "meteoro":
+            meteors.append([t + sk["delay"], i, {"x": target["x"], "lane": target.get("lane", 0)}])
+            return True
+        if key_ == "investida":  # vira pedra e atordoa quem está em volta do alvo (no caminho, o posto não sai do lugar)
+            if hunt:
+                spots[i] = pos(target)
+            st["tguard"] = (t + sk["guard_dur"], sk["guard"])
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and mdist(m, target) <= sk["radius"]]
+            for m in got:
+                hurt(m, f["dmg"] * sk["k"] * _edge(f, m) * (1 - min(.8, m["armor"])), i, 0)
+                if not shielded(m, i):
+                    mark(m, "stun", t + sk["stun"])
+            skill_log.append([round(t, 1), i, key_, len(got)])
+            return True
+        if key_ == "brado":  # chama: quem está ao alcance morde só nele, e ele segura mais
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and pdist(i, m) <= sk["reach"]]
+            got = [m for m in got if not shielded(m, i)]  # o protegido não ouve quem tem o elemento dele (o P2)
+            for m in got:
+                m["called"] = (t + sk["taunt"], i)
+            st["tguard"] = (t + sk["taunt"], sk["guard"])
+            skill_log.append([round(t, 1), i, key_, len(got)])
+            return True
+        if key_ == "carapaca":
+            st["shell"] = [t + sk["dur"], sk["cap"] * php_max[i], 0.0]
+            st["shell_by"] = {}
+            skill_log.append([round(t, 1), i, key_, 0])
+            return True
+        return False
+
+    def skill_tick() -> None:
+        """O Meteoro que cai, a Carapaça que devolve, o modo que acaba."""
+        for mt in [mt for mt in meteors if t >= mt[0] - 1e-6]:
+            meteors.remove(mt)
+            i = mt[1]
+            st, f = sks[i], posts[i][1]
+            if not f["awake"] or (surv and pdown[i] is not None):
+                continue
+            sk = st["skill"]
+            size = f["splash"] * petpower.POWER_K * (sk["k"] + petskills.take_surplus(st))  # a sobra da garra: o Meteoro maior (o I12)
+            got = [m for m in active if m["hp"] > 0 and m["seen"] and mdist(m, mt[2]) <= petpower.POWER_RADIUS * f.get("radius", 1.0) * sk["radius"]]
+            for m in got:
+                hurt(m, size * _edge(f, m), i, 2)
+            if got:
+                effects(petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0)), mt[2] | {"id": -1},
+                        petpower.POWER_RADIUS * f.get("radius", 1.0) * sk["radius"], f["splash"], i, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
+            skill_log.append([round(t, 1), i, "meteoro", len(got), round(mt[2]["x"], 1), [m["id"] for m in got]])  # e o ponto da queda (o desenho)
+        for i, st in enumerate(sks):
+            if not st or not st["skill"]:
+                continue
+            sh = st["shell"]
+            if sh and (t >= sh[0] or sh[2] >= sh[1]):  # a Carapaça acaba e devolve a cada um que mordeu a parte dele
+                st["shell"] = None
+                by, st["shell_by"] = st["shell_by"], {}
+                got = [m for m in active if m["hp"] > 0 and by.get(m["id"])]
+                for m in got:
+                    hurt(m, by[m["id"]] * float(petpower.V2.get("casca_volta", st["skill"].get("back", 0.0))), i, 9)
+                skill_log.append([round(t, 1), i, "carapaca", len(got), round(sh[2])])
+            if st["sk_mode"] == "furia" and hits[i] < st["skill"]["spend"]:
+                st["sk_until"] = min(st["sk_until"], t)
+            if st["sk_mode"] and t >= st["sk_until"]:
+                st["sk_mode"] = None
+                if (row := open_modes.pop(i, None)) is not None:
+                    row.append(round(st["sk_until"], 1))
+
     changes = iter(corruption)
     change = next(changes, None)
     scale = 1.0
@@ -1382,6 +1541,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
         while nxt < len(queue) and queue[nxt]["t"] <= t + 1e-9:
             spawn(dict(queue[nxt], fresh=True), queue[nxt].get("x0", 0.0), t)
             nxt += 1
+        if skilled:
+            skill_tick()
         if nxt >= len(queue) and not active:
             break
         for m in active:  # andar (parado de atordoado ou preso; mais devagar molhado ou na lentidão em volta de um posto)
@@ -1579,7 +1740,9 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 cool[i] = 0.0
                 continue
             target = attack_target(i, near)
-            cool[i] += 1.0 / f["rate"]
+            st = sks[i]
+            mode = st["sk_mode"] if st and t < st["sk_until"] else None
+            cool[i] += 1.0 / (f["rate"] * (st["skill"]["rate"] if mode == "furia" else 1.0))  # a Fúria bate mais rápido
             # a garra no ritmo do centro (`petpower.GARRA_CENTRO`): cada golpe enche `gain`, e `hits` guarda o que falta para o
             # próximo poder (a sobra fica)
             add = f.get("gain", 1.0)
@@ -1593,9 +1756,31 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                     for j in friends:
                         if hits[j] != before_hits[j]:
                             petpower.record_charge(charge_tracks[j], t, hits[j], capacity[j])
+            used = st and st["skill"] and skill_use(i, target, near, add)  # a habilidade (a v2) toma o lugar do golpe, com a garra dele
+            if used is True:
+                continue
+            if used == "modo":
+                add, mode = 0.0, st["sk_mode"]
+            if st and mode == "furia" and st["sk_tgt"] != target["id"]:  # trocou de alvo: a fúria acaba
+                st["sk_until"], mode = t, None
             charged = hits[i] + add
-            power_now = charged >= f["every"] - 1e-9
-            hits[i] = max(0.0, charged - f["every"]) if power_now else charged
+            many = 1  # os poderes deste golpe (a garra da v2: até dois)
+            if st:
+                if model:  # a garra da v2 (o I12): o teto de dois poderes, e o que passa vira a sobra do próximo estouro
+                    st["hits"] = charged
+                    st["lost"] += petskills.overflow(st, petskills.ceiling(st, f["every"]), f["every"], "hits")
+                    charged = st["hits"]
+                waiting = petskills.holds_power(st, t)
+                power_now = charged >= f["every"] - 1e-9 and not waiting
+                hits[i] = max(0.0, charged - f["every"]) if power_now else charged
+                if power_now and model == 1 and hits[i] >= f["every"] - 1e-9:  # o poder sai pela garra: o segundo no mesmo golpe
+                    hits[i] -= f["every"]
+                    many = 2
+                if mode == "furia":  # a Fúria: cada golpe gasta a garra, e o poder não sai
+                    hits[i] = max(0.0, hits[i] - st["skill"]["spend"])
+            else:
+                power_now = charged >= f["every"] - 1e-9
+                hits[i] = max(0.0, charged - f["every"]) if power_now else charged
             if power_now:  # o poder; quem está pela metade e alcança, às vezes solta junto (`COMBO_CHANCE`)
                 if record:
                     petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], charged)
@@ -1623,7 +1808,10 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                         remember_block(i, target, blocked)
                     target = chosen
                 for j in group:
-                    fire(j, target)
+                    if sks[j] and j == i:
+                        skill_fire(j, target, near, many)
+                    else:
+                        fire(j, target)
                 if len(group) >= 2:
                     together(group, target)
                     for j in group:
@@ -1643,8 +1831,14 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             original_target = target
             if retarget_tries[i] and shielded(target, i):
                 target = retarget(i, target, near)
-            if (target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i]) \
-                    or (f.get("miss") and rng.random() < f["miss"]):  # desviou, ou ele (de tinta ou frustrado) errou
+            if mode == "avatar":  # o Avatar: o golpe vira um estouro do elemento em volta do alvo, e o poder espera
+                skill_fire(i, target, near, max(st["skill"]["k"], st["skill"].get("floor", 0.0) * add / f["every"]), avatar=True)
+                continue
+            sure = bool(st) and st["sk_sure"]
+            if not sure and ((target["dodge"] and rng.random() < target["dodge"]) or (t < blind[i] and rng.random() < blindk[i])
+                             or (f.get("miss") and rng.random() < f["miss"])):  # desviou, ou ele (de tinta ou frustrado) errou
+                if st:
+                    st["sk_hits"] = 0  # o erro quebra a sequência da Fúria
                 talent_memory[i].pop("streak", None)
                 if not MISS_GARRA or (not INK_GARRA and t < blind[i]):  # o erro sem garra: o golpe não conta para o poder
                     hits[i] -= add
@@ -1656,13 +1850,23 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 petpower.record_charge(charge_tracks[i], t, hits[i], f["every"])
             if retarget_tries[i] and target is original_target:
                 remember_block(i, target, shielded(target, i))
-            crit = rng.random() < f["crit"]
+            if st:
+                st["sk_hits"], st["sk_tgt"] = (st["sk_hits"] + 1, target["id"]) if st["sk_tgt"] == target["id"] else (1, target["id"])
+            crit = (sure or st["sk_crit"] or rng.random() < f["crit"]) if st else rng.random() < f["crit"]
+            if st:
+                st["sk_crit"] = False
             crack = on(target, "crack")
             guard = max((o["guards"] for o in active if o["guards"] and o is not target and o["hp"] > 0
                          and mdist(o, target) <= GUARD_REACH), default=0.0)  # a carapaça do tatu protege os vizinhos
             armor = min(.8, target["armor"] + guard) * (crack[1] if crack else 1.0)
             base = _edge(f, target) * (1 - armor * (CRIT_PIERCE * (1 - min(1.0, f.get("pierce", 0.0))) if crit else 1))  # o lendário e a Ponta da Lança furam mais
             dmg = f["dmg"] * base * (2 + f.get("critdmg", 0.0) if crit else 1)
+            if sure:  # o Tiro certeiro
+                dmg *= st["skill"]["k"]
+                st["sk_sure"] = False
+                skill_log.append([round(t, 1), i, "tiro", 1])
+            elif mode == "furia":
+                dmg *= st["skill"]["k"]
             blow = dmg
             if (support.openings or f.get("aid_open")) and not shielded(target, i):
                 blow = support.hit(i, target["id"], t, dmg, partners(i))
@@ -1737,6 +1941,12 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
            "falls_by": falls_by,
            "time": round(t, 1), "monsters": len(queue), "powers": fired, "combos": dict(made), "combo_pets": first, "shut_out": dict(shut_out),
            "mates": dict(mates), "fort": fort, "survival": surv, "bosses": [b.summary(t) for b in tallies]}
+    if skilled or model:  # as habilidades e a garra da v2: os usos de cada posto, a garra perdida no teto e a sobra que virou estouro (a régua)
+        out["skill_uses"] = [dict(st["uses"]) if st else {} for st in sks]
+        out["garra_lost"] = [round(st["lost"], 2) if st else 0.0 for st in sks]
+        out["surplus_out"] = [round(st.get("surplus_out", 0.0), 2) if st else 0.0 for st in sks]
+        if record:
+            out["skills"] = skill_log
     if support.active:
         for j, amount in enumerate(support.credit):
             if amount:
@@ -1843,6 +2053,22 @@ SIEGE_U = (16.0, 38.0, 60.0, 82.0, 27.0, 49.0, 71.0, 93.0)  # onde cada posto fi
 BOSS_SETTLE = 0.0  # a espera do prêmio depois da queda. Era 1.200 s (20 min), para a varredura andar a defesa de todos e o dano
 # de cada um entrar na conta. Desde a luta ao vivo (`petlive`), a rodada fecha de uma vez para todo mundo, e a queda é
 # marcada nesse fechamento: o dano de todos já está contado. O prêmio sai na hora (08/12/2026, o dono)
+# o prêmio do chefão de evento (20/12/2026, o dono: "escalar o prêmio pelo maior lvl do local do evento e também fazer a fração
+# por participação algo semelhante ao que fizemos com covil"). Antes: 60 + 240 × a parte em moedas e 60 de experiência, iguais
+# em qualquer nível. Meia hora a 40 minutos de chefão (com as levas paradas no lugar) pagava 85 a 97 moedas, contra mais de mil
+# de uma hora subindo a defesa no nível 300. Agora as moedas cheias (com todo o dano) valem `EVENT_HOURS` horas da defesa subindo
+# no recorde da conta no lugar do evento (`defense_hour`), e a conta leva `EVENT_FIXED` delas garantida e o resto pela parte do
+# dano (a regra do covil, `event_cut`). A experiência segue a mesma parte sobre o dobro da de antes (`EVENT_XP`): a da defesa não
+# cresce com o nível (um por nível), então ela só escala com a participação. Nunca menos que o prêmio de antes (`EVENT_FLOOR`)
+# Refeito em 21/12/2026 (o dono: "a ideia desse PR não é aumentar a quantidade de ouro que entra"; a régua das arcas de
+# verdade mediu 119 → 6.512 moedas por arca com as duas horas): as moedas cheias são as da defesa da conta no recorde do
+# lugar **pelo tempo em que o chefão segurou o lugar** (da chegada à queda, no máximo `BOSS_STAY`), o que a defesa parada
+# deixou de pagar. A parte vai pela parte justa do dano (`event_cut`: a parte vezes quantas contas bateram), então quem fez a
+# parte dele leva a defesa inteira que perdeu, e a sala toda junta nunca leva mais que as defesas paradas: o chefão vira
+# um lugar para ciclar sem ser a torneira de ouro. A régua: `scripts/bichinho_premios_reais.py`
+EVENT_FIXED = .5
+EVENT_XP = 120
+EVENT_FLOOR = (60, 240, 60)  # as moedas de antes (a base e o quanto a parte soma) e a experiência de antes
 BOSS_LOOKS = ("rastro_chefao",)  # a coroa do chefão saiu com os chapéus (03/12/2026)
 IN = {"praca": "na Praça", "vulcao": "no Vulcão", "praia": "na Praia", "bosque": "no Bosque", "pico": "no Pico", "gruta": "na Gruta",
       "pedreira": "na Pedreira", "forte": "no Forte", "pantano": "no Pântano", "geleira": "na Geleira", "dunas": "nas Dunas",
@@ -1942,19 +2168,45 @@ def event_place(slot: int) -> str:
 
 def boss_at(ts: float) -> dict | None:
     """O chefão de evento de agora (ou None): o trecho, o lugar, quando chegou e quando vai embora. É o mesmo para todo mundo.
-    O da sessão do painel do administrador (`petsessions`) vem no lugar do comum, com a potência dela."""
-    from . import petreunion, petsessions
+    O da sessão do painel do administrador (`petsessions`) vem no lugar do comum, com a potência dela.
+
+    Na Hora dos Chefes (`pethora`, 20/12/2026), há um chefão de evento em cada lugar: aqui vem o primeiro da lista (com
+    `hora`), e quem procura o de um lugar lê `boss_here`; quem precisa de todos, `event_bosses`."""
+    from . import pethora, petreunion, petsessions
     if (s := petsessions.event_at(ts)) is not None:
         return {"slot": petsessions.event_slot(s), "place": s["place"], "start": s["start"], "end": s["end"], "power": s["power"],
                 "session": s["id"], **BOSSES[s["place"]]}
+    if (h := pethora.at(ts)) is not None:
+        return pethora.bosses(h)[0]
     slot = int(ts // BOSS_EVERY)
     start = slot * BOSS_EVERY + BOSS_DELAY
     if not start <= ts < start + BOSS_STAY or petreunion.replaces(slot):  # na janela da Reunião dos Filhos, o comum não vem
+        return None
+    if pethora.replaces(slot):  # nem na da Hora dos Chefes
         return None
     if petsessions.event_over(start, start + BOSS_STAY, horn=False):  # nem na janela de uma sessão do painel
         return None
     place = event_place(slot)
     return {"slot": slot, "place": place, "start": start, "end": start + BOSS_STAY, **BOSSES[place]}
+
+
+def boss_here(ts: float, place: str | None) -> dict | None:
+    """O chefão de evento que está em `place` em `ts` (None se ele está em outro lugar, ou não há). Na Hora dos Chefes, o
+    desse lugar."""
+    from . import pethora
+    boss = boss_at(ts)
+    if boss is not None and boss.get("hora") is not None:
+        return pethora.boss_in(ts, place) if place else None
+    return boss if boss is not None and boss["place"] == place else None
+
+
+def event_bosses(ts: float) -> list[dict]:
+    """Todos os chefões de evento de agora: um só no dia a dia, um por lugar na Hora dos Chefes."""
+    from . import pethora
+    boss = boss_at(ts)
+    if boss is not None and boss.get("hora") is not None and (h := pethora.at(ts)) is not None:
+        return pethora.bosses(h)
+    return [boss] if boss else []
 
 
 def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
@@ -1963,8 +2215,8 @@ def event_open(con: sqlite3.Connection, place: str, at: float) -> bool:
     from . import petreunion
     if petreunion.live(con, place, at):
         return True
-    boss = boss_at(at)
-    if boss is None or boss["place"] != place:
+    boss = boss_here(at, place)
+    if boss is None:
         return False
     done = boss_life(con, boss)["done"]
     return done is None or done > at
@@ -2038,8 +2290,8 @@ def called_at(con: sqlite3.Connection, place: str, at: float) -> dict | None:
 
 def present(con: sqlite3.Connection, place: str, at: float) -> dict | None:
     """O chefão que está neste lugar nessa hora: o de evento, se for a vez dele aqui; senão, o chamado no covil."""
-    boss = boss_at(at)
-    if boss is not None and boss["place"] == place:
+    boss = boss_here(at, place)
+    if boss is not None:
         called = called_at(con, place, at)  # o de evento que já caiu dá a vez ao chamado depois dele
         return called if called is not None and called["start"] >= (boss_life(con, boss)["done"] or math.inf) else boss
     return called_at(con, place, at)
@@ -2050,9 +2302,7 @@ def on_map(con: sqlite3.Connection, at: float) -> dict[str, dict]:
     das Doze com a forma de agora). Quem já caiu sai do mapa."""
     out: dict[str, dict] = {}
     places = {r["place"] for r in con.execute("SELECT DISTINCT place FROM pet_bosses WHERE owner IS NOT NULL AND t0 <= ? AND t1 > ?", (at, at))}
-    ev = boss_at(at)
-    if ev is not None:
-        places.add(ev["place"])
+    places |= {ev["place"] for ev in event_bosses(at)}  # na Hora dos Chefes, um em cada lugar
     settle(con, places, at)
     for place in places:
         boss = present(con, place, at)
@@ -2152,6 +2402,20 @@ def forecast(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float,
     return petlive.forecast(con, F, row, state, now, extra)
 
 
+_DMG_CAP = 1e300  # o teto do dano gravado no chefão: o placar cresce como a vida (exponencial) e passava do float (21/12/2026)
+
+
+def capped(dmg: float) -> float:
+    """O dano que se grava no placar do chefão: finito, até `_DMG_CAP` (o infinito vira o teto; o NaN, zero)."""
+    return min(dmg, _DMG_CAP) if dmg == dmg else 0.0
+
+
+def boss_share(con: sqlite3.Connection, slot: int, dmg: float | None) -> float:
+    """A parte do dano (de 0 a 1) de quem gravou `dmg` no chefão `slot`, com o placar no teto: nunca NaN nem infinito."""
+    total = con.execute("SELECT SUM(MIN(dmg, ?)) FROM pet_boss_hits WHERE slot = ?", (_DMG_CAP, slot)).fetchone()[0] or 0.0
+    return capped(dmg or 0.0) / total if total > 0 else 0.0
+
+
 def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: str, team: float, dmg: float, combos: int, at: float) -> None:
     """Grava uma conta no chefão: a parte dela (`dmg`, no placar do prêmio) e a vida que cai (`team`); a Rainha muda de
     fase, e a queda avisa quem bateu. Quem bate na mesma hora da queda ainda conta (a rodada da queda é de todos)."""
@@ -2164,8 +2428,8 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
     if done is not None and at > done:  # na mesma hora da queda ainda conta: na luta ao vivo, a rodada da queda é de todos
         return
     con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, ?, ?)"
-                " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = dmg + excluded.dmg, combos = combos + excluded.combos, pet_id = excluded.pet_id",
-                (boss["slot"], row["user_id"], row["id"], dmg, combos))
+                " ON CONFLICT(slot, user_id) DO UPDATE SET dmg = MIN(dmg + excluded.dmg, ?), combos = combos + excluded.combos, pet_id = excluded.pet_id",
+                (boss["slot"], row["user_id"], row["id"], capped(dmg), combos, _DMG_CAP))
     if done is None:
         con.execute("UPDATE pet_bosses SET hp = MAX(0, hp - ?) WHERE slot = ?", (team, boss["slot"]))
         if boss.get("queen"):  # a Rainha das Doze: perdeu um terço, entra na fase seguinte (outra forma, a imunidade de novo)
@@ -2176,6 +2440,36 @@ def _boss_apply(con: sqlite3.Connection, row: sqlite3.Row, boss: dict, place: st
             for hit in con.execute("SELECT user_id FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchall():
                 notify.add(con, hit["user_id"], "pet", f"{boss_the(boss, cap=True)} caiu {IN[place]}! O prêmio de quem bateu já vai para o baú do lugar.",
                            link="#/inicio/bichinho?aba=lugares")
+
+
+def defense_hour(worth: int) -> int:
+    """As moedas de uma hora da defesa subindo um nível por rodada (`LEVEL_TIME`) no nível `worth` (o recorde mais o começo da
+    fronteira), pela conta de `_reward`, sem o troféu da Arena nem a Grande Ruptura."""
+    return round(3600 / LEVEL_TIME) * (1 + min(max(0, worth), COIN_TOP) // 10)
+
+
+def event_worth(con: sqlite3.Connection, user_id: int, place: str) -> int:
+    """O nível que o prêmio do chefão de evento lê: o maior nível que a conta já venceu na defesa do lugar do evento (o recorde
+    de lá), mais o começo da fronteira, como a moeda da defesa daquele lugar (`_reward`)."""
+    return load(con, user_id, place)["best"] + REGIONS.get(place, {}).get("start", 0)
+
+
+def event_cut(share: float, hitters: int = 1) -> float:
+    """A parte do prêmio do chefão de evento pela parte justa do dano: a parte (`share`, de 0 a 1) vezes quantas contas bateram
+    (`hitters`), até 1. `EVENT_FIXED` garantida e o resto por ela: quem fez a sua parte leva o prêmio cheio."""
+    fair = min(1.0, max(0.0, share) * max(1, hitters))
+    return EVENT_FIXED + (1 - EVENT_FIXED) * fair
+
+
+def event_prize(worth: int, share: float, held: float = BOSS_STAY, hitters: int = 1) -> dict:
+    """As moedas e a experiência do chefão de evento para quem bateu (`collect_boss`): a defesa no nível `worth` pelo tempo em que
+    o chefão segurou o lugar (`held`, em segundos, até `BOSS_STAY`) e a `EVENT_XP`, vezes a parte justa do dano (`event_cut`),
+    nunca menos que o prêmio fixo de antes (`EVENT_FLOOR`)."""
+    k = event_cut(share, hitters)
+    base, by_share, xp = EVENT_FLOOR
+    hours = min(max(0.0, held), BOSS_STAY) / 3600
+    return {"coins": max(base + round(by_share * share), round(hours * defense_hour(worth) * k)),
+            "xp": max(xp, round(EVENT_XP * k)), "cut": round(k, 3)}
 
 
 def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: float) -> bool:
@@ -2189,14 +2483,16 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
     from . import petreunion
     for hit in found:
         if hit["slot"] >= petreunion.BASE:  # um irmão da Reunião dos Filhos: o prêmio dele (e o de quem bateu nos três)
-            changed |= petreunion.settle(con, row, state, hit, now)
+            if petreunion.settle(con, row, state, hit, now):
+                changed = True
+                petgoals.tick(con, row, state, "chefao", now)  # os objetivos (20/12/2026): a Reunião conta como um chefão
+                petgoals.tick(con, row, state, "reuniao", now)
             continue
         label, where, there = BOSSES[hit["place"]]["label"], IN[hit["place"]], OF[hit["place"]]
         if hit["done"] is not None:
             if now < hit["done"] + BOSS_SETTLE:  # a queda sai no fechamento da rodada ao vivo, com a parte de todos já gravada
                 continue
-            total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (hit["slot"],)).fetchone()[0] or 1.0
-            share = hit["dmg"] / total
+            share = boss_share(con, hit["slot"], hit["dmg"])
             if hit["owner"] is not None:  # o chamado no covil: quem chamou leva o prêmio do grau; quem ajudou, os fragmentos pela parte dele
                 from . import petlair
                 if hit["owner"] == row["user_id"]:
@@ -2219,7 +2515,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                     petchest.boss(con, row["user_id"], hit["place"], "covil", now, {
                         "boss": "rainha", "label": "Rainha das Doze", "queen": True, "helper": True, "share": round(share, 3), "place_rank": pos, "of": of,
                         "combos": hit["combos"], "mats": {"frag:rainha": frags, "po": dust}, "relics": got[2:]})
-                    pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% do dano) e ganhou "
+                    pet._event(con, row, "boss", f"A Rainha das Doze caiu {where}! {row['name']} ajudou ({round(share * 100)}% da participação) e ganhou "
                                f"{pet._names(got)}.", now)
                 else:  # os fragmentos de quem ajudou: no grau novo sempre; no já vencido, só nos primeiros chamados do dia de quem chamou
                     frags = 3 + round(12 * share) if petlair.carries_frags(con, hit["slot"]) else 0
@@ -2234,15 +2530,22 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
                         "boss": BOSSES[hit["place"]]["key"], "label": label, "grade": hit["tier"], "helper": True, "share": round(share, 3), "place_rank": pos,
                         "of": of, "combos": hit["combos"], "mats": {f"frag:{BOSSES[hit['place']]['key']}": frags, "po": dust} if frags else {}})
                     pet._event(con, row, "boss", f"{boss_the(BOSSES[hit['place']], cap=True)} chamado caiu {where}! {row['name']} ajudou "
-                               f"({round(share * 100)}% do dano)" + (f" e ganhou {frags} fragmentos da relíquia dele e {dust} de pó de forja." if frags else
+                               f"({round(share * 100)}% da participação)" + (f" e ganhou {frags} fragmentos da relíquia dele e {dust} de pó de forja." if frags else
                                f": num grau já vencido, os fragmentos saem nos {petlair.FRAG_CALLS} primeiros chamados do dia de quem chamou."), now)
                 pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
                 con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+                petgoals.tick(con, row, state, "chefao", now)  # o chamado do covil (quem chamou e quem ajudou)
                 changed = True
                 continue
-            coins, xp = 60 + round(240 * share), 60
+            worth = event_worth(con, row["user_id"], hit["place"])  # o recorde da conta no lugar do evento
+            came = con.execute("SELECT starts_at FROM pet_bosses WHERE slot = ?", (hit["slot"],)).fetchone()[0]
+            held = hit["done"] - datetime.fromisoformat(came).timestamp()  # o tempo em que a defesa do lugar ficou parada
+            hitters = con.execute("SELECT COUNT(*) FROM pet_boss_hits WHERE slot = ? AND dmg > 0", (hit["slot"],)).fetchone()[0]
+            pz = event_prize(worth, share, held, hitters)
+            coins, xp = pz["coins"], pz["xp"]
             state["coins"] += coins
-            petgear.flow(con, row["user_id"], "moedas", coins, "chefao_lugar")
+            from . import pethora  # o chefão da Hora dos Chefes paga igual, com a origem dele no fluxo (o painel separa o ouro da Hora)
+            petgear.flow(con, row["user_id"], "moedas", coins, pethora.SRC_BOSSES if pethora.of_slot(hit["slot"]) else "chefao_lugar")
             state["xp"] += xp
             state["items"]["bolo"] = state["items"].get("bolo", 0) + 1
             state["capsules"] = state.get("capsules", 0) + 1
@@ -2270,10 +2573,11 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             pos, of = petchest.rank(con, hit["slot"], row["user_id"])
             petchest.boss(con, row["user_id"], hit["place"], "chefao", now, {
                 "boss": BOSSES[hit["place"]]["key"], "label": label, "share": round(share, 3), "place_rank": pos, "of": of, "combos": hit["combos"],
-                "coins": coins, "xp": xp, "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
+                "coins": coins, "xp": xp, "worth": worth, "cut": pz["cut"], "items": {"bolo": 1}, "capsules": 1, "gear": gear, "dusted": dusted,
                 "mats": {"pedra": 1, f"frag:{BOSSES[hit['place']]['key']}": frags}, "looks": [look] if fresh else []})
             pet._event(con, row, "boss", f"O {label} caiu {where}! {row['name']} ajudou com {plural_combos(hit['combos'])} "
-                       f"({round(share * 100)}% do dano) e ganhou {pet._names(got)}.", now)
+                       f"({round(share * 100)}% da participação) e ganhou {pet._names(got)}. As moedas seguem o seu recorde {there} "
+                       f"(nível {worth}) e o tempo em que ele segurou o lugar, com {round(pz['cut'] * 100)}% do prêmio cheio: metade garantida e a outra metade pela sua parte da participação na sala.", now)
         elif now >= datetime.fromisoformat(hit["ends_at"]).timestamp():
             left = round(hit["hp"] / hit["hp_max"] * 100)
             if hit["owner"] is not None and hit["tier"] == 0:
@@ -2288,6 +2592,7 @@ def collect_boss(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: fl
             continue
         pet._event(con, row, "boss", petchronicle.boss_tale(con, hit["slot"], row["user_id"]), now, ref=f"relato:{hit['slot']}")
         con.execute("UPDATE pet_boss_hits SET paid = 1 WHERE slot = ? AND user_id = ?", (hit["slot"], row["user_id"]))
+        petgoals.tick(con, row, state, "chefao", now)  # lutou contra o chefão de evento: conta caindo ou não (bater é participar)
         changed = True
     petreunion.chronicle_support(con, row, now)
     return changed
@@ -2303,8 +2608,8 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     bichinho de quem olha está e desde quando: se ele chegou tão perto da queda que a primeira rodada dele veio depois,
     a página explica por que ele não bateu. O chefão chamado no covil do lugar de quem olha vem no lugar do de evento de
     longe (é ele que está no campo), com `called`: o grau e de quem foi o chamado."""
-    boss = boss_at(now)
     spot = here[0] if here else place  # onde o bichinho de quem olha está
+    boss = boss_here(now, spot) or boss_at(now)  # na Hora dos Chefes, o do lugar dele
     settle(con, (spot, boss["place"] if boss else None), now)
     mine_here = called_at(con, spot, now) if spot else None
     if mine_here is not None and (boss is None or boss["place"] != spot or fallen(con, boss)):
@@ -2312,10 +2617,10 @@ def boss_view(con: sqlite3.Connection, now: float, user_id: int | None = None, h
     if boss is None:
         return None
     life = boss_life(con, boss)
-    top = con.execute("SELECT h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
-                      " ORDER BY h.dmg DESC LIMIT 5", (boss["slot"],)).fetchall()
-    mine = con.execute("SELECT dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (boss["slot"], user_id)).fetchone() if user_id else None
-    total = con.execute("SELECT SUM(dmg) FROM pet_boss_hits WHERE slot = ?", (boss["slot"],)).fetchone()[0] or 0.0
+    top = con.execute("SELECT MIN(h.dmg, ?) AS dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id WHERE h.slot = ?"
+                      " ORDER BY h.dmg DESC LIMIT 5", (_DMG_CAP, boss["slot"])).fetchall()
+    mine = con.execute("SELECT MIN(dmg, ?) AS dmg, combos FROM pet_boss_hits WHERE slot = ? AND user_id = ?", (_DMG_CAP, boss["slot"], user_id)).fetchone() if user_id else None
+    total = con.execute("SELECT SUM(MIN(dmg, ?)) FROM pet_boss_hits WHERE slot = ?", (_DMG_CAP, boss["slot"])).fetchone()[0] or 0.0
     down = life["done"] is not None
     late = None  # a defesa bate uma vez a cada LEVEL_TIME, contando da chegada: quem chega perto demais da queda não tem rodada com o chefão vivo
     if down and mine is None and here and here[0] == boss["place"] and here[1] + LEVEL_TIME >= life["done"]:
@@ -2741,6 +3046,9 @@ def bestiary(level: int, place: str = "praca", pet_row=None, state: dict | None 
             one["you"] = (f"Os protegidos não sentem o próprio elemento: os de {pet.ELEMENTS[el]['label']} não sentem o golpe nem o poder "
                           f"de {pet_row['name']} e passam, se ninguém de outro elemento os derrubar. O combo com um amigo passa. "
                           f"{'; '.join(steps)}.")
+            told = petskills.immune_text(state, pettalents.lean(state))  # a habilidade da v2 segue a mesma regra (o P2)
+            if told:
+                one["you"] += " " + told
         out.append(one)
     return out
 
@@ -2750,9 +3058,13 @@ _MOD_TEXT = {"veloz": "Um terço mais rápida.", "blindado": "Casca mais grossa.
              "protegido": "Uns não sentem o próprio elemento; o combo com um amigo passa."}
 
 
-def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
+def view(con: sqlite3.Connection, user: auth.User, now: float, reprise: str | None = None) -> dict:
     """A defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time, o que rendeu enquanto a pessoa
-    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`)."""
+    estava fora e a rodada de agora, para a página reprisar (`replay`, que começou em `replay_since`).
+
+    `reprise` é a luta de chefão que a página espera (a do chamado que ela acabou de fazer, `chefao:<slot>`): se ele já caiu
+    antes de ela pedir (`petlive.fallen`), vem a rodada dele do começo, com `reprise` e a rodada (`round`) até o tombo, em
+    vez das levas."""
     found = pet._living(con, user.id, now)
     if found is None:
         return {"defense": None, "records": records(con, user.id, now)}
@@ -2760,7 +3072,7 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     from . import petcall
     with con, petmetrics.source("defesa"):  # o que a defesa rendeu entra no fluxo como dela (o gatilho anota na gravação)
         if pet._plaza_changed(con, row):
-            return view(con, user, now)
+            return view(con, user, now, reprise)
         before = pet.stage_of(state["xp"])[0]
         returned = "goal" in (state.get("called") or {}) and petcall.home(con, row, state, now)
         d, changed = advance(con, row, state, now)
@@ -2783,12 +3095,17 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     F = petlive.fight_at(con, d["place"], now)
     with con:  # abrir a rodada grava a sala dela
         live = petlive.scene(con, F, now) if F else None  # a luta ao vivo: a rodada de todos, com as ações até agora
+    again = None  # o segundo da queda, na reprise da luta que a página pediu e que caiu antes de ela ver (`petlive.fallen`)
+    if reprise and not (live and F["key"] == reprise) and (found := petlive.fallen(con, d["place"], reprise, now)):
+        F, live = found
+        again = live["ended"]
+    seen = now if again is None else live["t0"] + again - 1e-3  # a hora da luta mostrada: agora, ou o último instante antes da queda
     rupture = F if F and F["kind"] in ("ruptura", "ruptura_chefe") else None
     waves = bool(live) and F["kind"] in ("levas", "ruptura")  # as levas da defesa (a sala de todos)
     room_level = (live["args"].get("level") if live["args"].get("level") is not None else live["args"].get("show")) if waves else None
     shown = room_level if room_level is not None else d["level"]  # o nível que a cena mostra: o da sala
     rv = F["rv"] if live and F["kind"] == "reuniao" else None
-    ev = (event_for(con, d["place"], now) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
+    ev = (event_for(con, d["place"], seen) if F["kind"] == "chefao" else {"rupture": True}) if live and F["kind"] in ("chefao", "ruptura_chefe") else None
     meter = None
     rupture_boss = None
     if live:
@@ -2813,6 +3130,10 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
         if rupture and F["kind"] == "ruptura" and F["state"].get("pace"):
             T = max(DT, min(T, replay.get("time") or T, F["end"] - live["t0"]))
         replay_since, replay_pace = live["t0"], 1.0
+        if again is not None:  # a reprise começa agora, do começo da rodada, e acaba no tombo dele (a página busca as levas depois)
+            T = live["until"]
+            replay["time"] = min(replay.get("time") or T, T)
+            replay_since = now
     elif rupture:
         fighters = []
         replay = {"held": True, "level": rupture["front"]["level"], "tracks": [], "time": 0.0, "passed": False,
@@ -2882,6 +3203,8 @@ def view(con: sqlite3.Connection, user: auth.User, now: float) -> dict:
     if live:  # a luta de todos: quem a conta não vê aparece sem nome, e cada um diz quando entrou e saiu da rodada
         visible = (feed.visible(con, user) if user.id else set()) | {user.id}
         out["defense"]["live"] = {"fight": F["key"], "ver": petlive.version(d["place"])}
+        if again is not None:
+            out["defense"]["reprise"] = {"fight": F["key"], "fell": round(again, 2)}
         for i, (e, m) in enumerate(zip(out["defense"]["team"], live["members"])):
             if m["user"] not in visible:
                 e.update(name="", owner=None, anon=True, look=petlive.look(con, m["pet"], now))

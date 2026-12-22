@@ -98,3 +98,5 @@ o escuro desce, e o time luta sem enxergar direito.
 - **09/12/2026:** comer a tira do escuro. Quando alguém cai perto, ela sobe da sombra e come à vista, curvada sobre quem
   caiu; a luz do poder a espanta de volta para o chão, sem comer. É o que a separa do Devorador: ele morde de dentro do
   escuro e caça o mais forte; ela espera os fracos caírem e precisa se mostrar para comer.
+- **21/12/2026:** sumir também quebra a Fúria. O golpe que passa por ela no escuro é um erro como outro: zera os acertos
+  seguidos de quem vinha juntando a fúria (o dono: todo erro quebra a sequência, de onde vier).

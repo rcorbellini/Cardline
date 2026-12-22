@@ -1,0 +1,953 @@
+{
+ "rancho · Aquário · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "mare"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "mare": 1.5
+  }
+ },
+ "rancho · Aquário · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "mare"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "mare": 1.75
+  }
+ },
+ "rancho · Aquário · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "mare"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "mare": 2.0
+  }
+ },
+ "rancho · Balanço · nível 1": {
+  "a alegria cai ×": 0.75,
+  "costume": {
+   "carinho>brincalhao": 0.01
+  },
+  "moradores: experiência ×": 1.25
+ },
+ "rancho · Balanço · nível 2": {
+  "a alegria cai ×": 0.68,
+  "costume": {
+   "carinho>brincalhao": 0.0125
+  },
+  "moradores: experiência ×": 1.32
+ },
+ "rancho · Balanço · nível 3": {
+  "a alegria cai ×": 0.6,
+  "costume": {
+   "carinho>brincalhao": 0.015
+  },
+  "moradores: experiência ×": 1.4
+ },
+ "rancho · Bola de pano · nível 1": {
+  "a alegria cai ×": 0.9,
+  "costume": {
+   "tedio>brincalhao": 0.01
+  },
+  "moradores: experiência ×": 1.15
+ },
+ "rancho · Bola de pano · nível 2": {
+  "a alegria cai ×": 0.85,
+  "costume": {
+   "tedio>brincalhao": 0.0125
+  },
+  "moradores: experiência ×": 1.2
+ },
+ "rancho · Bola de pano · nível 3": {
+  "a alegria cai ×": 0.8,
+  "costume": {
+   "tedio>brincalhao": 0.015
+  },
+  "moradores: experiência ×": 1.25
+ },
+ "rancho · Boneco de treino · nível 1": {
+  "costume": {
+   "tedio>foco": 0.01
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "skill",
+    6,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.4
+ },
+ "rancho · Boneco de treino · nível 2": {
+  "costume": {
+   "tedio>foco": 0.0125
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "skill",
+    4.5,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.6
+ },
+ "rancho · Boneco de treino · nível 3": {
+  "costume": {
+   "tedio>foco": 0.015
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "skill",
+    3,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.8
+ },
+ "rancho · Bonsai · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "folha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "folha": 1.5
+  }
+ },
+ "rancho · Bonsai · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "folha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "folha": 1.75
+  }
+ },
+ "rancho · Bonsai · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "folha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "folha": 2.0
+  }
+ },
+ "rancho · Braseiro · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "brasa"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "brasa": 1.5
+  }
+ },
+ "rancho · Braseiro · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "brasa"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "brasa": 1.75
+  }
+ },
+ "rancho · Braseiro · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "brasa"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "brasa": 2.0
+  }
+ },
+ "rancho · Caixa de brinquedos · nível 1": {
+  "a alegria cai ×": 0.85,
+  "moradores: experiência ×": 1.2,
+  "o carinho enjoa ×": 0.7
+ },
+ "rancho · Caixa de brinquedos · nível 2": {
+  "a alegria cai ×": 0.78,
+  "moradores: experiência ×": 1.28,
+  "o carinho enjoa ×": 0.6
+ },
+ "rancho · Caixa de brinquedos · nível 3": {
+  "a alegria cai ×": 0.7,
+  "moradores: experiência ×": 1.36,
+  "o carinho enjoa ×": 0.5
+ },
+ "rancho · Caixa de música · nível 1": {
+  "a alegria cai ×": 0.7,
+  "costume": {
+   "bronca>triste": -0.01,
+   "carinho>calmo": 0.015
+  },
+  "moradores: experiência ×": 1.3
+ },
+ "rancho · Caixa de música · nível 2": {
+  "a alegria cai ×": 0.62,
+  "costume": {
+   "bronca>triste": -0.0125,
+   "carinho>calmo": 0.01875
+  },
+  "moradores: experiência ×": 1.38
+ },
+ "rancho · Caixa de música · nível 3": {
+  "a alegria cai ×": 0.55,
+  "costume": {
+   "bronca>triste": -0.015,
+   "carinho>calmo": 0.0225
+  },
+  "moradores: experiência ×": 1.45
+ },
+ "rancho · Cama de nuvem · nível 1": {
+  "a energia volta ×": 1.35,
+  "moradores: trabalho ×": 1.2,
+  "sara ×": 1.2
+ },
+ "rancho · Cama de nuvem · nível 2": {
+  "a energia volta ×": 1.45,
+  "moradores: trabalho ×": 1.26,
+  "sara ×": 1.25
+ },
+ "rancho · Cama de nuvem · nível 3": {
+  "a energia volta ×": 1.55,
+  "moradores: trabalho ×": 1.32,
+  "sara ×": 1.3
+ },
+ "rancho · Cama de palha · nível 1": {
+  "a energia volta ×": 1.12,
+  "moradores: trabalho ×": 1.1
+ },
+ "rancho · Cama de palha · nível 2": {
+  "a energia volta ×": 1.18,
+  "moradores: trabalho ×": 1.15
+ },
+ "rancho · Cama de palha · nível 3": {
+  "a energia volta ×": 1.24,
+  "moradores: trabalho ×": 1.2
+ },
+ "rancho · Canteiro de ervas · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    48,
+    "remedio"
+   ]
+  ],
+  "moradores: trabalho ×": 1.05
+ },
+ "rancho · Canteiro de ervas · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    36,
+    "remedio"
+   ]
+  ],
+  "moradores: trabalho ×": 1.08
+ },
+ "rancho · Canteiro de ervas · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    24,
+    "remedio"
+   ]
+  ],
+  "moradores: trabalho ×": 1.1
+ },
+ "rancho · Comedouro · nível 1": {
+  "a fome cai ×": 0.9,
+  "moradores: comida ×": 0.75
+ },
+ "rancho · Comedouro · nível 2": {
+  "a fome cai ×": 0.85,
+  "moradores: comida ×": 0.6
+ },
+ "rancho · Comedouro · nível 3": {
+  "a fome cai ×": 0.8,
+  "moradores: comida ×": 0.5
+ },
+ "rancho · Fonte da juventude · nível 1": {
+  "moradores: experiência ×": 1.1,
+  "parte do tempo que não envelhece": 0.25
+ },
+ "rancho · Fonte da juventude · nível 2": {
+  "moradores: experiência ×": 1.15,
+  "parte do tempo que não envelhece": 0.35
+ },
+ "rancho · Fonte da juventude · nível 3": {
+  "moradores: experiência ×": 1.2,
+  "parte do tempo que não envelhece": 0.45
+ },
+ "rancho · Fonte · nível 1": {
+  "moradores: experiência ×": 1.2,
+  "sara ×": 1.3
+ },
+ "rancho · Fonte · nível 2": {
+  "moradores: experiência ×": 1.3,
+  "sara ×": 1.45
+ },
+ "rancho · Fonte · nível 3": {
+  "moradores: experiência ×": 1.4,
+  "sara ×": 1.6
+ },
+ "rancho · Forninho · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    12,
+    "biscoito"
+   ]
+  ],
+  "moradores: comida ×": 0.9
+ },
+ "rancho · Forninho · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    9,
+    "biscoito"
+   ]
+  ],
+  "moradores: comida ×": 0.85
+ },
+ "rancho · Forninho · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    6,
+    "biscoito"
+   ]
+  ],
+  "moradores: comida ×": 0.8
+ },
+ "rancho · Horta · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    8,
+    "elemento"
+   ]
+  ],
+  "moradores: trabalho ×": 1.1
+ },
+ "rancho · Horta · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    6,
+    "elemento"
+   ]
+  ],
+  "moradores: trabalho ×": 1.15
+ },
+ "rancho · Horta · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    4,
+    "elemento"
+   ]
+  ],
+  "moradores: trabalho ×": 1.2
+ },
+ "rancho · Jardim de pedras · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "rocha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "rocha": 1.5
+  }
+ },
+ "rancho · Jardim de pedras · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "rocha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "rocha": 1.75
+  }
+ },
+ "rancho · Jardim de pedras · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "rocha"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "rocha": 2.0
+  }
+ },
+ "rancho · Lanterna roxa · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "sombra"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "sombra": 1.5
+  }
+ },
+ "rancho · Lanterna roxa · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "sombra"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "sombra": 1.75
+  }
+ },
+ "rancho · Lanterna roxa · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "sombra"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "sombra": 2.0
+  }
+ },
+ "rancho · Observatório · nível 1": {
+  "costume": {
+   "novidade>curioso": 0.01
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "xp",
+    3,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.3
+ },
+ "rancho · Observatório · nível 2": {
+  "costume": {
+   "novidade>curioso": 0.0125
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "xp",
+    2,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.45
+ },
+ "rancho · Observatório · nível 3": {
+  "costume": {
+   "novidade>curioso": 0.015
+  },
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "xp",
+    1.5,
+    null
+   ]
+  ],
+  "moradores: experiência ×": 1.6
+ },
+ "rancho · Para-raios · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    4,
+    "raio"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "raio": 1.5
+  }
+ },
+ "rancho · Para-raios · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    3,
+    "raio"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "raio": 1.75
+  }
+ },
+ "rancho · Para-raios · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "aff",
+    2,
+    "raio"
+   ]
+  ],
+  "moradores: elemento ×": {
+   "raio": 2.0
+  }
+ },
+ "rancho · Rede · nível 1": {
+  "a energia volta ×": 1.2,
+  "costume": {
+   "vinculo>calmo": 0.01
+  },
+  "moradores: trabalho ×": 1.12
+ },
+ "rancho · Rede · nível 2": {
+  "a energia volta ×": 1.28,
+  "costume": {
+   "vinculo>calmo": 0.0125
+  },
+  "moradores: trabalho ×": 1.18
+ },
+ "rancho · Rede · nível 3": {
+  "a energia volta ×": 1.36,
+  "costume": {
+   "vinculo>calmo": 0.015
+  },
+  "moradores: trabalho ×": 1.24
+ },
+ "rancho · Árvore encantada · nível 1": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    48,
+    "rara"
+   ]
+  ],
+  "moradores: trabalho ×": 1.15
+ },
+ "rancho · Árvore encantada · nível 2": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    36,
+    "rara"
+   ]
+  ],
+  "moradores: trabalho ×": 1.2
+ },
+ "rancho · Árvore encantada · nível 3": {
+  "de tempos em tempos (o que, a cada quantas horas)": [
+   [
+    "make",
+    24,
+    "rara"
+   ]
+  ],
+  "moradores: trabalho ×": 1.25
+ },
+ "tempo · 24 h sem comida · neutro": {
+  "alegria": -68.8667,
+  "energia": 50.0,
+  "saúde": -21.3542
+ },
+ "tempo · 24 h triste · neutro": {
+  "energia": 50.0,
+  "fome": -50.0,
+  "saúde": -10.0
+ },
+ "tempo · 6 h acordado no rancho · brasa": {
+  "alegria": -14.2933,
+  "energia": 50.0,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · folha": {
+  "alegria": -14.2933,
+  "energia": 50.0,
+  "fome": -10.0,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · mare": {
+  "alegria": -17.8667,
+  "energia": 46.875,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · neutro": {
+  "alegria": -17.8667,
+  "energia": 46.875,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · raio": {
+  "alegria": -17.8667,
+  "energia": 50.0,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · rocha": {
+  "alegria": -17.8667,
+  "energia": 46.875,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado no rancho · sombra": {
+  "alegria": -14.2933,
+  "energia": 48.0469,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado · abismo · neutro": {
+  "achados": {
+   "amora": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · arena · neutro": {
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · bosque · neutro": {
+  "achados": {
+   "fruta": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · campo · neutro": {
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "experiência": 2,
+  "fome": -12.5,
+  "força: vida": 2,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · cidadela · neutro": {
+  "achados": {
+   "mel": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · dunas · neutro": {
+  "achados": {
+   "pimenta": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · feira · neutro": {
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · forte · neutro": {
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · geleira · neutro": {
+  "achados": {
+   "alga": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · gruta · neutro": {
+  "achados": {
+   "amora": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · pantano · neutro": {
+  "achados": {
+   "fruta": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · pedreira · neutro": {
+  "achados": {
+   "castanha": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · pico · neutro": {
+  "achados": {
+   "mel": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · praca · neutro": {
+  "alegria": -10.72,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · praia · neutro": {
+  "achados": {
+   "alga": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h acordado · rancho · neutro": {
+  "alegria": -17.8667,
+  "energia": 46.875,
+  "fome": -12.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h acordado · vulcao · neutro": {
+  "achados": {
+   "pimenta": 1
+  },
+  "alegria": -17.8667,
+  "energia": 37.5,
+  "fome": -12.5,
+  "saúde": 6.25
+ },
+ "tempo · 6 h dormindo no rancho · brasa": {
+  "alegria": -4.10933,
+  "energia": 80.0,
+  "fome": -8.64583,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · folha": {
+  "alegria": -4.10933,
+  "energia": 80.0,
+  "fome": -6.91667,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · mare": {
+  "alegria": -6.432,
+  "energia": 80.0,
+  "fome": -8.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · neutro": {
+  "alegria": -6.432,
+  "energia": 80.0,
+  "fome": -8.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · raio": {
+  "alegria": -9.07077,
+  "energia": 80.0,
+  "fome": -9.42308,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · rocha": {
+  "alegria": -6.432,
+  "energia": 80.0,
+  "fome": -8.5,
+  "saúde": 9.375
+ },
+ "tempo · 6 h dormindo no rancho · sombra": {
+  "alegria": -9.06365,
+  "energia": 80.0,
+  "fome": -9.08088,
+  "saúde": 9.375
+ },
+ "usar · Alga": {
+  "afinidade mare": 2.0,
+  "alegria": -4.0,
+  "fome": 15.0
+ },
+ "usar · Alga-lunar": {
+  "afinidade mare": 5.0,
+  "alegria": 26.08,
+  "fome": 20.0,
+  "força: inteligência": 3,
+  "mimo": 3.0
+ },
+ "usar · Amora": {
+  "afinidade sombra": 2.0,
+  "alegria": -0.9,
+  "fome": 15.0
+ },
+ "usar · Amora-da-noite": {
+  "afinidade sombra": 5.0,
+  "alegria": 29.28,
+  "fome": 20.0,
+  "força: destreza": 3,
+  "mimo": 3.0
+ },
+ "usar · Açaí": {
+  "alegria": 16.32,
+  "energia": 60.0,
+  "fome": 10.0,
+  "mimo": 2.0,
+  "saúde": -12.0
+ },
+ "usar · Biscoito": {
+  "alegria": -4.8,
+  "fome": 20.0
+ },
+ "usar · Bolo de festa": {
+  "alegria": -7.2,
+  "experiência": 15,
+  "fome": 40.0
+ },
+ "usar · Castanha": {
+  "afinidade rocha": 2.0,
+  "alegria": 13.9,
+  "fome": 15.0,
+  "mimo": 2.0
+ },
+ "usar · Castanha-de-ferro": {
+  "afinidade rocha": 5.0,
+  "alegria": 29.6,
+  "fome": 20.0,
+  "força: defesa": 3,
+  "mimo": 3.0
+ },
+ "usar · Fruta": {
+  "afinidade folha": 2.0,
+  "alegria": -0.9,
+  "fome": 15.0
+ },
+ "usar · Fruta-estrela": {
+  "afinidade folha": 5.0,
+  "alegria": 21.44,
+  "fome": 20.0,
+  "força: vida": 3,
+  "mimo": 2.0
+ },
+ "usar · Guaraná": {
+  "alegria": -0.32,
+  "energia": 34.58,
+  "saúde": -6.0
+ },
+ "usar · Guaraná · a 2ª vez seguida": {
+  "alegria": -0.32,
+  "energia": 22.5441,
+  "saúde": -8.0
+ },
+ "usar · Iguaria": {
+  "alegria": 47.5,
+  "dias de vida": 1.0,
+  "fome": 35.0,
+  "força: vida": 3,
+  "mimo": 3.0
+ },
+ "usar · Mel": {
+  "afinidade raio": 2.0,
+  "alegria": -6.2,
+  "fome": 15.0
+ },
+ "usar · Mel-trovão": {
+  "afinidade raio": 5.0,
+  "alegria": 19.68,
+  "fome": 20.0,
+  "força: velocidade": 3,
+  "mimo": 2.0
+ },
+ "usar · Néctar dourado": {
+  "alegria": 52.8,
+  "dias de vida": 3.0,
+  "fome": 50.0,
+  "força: defesa": 1,
+  "força: destreza": 1,
+  "força: força": 1,
+  "força: inteligência": 1,
+  "força: velocidade": 1,
+  "força: vida": 1,
+  "mimo": 2.0,
+  "saúde": 50.0
+ },
+ "usar · Néctar dourado · a 4ª vez seguida": {
+  "alegria": 52.8,
+  "fome": 50.0,
+  "mimo": 2.0,
+  "saúde": 50.0
+ },
+ "usar · Pimenta": {
+  "afinidade brasa": 2.0,
+  "alegria": 11.6,
+  "fome": 15.0,
+  "mimo": 2.0
+ },
+ "usar · Pimenta-dragão": {
+  "afinidade brasa": 5.0,
+  "alegria": 25.12,
+  "fome": 20.0,
+  "força: força": 3,
+  "mimo": 3.0
+ },
+ "usar · Ração": {
+  "fome": 30.0
+ },
+ "usar · Remédio": {
+  "alegria": -6.0,
+  "saúde": 40.0
+ },
+ "usar · Remédio forte": {
+  "alegria": -8.0,
+  "saúde": 50.0
+ },
+ "usar · Tônico": {
+  "alegria": 30.0,
+  "saúde": 50.0
+ }
+}

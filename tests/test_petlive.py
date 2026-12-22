@@ -139,6 +139,8 @@ def test_the_reunion_is_one_fight_for_everyone_and_actions_land_on_their_second(
     replay = petlive._run(petlive.at(con, place, start + 1), closed)
     report = R.contributions(con, rv["rslot"], ana.id)
     assert sum(p["damage_share"] for p in report) == pytest.approx(1)
+    # a parte de cada uma vem com o porquê (a participação, 21/12/2026), e o porquê soma a parte
+    assert all(p["parts"] and sum(p["parts"].values()) == pytest.approx(p["share"]) for p in report)
     assert sum(p["taken"] for p in report) == pytest.approx(sum(p["taken"] for p in replay["pets"]), abs=.02)
     assert sum(p["healed"] for p in report) == pytest.approx(sum(p["healed"] for p in replay["pets"]), abs=.02)
     assert {p["name"] for p in report} == {"Bicho de Ana", "Bicho do Cai", None}
@@ -212,9 +214,36 @@ def test_reunion_report_in_chest_and_diary_with_old_damage_and_support(settings,
         assert chest.status_code == 200
         assert next(c for c in chest.json()["chests"] if c["kind"] == "reuniao")["contributions"] == diary
     assert diary == [
-        {"name": "Bicho de Ana", "mine": True, "damage": 240, "damage_share": 1, "taken": None, "healed": None, "combos": 6, "falls": None},
-        {"name": None, "mine": False, "damage": 0, "damage_share": 0, "taken": 150, "healed": 100, "support": 64, "combos": 2, "falls": 4},
+        {"name": "Bicho de Ana", "mine": True, "damage": 240, "damage_share": 1, "share": 1, "parts": None, "taken": None, "healed": None,
+         "combos": 6, "falls": None},
+        {"name": None, "mine": False, "damage": 0, "damage_share": 0, "share": 0, "parts": None, "taken": 150, "healed": 100, "support": 64,
+         "combos": 2, "falls": 4},
     ]
+
+
+def test_reunion_contribution_shows_the_part_and_why(settings):
+    """A contribuição de cada conta na Reunião (21/12/2026): a parte no prêmio (`share`) e o porquê dela (`parts`: o dano, o que
+    segurou e o que ajudou), somados das rodadas, na mesma escala. O registro de antes da participação fica sem o porquê."""
+    con = db.connect(settings.db_path)
+    rv = R.spec(R.next_start(T0))
+    other = next(p for p in R.ROLE_OF if p != rv["place"])
+    (ana, apid), (bia, bpid) = crowd(con, other, [("Ana", True), ("Bia", False)], rv["end"])
+    with con:
+        for slot in rv["slots"]:
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 30, 1)", (slot, ana.id, apid))
+            con.execute("INSERT INTO pet_boss_hits(slot, user_id, pet_id, dmg, combos) VALUES (?, ?, ?, 10, 0)", (slot, bia.id, bpid))
+        R.seen(con, rv, ana.id, rv["end"])
+        R.seen(con, rv, bia.id, rv["end"])
+        for _ in range(2):  # duas rodadas: a Ana bate, a Bia segura
+            R.record_combat(con, rv["rslot"], ana.id, {"pet": apid, "taken": 5, "healed": 0, "combos": 1, "falls": 0, "held": 1.0,
+                                                       "parts": {"dano": 42.0, "segurou": 3.0, "ajudou": 0.0}})
+            R.record_combat(con, rv["rslot"], bia.id, {"pet": bpid, "taken": 50, "healed": 0, "combos": 0, "falls": 0, "held": 40.0,
+                                                       "parts": {"dano": 3.0, "segurou": 12.0, "ajudou": 0.0}})
+    got = {c["mine"]: c for c in R.contributions(con, rv["rslot"], ana.id)}
+    assert got[True]["share"] == pytest.approx(.75) and got[False]["share"] == pytest.approx(.25)
+    assert sum(got[False]["parts"].values()) == pytest.approx(.25) and got[False]["parts"]["segurou"] == pytest.approx(.2)
+    assert got[True]["parts"]["dano"] > got[True]["parts"]["segurou"] and got[False]["held"] == 80
+    assert got[True]["damage_share"] == got[True]["share"]  # o nome antigo, para as automações de antes
 
 
 def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(settings, monkeypatch):
@@ -257,11 +286,38 @@ def test_a_boss_fight_is_shared_and_each_account_still_counts_its_own_part(setti
     assert set(hits) == {ana.id, bia.id, duda.id, eva.id} and all(v_ > 0 for v_ in hits.values())
     assert life["hp"] == pytest.approx(petdefense.event_hp("vulcao") - sum(hits.values()))  # a vida do Dragão (`EVENT_HP_K`)
     assert petdefense.event_hp("vulcao") - life["hp"] == pytest.approx(expected, rel=1e-4)  # a barra da página bateu com o fechamento
-    # a parte de cada um: os pontos do bichinho dele, pela conta côncava, com a regra da multidão da sala do começo (três)
+    # a parte de cada um: os pontos do bichinho dele, pela conta côncava, com a regra da multidão da sala do começo (três), e
+    # repartidos pela participação (o dano, o que segurou e o que ajudou: `petlive.participation`, 21/12/2026)
     result = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = 'chefao:9' AND idx = 0").fetchone()["result"])
     assert hits[ana.id] == pytest.approx(result["points"][str(ana.id)], rel=1e-4)  # o resultado guarda quatro casas
-    assert result["points"][str(ana.id)] == pytest.approx(
-        petdefense.free_points(sum(result["pets"][str(apid)]["dealt"]) * _net(con)) * petdefense.crowd_k(3), rel=1e-3)
+    net = _net(con)
+    want = _by_participation(result, lambda d: petdefense.free_points(d * net) * petdefense.crowd_k(3))
+    assert result["points"][str(ana.id)] == pytest.approx(want[ana.id], rel=1e-3)
+
+
+def _held(a: dict, res: dict) -> dict:
+    out: dict = {}
+    for p, r in zip(a["pets"], res["pets"]):
+        out[p["user"]] = out.get(p["user"], 0.0) + sum(r["held"])
+    return out
+
+
+def _aid(a: dict, res: dict) -> dict:
+    out: dict = {}
+    for p, r in zip(a["pets"], res["pets"]):
+        out[p["user"]] = out.get(p["user"], 0.0) + r.get("support", 0.0)
+    return out
+
+
+def _by_participation(result: dict, points) -> dict:
+    """A parte de cada conta numa rodada guardada: `points` do dano dela (a conta do contexto), repartido pela participação."""
+    own, held, aid = {}, {}, {}
+    for p in result["pets"].values():
+        u = p["user"]
+        own[u] = own.get(u, 0.0) + sum(p["dealt"])
+        held[u] = held.get(u, 0.0) + p.get("held", 0.0)
+        aid[u] = aid.get(u, 0.0) + p.get("support", 0.0)
+    return {u: sum(v.values()) for u, v in petlive.participation({u: points(d) for u, d in own.items()}, held, aid).items()}
 
 
 def _net(con) -> float:
@@ -549,8 +605,11 @@ def test_the_lair_call_fights_free_with_each_pet_real_strength_against_the_grade
     dealt = {u.id: sum(sum(r["dealt"]) for p, r in zip(a["pets"], res["pets"]) if p["user"] == u.id) for u, _ in people}
     k = 1e9 / (petlair.ROUNDS * L * 1e3)  # a vida do grau é `ROUNDS` rodadas do nivelado na régua
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -8").fetchall())
+    want = {u: sum(v.values()) for u, v in petlive.participation(  # repartido pela participação (21/12/2026)
+        {u.id: dealt[u.id] * res["net"][0] * k for u, _ in people}, _held(a, res), _aid(a, res)).items()}
+    assert sum(hits.values()) == pytest.approx(sum(dealt.values()) * res["net"][0] * k, rel=1e-6)  # a vida cai o mesmo
     for u, _ in people:
-        assert hits[u.id] == pytest.approx(dealt[u.id] * res["net"][0] * k, rel=1e-6)
+        assert hits[u.id] == pytest.approx(want[u.id], rel=1e-6)
     left = con.execute("SELECT hp FROM pet_bosses WHERE slot = -8").fetchone()["hp"]
     assert 1e9 - left == pytest.approx(sum(hits.values()), rel=1e-9)
 
@@ -627,9 +686,11 @@ def test_the_queen_fights_free_in_the_form_of_her_phase_immune_to_its_element_an
     row = con.execute("SELECT * FROM pet_live WHERE fight = 'chefao:-9' AND idx = 0").fetchone()
     a, res = petlive._args(F, row), petlive._run(F, row)
     hits = dict(con.execute("SELECT user_id, dmg FROM pet_boss_hits WHERE slot = -9").fetchall())
-    for u, _ in people:  # a conta côncava de cada conta, sem a regra da multidão
-        dealt = sum(sum(r["dealt"]) for p, r in zip(a["pets"], res["pets"]) if p["user"] == u.id)
-        assert hits[u.id] == pytest.approx((dealt * res["net"][0] / petlair.QUEEN_REF) ** petdefense.FREE_EXPONENT, rel=1e-6)
+    own = {u.id: (sum(sum(r["dealt"]) for p, r in zip(a["pets"], res["pets"]) if p["user"] == u.id) * res["net"][0] / petlair.QUEEN_REF)
+           ** petdefense.FREE_EXPONENT for u, _ in people}  # a conta côncava de cada conta, sem a regra da multidão
+    want = {u: sum(v.values()) for u, v in petlive.participation(own, _held(a, res), _aid(a, res)).items()}  # e a participação
+    for u, _ in people:
+        assert hits[u.id] == pytest.approx(want[u.id], rel=1e-6)
     left = con.execute("SELECT hp FROM pet_bosses WHERE slot = -9").fetchone()["hp"]
     assert 1e3 - left == pytest.approx(sum(hits.values()), rel=1e-6)  # a vida em pontos da conta dela
 
@@ -844,3 +905,58 @@ def test_the_queen_head_stays_caught_until_the_answer_and_the_next_head_comes_ca
     third = json.loads(con.execute("SELECT room FROM pet_live WHERE fight = 'chefao:-9' AND idx = 3").fetchone()["room"])
     assert third["event"]["fresh"] > 0 and third["bros"][0]["key"] == petdefense.BOSSES[petdefense.queen_form(-9, 2)]["key"]
     assert petdefense.called_at(con, "vulcao", T0 + 3 * L + 5)["presa"]
+
+
+def test_the_lair_call_that_falls_before_the_page_asks_comes_back_from_the_start(settings, monkeypatch):
+    """O chamado que cai antes de a página pedir a luta (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra
+    derrotar, ficaram tudo parado, mas a batalha aconteceu"): a rodada fecha na queda, e a defesa pedida depois dela vinha com
+    as levas. Com `reprise` (a luta que o chamado devolve), vem a rodada dele do começo, até o tombo; sem ela, ou com outra
+    luta, ou muito depois da queda, as levas de sempre."""
+    con = db.connect(settings.db_path)
+    monkeypatch.setattr(petdefense, "boss_at", lambda ts: None)
+    monkeypatch.setattr(petlive, "_FALLS", {})
+    at_grade(monkeypatch, 1e-6)
+    brawler = R.brawler
+    monkeypatch.setattr(R, "brawler", lambda row, *a, **k: (lambda m: dict(m, dmg=m["dmg"] * 1e22, splash=m["splash"] * 1e22))(brawler(row, *a, **k)))
+    [(ana, apid)] = crowd(con, "vulcao", [("Ana", True)], T0 - HOUR)
+    state = state_of(con, apid)
+    patch_state(con, apid, items={k: 999 for k in pet.ITEMS})
+    out = petlair.summon(con, ana, "vulcao", 1, T0)
+    key = out["fight"]
+    assert key == f"chefao:{petdefense.called_at(con, 'vulcao', T0 + 1)['slot']}" and state["place"] == "vulcao"
+
+    late = T0 + 20  # a página pede depois da queda: a rodada abre e fecha no mesmo pedido
+    v = petdefense.view(con, ana, late)["defense"]
+    assert (v.get("live") or {}).get("fight") != key and "reprise" not in v and not v["replay"].get("free")  # sem a luta
+    fell = json.loads(con.execute("SELECT result FROM pet_live WHERE fight = ?", (key,)).fetchone()["result"])["ended"] - T0
+    assert 0 < fell < 20
+
+    v = petdefense.view(con, ana, late + 1, reprise=key)["defense"]
+    assert v["live"]["fight"] == key and v["replay"]["free"] and v["reprise"] == {"fight": key, "fell": pytest.approx(fell, abs=.01)}
+    assert v["replay_since"] == late + 1 and v["round"] == pytest.approx(fell + petlive._FALL_TAIL)  # do começo, até o tombo
+    assert v["replay"]["bro_downs"] == [[pytest.approx(fell), 0]] and v["siege"] and len(v["team"]) == 1
+    assert v["boss"]["down"]
+
+    assert "reprise" not in petdefense.view(con, ana, late + 1, reprise="chefao:-999")["defense"]  # outra luta: as levas
+    assert "reprise" not in petdefense.view(con, ana, T0 + fell + petlive._REPRISE + 1, reprise=key)["defense"]  # muito depois
+
+    # com a luta ainda de pé, a reprise não muda nada: a rodada ao vivo de sempre
+    with con:
+        patch_state(con, apid, items={k: 999 for k in pet.ITEMS})
+    again = petlair.summon(con, ana, "vulcao", 1, late + 2)
+    v = petdefense.view(con, ana, late + 2.1, reprise=again["fight"])["defense"]
+    assert v["live"]["fight"] == again["fight"] and "reprise" not in v and v["replay_since"] == pytest.approx(late + 2)
+
+
+def test_the_defense_route_takes_the_reprise_of_a_lair_fight_only(settings):
+    """A página e o token pedem a reprise só de uma luta de chefão (`chefao:<slot>`)."""
+    con = db.connect(settings.db_path)
+    ana = auth.upsert_user(con, "dono@teste.dev", "Dono Silva")
+    pet.hatch(con, ana.id, None, "Gota", now=T0)
+    with TestClient(create_app(settings)) as client:
+        client.cookies.set(auth.COOKIE, auth.new_session(con, ana.id))
+        assert client.get("/api/pet/defense", params={"reprise": "chefao:-3"}).status_code == 200
+        assert client.get("/api/pet/defense", params={"reprise": "levas:vulcao"}).status_code == 422
+        token, _ = auth.new_token(con, ana.id, "bot", "bichinho", 30)  # pelo token do bichinho também
+        client.cookies.clear()
+        assert client.get("/api/pet/defense", params={"reprise": "chefao:-3"}, headers={"Authorization": f"Bearer {token}"}).status_code == 200

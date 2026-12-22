@@ -162,6 +162,18 @@ def _weights(seed: int, learned: tuple[tuple[str, float], ...]) -> np.ndarray:
     return w
 
 
+LATE: tuple[str, ...] = ()  # as populações que entraram depois (a ocasião da v2, `petskills._sense`): sorteiam o ruído à parte
+
+
+@functools.lru_cache(maxsize=8)
+def _layout(n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Os neurônios de antes (na ordem deles) e os das populações de `LATE`, para o tamanho `n` da rede de agora."""
+    late = np.zeros(n, dtype=bool)
+    for p in LATE:
+        late[START[p]:START[p] + SIZE[p]] = True
+    return np.flatnonzero(~late), np.flatnonzero(late)
+
+
 @dataclass(frozen=True)
 class Activity:
     """O que a rede fez numa rodada: a taxa de cada população (Hz) e os disparos dela ao longo do tempo (o monitor)."""
@@ -191,7 +203,21 @@ def run(seed: int, temper: dict[str, float], learned: dict[str, float] | None, s
     for s in SENSES:
         level = min(1.0, max(0.0, float(senses.get(s, 0.0)))) * gain[s]
         p_fire[START[s]:START[s] + SIZE[s]] = min(1.0, level) * RATE_MAX / 1000.0
-    v = rng.uniform(0, .5, N)
+    old, new = _layout(N)  # as populações que vieram depois (a ocasião da v2) sorteiam à parte: a rede de antes fica idêntica
+    extra = np.random.default_rng([seed, 17, salt & 0xFFFFFFFF]) if len(new) else None
+    n_old_sense = int((old < n_sense).sum())
+
+    def draw(fn, n_all, *args):  # o sorteio de sempre para os neurônios de antes, na mesma ordem; os novos pelo `extra`
+        if extra is None:
+            return getattr(rng, fn)(*args, n_all)
+        out = np.empty(n_all)
+        mine = old[old < n_all]
+        out[mine] = getattr(rng, fn)(*args, len(mine))
+        theirs = new[new < n_all]
+        out[theirs] = getattr(extra, fn)(*args, len(theirs))
+        return out
+
+    v = draw("uniform", N, 0, .5)
     current = np.zeros(N)
     rest = np.zeros(N, dtype=np.int16)
     decay = math.exp(-1.0 / TAU_S)
@@ -200,8 +226,8 @@ def run(seed: int, temper: dict[str, float], learned: dict[str, float] | None, s
     bins = np.zeros((BINS, N), dtype=np.int16)
     for t in range(ms):
         fired = np.zeros(N, dtype=bool)
-        fired[:n_sense] = rng.random(n_sense) < p_fire
-        v += (-v + current + rng.normal(0, .25, N)) / TAU_M
+        fired[:n_sense] = draw("random", n_sense) < p_fire
+        v += (-v + current + draw("normal", N, 0, .25)) / TAU_M
         active = rest <= 0
         spikes = (v >= 1.0) & active
         spikes[:n_sense] = False  # os sensoriais só disparam pelo estímulo

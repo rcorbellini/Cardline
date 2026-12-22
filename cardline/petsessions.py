@@ -31,8 +31,9 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze", "arena": "Noite da Arena", "ruptura": "A Grande Ruptura"}
-PANEL = ("evento", "reuniao", "rainha", "arena", "ruptura")  # os que o painel chama; a trombeta é de quem joga (`horn`)
+KINDS = {"evento": "Chefão de evento", "reuniao": "Reunião dos Filhos", "rainha": "Rainha das Doze", "arena": "Noite da Arena", "ruptura": "A Grande Ruptura",
+         "hora": "Hora dos Chefes"}
+PANEL = ("evento", "reuniao", "rainha", "arena", "ruptura", "hora")  # os que o painel chama; a trombeta é de quem joga (`horn`)
 HORN = "trombeta"  # o chefão de evento chamado com a Trombeta do Desafiante (o prêmio da Noite da Arena): um evento, de quem tocou
 HORN_LABEL = "Trombeta do Desafiante"
 HORN_STAY = 3600.0  # quanto o chefão da trombeta fica
@@ -121,7 +122,7 @@ def power_of(slot: int) -> float:
 
 def places(kind: str) -> list[str]:
     """Os lugares em que cada tipo pode vir."""
-    if kind == "ruptura":
+    if kind in ("ruptura", "hora"):  # a Hora traz um chefão para cada lugar: o lugar do painel não muda nada
         return ["praca"]
     from . import petdefense, petlair, petreunion
     if kind in ("evento", HORN):
@@ -136,6 +137,9 @@ def places(kind: str) -> list[str]:
 def default_stay(kind: str) -> float:
     if kind == "ruptura":
         return 40 * 60.0
+    if kind == "hora":
+        from . import pethora
+        return pethora.STAY
     from . import petdefense, petlair, petnoite, petreunion
     return {HORN: HORN_STAY, "evento": petdefense.BOSS_STAY, "reuniao": petreunion.STAY, "rainha": petlair.QUEEN_STAY, "arena": petnoite.STAY}[kind]
 
@@ -151,9 +155,21 @@ def _when(ts: float) -> str:
 
 def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float) -> None:
     """Recusa a sessão que bate com outra coisa do mesmo tipo de luta (o jogo mostra um chefão de evento e uma Reunião por vez)."""
-    from . import petdefense, petnoite, petreunion, petrupture
+    from . import petdefense, pethora, petnoite, petreunion, petrupture
     if petrupture.reserved(con, t0, t1):
         raise Invalid("Esse horário cruza uma Grande Ruptura. Escolha outra hora.")
+    if kind in ("evento", HORN, "reuniao", "hora") and (h := pethora.hours(t0, t1)):  # a Hora já tem um chefão em cada lugar
+        raise Invalid(f"A Hora dos Chefes de {_when(h[0]['start'])} cruza esse horário: escolha outra hora.")
+    if kind == "hora":
+        day = pethora.day_bounds(t0)  # os chefões de uma Hora guardam o dia no `slot`: uma por dia
+        if pethora.hours(*day) or pethora.day_bounds(t1 - 1) != day:
+            raise Invalid("Já tem uma Hora dos Chefes nesse dia, ou essa passa da meia-noite: escolha outro dia ou outra hora.")
+        reunion = petreunion.next_start(t0, full=True)
+        if reunion < t1:
+            raise Invalid(f"A Reunião dos Filhos de {_when(reunion)} cruza esse horário: escolha outra hora.")
+        if event_over(t0, t1):
+            raise Invalid("Já tem um chefão de evento do painel ou da trombeta nesse horário: cancele ou encerre o outro antes.")
+        return
     if kind == "arena":  # uma Noite por vez: a que cruza outra pagaria o mesmo placar duas vezes
         if any(n["start"] < t1 and n["end"] > t0 for n in petnoite.nights(t0, t1)):
             raise Invalid("Já tem uma Noite da Arena nesse horário: escolha outra hora, ou cancele a outra antes.")
@@ -184,8 +200,8 @@ def _check(con: sqlite3.Connection, kind: str, place: str, t0: float, t1: float)
         while t < t1:
             if (rv := petreunion.at(t)) is not None and rv["place"] == place and not petreunion.over(con, rv):
                 raise Invalid(f"A Reunião dos Filhos vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
-            ev = petdefense.boss_at(t)
-            if ev is not None and ev["place"] == place and not petdefense.fallen(con, ev):
+            ev = petdefense.boss_here(t, place)
+            if ev is not None and not petdefense.fallen(con, ev):
                 raise Invalid(f"O chefão de evento vem {petdefense.IN[place]} nesse horário: escolha outro lugar ou outra hora.")
             t += step
 
@@ -200,7 +216,7 @@ def create(con: sqlite3.Connection, user_id: int, kind: str, place: str, start: 
         except ValueError as e:
             raise Invalid(str(e)) from e
     if kind not in PANEL:
-        raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos, a Rainha das Doze, a Noite da Arena ou a Grande Ruptura.")
+        raise Invalid("Escolha o chefão de evento, a Reunião dos Filhos, a Rainha das Doze, a Noite da Arena, a Grande Ruptura ou a Hora dos Chefes.")
     if place not in places(kind):
         raise Invalid(f"{KINDS[kind]} não vem nesse lugar: escolha um da lista.")
     if kind == "arena":
@@ -261,11 +277,40 @@ def stop(con: sqlite3.Connection, session_id: int, now: float) -> None:
         else:
             con.execute("UPDATE pet_sessions SET t1 = ? WHERE id = ?", (now, session_id))
             slots = ([r["slot"]] if r["kind"] == "rainha" else [EVENT_BASE + r["id"]] if r["kind"] in ("evento", HORN)
-                     else [] if r["kind"] == "arena" else _reunion_slots(r["t0"]))
+                     else [] if r["kind"] == "arena" else _hora_slots(r["t0"]) if r["kind"] == "hora" else _reunion_slots(r["t0"]))
             for slot in slots:
                 con.execute("UPDATE pet_bosses SET ends_at = ?, t1 = CASE WHEN t1 IS NULL THEN NULL ELSE ? END WHERE slot = ?",
                             (petdefense._iso(now), now, slot))
     refresh(con)
+
+
+def horn_check(con: sqlite3.Connection, place: str, now: float) -> None:
+    """O que impede a Trombeta de tocar agora em `place` (levanta `Invalid` com o motivo; `horn` e o cartão do lugar usam o
+    mesmo). O chefão de evento que vem na próxima hora diz até quando (20/12/2026, o dono: "quando não der para tocar, dizer
+    o motivo, ex.: tem chefão de evento na próxima hora, tente depois das 01h, e desativar o botão")."""
+    from . import petdefense, pethora, petnoite
+    if place not in places(HORN):
+        raise Invalid("A trombeta chama o chefão num lugar de defesa: leve o bichinho para um deles.")
+    t0, t1 = now, now + HORN_STAY
+    if pethora.hours(t0, t1):  # na Hora dos Chefes já há um chefão de evento em cada lugar
+        raise Invalid("A Hora dos Chefes está acontecendo ou começa na próxima hora: toque a trombeta depois que ela acabar.")
+    petdefense.settle(con, {b["place"] for b in (petdefense.boss_at(now),) if b}, now)  # o de evento que caiu agora libera a trombeta
+    t = t0
+    while t <= t1:
+        if (ev := petdefense.boss_at(t)) is not None and not petdefense.fallen(con, ev):  # o que já caiu não fecha a hora
+            when = "agora" if ev["start"] <= now else "na próxima hora"
+            raise Invalid(f"Tem chefão de evento {when}: tente depois das {petnoite._clock(ev['end'], hour_only=True)}, ou quando ele cair.")
+        t += 300.0
+    _check(con, HORN, place, t0, t1)
+
+
+def horn_why(con: sqlite3.Connection, place: str, now: float) -> str | None:
+    """O motivo de a Trombeta não tocar agora em `place`, ou None se ela toca (para o cartão do lugar desativar o botão)."""
+    try:
+        horn_check(con, place, now)
+    except Invalid as e:
+        return str(e)
+    return None
 
 
 def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
@@ -273,18 +318,10 @@ def horn(con: sqlite3.Connection, user_id: int, place: str, now: float) -> dict:
     evento extra no lugar `place`, por `HORN_STAY`. Só cabe fora das janelas do chefão de evento da agenda (a trombeta nunca
     tira o evento de ninguém; o que já caiu, sim, 10/12/2026), longe da Reunião e de um chamado do covil no lugar. Quem gasta
     a trombeta é quem chama."""
-    from . import petdefense, petrupture
-    if place not in places(HORN):
-        raise Invalid("A trombeta chama o chefão num lugar de defesa: leve o bichinho para um deles.")
+    from . import petrupture
     refresh(con)
+    horn_check(con, place, now)
     t0, t1 = now, now + HORN_STAY
-    petdefense.settle(con, {b["place"] for b in (petdefense.boss_at(now),) if b}, now)  # o de evento que caiu agora libera a trombeta
-    t = t0
-    while t <= t1:
-        if (ev := petdefense.boss_at(t)) is not None and not petdefense.fallen(con, ev):  # o que já caiu não fecha a hora
-            raise Invalid("Já tem um chefão de evento agora ou na próxima hora: toque a trombeta quando ele for embora.")
-        t += 300.0
-    _check(con, HORN, place, t0, t1)
     with con:
         if not con.in_transaction:
             con.execute("BEGIN IMMEDIATE")
@@ -313,6 +350,12 @@ def end_fallen(con: sqlite3.Connection, now: float) -> None:
         refresh(con)
 
 
+def _hora_slots(start: float) -> list[int]:
+    from . import pethora
+    h = {"start": start}
+    return [pethora.slot_of(h, p) for p in pethora.places()]
+
+
 def _reunion_slots(start: float) -> list[int]:
     from . import petreunion
     rslot = int(start // 3600)
@@ -339,6 +382,11 @@ def _boss_line(con: sqlite3.Connection, r: sqlite3.Row) -> dict:
             bosses.append({"label": petrupture._labels(front)["boss_label"],
                            "hp_pct": round(100 * boss["hp"] / boss["hp_max"]), "down": not boss["hp"]})
         return {"bosses": bosses, "fighters": len(state["players"])}
+    if r["kind"] == "hora":  # um chefão em cada lugar
+        from . import pethora
+        h = {"start": r["t0"], "end": r["t1"], "session": r["id"], "power": r["power"]}
+        return {"bosses": [{"label": b["label"], "hp_pct": b["hp_pct"], "down": b["down"]} for b in pethora.lives(con, h, r["t1"])],
+                "hitters": len(pethora.standing(con, h))}
     if r["kind"] == "arena":  # quem lutou na Noite até agora (sem chefão)
         return {"bosses": [], "fighters": len(petnoite.standing(con, {"start": r["t0"], "end": r["t1"]}))}
     if r["kind"] == "reuniao":

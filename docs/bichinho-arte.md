@@ -1459,6 +1459,41 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
 
 ## 8. Efeitos (VFX)
 
+- **As habilidades da build** (21/12/2026; a v2 dos talentos foi ao ar sem desenho, e o dono perguntou se estava "algo único e
+  diferenciado pra ficar evidente quando está sendo usado"; sobre onde desenhar: "não seria o fato de ter uma animação única
+  indiferente do lugar onde for usar?"; e sobre o tamanho: "Pode ser tudo meio grande mesmo"). **Um desenho só por
+  habilidade, o mesmo em toda luta.** As lutas (a Arena, a defesa, a Reunião, o covil e os chefões, que usam as reprises da
+  defesa e da Reunião) guardam o registro `skills` (`[hora, quem, a habilidade, quantos pegou, ...]`; o modo leva a hora em
+  que acabou de verdade, e o Meteoro, o ponto da queda) e chamam `petAbilityLayer`, que só pergunta onde está cada um. Para
+  uma habilidade nova: o desenho em `PET_ABILITY_FX`, o ícone em `PET_ABILITY_ICONS` e o tempo em `PET_ABILITY`; nenhuma
+  luta muda. A forma de cada uma se lê sem cor e em um segundo:
+  - **Fúria:** a aura vermelha atrás do corpo, as labaredas de 2 px subindo pelas beiras até acima da cabeça, o chão
+    vermelho e a marca da raiva piscando ao lado da cabeça; ao abrir, a onda; ao acabar, a fumaça cinza.
+  - **Tiro certeiro:** a mira (anel com quatro marcas) que fecha no alvo e a linha pontilhada da visada durante o 0,8 s; o
+    tiro sai numa linha reta de luz, com o clarão e as faíscas no alvo.
+  - **Cambalhota:** o arco branco por cima dele, a poeira no pé e a estrela amarela do golpe que vai critar.
+  - **Leque:** os três raios que abrem em leque e as três esferas do elemento girando em volta enquanto dura.
+  - **Meteoro:** o anel no chão e a sombra que cresce no segundo antes (quem anda rápido sai de baixo), a pedra com o rastro
+    do elemento caindo na diagonal, e a cratera, a onda, as lascas e o estouro do elemento (onde a luta já desenha o poder
+    dele, como na Arena, o estouro é o do poder).
+  - **Avatar do elemento:** a coluna de luz ao abrir, a aura do elemento atrás do corpo, o círculo duplo com as seis runas
+    girando no chão, as chamas do elemento subindo e a coroa de três pontas.
+  - **Investida de pedra:** o chão que racha em oito linhas, a onda de pedra, as lascas e a poeira; as placas de pedra em
+    volta do corpo enquanto ele segura mais, que caem no fim.
+  - **Brado:** as três ondas que abrem da boca, o "!" grande que pula e fica o tempo do chamado, e o chão laranja que chama.
+  - **Carapaça:** a casca de mel, de borda grossa com a luz em cima à esquerda e os favos por dentro, que racha uma vez a
+    cada quarto do tempo e estoura em lascas no fim.
+  - Em toda habilidade, o ícone da habilidade sobe em cima de quem soltou, em pixel dobrado e na cor da build (o golpe
+    `#ff7a5a`, o arcano `#c4a0ff`, o tanque `#f0c060`). O seu ganha o nome embaixo da cena, e a Arena diz na frase de baixo
+    ("Lito soltou o brado!"). O tremor só no Meteoro, que é poder. Com "reduzir movimento", fica a marca parada (a mira, a
+    casca, o círculo, o "!"), sem partícula nem tremor.
+  - Na Ficha, cada opção da habilidade leva o ícone no medalhão (o da escolhida em épico). Os ícones são outro conjunto
+    (`PET_ABILITY_ICONS`), porque `PET_SKILL_ICONS.furia` já é o do talento antigo e o do afixo "furioso".
+  - A vitrine: `scripts/bichinho_vitrine.py --parte habilidades` (as nove pelo mesmo `petAbilityLayer`, a folha e o GIF).
+- **A opacidade do poder subiu de novo** (21/12/2026, o dono: "nos colocamos os poderes meio opaco e eu já não gostei muito,
+  até pode subir um pouco mais a opacidade de novo"): no chefão, de 60% para 75% (`PET_ON_BOSS.power`); na Reunião, o seu de
+  60% para 75% e o dos outros de 45% para 55%. O combo ficou como ele aprovou (60%).
+
 - **O rastro** (redesenhado em 03/12/2026; o dono: "a parte do rastro precisa ser feito um capricho melhor, hoje elas não
   combinam mais com o novo estilo dos personagens (Taku, Dante, Leiteiro) e dos lugar (praça)"). Antes, cada rastro era um
   carimbo de um pixel da cena, de cor chapada, sem contorno, todos na mesma linha do pé e na mesma idade: lia como uma fila
@@ -1607,7 +1642,7 @@ ocupa o vão entre as torres. A lore está em `bichinhos/leiteiro.md`.
   Os chefões são o de evento, o chamado, a Rainha, um irmão da Reunião (o `px < 0` do registro) e, desde 04/12, o chefão
   do lugar, que anda no caminho da defesa (o `hops[0]` do registro é um `m.boss`).
   - O combo fica a 80% da escala e 60% de opacidade (o dono achou bom; não mexer sem ele).
-  - O poder fica a 85% da escala e 60% de opacidade (era 70% até 04/12).
+  - O poder fica a 85% da escala e 75% de opacidade (era 70% até 04/12, 60% até 21/12; veja "A opacidade do poder subiu de novo").
   - O golpe de todo dia (o tiro que voa e o acerto) fica a 65% de opacidade. Antes ele não tinha véu, e uma rajada de seis
     postos virava uma mancha no meio do corpo.
   - No chefão do lugar, a escala do poder e do combo cai mais 20% (`PET_ON_BOSS.small`), porque o corpo dele tem a metade

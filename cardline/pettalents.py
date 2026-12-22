@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from . import petpower, petsupport
+from . import petpower, petskills, petsupport
 
 MILESTONES = tuple(range(5, 401, 5))
 CAP = len(MILESTONES)
@@ -17,6 +17,13 @@ GATES = {
     "4": (5, 9, "Escolha única"),
 }
 TREE_VERSION = 5  # a 5 (14/12/2026): o refazer virou o Elixir do esquecimento, e os grátis guardados viraram um elixir na conta
+# a 6 é a árvore v2 (`petskills`, o checklist dos talentos v2, M1 a M3): vale enquanto as fusões ou as pedras estão ligadas
+# (`version`). Ligar converte cada árvore uma vez (`_to_v2`); desligar devolve as pedras e volta à 5 (`_from_v2`)
+TREE_V2 = 6
+V2_PIECES = ("fusoes", "pedras")
+# os talentos que saem na v2 e entram noutro (`petskills.FUSED`): os graus vão para o que ficou, até o V. Os outros de
+# `petskills.RETIRED` (o Alento Arcano e o Aparo) só saem: os pontos voltam livres
+INTO = {"ritmo_caca": "duplo", "talho_rapido": "sangria", "brilho": "canalizar", "pedra": "gelo", "retomada": "vigor"}
 PATH_SLOTS = tuple(petpower.PATHS)
 BRANCHES = ("golpe", "tanque", "arcano", "suporte")
 ATTRIBUTES = {"suporte": (("aid_range", "Alcance de ajuda"), ("aid_force", "Força da ajuda")),
@@ -36,6 +43,12 @@ VARIANTS = {
                  "concentrado": ("Poder concentrado", "Concentra o poder em uma área menor para aumentar o impacto.")},
 }
 DESCRIPTIONS = {
+    # as pedras-chave da árvore v2 (`petskills.STONES`; o Atirador traz o texto dele): só aparecem com a v2 ligada
+    "execucao": "O crítico bate muito mais forte, e a vida fica menor.",
+    "lancador": "Mais poderes, cada um menor: a garra enche mais depressa e o estouro encolhe.",
+    "sobrecarga": "O poder também pode acertar crítico, e a vida fica menor.",
+    "bastiao": "Parte da defesa vira força no golpe, e ele fica mais lento.",
+    "muralha": "Devolve parte do poder a quem soltou, e ele fica um pouco mais lento.",
     "duplo": "O golpe comum pode acertar duas vezes.",
     "aguia": "Aumenta o alcance dos golpes.",
     "certeiro": "Aumenta a chance de crítico.",
@@ -67,8 +80,40 @@ def description(key: str) -> str:
     return DESCRIPTIONS.get(key, petpower.TALENTS[key]["text"])
 
 
+def v2() -> bool:
+    """A árvore v2 está ligada neste processo (as fusões ou as pedras de `petskills`)."""
+    return any(piece in petskills.LIVE for piece in V2_PIECES)
+
+
+def version() -> int:
+    """A versão da árvore que vale agora: a 6 com a v2 ligada, a 5 sem ela."""
+    return TREE_V2 if v2() else TREE_VERSION
+
+
+def current(key: str) -> str | None:
+    """O talento que `key` é na árvore de agora: ele mesmo, o que o absorveu na v2 (`INTO`), ou None (saiu, ou é uma pedra
+    com a v2 desligada)."""
+    if v2() and key in petskills.RETIRED:
+        return INTO.get(key)
+    if not v2() and key in petskills.STONES:
+        return None
+    return key if key in petpower.TALENTS else None
+
+
+def offered(key: str) -> bool:
+    """O talento existe na árvore de agora (aparece na página e se compra)."""
+    return current(key) == key
+
+
+def remembered(key: str) -> str | None:
+    """O talento que a lembrança, a fusão e a herança passam adiante: o de agora, nunca uma pedra (a pedra tem um grau só e
+    pede pontos no galho, então não se herda)."""
+    key = current(key)
+    return None if key is None or key in petskills.STONES else key
+
+
 def new_tree(migrated: bool = False) -> dict:
-    return {"version": TREE_VERSION, "migrated": migrated, "gates": {}, "variants": {}, "heritage": []}
+    return {"version": version(), "migrated": migrated, "gates": {}, "variants": {}, "heritage": []}
 
 
 def migrate(state: dict) -> None:
@@ -91,6 +136,123 @@ def migrate(state: dict) -> None:
         tree["version"] = TREE_VERSION
         tree.pop("masteries", None)
         state.pop("path_due", None)
+    target = version()
+    if target == TREE_V2 and tree["version"] < TREE_V2:
+        _to_v2(state, tree)
+    elif target < tree["version"]:
+        _from_v2(state, tree)
+
+
+def _merge(gates: dict, ranks: Counter, variants: dict, old: str, into: str) -> int:
+    """Os graus de `old` que cabem em `into` (até o V, com os nós de atributo que cada grau pede). Os nós de `old` que
+    `into` ainda não tem vão junto; os que sobram voltam como pontos livres. Devolve os graus que entram em `into`."""
+    mine, theirs = gates.get(into) or {}, gates.get(old) or {}
+    moved = [stage for stage in sorted(theirs) if stage not in mine]
+    target = dict(mine) | {stage: theirs[stage] for stage in moved}
+    rank = ranks[into]
+    while True:
+        cap = 2 if "1" not in target else 3 if "2" not in target else 5
+        if into in VARIANTS and into not in variants:
+            cap = min(cap, 4)  # o V de quem tem versão pede a escolha dela
+        new = max(rank, min(cap, rank + ranks[old]))
+        bad = [s for s in moved if s in target and (new < GATES[s][0] or (s == "4" and "3" not in target))]
+        if not bad:
+            break
+        for stage in bad:
+            del target[stage]
+            moved.remove(stage)
+    if target:
+        gates[into] = target
+    return new - rank
+
+
+def _to_v2(state: dict, tree: dict) -> None:
+    """A conversão para a árvore v2, uma vez por árvore (o M3 do checklist dos talentos v2). Os graus e os nós dos talentos
+    que ficam não mudam; os dos fundidos vão para o que ficou (`INTO`, até o V); os dos que saem voltam como pontos livres.
+    As escolhas únicas, as variantes, a lembrança e a herança ficam (traduzidas). A primeira conversão de cada bichinho que já
+    tinha investido dá um refazer grátis (`free_v2`), uma vez na vida dele: desligar e ligar de novo não dá outro."""
+    before = spent(state)
+    talents = list(state.get("talents") or [])
+    ranks = Counter(talents)
+    gates = tree.setdefault("gates", {})
+    variants = tree.setdefault("variants", {})
+    keep: Counter = Counter()
+    for old in sorted(k for k in ranks if k in petskills.RETIRED):
+        into = INTO.get(old)
+        if into and into in petpower.TALENTS:
+            keep[old] = _merge(gates, ranks, variants, old, into)
+            ranks[into] += keep[old]
+        gates.pop(old, None)
+        variants.pop(old, None)
+    out = []
+    for key in talents:
+        if key not in petskills.RETIRED:
+            out.append(key)
+        elif keep[key] > 0:
+            keep[key] -= 1
+            out.append(INTO[key])
+    state["talents"] = out
+    locked = _lock(state, tree) if LOCK_ON_CONVERT and "trava" in petskills.LIVE else {}
+    out = state["talents"]
+    heritage = [INTO.get(k) if k in petskills.RETIRED else k for k in tree.get("heritage") or []]
+    tree["heritage"] = [k for i, k in enumerate(heritage) if k and heritage[:i + 1].count(k) <= out.count(k)]
+    memory = state.get("memory")
+    if memory and memory.get("options"):
+        options = list(dict.fromkeys(k for k in map(remembered, memory["options"]) if k))
+        state["memory"] = memory | {"options": options} if options else None
+    tree["version"] = TREE_V2
+    tree["v2"] = {"refunded": before - spent(state), "locked": locked}
+    if not tree.get("v2_seen") and (before or state.get("paths")):
+        tree["free_v2"] = True
+    tree["v2_seen"] = True
+
+
+# a trava do grau III vale também para a árvore que já existe (a mesma regra para todos, o dono, 16/12/2026: "uma regra só"):
+# na conversão, o talento de outro galho acima do II, sem os 20 pontos no galho dele, volta ao II e os pontos voltam livres
+LOCK_ON_CONVERT = True
+
+
+def _lock(state: dict, tree: dict) -> dict:
+    """Aplica a trava do grau III (`petskills.rank_lock`) a uma árvore convertida: o talento de outro galho passa do II só com
+    `petskills.LOCK_NEED` pontos no galho dele. Cortar um grau tira pontos daquele galho, então repete até parar. Devolve os
+    graus cortados de cada talento."""
+    cut: Counter = Counter()
+    gates, variants = tree["gates"], tree["variants"]
+    keep = petskills.LOCK_RANK - 1
+    while True:
+        own, ranks, changed = lean(state), Counter(state["talents"]), False
+        for key in sorted(ranks):
+            build = (petpower.TALENTS.get(key) or {}).get("build")
+            if not build or build == own or ranks[key] <= keep or branch_spent(state, build) >= petskills.LOCK_NEED:
+                continue
+            extra = ranks[key] - keep
+            talents = state["talents"]
+            for _ in range(extra):  # os graus mais recentes saem primeiro
+                del talents[len(talents) - 1 - talents[::-1].index(key)]
+            cut[key] += extra
+            mine = gates.get(key) or {}
+            for stage in [s for s in mine if GATES[s][0] > keep]:
+                del mine[stage]
+            if not mine:
+                gates.pop(key, None)
+            variants.pop(key, None)
+            changed = True
+            break  # o galho e a trilha podem ter mudado: recomeça
+        if not changed:
+            return dict(cut)
+
+
+def _from_v2(state: dict, tree: dict) -> None:
+    """A volta atrás (o X3): com a v2 desligada, as pedras (que só existem nela) devolvem os pontos e a árvore volta à 5. Os
+    outros graus, os nós, as escolhas únicas e o refazer grátis que ainda não foi usado ficam. Ligar de novo converte outra
+    vez, sem outro refazer grátis."""
+    before = spent(state)
+    state["talents"] = [k for k in state.get("talents") or [] if k not in petskills.STONES]
+    tree["heritage"] = [k for k in tree.get("heritage") or [] if k not in petskills.STONES]
+    for key in petskills.STONES:
+        tree.get("gates", {}).pop(key, None)
+    tree["version"] = TREE_VERSION
+    tree["v1"] = {"refunded": before - spent(state)}
 
 
 def _migrate_gates(state: dict, tree: dict) -> None:
@@ -116,13 +278,30 @@ def earned(level: int) -> int:
     return sum(n <= level for n in MILESTONES)
 
 
+def cost(key: str) -> int:
+    """Os pontos de um grau: 1, ou o da pedra (`petskills.STONE_COST`, mesmo com a v2 desligada: a pedra guardada ainda pesa)."""
+    return petskills.STONE_COST if key in petskills.STONES else (petpower.TALENTS.get(key) or {}).get("cost", 1)
+
+
 def spent(state: dict) -> int:
     tree = state["talent_tree"]
-    return len(state.get("talents") or ()) + sum(len(gates) for gates in tree["gates"].values())
+    return sum(map(cost, state.get("talents") or ())) + sum(len(gates) for gates in tree["gates"].values())
 
 
 def available(state: dict, level: int) -> int:
     return max(0, earned(level) - spent(state))
+
+
+def branch_spent(state: dict, build: str) -> int:
+    """Os pontos gastos num galho: cada grau dos talentos dele, cada nó de atributo deles e o custo de cada pedra-chave (a
+    árvore v2, `petskills`). É a conta que destrava a habilidade e as pedras (o checklist dos talentos v2, G7)."""
+    gates = (state.get("talent_tree") or {}).get("gates") or {}
+    total = 0
+    for key, n in Counter(state.get("talents") or ()).items():
+        spec = petpower.TALENTS.get(key) or {}
+        if spec.get("build") == build:
+            total += n * spec.get("cost", 1) + len(gates.get(key) or {})
+    return total
 
 
 def next_level(level: int, used: int = 0) -> int | None:
@@ -133,7 +312,8 @@ def inherit(state: dict, keys, nature: str) -> None:
     """Cada herança adianta um grau e consome um dos primeiros pontos da vida."""
     talents = state["talents"]
     for key in keys:
-        spec = petpower.TALENTS.get(key)
+        key = remembered(key)  # o talento que saiu na v2 vira o que o absorveu; a pedra não se herda
+        spec = petpower.TALENTS.get(key) if key else None
         if spec and spec.get("element", nature) == nature and talents.count(key) < 2:
             talents.append(key)
             state["talent_tree"]["heritage"].append(key)
@@ -158,12 +338,28 @@ def gate_reason(state: dict, key: str, rank: int, stage: str, points: int) -> st
 
 
 def talent_reason(state: dict, key: str, rank: int, points: int) -> str | None:
+    if key in petskills.STONES:  # a pedra-chave: um grau só, que custa `STONE_COST` e pede pontos no galho dela
+        return stone_reason(state, key, rank, points)
     gates = state["talent_tree"]["gates"].get(key, {})
     if rank >= 3 and "1" not in gates:
         return "Escolha o primeiro nó de atributo deste talento para liberar o grau III."
     if rank >= 4 and "2" not in gates:
         return "Escolha o segundo nó de atributo deste talento para liberar os graus IV e V."
+    if reason := petskills.rank_lock(state, key, rank, lean(state)):
+        return reason
     return None if points else "Ganhe mais um ponto de talento."
+
+
+def stone_reason(state: dict, key: str, rank: int, points: int) -> str | None:
+    spec = petskills.STONES[key]
+    if rank > 1:
+        return f"{spec['label']} é uma pedra-chave: tem um grau só."
+    have = branch_spent(state, spec["build"])
+    if have < spec["need"]:
+        return f"{spec['label']} pede {spec['need']} pontos no galho {petpower.BUILDS[spec['build']].lower()} ({have} de {spec['need']})."
+    if points < petskills.STONE_COST:
+        return f"{spec['label']} custa {petskills.STONE_COST} pontos de talento ({points} livres)."
+    return None
 
 
 def completions(state: dict) -> int:
@@ -186,7 +382,7 @@ def active_paths(state: dict) -> list[str]:
 
 def _talent(key: str, nature: str) -> dict:
     spec = petpower.TALENTS.get(key)
-    if not spec or spec.get("element", nature) != nature:
+    if not spec or spec.get("element", nature) != nature or not offered(key):
         raise ValueError("Escolha um talento disponível para a natureza do seu bichinho.")
     return spec
 
@@ -196,6 +392,8 @@ def buy_talent(state: dict, level: int, nature: str, arg: str | None) -> tuple[s
     grade, _, variant = tail.partition(":")
     _talent(key, nature)
     rank = state["talents"].count(key) + 1
+    if key in petskills.STONES and rank > 1:
+        raise ValueError(f"{petskills.STONES[key]['label']} já está aprendida: a pedra-chave tem um grau só.")
     if rank >= len(ROMAN):
         raise ValueError("Este talento já está no grau V. Confira o caminho para o grau único na ficha.")
     if grade != str(rank):
@@ -335,7 +533,19 @@ def view(state: dict, level: int, nature: str) -> dict:
         talents = []
         spent_here = 0
         for key, spec in petpower.TALENTS.items():
-            if spec["build"] != build or spec.get("element", nature) != nature:
+            if spec["build"] != build or spec.get("element", nature) != nature or not offered(key):
+                continue
+            if key in petskills.STONES:  # a pedra-chave (a árvore v2): um grau, o custo dela e os pontos que pede no galho
+                stone = petskills.STONES[key]
+                owned = bool(ranks[key])
+                reason = None if owned else stone_reason(state, key, 1, points)
+                talents.append({"key": key, "rank": int(owned), "roman": "I" if owned else "", "build": build, "tier": "pedra",
+                                "label": spec["label"], "text": description(key), "cost": petskills.STONE_COST, "need": stone["need"],
+                                "effect": effect(key, 1) if owned else None,
+                                "next": None if owned else {"rank": 1, "roman": "I", "effect": effect(key, 1), "variants": [],
+                                                            "reason": reason, "can_buy": not reason},
+                                "variants": [], "variant": None, "gates": [], "complete": owned, "inherited": 0})
+                spent_here += petskills.STONE_COST * owned
                 continue
             rank = min(ranks[key], 5)
             picked = tree["variants"].get(key)
@@ -360,8 +570,9 @@ def view(state: dict, level: int, nature: str) -> dict:
             spent_here += rank + len(chosen)
         branches.append({"key": build, "label": petpower.BUILDS[build], "spent": spent_here, "talents": talents})
     used = spent(state)
+    free = {"free_reset": True} if tree.get("free_v2") else {}  # o refazer grátis da troca da árvore (só existe com a v2)
     return {"cap": CAP, "earned": earned(level), "available": points, "spent": used, "next": next_level(level, used),
-            "completed": completions(state), "migrated": tree.get("migrated", False), "can_reset": bool(used), "branches": branches}
+            "completed": completions(state), "migrated": tree.get("migrated", False), "can_reset": bool(used), "branches": branches} | free
 
 
 def ranged(multiplier: float, distance: float, reach: float) -> float:

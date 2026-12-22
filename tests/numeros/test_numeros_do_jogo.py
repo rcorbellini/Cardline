@@ -19,6 +19,10 @@ WHAT = {
     "balanceamento": "as constantes da luta e da progressão",
     "economia": "as constantes do que entra e sai (moedas, pó, itens, baús, prêmios e preços)",
     "fichas": "a ficha do lutador das três builds da régua da arena, em cada faixa e em cada perfil",
+    "premios": "o que cada prêmio paga em pontos fixos (o covil por grau e parte do dano, quem ajuda, a Rainha da Reunião, a Noite, a liga e o chefão de evento)",
+    "recursos": "a lista dos recursos do jogo (os catálogos e as chaves que o código dá e tira): recurso novo pede a autorização do dono",
+    "eventos": "a lista dos eventos do jogo (os tipos, os chefões, o que roda sozinho e a semana do calendário): evento novo pede a autorização do dono",
+    "efeitos": "o que cada item faz no bichinho e quanto cada necessidade cai com o tempo",
 }
 
 

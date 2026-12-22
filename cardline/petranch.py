@@ -451,9 +451,12 @@ def place(con: sqlite3.Connection, user_id: int, pet_id: int, on: bool, now: flo
         if petnoite.holding(state, now):
             raise ValueError(petnoite.held_text(row["name"], state))
         state.pop("job", None)
-        if state.pop("arena_post", None):
+        was_arena = bool(state.pop("arena_post", None))
+        state.pop("arena_intended", None)
+        if was_arena:
             pet.arena_leave(con, row, now)  # sai do ciclo ao vivo na hora (a sugestão #44: antes ele seguia lutando até a areia fechar)
-        text = f"{row['name']} voltou a só esperar na reserva."
+        text = f"{row['name']} voltou a só esperar na reserva." + (
+            " Ele era o lutador da Arena: os ciclos da conta param até outro morador ser escalado." if was_arena else "")
     con.execute("UPDATE pets SET state = ? WHERE id = ?", (json.dumps(state), row["id"]))
     pet._event(con, row, "stash", text, now)
     return text
@@ -555,7 +558,9 @@ def residents_view(con: sqlite3.Connection, user_id: int, state: dict) -> dict:
                      "energy": round(st.get("energy", 100)),
                      "sprite": pet._card(con, r, st, 0, people)["sprite"],
                      "trip": {"to": trip["to"], "label": pet.TRIPS[trip["to"]]["label"], "end": pet._iso(trip["end"])} if trip else None,
-                     "arena": bool(st.get("arena_post")), "boss": _boss_call(st)} | pet.swap_info(json.loads(r["state"]), time.time()))
+                     "arena": bool(st.get("arena_post")),
+                     "arena_since": pet._iso(st["arena_post"]["since"]) if st.get("arena_post") else None,
+                     "arena_intended": bool(st.get("arena_intended")), "boss": _boss_call(st)} | pet.swap_info(json.loads(r["state"]), time.time()))
     free = [{"id": r["id"], "name": r["name"], "job": resident_job(con, user_id, r, None, fx)} for r in con.execute(
         "SELECT * FROM pets WHERE user_id = ? AND retired_at IS NULL AND stash IS NOT NULL AND json_extract(state, '$.job') IS NULL ORDER BY id DESC",
         (user_id,))]

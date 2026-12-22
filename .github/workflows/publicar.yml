@@ -1,0 +1,117 @@
+# Publicar a main em produção abrindo uma issue (pedido do dono, 21/12/2026).
+#
+# Como pedir: abra uma issue com o título começando por "[publicar]" (ou com a etiqueta `publicar`). O corpo é livre e
+# não é lido. A esteira publica o último commit da main, pela rotina de `deploy/publicar.sh` (a versão isolada do
+# CLAUDE.local.md), comenta o resultado na issue e a fecha.
+#
+# Quem pode: só o rcorbellini. Uma issue de publicação aberta por outra conta falha no primeiro job, que roda na máquina do
+# GitHub (ubuntu-latest): o job de publicação, no runner da produção (self-hosted, cardline-deploy), nem começa. O runner
+# baixa só a main (nunca o conteúdo da issue), e nenhum texto da issue entra num comando. Nenhuma outra esteira deste
+# repositório roda no runner da produção: pull_request, pull_request_target e push ficam em ubuntu-latest.
+name: Publicar
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  autor:
+    name: Quem pediu a publicação
+    if: >-
+      startsWith(github.event.issue.title, '[publicar]') ||
+      contains(github.event.issue.labels.*.name, 'publicar')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Só o rcorbellini publica
+        env:
+          AUTOR: ${{ github.event.issue.user.login }}
+        run: |
+          if [ "$AUTOR" != "rcorbellini" ]; then
+            echo "::error::A publicação só pode ser pedida pelo rcorbellini (a issue foi aberta por outra conta)."
+            exit 1
+          fi
+          echo "Pedido do rcorbellini."
+
+  publicar:
+    name: Publicar a main na produção
+    needs: autor
+    if: >-
+      github.event.issue.user.login == 'rcorbellini' &&
+      (startsWith(github.event.issue.title, '[publicar]') ||
+       contains(github.event.issue.labels.*.name, 'publicar'))
+    runs-on: [self-hosted, cardline-deploy]
+    timeout-minutes: 180  # a suíte inteira na cópia (~1 h nesta máquina) e até 1 h de espera pela fila
+    concurrency:  # uma publicação por vez; a que chegar depois espera
+      group: publicar-producao
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.publicar.outputs.commit }}
+      anterior: ${{ steps.publicar.outputs.anterior }}
+      esquema: ${{ steps.publicar.outputs.esquema }}
+      backup: ${{ steps.publicar.outputs.backup }}
+      resultado: ${{ steps.publicar.outputs.resultado }}
+      trava: ${{ steps.publicar.outputs.trava }}
+    steps:
+      - uses: actions/checkout@v4  # a main, nunca o conteúdo da issue
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Publicar pela rotina da versão isolada
+        id: publicar
+        run: deploy/publicar.sh "$(git rev-parse HEAD)"
+
+  relatar:
+    name: Comentar o resultado e fechar a issue
+    needs: [autor, publicar]
+    if: ${{ always() && needs.autor.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comentar e fechar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          STATUS: ${{ needs.publicar.result }}
+          COMMIT: ${{ needs.publicar.outputs.commit }}
+          ANTERIOR: ${{ needs.publicar.outputs.anterior }}
+          ESQUEMA: ${{ needs.publicar.outputs.esquema }}
+          BACKUP: ${{ needs.publicar.outputs.backup }}
+          RESULTADO: ${{ needs.publicar.outputs.resultado }}
+          TRAVA: ${{ needs.publicar.outputs.trava }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case "$STATUS:$RESULTADO" in
+            success:ja-no-ar) titulo="Nada a publicar: o commit \`${COMMIT:0:7}\` da main já está no ar." ;;
+            success:*)        titulo="Publicado: o commit \`${COMMIT:0:7}\` da main está no ar." ;;
+            *:voltou)         titulo="A publicação falhou depois da troca e a produção voltou para \`${ANTERIOR:0:7}\`." ;;
+            *:fora-do-ar)     titulo="A publicação falhou e a volta também: a produção precisa de atenção agora." ;;
+            *)                titulo="A publicação não aconteceu ($STATUS): a produção segue em \`${ANTERIOR:0:7}\`." ;;
+          esac
+          {
+            echo "$titulo"
+            echo
+            echo "- Status: \`$STATUS\`${RESULTADO:+ (\`$RESULTADO\`)}"
+            [ -n "$COMMIT" ] && echo "- Commit: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$COMMIT"
+            [ -n "$ANTERIOR" ] && echo "- Versão anterior: \`$ANTERIOR\`"
+            [ -n "$ESQUEMA" ] && echo "- Esquema do banco: \`$ESQUEMA\`"
+            [ -n "$BACKUP" ] && echo "- Backup: \`data/$BACKUP\`"
+            echo "- Execução: $EXECUCAO"
+            case "$TRAVA" in
+              faltando)      echo; echo "> ⚠️ A trava do runner não está instalada no PC: qualquer esteira que peça este runner roda nele. Os passos estão no docs/operacao.md." ;;
+              desatualizada) echo; echo "> ⚠️ A trava do runner no PC é diferente da main: instale a nova (docs/operacao.md)." ;;
+            esac
+          } > comentario.md
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file comentario.md
+          if [ "$STATUS" = "success" ]; then
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+          else
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason "not planned"
+          fi

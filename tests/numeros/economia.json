@@ -79,7 +79,7 @@
  },
  "petgear.ATELIE_TOP": 10,
  "petgear.BREAK": 0.5,
- "petgear.CAP_FROM": 1795050000.0,
+ "petgear.CAP_FROM": 1795060000.0,
  "petgear.CAP_K": 12,
  "petgear.CHEST": 60,
  "petgear.CUBE_COST": {
@@ -410,7 +410,7 @@
  "petgear.REFINE_REFUND": 0.5,
  "petgear.REFINE_SAFE": 5,
  "petgear.REFINE_STAT": 0.05,
- "petgear.REGRESS_FROM": 16,
+ "petgear.REGRESS_FROM": 10,
  "petgear.RELICS": {
   "avetrovao": {
    "build": "golpe",
@@ -776,13 +776,33 @@
  },
  "petgear.WEIGHT": 0.233333,
  "petgoals.DAILY": {
+  "boticario": [
+   "Fazer {n} compra no boticário",
+   1
+  ],
+  "chefao": [
+   "Lutar contra {n} chefão",
+   1
+  ],
   "cuidado": [
    "Cuidar dele {n} vezes",
    4
   ],
+  "elevar": [
+   "Elevar o nível de {n} item",
+   1
+  ],
   "expedicao": [
    "Mandar {n} expedição",
    1
+  ],
+  "ferreiro": [
+   "Fazer {n} compra no ferreiro",
+   1
+  ],
+  "forja": [
+   "Tentar a forja {n} vezes",
+   2
   ],
   "girar": [
    "Girar a máquina no rancho {n} vez",
@@ -794,6 +814,10 @@
   ],
   "pipeline": [
    "Terminar {n} pipeline",
+   1
+  ],
+  "quitanda": [
+   "Fazer {n} compra na quitanda",
    1
   ],
   "treino": [
@@ -812,6 +836,10 @@
  "petgoals.LIFE_SPINS": 250,
  "petgoals.PICK": 3,
  "petgoals.WEEKLY": {
+  "chefao": [
+   "Lutar contra {n} chefões",
+   5
+  ],
   "covil": [
    "Vencer {n} graus do covil (a primeira vez na semana de cada)",
    2
@@ -820,6 +848,10 @@
    "Cuidar dele {n} vezes",
    25
   ],
+  "elevar": [
+   "Elevar o nível de {n} itens",
+   5
+  ],
   "girar": [
    "Girar a máquina no rancho {n} vezes",
    5
@@ -827,6 +859,10 @@
   "pipeline": [
    "Terminar {n} pipelines",
    3
+  ],
+  "reuniao": [
+   "Lutar na Reunião dos Filhos",
+   1
   ],
   "treino": [
    "Treinar {n} vezes",
@@ -839,6 +875,8 @@
  },
  "petgoals.WEEK_PO": 30,
  "petgoals.WEEK_STONE": 1,
+ "petidentity.FEEL": 0.3,
+ "petlair.COST_PART": 0.2,
  "petlair.EGG_CHANCE": 0.03,
  "petlair.QUEEN_CRYSTALS": 10,
  "petlair.STONE": 0.3,
@@ -852,10 +890,13 @@
   "coins": 20,
   "po": 1
  },
- "petleague.START": 1795390000.0,
+ "petleague.START": 1795400000.0,
  "petleague.STONE_EVERY": 3,
  "petleague.TABLE": 20,
  "petleague.WIN": 3,
+ "petlean.LOOT": {
+  "catador": 1.5
+ },
  "petlegacy.CATCHUP": 0.7,
  "petlegacy.CATCHUP_FULL": 0.85,
  "petlegacy.CRYSTAL": {

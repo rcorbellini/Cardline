@@ -32,7 +32,7 @@ FULL = 10  # o dia cheio
 PER_POINT = {"coins": 20, "po": 1}  # o prêmio de cada ponto
 STONE_EVERY, NECTAR_EVERY = 3, 10  # os dias cheios para uma pedra e para um néctar
 BACK = 7  # quantos dias para trás o prêmio ainda chega (quem ficou fora uma semana recebe a semana)
-START = datetime(2026, 11, 23).timestamp()  # o primeiro dia que paga
+START = datetime.fromisoformat("2026-11-23T00:00:00-03:00").timestamp()  # o primeiro dia que paga (no horário de Brasília, o do servidor)
 TABLE = 20  # quantos a tabela mostra
 DAYS_KEY, PAID_KEY = "liga_dias", "liga_dia"  # na conta (`pet_mats`): os dias cheios e o último dia pago (o ordinal da data)
 

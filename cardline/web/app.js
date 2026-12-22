@@ -3954,31 +3954,44 @@ function petUpMark(part, wornLevel) {  // a seta do item que passa o nível do q
 }
 const PET_REU_ROLE_LABEL = { escudo: 'o Escudo', cura: 'o Curandeiro', golpe: 'o Golpe' };
 const petReuShare = share => share > 0 && share < .01 ? 'menos de 1%' : `${nint(Math.round(share * 100))}%`;
+// a participação (21/12/2026, o dono: "podemos fazer por participação, precisa colocar em algo pro suporte também"): a parte de
+// cada um no prêmio sai do dano, do que segurou (o golpe que veio nele quando ele era o alvo do chefão) e do que ajudou (o suporte)
+const PET_REU_PARTS = [['dano', 'pelo dano', 'Dano'], ['segurou', 'pelo que segurou', 'Segurou'], ['ajudou', 'pelo que ajudou', 'Ajudou']];
+function petReuPartsBar(p) {  // a parte inteira (a barra cheia é 100% da Reunião), cada fatia com a cor dela
+  const shown = PET_REU_PARTS.filter(([k]) => p.parts[k] > 0);
+  const label = `Parte no prêmio: ${petReuShare(p.share)} (${shown.map(([k, l]) => `${petReuShare(p.parts[k])} ${l}`).join(', ')})`;
+  return `<span class="petstatbar petorigin petreuparts" role="img" aria-label="${esc(label)}" title="${esc(label)}">${shown.map(([k]) => `<i class="${k}" style="width:${(p.parts[k] * 100).toFixed(1)}%"></i>`).join('')}</span>`;
+}
 function petReuContributions(players, compact = false, fold = '') {
   if (!players?.length) return '';
+  const why = p => p.parts ? PET_REU_PARTS.filter(([k]) => p.parts[k] > 0).map(([k, l]) => `${petReuShare(p.parts[k])} ${l}`) : [];
   const stats = p => [
-    `${petReuShare(p.damage_share)} do dano aos chefões`,
+    p.parts ? `${petReuShare(p.share)} do prêmio` : `${petReuShare(p.damage_share)} do dano aos chefões`,
+    ...why(p),
     ...(p.taken == null ? [] : [`${nint(p.taken)} de dano recebido`, `${nint(p.healed)} de autocura`]),
     ...(p.support > 0 ? [`${nint(p.support)} de apoio aos aliados`] : []),
     plural(p.combos, 'combo', 'combos'),
     ...(p.falls == null ? [] : [plural(p.falls, 'queda', 'quedas')]),
   ].join(' · ');
+  const bar = p => p.parts ? petReuPartsBar(p) : '';
+  const keys = players.some(p => p.parts) ? `<p class="petoriginkeys kvnote">${PET_REU_PARTS.map(([k, , l]) => `<span class="petoriginkey"><i class="${k}"></i>${esc(l)}</span>`).join('')}</p>` : '';
   const mine = players.find(p => p.mine);
-  const personal = mine ? `<p class="kvnote"><b>Seu combate</b> · ${esc(stats(mine))}</p>` : '';
+  const personal = mine ? `<p class="kvnote"><b>Seu combate</b> · ${esc(stats(mine))}</p>${bar(mine)}` : '';
   if (compact) return `<div class="petreucontrib">${personal}</div>`;
-  const rows = players.map(p => `<li><span class="petoptname"><b>${esc(p.name || (p.mine ? 'Seu bichinho' : 'Bichinho de perfil fechado'))}${p.mine && p.name ? ' · você' : ''}</b><small>${esc(stats(p))}</small></span></li>`).join('');
-  const note = players.some(p => p.taken == null) ? '<p class="kvnote">Os registros antigos têm a parte do dano e os combos creditados na época.</p>' : '<p class="kvnote">Dano recebido é a vida perdida após a defesa. Autocura é a vida recuperada pelo próprio bichinho.</p>';
+  const rows = players.map(p => `<li><span class="petoptname"><b>${esc(p.name || (p.mine ? 'Seu bichinho' : 'Bichinho de perfil fechado'))}${p.mine && p.name ? ' · você' : ''}</b><small>${esc(stats(p))}</small>${bar(p)}</span></li>`).join('');
+  const note = players.some(p => p.taken == null) ? '<p class="kvnote">Os registros antigos têm a parte do dano e os combos creditados na época.</p>'
+    : `<p class="kvnote">${players.some(p => p.parts) ? 'O prêmio de cada irmão se divide em três fatias: 50% pelo dano, 30% pelo que segurou (o golpe que veio no bichinho quando ele era o alvo do chefão) e 20% pelo que ajudou (a cura, a bolha, o ombro e a abertura do suporte), cada uma pela parte de cada um nela. A fatia sem ninguém volta para o dano, e segurar mais ajudar vale no máximo a parte média da sala. ' : ''}Dano recebido é a vida perdida após a defesa. Autocura é a vida recuperada pelo próprio bichinho.</p>`;
   return `<div class="petreucontrib">${personal}<details class="petmore"${fold ? ` data-pet-fold="${esc(fold)}"` : ''}><summary>Contribuição do grupo · ${nint(players.length)}</summary>
-    <ul class="petshoplist petlootlist">${rows}</ul>${note}</details></div>`;
+    <ul class="petshoplist petlootlist">${rows}</ul>${keys}${note}</details></div>`;
 }
-function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (caiu, você estava lá, a sua parte do dano), a chance do ovo e o lendário
+function petReuLootStory(ch, place) {  // o baú da Reunião: os três irmãos (caiu, você estava lá, a sua parte), a chance do ovo e o lendário
   const bros = (ch.bros || []).map(b => {
     petBossPinImg({ key: b.boss }, place);
     const url = petBossPinUrls.get(`${b.boss}:${petPlaceEl(place) || null}`), pct = Math.round((b.share || 0) * 100);
-    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(b.place_rank ? [`${pct ? petReuShare(b.share) : 'menos de 1%'} do dano`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['sem dano registrado']),
+    const say = [b.fell ? 'caiu' : 'ficou de pé', ...(b.present ? ['você estava lá'] : []), ...(b.place_rank ? [`${pct ? petReuShare(b.share) : 'menos de 1%'} da participação`, `${nint(b.place_rank)}º de ${nint(b.of)}`] : ['sem participação registrada']),
       ...(b.combos ? [plural(b.combos, 'combo', 'combos')] : [])];
     return `<li><span class="petreulootfig${b.fell ? ' fell' : ''}"><img src="${url}" alt="" width="32" height="32">${b.fell ? '<i aria-hidden="true">✕</i>' : ''}</span><span class="petoptname"><b>${esc(b.label)}<small> · ${esc(PET_REU_ROLE_LABEL[b.role] || '')}</small></b>
-      <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua parte do dano n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
+      <small>${esc(say.join(' · '))}</small>${pct ? `<span class="petstatbar" role="meter" aria-label="Sua participação n${PET_REU_ROLE_LABEL[b.role] || 'ele'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>` : ''}</span></li>`;
   }).join('');
   const n = ch.present || 0, pct = Math.round((ch.egg_chance ?? n / 3) * 100);
   const chance = n ? `Você estava em ${n} das 3 quedas: ${pct}% de chance do ovo` : 'Você não estava em nenhuma queda: cada queda em que o seu time luta vale um terço do ovo';
@@ -4074,10 +4087,10 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
       story = petReuLootStory(ch, place);
     } else {
       const grade = ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : '';
-      head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
+      head = [`${ch.label}${grade}`, `${where} · ${petLootWhen(ch.at)} · ${ch.hora ? `${ch.hora.day} · ${ch.hora.falls} de ${ch.hora.of} quedas${ch.hora.full ? ' · a Hora cheia' : ''}` : ch.kind === 'chefao' ? 'chefão de evento' : ch.helper ? 'você ajudou no chamado' : 'chamado por você no covil'}`];
       const pct = Math.round((ch.share || 0) * 100);
-      story = `<div class="pettriphead"><b>Você fez ${pct}% do dano</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : [])].join(' · '))}</small></div>
-        <span class="petstatbar" role="meter" aria-label="Sua parte do dano" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
+      story = `<div class="pettriphead"><b>Sua participação: ${pct}%</b><small>${esc([`${nint(ch.place_rank)}º de ${nint(ch.of)}`, ...(ch.combos ? [plural(ch.combos, 'combo', 'combos')] : []), ...(ch.repeat ? ['o grau já tinha saído na semana'] : []), ...(ch.cut ? [`${Math.round(ch.cut * 100)}% do prêmio pela sua participação`] : [])].join(' · '))}</small></div>
+        <span class="petstatbar" role="meter" aria-label="Sua participação" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`;
     }
     return `<section class="petloot${petRar(ch.tier || 'comum')}"><div class="petloothead">${petLootImg(ch)}<span class="petoptname"><b>${esc(head[0])}</b><small>${esc(head[1])}</small></span></div>
       ${story}${row(ch)}${gear(ch)}${notes(ch)}${crystal(ch)}${eggBlock(ch)}</section>`;
@@ -4091,7 +4104,7 @@ function petLootSheet(place, got, selected = null) {  // a ficha do que entrou: 
     const from = got.map(ch => {
       const say = ch.kind === 'liga' && ch.night ? [`${ch.night.rank}º de ${ch.night.of}`, ch.night.day] : ch.kind === 'liga' ? [ch.trophies?.length ? `campeã em ${ch.trophies.map(x => x.day).join(', ')}` : plural((ch.days || []).length, 'dia da liga', 'dias da liga'), petLootWhen(ch.at)]
         : ch.kind === 'trouxa' ? [ch.trip || where, petLootWhen(ch.at)] : ch.kind === 'reuniao' ? [ch.present ? `em ${ch.present} das 3 quedas` : 'em nenhuma queda', ...(ch.egg ? ['o ovo veio'] : []), petLootWhen(ch.at)] : ch.kind === 'defesa' ? [ch.levels ? `do nível ${nint(ch.from)} ao ${nint(ch.to)}` : 'segurando o muro', `desde ${petLootWhen(ch.at)}`]
-        : [`${Math.round((ch.share || 0) * 100)}% do dano`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
+        : [`${Math.round((ch.share || 0) * 100)}% da participação`, `${nint(ch.place_rank)}º de ${nint(ch.of)}`, petLootWhen(ch.at)];
       const top = ch.gear.at(-1);
       const contribution = ch.kind === 'reuniao' ? petReuContributions(ch.contributions) : '';
       return `<li${contribution ? ' class="petlootfromreunion"' : ''}>${petLootImg(ch, true)}<span class="petoptname"><b>${esc(ch.kind === 'liga' && ch.night ? 'Noite da Arena' : ch.kind === 'liga' ? (ch.trophies?.length ? 'Taça da Arena' : 'Medalha da liga') : ch.kind === 'trouxa' ? `Trouxinha de ${ch.pet || 'o morador'}` : ch.kind === 'defesa' ? 'Caixote da defesa' : ch.kind === 'reuniao' ? 'Reunião dos Filhos' : `${ch.label}${ch.grade ? ` · grau ${PET_ROMAN[ch.grade] || ch.grade}` : ''}`)}</b>
@@ -6198,7 +6211,7 @@ function petVeil(c, keep, draw) {  // desenha o efeito inteiro numa tela à part
 // combo em chefe me pareceu bom de transparência do jeito que tá"): o golpe de todo dia no chefão também passa pelo véu, e o
 // chefão do lugar (o que anda no caminho da defesa) leva o mesmo véu do de evento, que antes ele não tinha (o poder cheio
 // cobria o corpo inteiro dele)
-const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .6], shot: .65, small: .8 };  // [a escala, a opacidade]; shot: a opacidade do golpe e do acerto; small: a escala a mais no chefão do lugar (o corpo dele tem a metade do de evento)
+const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .75], shot: .65, small: .8 };  // [a escala, a opacidade]; shot: a opacidade do golpe e do acerto; small: a escala a mais no chefão do lugar (o corpo dele tem a metade do de evento)
 // -- o acerto espalhado pelo corpo do chefão (04/12/2026, o dono: "Os golpes podem não sair exatamente bem um em cima do
 //    outro? Exemplo bater um pouco deslocado do centro pra evitar de ter muito overlap de poder no mesmo lugar?"): cada golpe,
 //    poder e combo que acerta um chefão (o de evento, o chamado, a Rainha, os irmãos da Reunião e o chefão do lugar) bate num
@@ -6645,6 +6658,275 @@ const PET_STATUS_FX = {  // o que fica no monstrinho enquanto dura: (x, y) é o 
   bleed(c, x, y, top, tk) { for (let i = 0; i < 2; i++) { const k = (tk + i * 4) % 8; petPx(c, '#c0182a', x - 3 + i * 6, top + 6 + k, 1, 2); petPx(c, '#ff5a5a', x - 3 + i * 6, top + 6 + k, 1, 1); } },  // a ferida da Sangria pingando
   disrupt(c, x, y, top, tk) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + tk * .4; petPx(c, '#c8ccd4', x + Math.round(Math.cos(a) * 6), top - 2 + Math.round(Math.sin(a) * 2)); } },  // a concentração quebrada
 };
+// -- as habilidades da build (a árvore v2 dos talentos, `petskills.SKILLS`; 21/12/2026, o dono: "não seria o fato de ter uma
+//    animação única indiferente do lugar onde for usar?"). Um desenho só por habilidade, o mesmo na Arena, na defesa e na
+//    Reunião: cada luta guarda o registro (`skills`: [hora, quem, a habilidade, quantos pegou, ...]) e chama `petAbilityLayer`
+//    dizendo só onde está cada um (o pé, o alvo do tiro, o ponto do Meteoro). Cada uma tem uma forma própria que se lê em
+//    um segundo: a Fúria pega fogo vermelho com a marca da raiva, o Tiro fecha a mira no alvo, a Cambalhota risca o arco
+//    no ar, o Leque gira três esferas, o Meteoro marca o chão e cai, o Avatar acende o círculo do elemento, a Investida
+//    racha o chão com pedra, o Brado solta as ondas e o "!", a Carapaça fecha a casca de favos que racha e estoura.
+//    Com "reduzir movimento", fica a marca parada de cada uma, sem partícula nem tremor.
+const PET_ABILITY = {  // a build (a cor do ícone que sobe), quanto o que fica dura (s) e o nome (o aviso de quem é seu)
+  furia: { build: 'golpe', dur: 6, label: 'Fúria', say: 'entrou em fúria' },
+  tiro: { build: 'golpe', aim: .8, label: 'Tiro certeiro', say: 'mirou o tiro certeiro' },
+  cambalhota: { build: 'golpe', label: 'Cambalhota', say: 'deu uma cambalhota para trás' },
+  leque: { build: 'arcano', dur: 6, label: 'Leque', say: 'abriu o leque' },
+  meteoro: { build: 'arcano', delay: 1, label: 'Meteoro', say: 'chamou um meteoro' },
+  avatar: { build: 'arcano', dur: 6, label: 'Avatar do elemento', say: 'virou o avatar do elemento' },
+  investida: { build: 'tanque', guard: 1.5, label: 'Investida de pedra', say: 'virou pedra e saltou' },
+  brado: { build: 'tanque', taunt: 3, label: 'Brado', say: 'soltou o brado' },
+  carapaca: { build: 'tanque', dur: 4, label: 'Carapaça', say: 'fechou a carapaça' },
+};
+const PET_ABILITY_INK = { golpe: '#ff7a5a', arcano: '#c4a0ff', tanque: '#f0c060' };
+const PET_ABILITY_ICONS = {  // 9×9, a silhueta de cada uma (a ficha e o ícone que sobe na luta)
+  furia: ['.##...##.', '##.....##', '#.......#', '.........', '.........', '.........', '#.......#', '##.....##', '.##...##.'],  // a marca da raiva
+  tiro: ['....#....', '..#####..', '.#..#..#.', '.#.....#.', '####.####', '.#.....#.', '.#..#..#.', '..#####..', '....#....'],  // a mira
+  cambalhota: ['..#####..', '.#.....#.', '#.......#', '#.......#', '#.......#', '.........', '#.#......', '.##......', '###......'],  // o arco para trás
+  leque: ['#...#...#', '.#..#..#.', '.#..#..#.', '..#.#.#..', '..#.#.#..', '...###...', '...###...', '....#....', '.........'],  // três que abrem
+  meteoro: ['#........', '.#.#.....', '..#.#....', '.#.#.###.', '..#.#####', '....#####', '....#####', '.....###.', '.........'],  // a pedra com o rastro
+  avatar: ['....#....', '.#..#..#.', '..#...#..', '...###...', '##.###.##', '...###...', '..#...#..', '.#..#..#.', '....#....'],  // o miolo que irradia
+  investida: ['....####.', '...######', '##.######', '...######', '####.####', '...######', '##.######', '...######', '....####.'],  // a pedra que avança, com os riscos da corrida
+  brado: ['.....#...', '..#...#..', '#..#...#.', '##..#..#.', '##..#..#.', '#..#...#.', '..#...#..', '.....#...', '.........'],  // a boca e as ondas
+  carapaca: ['...###...', '..#...#..', '.#.###.#.', '#.#...#.#', '#.#...#.#', '#.#...#.#', '.#.###.#.', '..#...#..', '...###...'],  // a casca de favo
+};
+const PET_FURY_K = ['#ffffff', '#ffe0a0', '#ff8a3a', '#e0302a', '#8a1010', '#3a0808'];
+const PET_STONE_K = ['#ffffff', '#f0e8d8', '#c8bca8', '#8a7e70', '#5a5048', '#2a2420'];
+const PET_SHELL_K = ['#fff6d0', '#ffe08a', '#e0b050', '#a87428', '#5a3a10'];
+function petAbilityGlyph(c, key, x, y, ink, z = 1) {  // o ícone com o contorno escuro, para ler em qualquer chão; z, o tamanho do pixel
+  const rows = PET_ABILITY_ICONS[key];
+  if (!rows) return;
+  const put = (col, ox, oy) => { c.fillStyle = col; rows.forEach((row, r) => { for (let k = 0; k < row.length; k++) if (row[k] === '#') c.fillRect(Math.round(x) + k * z + ox, Math.round(y) + r * z + oy, z, z); }); };
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put('#120a14', dx, dy);
+  put(ink, 0, 0);
+}
+const PET_ABILITY_BACK = {  // o que fica atrás do corpo enquanto o modo dura: a aura na cor dele
+  furia: (c, x, y, top, u, o) => { if (u < o.end) petAbilityAura(c, x, y, top, PET_FURY_K[3], PET_FURY_K[2], o); },
+  avatar: (c, x, y, top, u, o) => { if (u < o.end) petAbilityAura(c, x, y, top, petK(o.el)[2], petK(o.el)[3], o); },
+};
+function petAbilityAura(c, x, y, top, col, lit, o) {  // a aura atrás do corpo: a elipse da cor, que pulsa, com a borda clara
+  const h = y - top + 6, cy = Math.round(y - h / 2), p = o.calm ? 0 : (o.tk >> 1) % 2;
+  c.globalAlpha = .35; petDisc(c, col, x, cy, 11 + p, Math.round(h / 2) + p); c.globalAlpha = .55; petDisc(c, lit, x, cy, 8, Math.round(h / 2) - 3); c.globalAlpha = 1;
+}
+function petAbilitySpan(log, n) {  // de quando a quando o desenho do registro n aparece (null: a linha não desenha sozinha)
+  const ev = log[n], [t, i, key] = ev, A = PET_ABILITY[key];
+  if (!A) return null;
+  if (A.dur && key !== 'carapaca') return [t, (ev[4] ?? t + A.dur) + .4];
+  if (key === 'carapaca') {
+    if (ev.length > 4) return null;  // o estouro: quem desenha é a abertura dela
+    const end = log.find((e, m) => m > n && e[1] === i && e[2] === 'carapaca' && e.length > 4)?.[0] ?? t + A.dur;
+    return [t, end + .6, end];
+  }
+  if (key === 'tiro') return [t - A.aim, t + .5];
+  if (key === 'meteoro') return [t - A.delay, t + 1.4];
+  if (key === 'investida') return [t, t + A.guard + .2];
+  if (key === 'brado') return [t, t + A.taunt];
+  return [t, t + 1.1];  // a Cambalhota
+}
+// cada desenho recebe o pé (x, y), o alto da cabeça, u (segundos desde a hora do registro; antes dela, negativo) e o resto em o:
+// o.end (os segundos até acabar, nos que ficam), o.el (o elemento), o.tk, o.calm, o.foe (onde o tiro acerta), o.land (o ponto do Meteoro), o.seed
+const PET_ABILITY_FX = {
+  furia(c, x, y, top, u, o) {  // pega fogo vermelho: a onda ao abrir, as labaredas em volta do corpo e a marca da raiva piscando ao lado da cabeça
+    const left = o.end - u;
+    if (left < 0) {  // acabou: a fumaça cinza sobe
+      if (o.calm) return;
+      const q = -left / .4;
+      for (let k = 0; k < 5; k++) { c.globalAlpha = 1 - q; petDisc(c, k % 2 ? '#6a6070' : '#8a8090', x - 8 + k * 4, top + 6 - Math.round(q * 10) - (k % 2) * 2, 2, 2); }
+      c.globalAlpha = 1;
+      return;
+    }
+    if (!o.calm && u < .45) petShock(c, x, y, u / .45, 18, .4, PET_FURY_K.slice(1));
+    if (!o.calm) for (let k = 0; k < 14; k++) {  // as labaredas: colunas de 2 px que sobem e encolhem, do pé até acima da cabeça, nas duas beiras do corpo
+      const side = k % 2 ? 1 : -1, off = 8 + (k % 4), h = 5 + ((o.tk + k * 3) % 6), by = y - Math.round(((o.tk * 2 + k * 5) % (y - top + 8)));
+      petPx(c, PET_FURY_K[4], x + side * off - 1, by - h, 3, h);
+      petPx(c, PET_FURY_K[3], x + side * off, by - h, 2, h - 1);
+      petPx(c, PET_FURY_K[2], x + side * off, by - h, 2, Math.max(1, h - 3));
+      petPx(c, PET_FURY_K[1], x + side * off, by - h, 2, 1);
+    }
+    c.globalAlpha = o.calm ? .6 : .45; petDisc(c, PET_FURY_K[3], x, y, 14, 4); c.globalAlpha = 1;  // o chão vermelho
+    if (o.calm || (o.tk >> 1) % 3) petAbilityGlyph(c, 'furia', x + 6, top - 6, '#ff3a2a');  // a marca da raiva
+  },
+  tiro(c, x, y, top, u, o) {  // a mira fecha no alvo, a linha da visada aparece e o tiro sai numa linha reta de luz
+    const [tx, ty] = o.foe || [x + 26 * (o.dir || 1), y - 12], sx = x, sy = y - 12;
+    if (u < 0) {
+      const q = 1 + u / PET_ABILITY.tiro.aim, r = Math.round(14 - 8 * q), col = q > .8 && (o.tk & 1) ? '#ffffff' : '#ffe066';
+      petRing(c, tx, ty, r, 1, col);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petPx(c, col, tx + dx * (r + 1) - (dx ? 0 : 0), ty + dy * (r + 1), dx ? 3 : 1, dy ? 3 : 1);
+      petPx(c, '#ff3a2a', tx, ty);
+      if (!o.calm) { const L = Math.hypot(tx - sx, ty - sy), n = Math.floor(L / 4); for (let k = 1; k < n; k++) if ((k + (o.tk >> 1)) % 2) petPx(c, '#ffe066', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
+      petPx(c, '#ffffff', sx + 2 * Math.sign(tx - sx || 1), sy - 2);  // o brilho no olho de quem mira
+      return;
+    }
+    if (o.calm) { petGlyph(c, PET_ABILITY_ICONS.tiro, tx - 4, ty - 4, '#ffe066'); return; }
+    const q = u / .5;
+    if (q < .35) { petRay(c, sx, sy, tx, ty, '#ffe066'); petRay(c, sx, sy - 1, tx, ty - 1, '#ffffff'); petRay(c, sx, sy + 1, tx, ty + 1, '#c09000'); }
+    petFlare(c, tx, ty, 6 * (1 - q) + 2, PET_EL.raio);
+    petSparks(c, tx, ty, u, 6, o.seed, ['#ffffff', '#fff090', '#f0c820', '#c09000'], { v: 22, g: 18, spread: 2 });
+  },
+  cambalhota(c, x, y, top, u, o) {  // o arco branco no ar (do pé, por cima, até o pé), a poeira onde aterrissa e a estrela do crítico armado
+    const dir = o.dir || 1;
+    if (!o.calm && u < .45) {
+      const q = u / .45, n = 16;
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI * k / (n - 1); if (k / n > q + .25 || k / n < q - .45) continue;
+        petPx(c, k / n > q - .1 ? '#ffffff' : '#a0d8ff', x + dir * Math.round(Math.cos(a) * 10), y - 10 - Math.round(Math.sin(a) * 14), 2, 1);
+      }
+      for (let k = 0; k < 4; k++) { c.globalAlpha = 1 - q; petDisc(c, '#d8cdb8', x - 6 + k * 4, y - Math.round(q * 3), 1 + Math.round(q * 2), 1); }
+      c.globalAlpha = 1;
+    }
+    const tw = o.calm ? 2 : 1 + ((o.tk >> 1) % 3);  // a estrela do golpe que vai critar
+    petPx(c, '#ffe066', x - 4, top - 6 - tw, 1, tw * 2 + 1); petPx(c, '#ffe066', x - 4 - tw, top - 6, tw * 2 + 1, 1); petPx(c, '#ffffff', x - 4, top - 6);
+  },
+  leque(c, x, y, top, u, o) {  // os três raios abrem em leque e três esferas do elemento giram em volta dele enquanto dura
+    const k = petK(o.el), left = o.end - u, my = y - 11;
+    if (!o.calm && u < .45) {
+      const q = u / .45;
+      for (const a of [-.6, 0, .6]) { const L = 14 + 20 * q; petRay(c, x, top + 2, x + Math.round(Math.sin(a) * L), top + 2 - Math.round(Math.cos(a) * L), q < .5 ? '#ffffff' : k[3]); }
+    }
+    if (left < 0) { if (!o.calm) for (let j = 0; j < 3; j++) petSparks(c, x + (j - 1) * 10, my, -left, 3, o.seed + j, ['#ffffff', k[3], k[2], k[1]], { v: 14, g: 8, spread: 2 }); return; }
+    for (let j = 0; j < 3; j++) {
+      const a = (o.calm ? 0 : o.tk * .35) + j * 2.094, ox = Math.round(Math.cos(a) * 16), oy = Math.round(Math.sin(a) * 6), z = Math.sin(a) > 0;
+      if (!o.calm) for (let b = 1; b <= 3; b++) petPx(c, b < 2 ? k[2] : k[1], x + Math.round(Math.cos(a - b * .22) * 16), my + Math.round(Math.sin(a - b * .22) * 6), 2, 2);  // o rastro
+      petDisc(c, k[0], x + ox, my + oy, z ? 5 : 4, z ? 5 : 4);
+      petDisc(c, k[2], x + ox, my + oy, z ? 4 : 3, z ? 4 : 3);
+      petDisc(c, k[3], x + ox - 1, my + oy - 1, z ? 2 : 1, z ? 2 : 1);
+      petPx(c, '#ffffff', x + ox - 2, my + oy - 2);
+    }
+  },
+  meteoro(c, x, y, top, u, o) {  // o chão marcado e a sombra crescendo um segundo antes; a pedra em brasa do elemento cai; a cratera, a onda e as lascas
+    const k = petK(o.el), [lx, ly] = o.land || [x, y], D = PET_ABILITY.meteoro.delay;
+    if (u < 0) {
+      const q = 1 + u / D;
+      c.globalAlpha = .3 + .4 * q; petDisc(c, '#000000', lx, ly, Math.round(4 + 12 * q), Math.round(2 + 4 * q)); c.globalAlpha = 1;
+      petRing(c, lx, ly, 18, .4, (o.tk >> 1) % 2 ? '#ff5a3a' : k[3], null, 0, .35, 7);  // o chão que avisa (quem anda rápido sai de baixo)
+      if (o.calm) { petAbilityGlyph(c, 'meteoro', lx - 4, ly - 16, k[3]); return; }
+      if (q > .5) {
+        const f = (q - .5) / .5, e = f * f, rx = lx - 34 + 34 * e, ry = ly - 110 + 110 * e;
+        for (let j = 1; j <= 7; j++) petDisc(c, j < 3 ? '#ffffff' : j < 5 ? k[3] : k[2], rx - j * 3, ry - j * 9, Math.max(1, 4 - (j >> 1)), Math.max(1, 4 - (j >> 1)));  // o rastro
+        petDisc(c, '#2a1a14', rx, ry, 6, 6); petDisc(c, '#5a3a28', rx - 1, ry - 1, 4, 4); petPx(c, k[3], rx - 3, ry - 3, 2, 2); petPx(c, k[2], rx + 2, ry + 2, 3, 2);
+      }
+      return;
+    }
+    const q = u / 1.4;
+    c.globalAlpha = Math.max(0, 1 - q); petDisc(c, '#1a1410', lx, ly + 1, 15, 5); petDisc(c, '#3a2e24', lx, ly, 11, 3); c.globalAlpha = 1;  // a cratera
+    if (o.calm) return;
+    if (o.burst) petPowerFx(o.el)(c, lx, ly, Math.min(1, q * 1.1), o.tk, .9);
+    petShock(c, lx, ly, Math.min(.999, q * 1.4), 32, .4, ['#ffffff', k[3], k[2], k[1]]);
+    if (q < .25) petFlare(c, lx, ly - 6, 12 * (1 - q * 4) + 3, k);
+    petSparks(c, lx, ly - 2, u, 10, o.seed, ['#ffffff', k[3], k[2], '#5a3a28', '#2a1a14'], { v: 40, g: 46, spread: 1.4, size: 2 });
+  },
+  avatar(c, x, y, top, u, o) {  // vira o elemento: a coluna de luz ao abrir, o círculo com as runas girando no chão e as chamas do elemento subindo do corpo
+    const k = petK(o.el), left = o.end - u;
+    if (left < 0) { if (!o.calm) petSparks(c, x, y - 10, -left, 8, o.seed, ['#ffffff', k[3], k[2], k[1]], { v: 22, g: -6, spread: 2 }); return; }
+    if (!o.calm && u < .4) { const q = u / .4; c.globalAlpha = 1 - q; petPx(c, k[3], x - 6, top - 40, 13, y - top + 40); petPx(c, '#ffffff', x - 2, top - 40, 5, y - top + 40); c.globalAlpha = 1; }
+    const rot = o.calm ? 0 : o.tk * .2;
+    petRing(c, x, y, 17, .38, k[2], k[3]); petRing(c, x, y, 16, .38, k[1], null, 1);
+    petRing(c, x, y, 12, .38, k[2], null, 1, .5, 3);
+    for (let j = 0; j < 6; j++) { const a = rot + j * 1.047; petPx(c, '#ffffff', x + Math.round(Math.cos(a) * 17) - 1, y + Math.round(Math.sin(a) * 6.5) - 1, 3, 3); petPx(c, k[3], x + Math.round(Math.cos(a) * 17), y + Math.round(Math.sin(a) * 6.5), 1, 1); }
+    if (!o.calm) for (let j = 0; j < 12; j++) {  // as chamas do elemento subindo do corpo, até acima da cabeça
+      const ph = (o.tk * 1.5 + j * 4.3) % (y - top + 10), px = x - 11 + (j * 37 % 23), py = y - 2 - ph, f = ph / (y - top + 10);
+      petPx(c, f < .3 ? '#ffffff' : f < .7 ? k[3] : k[2], px, py, 2, f < .7 ? 3 : 2);
+    }
+    for (let j = -1; j <= 1; j++) petPx(c, j ? k[3] : '#ffffff', x + j * 3, top - 4 - (j ? 0 : 2) - (o.calm ? 0 : (o.tk >> 2) % 2), 1, j ? 2 : 3);  // a coroa
+  },
+  investida(c, x, y, top, u, o) {  // vira pedra e cai no ponto: o chão racha, a onda de pedra abre, as lascas voam; a pele de pedra fica enquanto segura
+    const G = PET_ABILITY.investida.guard;
+    if (!o.calm && u < .9) {
+      const q = u / .9;
+      petShock(c, x, y, q, 30, .4, PET_STONE_K.slice(1));
+      for (let j = 0; j < 8; j++) {  // as rachaduras no chão
+        const a = j * .785 + .3, L = Math.round(8 + 10 * Math.min(1, q * 3)) - (j % 3) * 3;
+        c.globalAlpha = Math.max(0, 1 - q); petRay(c, x + Math.cos(a) * 4, y + Math.sin(a) * 1.5, x + Math.cos(a) * L, y + Math.sin(a) * L * .38, '#2a2420'); c.globalAlpha = 1;
+      }
+      petSparks(c, x, y - 3, u, 9, o.seed, PET_STONE_K.slice(1), { v: 34, g: 52, spread: 1.6, size: 2 });
+      if (q < .5) { c.globalAlpha = 1 - q * 2; for (let j = 0; j < 4; j++) petDisc(c, '#d8cdb8', x - 12 + j * 8, y - 2 - Math.round(q * 6), 3 + Math.round(q * 4), 2); c.globalAlpha = 1; }
+    }
+    if (u < G) {  // a pele de pedra: as placas em volta do corpo, que caem no fim
+      const fall = Math.max(0, (u - (G - .3)) / .3);
+      for (let j = 0; j < 10; j++) {
+        const a = j * .628 + .2, px = x + Math.round(Math.cos(a) * 10), py = y - 11 + Math.round(Math.sin(a) * 11) + Math.round(fall * 8);
+        petPx(c, PET_STONE_K[4], px - 1, py - 1, 3, 3); petPx(c, j % 3 ? PET_STONE_K[2] : PET_STONE_K[1], px - 1, py - 1, 2, 2);
+      }
+    }
+  },
+  brado(c, x, y, top, u, o) {  // o grito: as ondas que abrem dos dois lados, o "!" grande em cima e o chão que chama enquanto dura
+    const T = PET_ABILITY.brado.taunt;
+    if (!o.calm && u < 1) for (let j = 0; j < 3; j++) {
+      const q = (u - j * .15) / .7; if (q <= 0 || q >= 1) continue;
+      petRing(c, x, top + 6, Math.round(8 + 30 * petOut(q)), .55, q < .4 ? '#fff3c0' : '#ffd27a', null, 0, .2 + q * .5, j * 5);
+    }
+    const hop = o.calm || u > .3 ? 0 : -Math.round(Math.sin(u / .3 * Math.PI) * 4), bx = x - 1, by = top - 13 + hop;
+    if (u < T - .3 || (o.tk >> 1) % 2) {
+      petPx(c, '#120a14', bx - 1, by - 1, 4, 8); petPx(c, '#120a14', bx - 1, by + 8, 4, 4);
+      petPx(c, '#ffd27a', bx, by, 2, 6); petPx(c, '#fff3c0', bx, by, 1, 5); petPx(c, '#ffd27a', bx, by + 9, 2, 2);
+    }
+    c.globalAlpha = .45; petRing(c, x, y, 12 + ((o.calm ? 0 : o.tk >> 1) % 3), .38, '#ff9a3a'); c.globalAlpha = 1;  // o chão que chama
+  },
+  carapaca(c, x, y, top, u, o) {  // a casca de favos em volta dele, que racha conforme segura; no fim estoura em lascas que voltam em quem bateu
+    const K = PET_SHELL_K, after = u - o.end, cy = y - 11;
+    if (after >= 0) {  // o estouro
+      if (o.calm) return;
+      const q = after / .6;
+      petShock(c, x, cy, q, 22, .9, K);
+      petSparks(c, x, cy, after, 12, o.seed, K, { v: 36, g: 20, spread: 2, size: 2 });
+      return;
+    }
+    const life = Math.min(1, u / Math.max(.1, o.end)), open = o.calm ? 1 : Math.min(1, u / .25);
+    const rx = Math.round(15 * open), ry = Math.round(17 * open);
+    c.globalAlpha = .22; petDisc(c, K[1], x, cy, Math.max(1, rx - 1), Math.max(1, ry - 1)); c.globalAlpha = 1;  // o vidro de mel por dentro
+    for (let j = 0; j < 6; j++) for (let m = 0; m < 3; m++) {  // os favos: hexágonos pequenos no vidro, que se leem como casca
+      const hx = x - 9 + m * 9 + (j % 2) * 4, hy = cy - 12 + j * 5;
+      if (((hx - x) / rx) ** 2 + ((hy - cy) / ry) ** 2 > .7) continue;
+      c.globalAlpha = .55; petPx(c, K[2], hx - 1, hy - 2, 3, 1); petPx(c, K[2], hx - 2, hy - 1, 1, 2); petPx(c, K[2], hx + 2, hy - 1, 1, 2); petPx(c, K[2], hx - 1, hy + 1, 3, 1); c.globalAlpha = 1;
+    }
+    for (let j = 0; j < 44; j++) {  // a borda grossa: 2 px, o lado da luz em cima à esquerda, o escuro embaixo à direita
+      const a = j / 44 * 6.283, cs = Math.cos(a), sn = Math.sin(a), px = x + Math.round(cs * rx), py = cy + Math.round(sn * ry), lit = -.7 * cs - .7 * sn;
+      petPx(c, K[4], px - 1, py - 1, 3, 3);
+      petPx(c, lit > .3 ? K[0] : lit > -.3 ? K[1] : K[3], px, py, 2, 2);
+    }
+    const cracks = Math.floor(life * 4);  // as rachaduras: uma a cada quarto do tempo
+    for (let j = 0; j < cracks; j++) {
+      const a = j * 1.9 + .6, sx = x + Math.round(Math.cos(a) * rx), sy = cy + Math.round(Math.sin(a) * ry);
+      petRay(c, sx, sy, sx - Math.round(Math.cos(a) * 4) + (j % 2 ? 2 : -2), sy - Math.round(Math.sin(a) * 4), '#ffffff');
+    }
+    if (!o.calm) { const g = (o.tk * .25) % 6.283; petPx(c, '#ffffff', x + Math.round(Math.cos(g) * rx), cy + Math.round(Math.sin(g) * ry), 2, 2); }  // o brilho que corre a casca
+  },
+};
+// o desenho das habilidades numa luta: `log` é o registro dela (`skills`) e `o` diz onde está cada um (o.foot(i) → [x, y] do pé,
+// ou null; o.top(i), o alto da cabeça; o.foe(ev) e o.land(ev), o alvo do tiro e o ponto do Meteoro; o.el(i); o.mine(i), o seu, que
+// ganha o nome embaixo da cena; o.dir(i), para onde olha; o.burst: o Meteoro desenha o estouro do elemento, onde a luta não o
+// desenha como poder; o.shake(el, i), o tremor do Meteoro, onde a luta não o dá pelo poder; o.seen, o Set dos tremores e dos
+// avisos já dados)
+function petAbilityStarts(log, from, to) {  // as habilidades que começaram entre from e to: [a hora em que se vê, quem, a habilidade]
+  const out = [];
+  for (let n = 0; n < (log || []).length; n++) {
+    const span = petAbilitySpan(log, n);
+    if (span && span[0] >= from && span[0] <= to) out.push([span[0], log[n][1], log[n][2]]);
+  }
+  return out;
+}
+function petAbilityLayer(things, c, log, time, tick, o) {
+  if (!log?.length) return;
+  const calm = calmMotion();
+  for (let n = 0; n < log.length; n++) {
+    const span = petAbilitySpan(log, n);
+    if (!span || time < span[0] || time >= span[1]) continue;
+    const ev = log[n], [t, i, key] = ev, A = PET_ABILITY[key], at = o.foot(i);
+    if (!at) continue;
+    const [x, y] = at, top = o.top?.(i) ?? y - 22, u = time - t, el = o.el?.(i) || 'neutro', dir = o.dir?.(i) || 1, seed = Math.round(t * 10) + i * 7;
+    const fx = { end: key === 'carapaca' ? span[2] - t : (ev[4] ?? t + (A.dur || 0)) - t, el, tk: tick, calm, dir, seed, burst: o.burst !== false };
+    if (key === 'tiro') fx.foe = o.foe?.(ev);
+    if (key === 'meteoro') {
+      fx.land = o.land?.(ev);
+      if (u >= 0 && o.shake && o.seen && !o.seen.has(`ab${t}:${i}`)) { o.seen.add(`ab${t}:${i}`); o.shake(el, i); }  // o Meteoro é poder: o tremor dele
+    }
+    const z = key === 'meteoro' ? (fx.land?.[1] ?? y) + 2 : 997;
+    things.push({ y: z, draw: () => PET_ABILITY_FX[key](c, x, y, top, u, fx) });
+    if (PET_ABILITY_BACK[key]) things.push({ y: y - 1, draw: () => PET_ABILITY_BACK[key](c, x, y, top, u, fx) });  // atrás do corpo
+    const t0 = span[0], pop = time - t0;  // o ícone que sobe em cima de quem soltou, na cor da build, e o nome embaixo da cena para o seu
+    if (pop < 1.4) things.push({ y: 999, draw: () => petAbilityGlyph(c, key, x - 9, top - 30 - (calm ? 0 : Math.round(Math.min(1, pop / .25) * 5)), PET_ABILITY_INK[A.build], 2) });
+    if (o.mine?.(i) && o.seen && !o.seen.has(`an${t0}:${i}`)) { o.seen.add(`an${t0}:${i}`); petBanner(`${A.label}!`); }
+  }
+}
 const PET_COMBO_ORDER = ['neutro', 'brasa', 'folha', 'rocha', 'raio', 'mare', 'sombra'];
 function petComboKey(a, b) {  // o mesmo nome curto do servidor (`petpower.key`): "brasa+mare"
   const fix = e => PET_COMBO_ORDER.includes(e) ? e : 'neutro';
@@ -12439,12 +12721,15 @@ function petCastAim(log, slot, time, combo = false) {
     && (combo ? event[1].includes(slot) : event[1] === slot));
 }
 async function loadDefense(force = false) {  // a rodada de agora (e o que rendeu); a página busca de novo quando ela acaba
+  // a luta do chamado mostrada do começo (`petDefReprise`) segue até o tombo do chefão: o aviso ao vivo da queda não a corta
+  if (PET.def?.hold && PET.def.place === S.pet?.pet?.scene?.place && petDefTime() < PET.def.data.round) return;  // mudou de lugar: solta
   if (force) PET.defAt = 0;  // o chamado troca a luta, mesmo com uma leitura da rodada anterior em curso
   if (PET.defBusy || !S.pet?.mine || !S.pet.pet || !PET_OF[S.pet.pet.scene.place] || Date.now() - (PET.defAt || 0) < 4000) return;
   PET.defBusy = true;
   PET.defAt = Date.now();
+  const want = PET.reprise;  // a luta do chamado que a página acabou de fazer: se ele já caiu, o servidor manda a rodada dele
   try {
-    const r = await api('/api/pet/defense'), prev = PET.def?.data;
+    const r = await api(want ? `/api/pet/defense?reprise=${encodeURIComponent(want)}` : '/api/pet/defense'), prev = PET.def?.data;
     S.def = r;
     const d = r.defense;
     // a luta ao vivo: a mesma rodada com uma ação nova (alguém entrou, saiu ou trocou o foco) tem o mesmo passado, então a
@@ -12452,6 +12737,7 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
     const same = d && PET.def && prev?.live && d.live && PET.def.place === d.place && prev.replay_since === d.replay_since;
     PET.def = !d ? null : same ? Object.assign(PET.def, { data: d, base: performance.now(), offset: d.now - d.replay_since })
       : { data: d, base: performance.now(), offset: d.now - d.replay_since, hp: new Map(), shot: 0, place: d.place };
+    if (want && PET.reprise === want) { PET.reprise = null; petDefReprise(want); }
     petLiveCast(d);
     const p = S.pet?.pet, boss = p?.scene?.boss;
     const bossChanged = d && d.place === p?.scene.place
@@ -12466,6 +12752,22 @@ async function loadDefense(force = false) {  // a rodada de agora (e o que rende
   if (!PET.defAt) return loadDefense();
   petLiveSync();
   if (petTab === 'lugares') renderPet();
+}
+// A luta do chamado do covil, do começo (20/12/2026, o dono: "chamei um covil e os bichinhos não foram lá pra derrotar,
+// ficaram tudo parado, mas a batalha aconteceu"). O chamado começa a luta na hora, e o chefão que cai em poucos segundos
+// caía antes de a página pedir a luta (ou logo depois): a cena pegava a rodada do segundo de agora, ou já as levas. Quando
+// a rodada que chega é a do chamado e ele cai nela, a cena a mostra do começo (o servidor já manda do começo a que caiu
+// antes, `defense.reprise`) e a segura até o tombo dele; depois a página busca as levas.
+// Na luta ainda de pé, só a que cai logo volta ao começo: a cena fica uns segundos atrás da de todos, e a página não troca a
+// rodada até o tombo; a luta mais longa segue ao vivo, do segundo de agora.
+const PET_REPRISE_LATE = 20, PET_REPRISE_SHORT = 30;
+function petDefReprise(key) {
+  const D = PET.def, d = D?.data;
+  if (!d?.replay?.free || d.live?.fight !== key) return;
+  const fell = d.reprise ? d.reprise.fell : d.replay.bro_downs?.[0]?.[0];
+  if (fell == null || (!d.reprise && (fell > PET_REPRISE_SHORT || D.offset > PET_REPRISE_LATE))) return;
+  Object.assign(D, { offset: 0, base: performance.now(), hold: true });
+  d.round = Math.min(d.round, fell + 3);  // o tombo (a cauda da reprise, `petlive._FALL_TAIL`)
 }
 // A luta ao vivo (05/12/2026, o dono: "ambos ver a mesma", "gosto da ideia do SSE"): com a Reunião ou um chefão no lugar,
 // todo mundo vê a mesma rodada, e a página escuta o servidor (`/api/pet/ao-vivo`, SSE). Quando alguém age (chega, vai
@@ -12950,6 +13252,16 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petVeil(c2, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, p2, tk2, ps, from, chain))))
       things.push({ y: ay + 3, draw: () => petVeil(c, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, pp, tick, ps, from, chain)) });
   }
+  // as habilidades da build (`petAbilityLayer`, o mesmo desenho da Arena e da Reunião): o pé de quem soltou, o alvo do tiro pelo
+  // golpe dele naquela hora e o ponto do Meteoro pelo registro (o x no caminho e quem ele pegou)
+  petAbilityLayer(things, c, rp.skills, time, tick, {
+    foot: i => { const a = actorOf(i); return a && petDefFootAt(D, road, W, i, time, a).map(Math.round).map((v, k) => k ? v - 1 : v); },
+    top: i => { const a = actorOf(i); return a && Math.round(a.y) + petTopRow(a.sprite); },
+    foe: ([t, i]) => { const sh = rp.shots.find(([st, slot]) => slot === i && Math.abs(st - t) < .3); const at = sh && spot(sh[2], t); return at && [Math.round(at[0]), Math.round(at[1]) - 8]; },
+    land: ev => ev.length > 4 ? petDefPowerSpot(D, road, W, [ev[0], ev[1], ev[4], null, ev[5]]).map(Math.round) : null,
+    el: i => d.team[i]?.element, mine: i => !!d.team[i]?.mine, dir: i => actorOf(i)?.flip ? -1 : 1,
+    shake: (el, i) => { if (d.team[i]?.mine) petScreen(el); }, seen: D.shook,
+  });
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
   for (const [ct, group, cx, key, hops, tie, boom] of rp.combos_log || []) {
     if (time < ct || time >= ct + 1.6) continue;
@@ -15457,6 +15769,14 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .5 && rp.cracks && (L[g]?.B.key === 'golem' || L[g]?.Q?.front === 'golem')) things.push({ y: 998, draw: () => petReuGlance(c, tx, ty, q - .25, PET_GOLEM.ST[4], n + i) });  // o Golem: o golpe de quem bate sozinho resvala na pedra (o tique cinza, sem fenda; só a reprise com `cracks`, a da casca)
     if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .7 && (L[g]?.B.key === 'escorpiao' || L[g]?.Q?.front === 'escorpiao')) things.push({ y: 998, draw: () => petEscorpiaoChip(c, tx, ty, (q - .25) / (kind === 1 ? .45 : .25), n + i, kind === 1) });  // a carapaça: o miúdo resvala, o crítico racha
   });
+  // as habilidades da build (`petAbilityLayer`, o mesmo desenho da Arena e da defesa): o alvo do tiro é o irmão do golpe dele, e o
+  // Meteoro cai no ponto do registro
+  petAbilityLayer(things, c, rp.skills, time, tick, {
+    foot, top, el: i => d.team[i]?.element, mine: me, dir: i => actorOf(i)?.flip ? -1 : 1,
+    foe: ([t, i]) => { const sh = rp.shots.find(([st, who]) => who === i && Math.abs(st - t) < .3); return sh && aimAt(sh[2], t); },
+    land: ev => ev.length > 5 ? pt(ev[4], ev[5]).map(Math.round) : null,
+    shake: (el, i) => { if (me(i)) petScreen(el); }, seen: D.shook,
+  });
   // o poder: o do seu sempre e grande; o dos outros menor, meio transparente, e só os quatro mais novos (com muita gente,
   // a cena virava uma nuvem de poder em cima do Curandeiro)
   const others = powers.filter(sh => !me(sh[1])).slice(-2);
@@ -15465,7 +15785,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const [fx, fy] = foot(i), sd = petHitSeed(st, i, kind), hit = aimAt(g, st, sd);
     if (!hit) continue;
     if (q < 0) { things.push({ y: fy + 1, draw: () => petCharge(c, fx, fy, el, (q + .35) / .35, tick) }); continue; }
-    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2 + spreadL(g, sd)[1], big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .55 : big ? .6 : .45;  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
+    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2 + spreadL(g, sd)[1], big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .65 : big ? .75 : .55, ckeep = g >= 10 ? .55 : big ? .6 : .45;  // o poder subiu (21/12/2026, o dono: "pode subir um pouco mais a opacidade de novo"); o combo fica como ele aprovou  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
     const flip = petFaceDir(fx, gx, a.flip ? -1 : 1) < 0, from = el === 'raio' ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 8];
     let mate = null;  // no combo dos bichinhos, o par é quem soltou o poder no mesmo irmão logo antes
     if (kind === 5) petReuWin(rp.shots, st - 1.25, st, x => { if (x[2] === g && x[1] !== i && (x[3] === 2 || x[3] === 5)) mate = x[1]; });
@@ -15489,7 +15809,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       const crack = g < 10 && (rp.cracks || []).some(([ct, ck, ci]) => ck === g && ci === i && Math.abs(ct - st) < .06);  // o Golem: o combo racha a casca e passa inteiro
       things.push({ y: 997, draw: () => {
         if (pp < .35) { petRay(c, fx, fy - 12, gx, gy - 6, petK(e1)[3]); if (mf) petRay(c, mf[0], mf[1] - 12, gx, gy - 6, petK(e2b)[3]); }
-        petVeil(c, keep, c3 => petComboFx(c3, gx, gy, Math.min(.999, pp), tick, e1, e2b, big || me(mate) ? .75 : .5));
+        petVeil(c, ckeep, c3 => petComboFx(c3, gx, gy, Math.min(.999, pp), tick, e1, e2b, big || me(mate) ? .75 : .5));
         if (crack && q < .6) petGolemSeam(c, hit[0], hit[1], q / .6, tick, Math.round(st * 10) + i);  // por cima do combo: a fenda acesa é o que se lê
         if ((big || (crack && me(mate))) && pp < .6) {
           const ny = gy - 28 - Math.round(pp * 10), txt = `${petDamage(dmg)}`;
@@ -15855,6 +16175,7 @@ function petReunionHtml(R) {  // o cartão da Reunião no lugar dela: quando, os
   const focus = R.focus_options.map(o => `<button type="button" class="petlairaff${R.focus === o.key ? ' hot' : ''}" data-pet-reufocus="${o.key}" aria-pressed="${R.focus === o.key}" title="${esc(o.text)}"><span>${esc(o.label)}</span></button>`).join('');
   return `<div class="petreunion"><p class="kvnote"><b>Reunião dos Filhos</b>: três chefões ao mesmo tempo. ${esc(when)}</p>
     ${petReunionOfferHtml(R)}
+    ${petReunionLineupHtml(R)}
     <ul class="petreubros">${bros}</ul>
     <p class="kvnote">Quem cai deixa os irmãos furiosos. Prêmio: ${esc(R.prize.each)}; ${esc(R.prize.all)}.</p>
     ${R.prize.queen ? `<p class="kvnote">A Rainha das Doze: ${esc(R.prize.queen)}.</p>` : ''}
@@ -15866,6 +16187,33 @@ function petReunionOfferHtml(R) {  // a oferenda das doze relíquias, no topo do
   if (!R.offer) return '';
   return `<div class="petreuoffer">${petIcon('reliquia')}<p><b>Rainha das Doze: sem oferenda</b>${R.offer.can ? 'Você tem as doze relíquias com todas as estrelas. Elas só vão com ela se ela cair.' : `A oferenda pede as ${R.offer.need} relíquias de chefão com todas as estrelas: você tem ${R.offer.have}. Sem oferenda, a terça é só dos três.`}</p>
     ${R.offer.can ? '<button type="button" class="btn small" data-pet-reuoffer>Oferecer as doze relíquias</button>' : ''}</div>`;
+}
+// -- a escalação da Reunião (petreunion.lineup, 21/12/2026, o pedido do dono: "pode fazer alguém perder o evento por ter
+//    esquecido de colocar no lugar"): na preparação, ao lado da oferenda e do alvo. Na hora do começo, o jogo leva o ativo
+//    para o lugar da Reunião (acorda, se dormia; da expedição, vai quando voltar). Mudar de lugar à mão depois vale.
+function petReunionLineupHtml(R) {
+  const L = R.lineup;
+  if (!L || RO() || (!L.open && !L.on)) return '';
+  const name = L.pet || 'O bichinho';
+  if (!L.on) {
+    return `<div class="petrupturelineup petreulineup"><p class="kvnote">${esc(R.now
+      ? `Escale ${name} e ele vai agora para ${R.to}, para a Reunião.`
+      : `Escale ${name}: quando a Reunião começar, ele vai sozinho para ${R.to}, mesmo se estiver dormindo.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-reulineup="on" data-write>Escalar ${esc(name)}</button></div></div>`;
+  }
+  const status = L.why || (L.last ? `O jogo levou ${name} às ${petHour(L.last.at)}. Se você mudar ele de lugar, vale a sua escolha.`
+    : R.now ? '' : `Quando a Reunião começar, ele vai sozinho para ${R.to}. Dormindo, ele acorda; numa expedição, vai quando voltar.`);
+  return `<div class="petrupturelineup petreulineup"><p class="kvnote"><b>${esc(name)} está escalado</b>${status ? ` · ${esc(status)}` : ''}</p>
+    ${L.open ? '<div class="actions"><button type="button" class="btn ghost small" data-pet-reulineup="off" data-write>Tirar escalação</button></div>' : ''}</div>`;
+}
+async function petReunionLineup(btn) {
+  btn.disabled = true;
+  try {
+    S.pet = await api('/api/pet/reuniao/escalar', json({ on: btn.dataset.petReulineup === 'on' }));
+    petSay(S.pet.result);
+    loadDefense(true);
+  } catch (e) { petSay({ text: e.message, pose: 'sad' }); }
+  renderPet();
 }
 async function petReunionOffer(btn) {
   btn.disabled = true;
@@ -16798,7 +17146,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
-        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Depois do +15, a chance fica em 10%, e "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. O pó vem de desmontar.</p></details>
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Do +${data ? nint(data.refine.regress) : 10} em diante, "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. Depois do +15, a chance fica em 10%. O pó vem de desmontar.</p></details>
       ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
     for (const select of body.querySelectorAll('select[data-assim]')) {  // o doador e o atributo da assimilação
@@ -17061,6 +17409,7 @@ function petTalentRoute(t) {
     learned: t.rank >= n, available: t.next?.rank === n && t.next.can_buy });
   const gate = (g, n) => ({ key: `atributo-${n}`, name: `Atributo ${PET_ROMAN[n]}`, kind: 'gate', gate: g,
     learned: !!g?.chosen, available: !!g?.can_buy });
+  if (t.tier === 'pedra') return [degree(1)];  // a pedra-chave (a árvore nova): um grau só, sem atributos nem escolha única
   const final = { key: 'unico', name: 'Escolha única', kind: 'unique', learned: !!t.complete, available: false };
   const [first, second, third, fourth] = t.gates || [];
   return [degree(1), degree(2), gate(first, 1), degree(3), gate(second, 2), degree(4), degree(5),
@@ -17143,7 +17492,7 @@ function petTalentDetailHtml(branch, talent, route, view, mine, milestones, offe
         data-label="${esc(o.label)}" data-effect="${esc(o.text)}">${content}</button>`
       : `<div class="pettalentchoice${chosen ? ' on' : ''}">${content}</div>`;
   };
-  const cost = '<span class="pettalentcost">1 ponto de talento</span>';
+  const cost = `<span class="pettalentcost">${plural(talent.cost || 1, 'ponto de talento', 'pontos de talento')}</span>`;
   let body;
   if (step.kind === 'gate') {
     const g = step.gate;
@@ -17182,13 +17531,14 @@ function petTalentDetailHtml(branch, talent, route, view, mine, milestones, offe
       <button type="button" class="linkbtn pettalentback" data-pet-tree-back>Outros talentos</button>
     </div>
     <p>${esc(talent.text)}</p>
+    ${talent.tier === 'pedra' ? `<small class="muted">Pedra-chave: um grau só, que pede ${nint(talent.need)} pontos no galho ${esc(branch.label.toLowerCase())}.</small>` : ''}
     ${talent.rank && !step.learned ? petEffectHtml(talent) : ''}
     ${talent.inherited ? `<small class="muted">${plural(talent.inherited, 'grau herdado', 'graus herdados')}</small>` : ''}
     ${real}
     <div class="pettalentroute" role="group" aria-label="Caminho de ${esc(talent.label)}">
       <div class="pettalentsteps">${route.slice(0, 7).map(stepButton).join('')}</div>
-      <div class="pettalentextension"><small>Após o grau V</small>
-        <div class="pettalentsteps">${route.slice(7).map(stepButton).join('')}</div></div>
+      ${route.length > 7 ? `<div class="pettalentextension"><small>Após o grau V</small>
+        <div class="pettalentsteps">${route.slice(7).map(stepButton).join('')}</div></div>` : ''}
     </div>
     <div id="pet-talent-step-detail" class="pettalentnext">${body}
       ${view?.error ? `<p class="error" role="alert">${esc(view.error)}</p>` : ''}</div>
@@ -17204,7 +17554,7 @@ function petTalentTreeHtml(p, tree, mine) {
     const steps = t === talent ? route : petTalentRoute(t);
     const paidSteps = steps.slice(0, -1);
     const progress = paidSteps.filter(s => s.learned).length;
-    const rank = t.complete ? 'Caminho completo' : t.rank ? `Grau ${t.roman}` : 'Sem grau';
+    const rank = t.tier === 'pedra' ? (t.rank ? 'Pedra-chave' : `Pede ${t.need} no galho`) : t.complete ? 'Caminho completo' : t.rank ? `Grau ${t.roman}` : 'Sem grau';
     return `<li><button type="button" id="pet-talent-card-${esc(t.key)}" class="pettalentnode" data-pet-tree-node="${esc(t.key)}"
       data-branch="${esc(branch.key)}" aria-expanded="${t === talent}" aria-controls="pet-talent-detail"
       aria-label="${esc(`${t.label}, ${rank}, ${progress} de ${paidSteps.length} nós`)}">
@@ -17271,6 +17621,7 @@ function petTalentsHtml(p, mine) {
     <span class="petoptname"><b>${esc(t.label)}${tag(t)}</b><small>${esc(t.text)}</small>${petEffectHtml(t)}</span></li>`).join('');
   return `<section class="panel tradegroup petpane pettalentpane">
     ${tree ? petTalentTreeHtml(p, tree, mine) : '<div class="blockhead"><h3>Talentos</h3></div>'}
+    ${petAbilityHtml(T.ability, mine)}
     <section id="pet-talent-paths" class="pettalentpaths" aria-labelledby="pet-talent-paths-title" tabindex="-1">
       <div class="pettalentpathshead"><h4 id="pet-talent-paths-title">Escolhas únicas</h4><small>${nint(unlocked)} de ${nint(slots.length)} liberadas</small></div>
       <ol class="pettalentmilestones" aria-label="Progresso das escolhas únicas">${milestones}</ol>
@@ -17280,10 +17631,29 @@ function petTalentsHtml(p, mine) {
     ${learned ? `${kvHead('Outros talentos aprendidos')}<ul class="petshoplist petpersona">${learned}</ul>` : ''}
     ${paths ? `<details class="petmore" data-pet-fold="escolhas-unicas"><summary>Histórico das escolhas únicas</summary><ul class="petshoplist petpersona">${paths}</ul></details>` : ''}
     ${mine && T.respec && (tree.can_reset || T.paths.length) ? `<div class="pettalentreset">
-      <button type="button" class="btn ghost small" data-pet-respec${T.respec.have ? '' : ' disabled'}>Refazer árvore e escolhas únicas</button>
-      <small class="muted">${T.respec.have ? `${esc(T.respec.label)}: tem ${nint(T.respec.have)}` : `Pede o ${esc(T.respec.label)}: o boticário vende um por semana, por ${plural(T.respec.price, 'moeda', 'moedas')}`}</small></div>` : ''}
+      <button type="button" class="btn ghost small" data-pet-respec${T.respec.have || tree.free_reset ? '' : ' disabled'}>Refazer árvore e escolhas únicas</button>
+      <small class="muted">${tree.free_reset ? 'Grátis uma vez, pela árvore nova' : T.respec.have ? `${esc(T.respec.label)}: tem ${nint(T.respec.have)}` : `Pede o ${esc(T.respec.label)}: o boticário vende um por semana, por ${plural(T.respec.price, 'moeda', 'moedas')}`}</small></div>` : ''}
     <details class="petmore pethow" data-pet-fold="regras-talentos"><summary>Como funciona</summary><p class="kvnote">As trilhas usam os mesmos pontos. Cada grau e cada atributo custa 1 ponto. Você pode guardar pontos para gastar depois. Os atributos abrem os graus mais altos. Em Suporte, reforçam o alcance ou a força da ajuda aos aliados. Alguns talentos têm versões no grau V. Complete o V e os dois atributos finais para liberar uma das seis escolhas únicas.</p>
-      <p class="kvnote">Para refazer, ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de novo. O boticário vende um por semana.</p></details></section>`;
+      <p class="kvnote">Para refazer, ele bebe o Elixir do esquecimento: os pontos da árvore voltam para gastar e as escolhas únicas abrem de novo. O boticário vende um por semana.</p>
+      ${T.ability ? `<p class="kvnote">Na árvore nova, cada galho de luta tem duas pedras-chave, que custam ${nint(4)} pontos e pedem 20 e 40 pontos no galho. O grau III de um talento de outro galho pede 20 pontos no galho dele. Com ${nint(T.ability.need)} pontos no galho, ele leva uma habilidade da build, que você troca quando quiser.</p>` : ''}</details></section>`;
+}
+// a habilidade da build (a árvore nova dos talentos): o cardápio do galho dele, a escolhida e o que falta. Trocar é livre
+function petAbilityHtml(A, mine) {
+  if (!A) return '';
+  const opt = o => {
+    const garra = o.garra ? `gasta ${Number.isInteger(o.garra) ? nint(o.garra) : petDec(o.garra)} ${o.garra === 1 ? 'poder' : 'poderes'} de garra` : 'abre sem gastar garra';
+    const facts = petSpans([`Recarga de ${Number.isInteger(o.cooldown) ? nint(o.cooldown) : petDec(o.cooldown)} s`, garra]);
+    const on = o.chosen;
+    const content = `<span class="pettalentchoicehead"><span class="petskill petskill-${on ? 'epico' : 'comum'}" aria-hidden="true">${petIcon(null, PET_ABILITY_ICONS[o.key] || PET_SKILL_ICONS.brilho)}</span><b>${esc(o.label)}</b></span><small>${esc(o.text)}</small><small class="muted">${facts}</small>
+      ${on ? `<small class="pettalentchosen">${petIcon('feito')} ${A.unlocked ? 'Em uso' : 'Escolhida'}</small>` : ''}`;
+    return mine && !on ? `<button type="button" class="pettalentchoice" data-pet-act="habilidade" data-arg="${esc(o.key)}">${content}</button>`
+      : `<div class="pettalentchoice${on ? ' on' : ''}">${content}</div>`;
+  };
+  return `<section class="pettalentability" aria-labelledby="pet-ability-title">
+    <div class="pettalentpathshead"><h4 id="pet-ability-title">Habilidade de ${esc(A.label.toLowerCase())}</h4>
+      <small>${A.unlocked ? 'Ativa na luta' : `${nint(A.have)} de ${nint(A.need)} pontos no galho`}</small></div>
+    ${A.reason ? `<small class="pettalentlocked">${petIcon('cadeado')}${esc(A.reason)}</small>` : ''}
+    <div class="pettalentchoices">${A.options.map(opt).join('')}</div></section>`;
 }
 function petBondsHtml(p) {  // os laços: os parceiros (pelos combos juntos) e os rivais (quem venceu ele numa luta)
   const B = p.bonds;
@@ -17326,8 +17696,8 @@ function petSheetHtml(d, part = 'all') {  // a ficha: quem ele é agora (a fase,
       <dl class="petsheet">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
       <details class="petmore pethow"><summary>Como evolui</summary>
       ${p.level ? `<p class="kvnote">A experiência sobe com o treino (+${p.level.xp.treino} completo, +${p.level.xp.treino_meio} sem completar), as brincadeiras (+${p.level.xp.brincar}), as pipelines (+${p.level.xp.pipeline}),
-        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Cada nível dá +${p.level.gain} em todas as forças.</p>` : ''}
-      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
+        as lutas (+${p.level.xp.luta}, +${p.level.xp.luta_perdida} perdendo) e cada nível novo da defesa (+${p.level.xp.defesa}). Agora, cada nível dá +${nint(p.level.gain)} em todas as forças${p.level.by_stage ? `, e o ganho cai com o nível: ${p.level.by_stage.map(g => `do nível ${nint(g.from)}, +${nint(g.gain)}`).join(', ')}` : ''}.</p>` : ''}
+      ${p.rarity_info?.talent ? `<p class="kvnote">A raridade dá +${nint(p.rarity_info.talent)} de talento em cada força, +${nint(p.rarity_info.level)} em todas as forças por nível (cheio até o nível 199) e ${plural(p.rarity_info.days, 'dia', 'dias')} a mais de vida.</p>` : ''}
       ${p.raising ? `<p class="kvnote">O mimo sobe com carinho e petisco; o respeito, com treino, elogio e bronca na hora certa. No nível ${nint(p.raising.at)} o jeito trava: com pouco dos dois, ele sai Arisco; com muito mais mimo, Dengoso; com muito mais respeito, Disciplinado; com os dois perto, Sereno. Os números estão no manual.</p>` : ''}
       <p class="kvnote">${esc(e.text)} O primeiro elemento vem das cartas de origem e define o poder, a força que ele puxa e as formas raras. O segundo vem da afinidade com comida, cartas das pipelines e o rancho. Ele dá a cor e o tempero do poder. A forma muda a cada fase.</p></details></section>`;
   const temper = petWhoHtml(p);
@@ -17367,7 +17737,7 @@ function petBirthHtml(p) {  // o Nascimento (`petbirth`): os traços de nascenç
     if (!now) return `<div><span>${esc(v.label)}</span>${stars(v.stars)}</div>`;
     const moved = now.change ? `<small class="${now.change > 0 ? 'up' : 'down'}">${now.change > 0 ? '▲' : '▼'} ${nint(Math.abs(now.change))} desde o ovo</small>` : '';
     const why = now.why.length ? now.why.map(w => `${w.label} (${pts(w.delta)})`).join('. ') + '.' : 'Nada pesa aqui ainda.';
-    return `<div><span>${esc(v.label)}</span>${stars(now.stars)}${moved}${infoBtn(`${why} Nasceu com ${now.born} ${now.born === 1 ? 'estrela' : 'estrelas'} aqui.`, `Por que ${now.stars} em ${v.label.toLowerCase()}`)}</div>`;
+    return `<div><span>${esc(v.label)}</span>${stars(now.stars)}${infoBtn(`${why} Nasceu com ${now.born} ${now.born === 1 ? 'estrela' : 'estrelas'} aqui.`, `Por que ${now.stars} em ${v.label.toLowerCase()}`)}${moved}</div>`;
   }).join('');
   const best = Object.values(t).length ? Object.entries(t).filter(([k]) => k !== 'colecao').sort((a, b2) => b2[1].value - a[1].value)[0] : null;
   const head = best ? `Hoje o jeito dele rende mais em ${esc(best[1].label.toLowerCase())}` : `O jeito dele rende mais em ${esc(b.best_at.toLowerCase())}`;
@@ -17436,7 +17806,7 @@ function petWhoHtml(p) {
       ${petSignatureHtml(p)}${petMomentHtml(p)}${petBirthHtml(p)}${petBondHtml(p)}
       <div class="petaxes">${id.axes.map(petAxisHtml).join('')}</div>
       <div class="pettemper petbody">${id.body.map(b => petMeter(b.label, (b.value - .6) / .9 * 100, 5, false)).join('')}</div>
-      <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina e o Orgulho ainda não mudam nada no jogo.${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>
+      <p class="kvnote">A Coragem, o Laço, a Curiosidade e a Emoção já pesam no que ele faz, como os traços de antes (o valente, o carinhoso, o curioso e o sensível). A Disciplina pesa na defesa, e o Orgulho no quanto o resultado da luta ensina e em sair do posto de dia. A comida do elemento também molda os eixos (veja o manual).${raising ? ` A criação deixou ele ${raising.raising > 0 ? 'mais metódico' : 'mais impulsivo'}.` : ''} O Apetite e o Sono são do corpo.</p>
       <details class="petmore pethow"><summary>O que ainda pode mudar</summary><ul class="petlearned">${give}</ul></details></section>`;
 }
 function petTrainHtml(p) {
@@ -18332,8 +18702,77 @@ function petRuptureAgendaHtml(R) {
     <ul class="petagenda">${(E.fronts || []).map(f => `<li><button type="button" class="petagendarow${live && !f.purified ? ' live' : ''}" data-pet-event-map="${esc(f.place)}">
       ${petIcon(f.purified ? 'feito' : 'frag')}<span class="petoptname"><b>${esc(f.label)}${E.last_front === f.place ? ' · Última frente' : ''}</b>
       <small>${esc(live ? `${petRuptureValue(f)} · ${nint(f.wins)}/${nint(f.total)} levas` : `${f.reaction_label || f.reaction} · recebe pulso de ${petRuptureRoom(E, f.source)}`)}</small></span>
-      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul></section>`;
+      <span class="chev" aria-hidden="true">›</span></button></li>`).join('')}</ul>${petRuptureLineupHtml(E)}</section>`;
   return event(active, true) + event(announced, false) + petRuptureResultCard(last);
+}
+
+// -- a escalação da Ruptura (petrupture.lineup, 20/12/2026, o pedido do dono): na prévia ou durante a edição, a ordem das
+//    frentes. Na hora, o jogo leva o ativo para a primeira que ainda não foi purificada, e de novo quando a dele for purificada.
+//    O editor guarda a ordem em montagem em `PET_LINEUP` até salvar (POST /api/pet/ruptura/escalar)
+const PET_LINEUP = { event: null, draft: null };
+function petRuptureLineupHtml(E) {
+  const L = E.lineup;
+  if (!L?.open || RO()) return '';
+  const name = S.pet?.pet?.name || 'O bichinho', live = E.status === 'active';
+  const label = place => petRuptureRoom(E, place);
+  const draft = PET_LINEUP.event === E.id ? PET_LINEUP.draft : null;
+  if (draft) {
+    return `<div class="petrupturelineup" role="group" aria-label="Escalação da Grande Ruptura">
+      <p class="kvnote">Toque nas frentes na ordem em que ${esc(name)} deve ir. Toque de novo para tirar.</p>
+      <div class="petlineupgrid">${(E.fronts || []).map(f => {
+        const i = draft.indexOf(f.place);
+        return `<button type="button" class="petlineupopt${i >= 0 ? ' on' : ''}" data-pet-lineup-pick="${esc(f.place)}" aria-pressed="${i >= 0}"${f.purified ? ' disabled' : ''}>
+          <span class="petlineupn num" aria-hidden="true">${i >= 0 ? i + 1 : ''}</span>${esc(f.label)}${f.purified ? ' <small>purificada</small>' : ''}</button>`;
+      }).join('')}</div>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-save data-write${draft.length ? '' : ' disabled'}>Salvar escalação</button>
+        ${L.order.length ? '<button type="button" class="btn ghost small" data-pet-lineup-clear data-write>Tirar escalação</button>' : ''}
+        <button type="button" class="btn ghost small" data-pet-lineup-cancel>Cancelar</button></div></div>`;
+  }
+  if (!L.order.length) {
+    return `<div class="petrupturelineup"><p class="kvnote">${esc(live
+      ? `Monte a escalação e ${name} vai agora para a primeira frente da ordem que ainda não foi purificada.`
+      : `Monte a escalação: quando a Ruptura começar, ${name} vai sozinho para a primeira frente da ordem que ainda não foi purificada.`)}</p>
+      <div class="actions"><button type="button" class="btn small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Montar escalação</button></div></div>`;
+  }
+  const status = L.why || (live && L.last ? `Última ida pelo jogo: ${L.last.label}.` : live ? '' :
+    `Primeira parada quando começar: ${label(L.next || L.order[0])}.`);
+  return `<div class="petrupturelineup"><p class="kvnote"><b>Sua escalação:</b> ${esc(L.order.map((place, i) => `${i + 1}. ${label(place)}`).join(' › '))}</p>
+    ${status ? `<p class="kvnote">${esc(status)}${live && L.next ? ` ${esc(`Quando a frente dele for purificada, ele vai para a próxima da ordem que estiver aberta.`)}` : ''}</p>` : ''}
+    <div class="actions"><button type="button" class="btn ghost small" data-pet-lineup-edit="${esc(String(E.id))}" data-write>Mudar escalação</button></div></div>`;
+}
+
+function petRuptureLineupEvent(id) {
+  const R = S.agenda?.rupture || petRupture(S.pet?.pet);
+  return [R.active, R.announced].find(E => E && String(E.id) === String(id));
+}
+
+async function petRuptureLineupClick(hit) {
+  const edit = hit('[data-pet-lineup-edit]'), pick = hit('[data-pet-lineup-pick]');
+  if (edit) {
+    const E = petRuptureLineupEvent(edit.dataset.petLineupEdit);
+    Object.assign(PET_LINEUP, { event: E?.id ?? null, draft: E ? [...(E.lineup?.order || [])] : null });
+  } else if (pick) {
+    const place = pick.dataset.petLineupPick, d = PET_LINEUP.draft || [];
+    PET_LINEUP.draft = d.includes(place) ? d.filter(x => x !== place) : [...d, place];
+  } else if (hit('[data-pet-lineup-cancel]')) {
+    Object.assign(PET_LINEUP, { event: null, draft: null });
+  } else {
+    const button = hit('[data-pet-lineup-save]') || hit('[data-pet-lineup-clear]');
+    const order = button.matches('[data-pet-lineup-clear]') ? [] : PET_LINEUP.draft || [];
+    button.disabled = true;
+    try {
+      const result = await api('/api/pet/ruptura/escalar', json({ order }));
+      Object.assign(PET_LINEUP, { event: null, draft: null });
+      if (S.agenda?.rupture && result.rupture) S.agenda.rupture = { ...result.rupture, upcoming: S.agenda.rupture.upcoming };
+      if (result.rupture && S.pet?.pet) S.pet.pet.rupture = result.rupture;
+      if (result.message) petSay({ text: result.message });
+      await loadPet(true);
+      loadAgenda(true);
+    } catch (e) {
+      await notice(e.message);
+    } finally { button.disabled = false; }
+  }
+  renderPet();
 }
 
 async function petRuptureHold(button) {
@@ -18414,11 +18853,22 @@ function petMapCardHtml(p) {  // o lugar escolhido: o que tem lá, o tempo, a de
   const kind = x.region ? `a fronteira${x.element ? `, da ${x.element}` : ''}` : key === 'rancho' ? 'a casa' : key === 'campo' ? 'o treino' : key === 'feira' ? 'as compras' : x.element ? `o lugar da ${x.element}` : 'o encontro';
   const arena = key === 'arena' && !x.locked && p.arena_board;  // a Arena: a escolha de quem luta e o "Ver a arena", que leva o ciclo para a cena
   const loot = S.pet?.chests?.[key];  // os baús fechados do lugar: abrem daqui também, sem ir até lá
+  // a Trombeta do Desafiante (20/12/2026, o dono: "ganhei o trompete na batalha da arena mas não aparece em lugar algum pra eu
+  // usar"; "precisa ficar nas opções iniciais do mapa ao selecionar um lugar"): toca onde o ativo está, então o botão vem com
+  // ele no lugar; longe, a linha diz para levá-lo
+  // quando ela não toca agora (o chefão de evento na próxima hora, a Reunião, a Ruptura), o botão fica desativado com o motivo
+  // (20/12/2026, o dono: "quando não der para tocar, dizer o motivo ... e desativar o botão")
+  const horns = p.arena_board?.night?.horns || 0, hornHere = x.here && !p.trip, hornWhy = hornHere ? p.horn_why : null;
+  const horn = horns && x.horn && !x.locked ? `<div class="petlootrow pethorn">${petItemImg('trombeta', 'pethornimg')}<span class="petoptname"><b>${esc(plural(horns, 'Trombeta do Desafiante guardada', 'Trombetas do Desafiante guardadas'))}</b>
+      <small>${esc(hornWhy || (hornHere ? 'Chama aqui, na hora, um chefão de evento para todos, por uma hora. Se ele cair com você batendo, o seu baú traz um épico ou melhor.'
+        : p.trip ? `${p.name} está na expedição: a trombeta toca onde ele estiver.` : `A trombeta toca onde ${p.name} estiver: leve ele para cá para chamar o chefão aqui.`))}</small></span>
+      ${hornHere ? `<button type="button" class="btn small pethornsend" data-pet-act="trombeta" data-write${hornWhy ? ' disabled' : ''}>Tocar a trombeta</button>` : ''}</div>` : '';
   return `<div class="petmapcard"><div class="petmapcardhead">${petPlaceImg(key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(kind)}</small></span>${x.here && !p.trip ? '<span class="kindchip">ele está aqui</span>' : ''}</div>
     ${chipsHtml}
     ${petRuptureFrontHtml(p, key)}
     ${x.reunion ? petReunionHtml(x.reunion) : ''}
     ${x.trophy?.length ? `<p class="kvnote">${esc(`O troféu da Arena está aqui, com ${petAnd(x.trophy)}, ${x.trophy.length > 1 ? 'das contas campeãs' : 'da conta campeã'} de ontem. Até a meia-noite, a defesa daqui anda mais depressa para quem defende junto.`)}</p>` : ''}
+    ${horn}
     ${loot ? `<div class="petlootrow">${petLootPinImg(loot, 2)}<span class="petoptname"><b>${esc(petLootSay(loot))}</b><small>O que entrou já está no bolso: o baú mostra o quê.</small></span><button type="button" class="btn ghost small" data-pet-loot="${key}">Abrir</button></div>` : ''}
     ${petDefensePrizesHtml(key, x.milestones)}
     ${arena ? petArenaPickHtml(p)
@@ -18818,7 +19268,40 @@ async function loadAgenda(quiet = false) {
   }
   if (petTab === 'lugares' && petSub.lugares === 'eventos') renderPet();
 }
-const PET_AGENDA_ICON = { evento: 'coroa', trombeta: 'onda', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca' };
+const PET_AGENDA_ICON = { evento: 'coroa', trombeta: 'onda', covil: 'alvo', rainha: 'reliquia', reuniao: 'curandeiro', arena: 'taca', hora: 'coroa' };
+// -- a Hora dos Chefes (pethora.py, 20/12/2026, o pedido do dono): todo domingo das 21h à meia-noite, todos os chefões de evento
+//    ao mesmo tempo, cada um no lugar dele. O bloco mostra quando, os chefões (com a vida, na de agora) e a rota do ativo: a
+//    ordem dos lugares em que ele vai bater (tocar num lugar põe ou tira; o número é a ordem). O rascunho fica em `PET.horaDraft`
+//    até salvar (a ação `rota_hora`)
+function petHoraHtml(H) {
+  if (!H) return '';
+  const saved = H.route?.places || [], draft = PET.horaDraft || saved;
+  const life = Object.fromEntries((H.bosses || []).map(b => [b.place, b]));
+  const when = H.live ? `Acontecendo agora, até ${petHour(H.ends_at)}` : `${petAgendaDay(H.starts_at)}, ${petHour(H.starts_at)}–${petHour(H.ends_at)}`;
+  const up = (H.bosses || []).filter(b => !b.down).length;
+  const mine = H.live && H.mine ? `Sua conta ajudou a derrubar ${plural(H.mine.falls, 'chefão', 'chefões')} até agora.` : '';
+  const tag = H.experimental ? `<span class="betatag">Experimental${H.power && H.power !== 1 ? ` ×${String(H.power).replace('.', ',')}` : ''}</span>` : '';
+  const chips = H.places.map(x => {
+    const k = draft.indexOf(x.place), b = life[x.place];
+    const state = b ? (b.down ? 'caiu' : `${nint(b.hp_pct)}%`) : x.place_label;
+    return `<button type="button" class="chip pethorachip" data-pet-hora-place="${esc(x.place)}" aria-pressed="${k >= 0}"${H.open ? '' : ' disabled'} data-write>
+      ${k >= 0 ? `<b class="pethoranum">${k + 1}</b>` : ''}<span>${esc(x.label)}</span><small>${esc(b ? `${x.place_label} · ${state}` : state)}</small></button>`;
+  }).join('');
+  const changed = draft.join(',') !== saved.join(',');
+  const routeText = !H.open ? 'A rota abre dois dias antes da Hora.'
+    : H.route?.off ? 'Você levou o ativo com a mão: a rota parou, e ele fica onde você deixou.'
+    : saved.length ? `Rota salva: ${petAnd(saved.map(k => H.places.find(x => x.place === k)?.place_label || k))}. Na hora, ele vai sozinho ao primeiro chefão de pé, passa ao próximo quando ele cai e volta no fim.`
+    : 'Toque nos lugares na ordem em que o ativo deve bater. Na hora, ele vai sozinho.';
+  const actions = H.open ? `<div class="actions">
+      ${changed && draft.length ? `<button type="button" class="btn" data-pet-act="rota_hora" data-arg="${esc(draft.join(','))}" data-write>Salvar a rota</button>` : ''}
+      ${changed ? '<button type="button" class="btn ghost" data-pet-hora-reset>Desfazer</button>' : ''}
+      ${saved.length && !changed ? '<button type="button" class="btn ghost" data-pet-act="sem_rota_hora" data-write>Tirar a rota</button>' : ''}</div>` : '';
+  const guide = `Todos os chefões de evento chegam juntos, cada um no lugar dele, e pagam o prêmio de sempre a quem bateu. Dividir o time rende mais que todos num chefão só. No fim, quem bateu em algum chefão que caiu leva o baú da Hora, na Praça: moedas e pó pela sua participação, uma pedra, a chance de um ovo do raro para cima a cada queda (${Math.round(1 / (H.egg_step || 1))} quedas, o ovo certo) e um item sorteado, lendário se todos caírem.`;
+  return `<section class="panel tradegroup petpane pethora"><div class="blockhead"><h3>Hora dos Chefes ${tag}</h3>${infoBtn(guide, 'Como funciona a Hora dos Chefes')}</div>
+    <p class="kvnote">${esc([when, H.live ? `${nint(up)} de ${nint(H.places.length)} de pé` : `${nint(H.places.length)} chefões, um em cada lugar`, mine].filter(Boolean).join(' · '))}</p>
+    <h4 class="petagendaday">A rota do ativo</h4><div class="chips pethorachips">${chips}</div>
+    <p class="kvnote">${esc(routeText)}</p>${actions}</section>`;
+}
 function petAgendaDay(iso) {  // Hoje, Amanhã ou o dia da semana com a data
   const d = new Date(iso), t = new Date(), k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
   if (k === 0) return 'Hoje';
@@ -18854,7 +19337,7 @@ function petAgendaRow(x, live) {
 function petAgendaHtml(p) {
   const A = S.agenda;
   if (!A || A.error) return `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Eventos</h3></div><p class="kvnote">${A?.error ? esc(A.error) : 'Carregando…'}</p></section>`;
-  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), e a Noite da Arena todo sábado às 20h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa ou os detalhes da Ruptura.';
+  const guide = 'A Grande Ruptura sorteia cinco frentes para defender juntas. O anúncio mostra quem recebe os pulsos e o resultado guarda o pódio e o baú. A agenda é a mesma para todo mundo. O chefão de evento chega a cada seis horas, num lugar sorteado; a Reunião dos Filhos é toda terça às 16h (com a oferenda das doze relíquias, a Rainha das Doze desce depois dos três), a Noite da Arena todo sábado às 20h e a Hora dos Chefes, com todos os chefões de evento ao mesmo tempo, todo domingo às 21h. Os chamados no covil e a Trombeta do Desafiante aparecem enquanto estão no campo, com quem chamou. Toque num evento para ver o lugar no mapa ou os detalhes da Ruptura.';
   const exp = [...A.now, ...A.next].some(x => x.experimental) ? `<p class="kvnote petagendanote"><span class="betatag">Experimental</span> ${esc(A.experimental_text)}</p>` : '';
   const rupture = A.rupture || petRupture(p), nextRupture = rupture.announced || rupture.upcoming;
   const upcoming = A.next.filter(x => x.kind !== 'ruptura');
@@ -18866,7 +19349,7 @@ function petAgendaHtml(p) {
     if (days.at(-1)?.d !== d) days.push({ d, items: [] });
     days.at(-1).items.push(x);
   }
-  return petRuptureAgendaHtml(rupture) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
+  return petRuptureAgendaHtml(rupture) + petHoraHtml(A.hora) + `<section class="panel tradegroup petpane"><div class="blockhead"><h3>Acontecendo agora</h3>${infoBtn(guide, 'Como funciona a agenda')}</div>
     ${A.now.some(x => x.kind !== 'ruptura') ? `<ul class="petagenda">${A.now.filter(x => x.kind !== 'ruptura').map(x => petAgendaRow(x, true)).join('')}</ul>` : '<p class="kvnote">Nenhum chefão no campo agora. O próximo está logo abaixo.</p>'}
     ${exp}</section>
     <section class="panel tradegroup petpane"><div class="blockhead"><h3>Próximos 7 dias</h3></div>
@@ -18936,6 +19419,7 @@ async function petLairFight(place, tier, useCake) {
   try {
     const r = await api('/api/pet/lair', json({ place, tier, use_cake: useCake }));
     S.pet = r; PET.lairResult = r.result; PET.lairJump = null; petSay({ text: r.result.text, pose: 'happy' });
+    PET.reprise = r.result.fight || null;  // a luta dele, do começo, mesmo que ele caia antes de a defesa chegar
     loadDefense(true);
   } catch (e) { PET.lairResult = { text: e.message, won: false }; }
   await loadLair();
@@ -19037,13 +19521,13 @@ function petLairHtml(p) {
       <small class="petlairrisk">Se não cair em ${L.stay === 3600 ? 'uma hora' : plural(Math.round(L.stay / 3600), 'hora', 'horas')}, a comida dos ${J.grades} graus se perde.</small></div>`;
     const prize = leap || `<div class="petlairprize"><small class="petlairprizehead">Grau ${t.roman}${again ? ' · já saiu nesta semana' : ' · a 1ª vitória da semana'}</small>
       <div class="petlairloot">${again ? `<span>${ico('frag')}<b class="num">${nint(t.repeat)}</b><small>fragmentos</small></span>`
-        : [['item', '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
+        : [['item', t.part < 1 ? petPct(t.part) : '', 'item'], ['po', nint(t.po), 'pó'], ['pedra', petPct(t.stone), 'pedra'], ['reliquia', petPct(t.relic), 'relíquia'], ['ovo', petPct(t.egg), 'ovo'], ['frag', nint(t.frags), 'fragm.'], ['moeda', nint(t.coins), 'moedas']]
           .map(([k, n, l]) => `<span>${k === 'ovo' ? petTripFindImg({ kind: 'ovo' }) : ico(k)}${n ? `<b class="num">${n}</b>` : ''}<small>${l}</small></span>`).join('')}</div>
       ${again ? '' : `<small class="petlairagain">${here.element ? `O ovo é de ${esc(here.egg_element)}` : 'O ovo não tem elemento'}: ${esc(eggSay)}</small>`}
       <small class="petlairagain">${!here.won.includes(t.tier) && t.big ? 'Grau novo: os fragmentos sempre saem.'
         : fragsLeft ? `Grau já vencido: os fragmentos saem em mais ${plural(fragsLeft, 'chamado', 'chamados')} hoje.` : 'Grau já vencido: os fragmentos voltam amanhã. O grau novo sempre dá.'}</small>
       <small class="petlairagain">Repetição até segunda · ${ico('frag')}<b class="num">${nint(t.repeat)}</b>
-        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
+        ${infoBtn(`A pedra, a relíquia e o ovo saem na primeira vitória da semana, nos graus perto do seu melhor (ele, o seguinte e os ${L.window} abaixo). Repetir o seu melhor grau dá de novo o item, o pó e as moedas, na metade do que paga um grau novo. A experiência sai só na primeira vez de cada grau. Abaixo da beira, só fragmentos. O grau novo sempre dá fragmentos; num grau já vencido, eles saem só nos ${L.frag_calls} primeiros chamados do dia de cada chefão, para você e para quem ajudou.`, 'Sobre a recompensa por repetir')}</small></div>`;
     const rl = here.relic, need = rl.need;
     const relic = `<div class="petlairrelic">${ico('reliquia')}<span class="rowtitle"><b>${esc(rl.label)}</b>${rl.text ? infoBtn(rl.text, `Sobre a relíquia ${rl.label}`) : ''}</span>
       ${petLairStars(rl, L.stars_max)}
@@ -19063,7 +19547,7 @@ function petLairHtml(p) {
     ${petQueenHtml(p, L)}
     <details class="petmore pethow" data-pet-fold="${foldKey}:regras"><summary>Como funciona</summary><p class="kvnote">O chefão chamado é o mesmo do evento: chega no campo, ataca de longe, muda de fase e cai com o combo, que entra inteiro (o golpe e o poder sozinhos entram em parte). Ele fica uma hora; se não cair, vai embora e o chamado foi gasto. O grau I tem a força do nível ${nint(L.first)} da defesa, e cada grau sobe ${nint(L.step)} níveis, sem fim. A vida é fixa pelo grau: quem segura o muro no nível dele, sozinho, leva meia hora; com amigos no lugar, cai antes.</p>
       <p class="kvnote">Cada chamado custa comida: a comum do lugar (a que cai na defesa e se compra na quitanda) e a rara do elemento do chefão (a que cai nos chefões da defesa); a Gosmatriz come biscoito e qualquer rara. ${L.cake ? `Faltou rara? Ligue "Completar com bolo", ao lado do custo: cada rara que falta vale ${nint(L.cake.per_rare)} bolos de festa, e o bolo só sai se faltar. ` : ''}A rara cresce devagar com o grau. Não há limite de chamados por dia.</p>
-      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa e paga a parte dele: a comida do chamado e o prêmio grande (as quantidades e as chances); nas semanas seguintes, inteiro.</p>
+      <p class="kvnote">O prêmio grande (o item do grau, o pó, às vezes a pedra de proteção, a relíquia e o ovo do elemento do chefão) sai na primeira vitória da semana nos graus perto do seu melhor: ele, o seguinte e os ${nint(L.window)} abaixo. Abaixo disso, só fragmentos. Vencer de novo o seu melhor grau dá outra vez o item, o pó e as moedas, para não ficar sem prêmio no muro, mas subir paga mais: o grau ainda não vencido paga o dobro de um já vencido, e a pedra, a relíquia e o ovo dele saem com uma chance maior que a do grau já vencido. A experiência sai só na primeira vez que você vence cada grau, e para de crescer no grau 46 (o X de antes). A semana é da conta, não do bichinho. O grau novo (ainda não vencido na semana, perto do seu melhor) sempre dá fragmentos. Num grau já vencido, eles saem só nos ${nint(L.frag_calls)} primeiros chamados do dia de cada chefão, para quem chamou e para quem ajudou, conforme a participação no combate. Os fragmentos sobem a relíquia de estrela, e do grau 36 em diante ela já sai com três; do 46 em diante, os fragmentos param de crescer, e o pó continua subindo com o grau, no ritmo do custo de elevar os itens. O grau ainda não vencido custa só a parte da comida dele; nas semanas seguintes, a comida inteira. Os números são do prêmio cheio, de quem faz todo o dano: quem chama leva metade garantida e a outra metade pela participação dele na luta.</p>
       ${L.jump ? `<p class="kvnote">O salto chama direto um grau mais alto, até ${nint(L.jump)} acima do seu melhor (o ×5 e o ×10 na grade). Ele come a comida de cada grau do caminho e, se o chefão cair, paga o prêmio de cada um, como se você vencesse um a um, numa arca só. Se ele não cair na hora, a comida de todos os graus foi gasta.</p>` : ''}</details></section>`;
 }
 function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mecânicas e do placar
@@ -19076,15 +19560,16 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   const travelBlock = place?.locked ? `O lugar abre no nível ${nint(place.min)}.`
     : p.asleep ? 'Acorde o bichinho para ir.' : p.trip ? 'O bichinho está na expedição.' : '';
   const clock = (iso, sec) => new Date(iso).toLocaleTimeString('pt-BR', sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
-  // a parte é do dano de todo mundo (o excesso do golpe que derrubou conta), como no prêmio: nunca passa de 100%
-  const share = d => { const k = Math.min(1, d / (e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% do dano` : 'menos de 0,1% do dano'; };
+  // a parte é a participação de todo mundo (o dano, o que segurou e o que ajudou; o excesso do golpe que derrubou conta), como no
+  // prêmio: nunca passa de 100%
+  const share = d => { const k = Math.min(1, d / (e.total || e.hp_max)); return k >= .001 ? `${(k * 100).toLocaleString('pt-BR', { maximumFractionDigits: k >= .1 ? 0 : 1 })}% da participação` : 'menos de 0,1% da participação'; };
   const wait = e.down && e.prize_at && Date.now() < new Date(e.prize_at).getTime();  // o prêmio só sai depois de a conta fechar
   const damageLabel = n => e.event_affixes ? nf.format(n) : nbig(n);
-  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de dano">${share(x.dmg)}</span></li>`).join('');
+  const top = e.top.map(x => `<li><span class="petoptname"><b>${esc(x.name)}</b><small>${plural(x.combos, 'combo', 'combos')}</small></span><span class="num" title="${esc(damageLabel(x.dmg))} de participação">${share(x.dmg)}</span></li>`).join('');
   const origin = e.queen ? 'Rainha das Doze' : e.called ? `Chamado do covil · grau ${e.called.roman}` : 'Evento';
   const help = e.queen ? 'A Rainha das Doze fica três horas no campo. Quem ofereceu as doze relíquias leva o prêmio dela. Quem bateu ganha o pó, as moedas e os fragmentos dela; quem estava na queda, o ovo chocado e o sorteio do ovo lendário.'
-    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela parte do dano.'
-    : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela parte do dano, experiência, um bolo e o visual do chefão.';
+    : e.called ? 'O chamado do covil fica uma hora no campo. Quem chamou leva o prêmio do grau. Quem ajudou ganha fragmentos e pó pela participação: o dano, o que segurou e o que ajudou.'
+    : 'O evento aparece a cada seis horas e dura três. Quem ajuda ganha moedas pela participação (o dano, o que segurou e o que ajudou), experiência, um bolo e o visual do chefão.';
   const layer = petBossLayer(e.hp / e.hp_max);
   const phase = e.phase || 1;
   const phaseText = ['', fem ? 'Inteira' : 'Inteiro', fem ? 'Furiosa' : 'Furioso', fem ? 'Ferida' : 'Ferido'][phase];
@@ -19100,11 +19585,11 @@ function petEventHtml(p) {  // o encontro no mapa: vida e ações antes das mec�
   ];
   return `<section class="panel tradegroup petpane petencounter" id="pet-encounter"><div class="petevent">
     ${e.queen ? `<img class="petmini petqueenimg" src="${petQueenImg(e.key, e.queen, 64, 32)}" alt="" width="128" height="64">` : petMonImg(e.key || 'reigosma', e.element)}
-    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai logo depois da queda, com o dano de todos já contado.`, 'Sobre o encontro')}</div>
+    <div class="petoptname"><div class="blockhead"><h3>${esc(e.label)}</h3>${infoBtn(`${help} O prêmio sai logo depois da queda, com a participação de todos já contada.`, 'Sobre o encontro')}</div>
       <small>${esc(origin)} · ${esc(e.where)}</small><small>${e.down ? 'Derrubado' : `Até ${end}${e.called ? e.called.mine ? ' · chamado por você' : ' · chamado por outra pessoa' : ''}`}</small></div></div>
     <div class="petencounterhp" role="meter" aria-label="Vida do chefão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct}% de vida, ${layer.count} de 9 barras">
       <div><span>Vida · ${layer.count}/9</span><b class="num">${pct}%</b></div>${petBossLayerLine(layer)}</div>
-    ${e.mine ? `<p class="kvnote"><b>Seu dano</b> · ${share(e.mine.dmg)} (${damageLabel(e.mine.dmg)}) · ${plural(e.mine.combos, 'combo', 'combos')}</p>` : ''}
+    ${e.mine ? `<p class="kvnote"><b>Sua participação</b> · ${share(e.mine.dmg)} (${damageLabel(e.mine.dmg)}) · ${plural(e.mine.combos, 'combo', 'combos')}</p>` : ''}
     ${e.down ? `<p class="kvnote">${wait ? `O prêmio chega às ${clock(e.prize_at)}, após a contagem do dano.` : 'O prêmio chega para quem bateu.'}</p>` : ''}
     ${e.late ? `<p class="kvnote petlate">${esc(p.name)} chegou às ${clock(e.late.arrived, true)}, e a primeira rodada dele aqui só veio às ${clock(e.late.first, true)}, depois de ${fem ? 'a' : 'o'} ${esc(e.label)} cair (${clock(e.late.fell, true)}). A defesa bate uma vez a cada 100 segundos, contando da chegada: para entrar na conta, chegue antes da queda.</p>` : ''}
     ${!e.down && (!here || !p.called) ? `<div class="petencounteracts">
@@ -20094,7 +20579,7 @@ function petGoalsHtml(p) {
     <div class="petgoalband"><div class="petgoalhead"><h4>A semana</h4>${count(G.week)}<small>viram na segunda</small></div>${lines(G.week, 'po')}${bonus}</div>
     <div class="petgoalband"><div class="petgoalhead"><h4>A vida de ${esc(p.name)}</h4><span class="kindchip num">${nint(G.life_done)}/${nint(life.length)}</span></div>${medals}
       <p class="petgoalworth">${petIcon('cristal')}<span>${worth ? `Já valem <b class="num">${plural(worth, 'cristal', 'cristais')}</b> de memória na despedida` : `Cada marco vale ${plural(G.life_crystals, 'cristal', 'cristais')} de memória na despedida`}</span></p></div>
-    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, girar a máquina no rancho, terminar uma pipeline), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
+    <details class="petmore pethow"><summary>Como funciona</summary><p class="kvnote">Hoje: três objetivos do que você já faz (treinar, cuidar, lutar, elevar e forjar os itens, enfrentar os chefões, comprar na feira), cada um de ${esc(G.day[0]?.prize || '250 moedas')}, e os três juntos dão ${esc((G.day_bonus || '').replace(/ pelos três$/, ''))}. A semana: três maiores, cada um de ${esc(G.week[0]?.prize || '30 de pó')} de forja, e os três juntos dão uma pedra de proteção. O prêmio chega sozinho quando completa, e a linha vai para o diário.</p>
       <p class="kvnote">A vida: dez marcos de ${esc(p.name)}, cada um uma vez. Eles não pagam agora: cada um soma ${plural(G.life_crystals, 'cristal', 'cristais')} de memória quando ele for para o salão. Com todos, o próximo ganha a volta rápida até 85% do nível dele, em vez de 70%.</p></details></section>`;
 }
 function petMemoryHtml(p) {  // a lembrança: o bichinho novo escolhe um talento do último que se foi, uma vez só
@@ -20470,7 +20955,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
   if (PET.busy) return;
   PET.busy = true;
   if (btn) btn.disabled = true;
-  const talentAction = action === 'talento' || action === 'atributo_talento';
+  const talentAction = action === 'talento' || action === 'atributo_talento' || action === 'habilidade';
   try {
     const d = await api('/api/pet/act', json({ action, arg: arg || null }));
     S.pet = d;
@@ -20482,6 +20967,7 @@ async function petAct(action, arg, btn) {  // um cuidado: comer, carinho, bronca
     }
     if (action === 'ir' || action === 'voltar_chamado') petMoved();
     if (action === 'dispensar_reforcos') loadDefense(true);
+    if (action === 'rota_hora' || action === 'sem_rota_hora') { PET.horaDraft = null; loadAgenda(true); }
     if (action === 'expedicao') { PET.tv = null; PET.tripWho = null; }  // mandou: a cena vira a primeira sala, com ele entrando
     if (action === 'rancho') { PET.slotPick = null; if (d.result.capsule) petCapsule(d.result.capsule); }
   } catch (e) {  // "está de barriga cheia": é ele respondendo
@@ -20542,6 +21028,10 @@ async function petTalentChoice(btn) {
 }
 async function petRespec(btn) {  // refazer os talentos: ele bebe o Elixir do esquecimento
   const p = S.pet.pet, c = p.talents.respec;
+  if (p.talents.tree?.free_reset) {  // a troca da árvore dá um refazer grátis, uma vez na vida dele
+    if (!await ask(`Refazer a árvore e as escolhas únicas de ${p.name}?`, { text: 'Os pontos da árvore voltam para você distribuir na árvore nova, e as escolhas únicas abrem de novo. Este refazer é grátis, uma vez, e não gasta o Elixir do esquecimento.', ok: 'Refazer grátis', danger: true })) return;
+    return petAct('refazer', null, btn);
+  }
   const text = `Os pontos da árvore voltam para você distribuir, e as escolhas únicas abrem de novo conforme você completa os caminhos. Gasta 1 ${c.label} (tem ${nint(c.have)}).`;
   if (!await ask(`Refazer a árvore e as escolhas únicas de ${p.name}?`, { text, ok: 'Beber e refazer', danger: true })) return;
   petAct('refazer', null, btn);
@@ -23578,6 +24068,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     let best = null;
     for (const p of R.powers) if (p[0] <= time && time - p[0] < 2.2) best = { t: p[0], text: `${F[p[1]].name} soltou ${F[p[1]].power_label || 'o poder'}${p[5].length ? ` em ${names(p[5])}` : ''}.` };
     for (const cb of R.combos) if (cb[0] <= time && time - cb[0] < 2.6) best = { t: cb[0] + .01, text: `Combo ${S.pet?.powers?.combos?.[cb[4]]?.label || ''} de ${names(cb[1])}!`.replace('Combo  ', 'Combo ') };
+    for (const [st, i, key] of petAbilityStarts(R.skills, time - 2, time)) if (!best || st >= best.t) best = { t: st, text: `${F[i].name} ${PET_ABILITY[key].say}!` };
     for (const d of R.downs) if (d[0] <= time && time - d[0] < 2.6 && (!best || d[0] >= best.t)) best = { t: d[0], text: `${F[d[1]].name} caiu!${f.cycle && d[0] < R.close ? ' Volta já.' : ''}` };
     for (const u of ups) if (u[0] <= time && time - u[0] < 1.6 && (!best || u[0] >= best.t)) best = { t: u[0], text: `${F[u[1]].name} voltou para a areia.` };
     const help = petSupportLine(R, time, i => F[i].name);
@@ -23707,6 +24198,13 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       const from = el === 'raio' ? null : petLayers.projectile(F[who].sprite, 2, ax, ay, dir < 0) || [ax + dir * 6, ay - 12];
       things.push({ y: gy + 3, draw: () => petPowerFx(el, el2, sp)(c, gx, gy, pp, tick, .65, from, chain) });
     }
+    // as habilidades da build (`petAbilityLayer`, o mesmo desenho da defesa e da Reunião): o Meteoro cai no ponto do poder dele
+    petAbilityLayer(things, c, R.skills, time, tick, {
+      foot: i => hp[i] > 0 ? at(i, time) : null,
+      foe: ([t, i]) => { const sh = R.shots.find(([st, from]) => from === i && Math.abs(st - t) < .3); return sh && (([x, y]) => [x, y - 10])(at(sh[2], t)); },
+      land: ([t, i]) => { const pw = R.powers.find(([pt, who]) => who === i && Math.abs(pt - t) < .05); return pw && px([pw[2], pw[3]]); },
+      el: i => F[i].element, dir: i => at(i, time)[0] > W / 2 ? -1 : 1, burst: false, seen: A.seen,
+    });
     // os combos: os feixes de quem soltou junto até o ponto e o estouro nas duas cores
     for (const [ct, group, cx0, cy0, key] of R.combos) {
       if (time < ct || time >= ct + 1.6) continue;
@@ -24128,6 +24626,10 @@ $('#home-bichinho').addEventListener('click', ev => {
   const sub = hit('[data-petsub]');
   const rupture = hit('[data-pet-rupture-hold]'), ruptureReport = hit('[data-pet-rupture-report]');
   if (rupture) { petRuptureHold(rupture); return; }
+  if (hit('[data-pet-lineup-edit], [data-pet-lineup-pick], [data-pet-lineup-cancel], [data-pet-lineup-save], [data-pet-lineup-clear]')) {
+    petRuptureLineupClick(hit);
+    return;
+  }
   if (hit('[data-pet-rupture-result]')) { openRuptureReport(S.agenda?.rupture?.last || petRupture(S.pet?.pet).last); return; }
   if (ruptureReport) {
     const R = petRupture(S.pet?.pet);
@@ -24146,6 +24648,15 @@ $('#home-bichinho').addEventListener('click', ev => {
     }
     return;
   }
+  const horaPlace = hit('[data-pet-hora-place]');
+  if (horaPlace) {  // a rota da Hora dos Chefes: põe no fim ou tira (o rascunho, até salvar)
+    const k = horaPlace.dataset.petHoraPlace, draft = [...(PET.horaDraft || S.agenda?.hora?.route?.places || [])];
+    PET.horaDraft = draft.includes(k) ? draft.filter(x => x !== k) : [...draft, k];
+    renderPet();
+    document.querySelector(`[data-pet-hora-place="${k}"]`)?.focus({ preventScroll: true });
+    return;
+  }
+  if (hit('[data-pet-hora-reset]')) { PET.horaDraft = null; renderPet(); return; }
   const encounter = hit('[data-pet-event-map]');
   if (encounter) { petEncounterOpen(encounter.dataset.petEventMap); return; }
   const ranch = hit('[data-pet-ranch-panel]');
@@ -24292,6 +24803,8 @@ $('#home-bichinho').addEventListener('click', ev => {
   if (reuBtn) { petReunionFocus(reuBtn.dataset.petReufocus, reuBtn); return; }
   const reuOffer = hit('[data-pet-reuoffer]');
   if (reuOffer) { petReunionOffer(reuOffer); return; }
+  const reuLineup = hit('[data-pet-reulineup]');
+  if (reuLineup) { petReunionLineup(reuLineup); return; }
   const postsBtn = hit('[data-pet-posts]');
   if (postsBtn) { PET.arrange = postsBtn.dataset.petPosts === 'open'; PET.arrangePet = null; renderPet(); return; }
   const postPick = hit('[data-pet-postpick]');
@@ -31725,7 +32238,7 @@ $('#view-fila').addEventListener('click', async ev => {
 // ---- os chefões do painel (Admin → Chefões): chamar o chefão de evento, a Reunião dos Filhos ou a Rainha das Doze, na
 // hora ou numa hora marcada, com a potência só daquela sessão (a vida e o golpe do chefão). Para os testes e a calibragem ----
 let bossTimer = null;
-const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura' };  // cabe no celular (o nome inteiro fica no title)
+const BOSS_SHORT = { evento: 'Evento', reuniao: 'Reunião', rainha: 'Rainha', arena: 'Arena', ruptura: 'Ruptura', hora: 'Hora' };  // cabe no celular (o nome inteiro fica no title)
 const BOSS_STATUS = { agendada: 'Agendada', acontecendo: 'Acontecendo', acabou: 'Acabou', cancelada: 'Cancelada' };
 const powerText = k => `×${String(+(+k).toFixed(2)).replace('.', ',')}`;
 async function loadBossPanel() {
@@ -31745,7 +32258,8 @@ function bossFormHtml() {
   return `<form class="panel kv formrows" id="boss-form">
       ${setRow('Chefão', `<span class="seg" role="group" aria-label="Qual chefão">${v.kinds.map(k =>
         `<button type="button" data-boss-kind="${k.key}" aria-pressed="${k.key === kind.key}" title="${esc(k.label)}">${BOSS_SHORT[k.key] || esc(k.label)}</button>`).join('')}</span>`)}
-      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
+      ${rupture ? setNote('Cinco frentes sorteadas e 40 minutos para purificar todos os mapas e derrotar o chefão final.')
+        : kind.key === 'hora' ? setNote('Todos os chefões de evento ao mesmo tempo, um em cada lugar. Uma Hora por dia, sem passar da meia-noite; a do domingo, às 21h, já está na agenda.') : setRow('<label for="boss-place">Lugar</label>' , `<select id="boss-place">${kind.places.map(p =>
         `<option value="${esc(p.key)}"${p.key === f.place ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>`)}
       ${setRow('Quando', `<span class="seg" role="group" aria-label="Quando começa">${[[true, 'Agora'], [false, 'Marcar']].map(([k, label]) =>
         `<button type="button" data-boss-now="${k}" aria-pressed="${f.now === k}">${label}</button>`).join('')}</span>
@@ -31764,7 +32278,7 @@ function bossFormHtml() {
 function bossItemHtml(i) {
   const live = i.status === 'acontecendo', soon = i.status === 'agendada';
   return `<li class="bossrow"><span class="rinfo">
-      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
+      <span class="rtitle"><b>${esc(i.kind_label)}</b>${i.kind === 'ruptura' ? ' · 5 frentes' : i.kind === 'hora' ? ` · ${nint((i.bosses || []).length)} lugares` : ` · ${esc(i.place_label)}`}${['arena', 'ruptura'].includes(i.kind) ? '' : ` <span class="kindchip">${powerText(i.power)}</span>`}
         <span class="kindchip${live ? ' on' : ''}">${BOSS_STATUS[i.status] || esc(i.status)}</span></span>
       <small>${dtShort(i.starts_at)} até ${dtShort(i.ends_at)}${i.kind === 'reuniao' ? (i.queen ? ' · com Rainha' : ' · Rainha só com oferenda') : ''}${i.fighters ? ` · ${nint(i.fighters)} ${i.fighters === 1 ? 'conta lutou' : 'contas lutaram'}` : ''}${i.hitters ? ` · ${nint(i.hitters)} ${i.hitters === 1 ? 'conta bateu' : 'contas bateram'}` : ''}</small>
       <small>${i.bosses.map(b => `${esc(b.label)}: ${b.down ? 'caiu' : `${b.hp_pct}% da vida`}`).join(' · ')}</small></span>

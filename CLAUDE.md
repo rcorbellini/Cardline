@@ -25,8 +25,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
 3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
    `--bateria todas` lista as 13 de `tests/baterias.py`).
-   Mudou um número ou uma fórmula do bichinho (o balanceamento ou a economia de qualquer recurso)? O teste
-   `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
+   Mudou um número ou uma fórmula do bichinho (o balanceamento, a economia de qualquer recurso, o que um prêmio paga ou
+   o que um item faz no bichinho)? Criou um recurso ou um evento (pedido do dono, 20/12/2026: só com a autorização dele)?
+   O teste `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
    (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
@@ -38,12 +39,19 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
    verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
    esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
+   O check "Aprovação do dono" (`scripts/ci/dono.py`) fica vermelho até ele pôr a etiqueta `dono-aprovou`, e um push novo a
+   tira. **Nunca ponha nem tire essa etiqueta**: ela é a aprovação dele, e as sessões usam a conta dele.
    Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
    a defesa, o covil, os chefões, a Grande Ruptura, a economia e o jeito, `scripts/ci/reguas.py` e `scripts/ci/jeito.py`) também são checks, com a main contra o PR:
    só informam, mas leia a tabela antes de entregar uma mudança no bichinho. No PR que mexe no bichinho, nas réguas ou
-   na esteira, cada régua e a fotografia comentam a tabela no próprio PR, conforme terminam (`scripts/ci/comentar.py`).
+   na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
+   mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
-   (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
+   (`docs/operacao.md` e `CLAUDE.local.md`). **Toda publicação passa pelo GitHub** (21/12/2026, o dono: "A main não pode
+   ficar divergente, toda publicação local precisa ser feita passando pelo Github, o projeto tá se encaminhando a ficar
+   inner source"): só se publica um commit que já está na `origin/main` (o merge do PR), nunca um branch nem um commit
+   local. A `main` deste PC nunca fica à frente nem divergente da `origin/main`: nada de commit direto nela, e ela só anda
+   com `git pull --ff-only`. Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
    subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`). E o
    **manual do jogador** (`cardline/petmanual.py`, Mais → Manual e `GET /api/pet/manual`): `scripts/manual_bichinho.py
@@ -146,7 +154,9 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   rodada só por lugar, a mesma para todos, em `pet_live`, com as ações no segundo exato e o aviso por SSE em
   `GET /api/pet/ao-vivo`) e `petsessions.py` (as sessões de chefão do Admin → Chefões: o evento, a Reunião e a Rainha na hora
   ou marcadas, com a potência só da sessão; a agenda as lê da memória do processo, `refresh` no começo, a cada mudança e na
-  varredura). Os mini jogos, os
+  varredura) e `pethora.py` (a Hora dos Chefes: todo domingo das 21h à meia-noite, os chefões de evento todos ao mesmo tempo, um
+  em cada lugar, com a rota do ativo e o baú da Hora; `petdefense.boss_here` dá o chefão de evento de um lugar e `event_bosses`
+  todos os de agora, porque `boss_at` sozinho vê um só). Os mini jogos, os
   cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
   - A caixa de sugestões do rancho (`ideas.py`, tabelas `ideas` e `idea_votes`): quem joga manda ideias, vota gostei ou não
     gostei, e a equipe responde com a decisão (`PATCH /api/ideas/{id}`, só o administrador). A tela fica no rancho, em `app.js`
@@ -207,6 +217,11 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   - `data/segredo.key`, `data/push/vapid.pem` (a chave do Web Push) e `data/config.toml`;
   - os logos (`data/logos/`, que podem ter imagens pessoais), as fotos e os clipes dos exemplares (`data/media/`),
     `data/avatars/`, `data/narracao/` e o log.
+- **O PC da produção roda só a esteira Publicar** (pedido do dono, 21/12/2026). A trava `deploy/runner-guard.sh` barra
+  no runner qualquer outro job. Sessão neste PC: se ela falta ou a issue de publicação avisa que está desatualizada,
+  instale como diz o `docs/operacao.md` (Publicar pela issue) e confira com `deploy/runner-guard.sh --conferir` e uma
+  issue `[publicar]`. Nunca afrouxe a trava, nunca tire o hook do serviço do runner e nunca ponha `runs-on: self-hosted`
+  noutra esteira; mudar `deploy/` ou a `.github/` é PR com a aprovação do dono.
 - As credenciais do túnel ficam em `~/.cloudflared/` e nunca vêm para o projeto. Nunca mostre na conversa o
   conteúdo de tokens, chaves ou do `data/config.toml`.
 - **E-mail:** nenhuma página, perfil público, commit ou documento mostra o e-mail de alguém.
