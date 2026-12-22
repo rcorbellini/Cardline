@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ACCOUNTS = ROOT / "data" / "bots" / "contas.json"
 # as rotas que a página usa no jogo: o bichinho, os outros, as lutas, o covil, a feira, e o sino (para ver o que aconteceu)
-ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?)$")
+ALLOWED = re.compile(r"^/api/(pet(/[\w/]+)?|notifications(/read)?|bots/estado)$")
 SCREENS = {"pet": "/api/pet", "bau": "/api/pet/gear", "feira": "/api/pet/feira", "defesa": "/api/pet/defense",
            "covil": "/api/pet/lair", "rancho": "/api/pet/ranch", "visual": "/api/pet/looks", "sino": "/api/notifications",
            "openapi": "/api/pet/openapi",  # o contrato do jogo (inteiro: o texto dele é o que ensina)
@@ -285,11 +285,11 @@ def alerts(p: dict) -> list[str]:
             idle_min = (time.time() - datetime.fromisoformat(log_[0]["at"]).timestamp()) / 60
             if idle_min > 12:
                 tracks = ((df.get("replay") or {}).get("tracks")) or []
-                hp = max((t.get("hp") or 0 for t in tracks), default=0)
+                hp = max(((t.get("hp") or 0) for t in tracks if isinstance(t, dict)), default=0)
                 dps = ((p["bichinho"].get("ficha_de_luta") or {}).get("ataque") or {}).get("dps") or 0
                 gap = f"; um monstro do nível tem {hp:,.0f} de vida e o dps é {dps}".replace(",", ".") if hp else ""
                 out.append(f"defesa parada há {idle_min:.0f} min no nível {df.get('level')} (melhor {df.get('best')}): é o muro{gap}")
-        except ValueError:
+        except (ValueError, TypeError, AttributeError):
             pass
     if p.get("chefao"):
         out.append(f"chefão no ar: {p['chefao'].get('label')} ({p['chefao'].get('place')}); veja o painel antes de decidir ir")
