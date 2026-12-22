@@ -50,6 +50,18 @@ const PROFILE = document.body.dataset.profile
   || (decodeURIComponent(location.pathname).match(/^\/@([^/]+)/) || [])[1] || '';
 if (PROFILE && location.pathname !== `/@${PROFILE}`) history.replaceState(null, '', `/@${PROFILE}${location.hash}`);
 const profileUrl = h => `${location.host}/@${h}`;
+// os dois sites, no mesmo servidor e com a mesma conta: no aidlepets (`data-site`), a página é só o bichinho; no cardline
+// cujo bichinho mudou para lá (`S.meta.pets_url`), a página não mostra o bichinho e os links dele abrem lá
+const SITE = document.body.dataset.site || 'cardline';
+const PETS_ONLY = SITE === 'aidlepets';
+const petsAway = () => !PETS_ONLY && !!S.meta?.pets_url;
+if (PETS_ONLY) {  // a primeira aba é o bichinho, e o painel do administrador abre nos chefões
+  for (const a of document.querySelectorAll('nav.tabs a[data-tab="resumo"], .docktabs a[data-tab="resumo"] span')) {
+    const text = [...a.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+    if (text) text.textContent = text.textContent.replace('Início', 'Bichinho');
+  }
+  for (const a of document.querySelectorAll('a[data-tab="admin"]')) a.setAttribute('href', '#/admin/chefoes');
+}
 
 const OWN = /^\/api\/(runs\/\d+\/(admin-rerun|cards\/[^/]+(\/options)?$)|auth\/|shares\/|trades|people|notifications|push|tokens|profile(?!s)|my-lists|templates|feed|follow|events|comments|rankings|pet\/|ideas|lists\/\d+\/(cards\/|copy))/;  // a conta, os compartilhamentos, as negociações, pôr uma carta nas suas listas e copiar uma lista são sempre de quem entrou
 async function api(path, opts = {}) {
@@ -525,6 +537,7 @@ function renderHomeTabs() {
   const labels = RO() ? { feed: 'Atividade', numeros: 'Números' } : { feed: 'Feed', numeros: tight ? 'Números' : 'Seus números' };
   document.querySelectorAll('#home-tabs [data-hometab]').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.hometab === homeTab));
+    if (b.dataset.hometab === 'bichinho') b.hidden = petsAway();
     if (labels[b.dataset.hometab]) b.textContent = labels[b.dataset.hometab];
   });
   document.querySelectorAll('#view-resumo [data-home]').forEach(el => { el.hidden = el.dataset.home !== homeTab; });
@@ -535,6 +548,8 @@ function renderHomeTabs() {
 }
 function setHomeTab(tab) {
   homeTab = HOME_TABS.includes(tab) ? tab : 'feed';
+  if (PETS_ONLY) homeTab = 'bichinho';
+  if (homeTab === 'bichinho' && petsAway()) homeTab = 'feed';
   if (!RO()) store.set('hometab', homeTab);
   renderHomeTabs(); syncUrl(); loadHome();
 }
@@ -34262,7 +34277,17 @@ function currentView() {
   return 'colecao';
 }
 async function route() {
+  if (petsAway() && /^#\/(inicio\/bichinho|admin\/chefoes)/.test(location.hash)) {  // um link do bichinho (um aviso, um favorito): abre no aidlepets
+    location.href = `${S.meta.pets_url}${location.pathname}${location.hash}`;  // o perfil (/@nome) vai junto
+    return;
+  }
+  if (PETS_ONLY && !/^#\/(inicio\/bichinho|admin\/chefoes)/.test(location.hash)) {  // o aidlepets é só o bichinho (e os chefões, para o administrador)
+    location.replace(`${location.pathname}${location.search}#/${location.hash.startsWith('#/admin') ? 'admin/chefoes' : 'inicio/bichinho'}`);
+    return;
+  }
   if (S.meta) applyUrl();
+  if (homeTab === 'bichinho' && petsAway()) homeTab = 'feed';  // a aba guardada de antes da mudança
+  if (PETS_ONLY) homeTab = 'bichinho';
   const view = currentView();
   if (view === 'nova' && RO()) { location.hash = '#/pipelines'; return; }
   if (['sets', 'fila', 'chefoes'].includes(view) && (!S.me?.admin || RO())) { location.hash = '#/colecao'; return; }  // só o administrador cuida dos sets, da fila e dos chefões
@@ -34273,6 +34298,7 @@ async function route() {
   }
   for (const v of ['resumo', 'colecao', 'pipelines', 'run', 'job', 'nova', 'sets', 'admin', 'fila', 'chefoes', 'trades', 'trade']) $('#view-' + v).hidden = v !== view;
   $('#admin-tabs').hidden = !['admin', 'fila', 'sets', 'chefoes'].includes(view);
+  $('#admin-tabs [data-subtab="#/admin/chefoes"]').hidden = petsAway();  // os chefões moram no aidlepets
   $('#admin-tabs').querySelectorAll('[data-subtab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subtab === ({ sets: '#/admin/sets', fila: '#/admin/fila', chefoes: '#/admin/chefoes' }[view] || '#/admin'))));
   if (view === 'sets') loadSets();
   if (view === 'admin') loadAdmin();

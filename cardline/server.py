@@ -1084,6 +1084,9 @@ class CanonicalHost:
         self.app = app
         public = settings.public_url if settings else ""
         self.canonical = urllib.parse.urlparse(public).hostname if public else None
+        # o aidlepets também atende as rotas do bichinho que chegam pelo endereço do cardline (a regra do túnel): elas ficam
+        # onde chegaram, porque os bots não seguem o redirecionamento
+        self.pets_any_host = bool(settings) and settings.site == "aidlepets"
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -1092,11 +1095,19 @@ class CanonicalHost:
         visitor, host = headers.get("cf-visitor", ""), headers.get("host", "")
         insecure = '"http"' in visitor.replace(" ", "")
         target_host = self.canonical or host.removeprefix("www.")
+        if self.pets_any_host and not insecure and PET_ROUTES.fullmatch(scope.get("path", "")):
+            target_host = host
         if visitor and (insecure or host != target_host):
             query = scope.get("query_string", b"").decode("latin-1")
             target = f"https://{target_host}{scope.get('path', '/')}{'?' + query if query else ''}"
             return await RedirectResponse(target, 308)(scope, receive, send)
         await self.app(scope, receive, send)
+
+
+# as rotas do bichinho: as que o túnel do Cloudflare manda para o aidlepets quando chegam pelo endereço do cardline (os bots
+# jogam por lá). São as do escopo `bichinho` dos tokens (`auth.TOKEN_SCOPES`), menos os avisos do sino, que são das duas
+# páginas. A regra do túnel (`deploy/cloudflared.yml`) usa a mesma expressão
+PET_ROUTES = re.compile(r"/api/(pet(/.*)?|pet-chat(/.*)?|ideas(/.*)?|bots/estado)")
 
 
 class PostJobs:
@@ -1182,10 +1193,24 @@ def create_app(settings: Settings) -> FastAPI:
     settings.runs_dir.mkdir(parents=True, exist_ok=True)
     ollama = {"checked": 0.0, "available": False}
 
+    # os dois sites no mesmo PC e no mesmo banco (`config.for_site`): o processo do aidlepets só cuida do bichinho, e o do
+    # cardline, com o `pets_on_aidlepets`, deixa o bichinho para ele (o túnel leva as rotas do bichinho para lá). Cada
+    # trabalho de fundo roda num processo só: a memória da luta ao vivo e das sessões de chefão é do processo, e a pipeline
+    # interrompida só se recupera no cardline
+    cards_here = settings.site != "aidlepets"
+    pets_here = not cards_here or not settings.pets_on_aidlepets
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        if pets_here:
+            petsessions.refresh(con())  # as sessões de chefão do painel (a agenda dos chefões as lê da memória)
+        if not cards_here:  # o aidlepets: só a agenda do bichinho
+            stop = threading.Event()
+            threading.Thread(target=agenda, args=(stop,), name="aidlepets-agenda", daemon=True).start()
+            yield
+            stop.set()
+            return
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
-        petsessions.refresh(con())  # as sessões de chefão do painel (a agenda dos chefões as lê da memória)
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
         media_mod.purge(settings, con())  # a mídia dos exemplares que saíram enquanto o servidor estava fora
@@ -1508,6 +1533,8 @@ def create_app(settings: Settings) -> FastAPI:
         return {
             "currency": settings.currency if settings.currency in rates else "USD",
             "rates": rates, "rate_day": fx[1] if fx else None, "pack_size": settings.pack_size,
+            # qual site é este e, no cardline sem o bichinho, para onde ele foi (a página tira a aba e leva os links para lá)
+            "site": settings.site, "pets_url": "" if pets_here else (settings.aidlepets_url or "").rstrip("/"),
             "steps": [{"name": n, "label": label} for n, label in pipeline.STEPS],
             "kinds": [{"name": k, "label": label, "steps": names} for k, (label, names) in pipeline.KINDS.items()],
             "games": [game_json(g, c) for g in games.GAMES.values()],
@@ -4407,19 +4434,21 @@ def create_app(settings: Settings) -> FastAPI:
         turn = 0
         while True:
             try:
-                publish_due()
-                c, when = con(), time.time()
-                petrupture.reserve(c, when)
-                with c:
-                    petrupture_live.advance(c, when)
-                petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
-                pet_reunion_mod.drive(c, when)  # e o escalado da Reunião dos Filhos, quando ela começa
-                if petrupture.settle_ready(c, when):
-                    push_job.wake()
-                if turn % 20 == 0 and pet_mod.sweep(c):
-                    push_job.wake()
-                elif turn % 20:
-                    pet_mod.arena_round(con())
+                if cards_here:
+                    publish_due()
+                if pets_here:  # a parte do bichinho roda só no processo onde ele mora (o aidlepets, ou o cardline de antes)
+                    c, when = con(), time.time()
+                    petrupture.reserve(c, when)
+                    with c:
+                        petrupture_live.advance(c, when)
+                    petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
+                    pet_reunion_mod.drive(c, when)  # e o escalado da Reunião dos Filhos, quando ela começa
+                    if petrupture.settle_ready(c, when):
+                        push_job.wake()
+                    if turn % 20 == 0 and pet_mod.sweep(c):
+                        push_job.wake()
+                    elif turn % 20:
+                        pet_mod.arena_round(con())
             except Exception as e:  # noqa: BLE001 - o laço não pode parar
                 print(f"agenda: {e}", file=sys.stderr, flush=True)
             turn += 1
@@ -5166,7 +5195,7 @@ def create_app(settings: Settings) -> FastAPI:
         if user is not None and user.handle:
             query = request.url.query
             return RedirectResponse(f"/@{user.handle}" + (f"?{query}" if query else ""), 302)
-        return HTMLResponse(page_html(WEB / "index.html"), headers={"Cache-Control": "private, no-cache"})
+        return HTMLResponse(index_html(), headers={"Cache-Control": "private, no-cache"})
 
     @app.post("/compartilhar")
     def share_fallback():
@@ -5198,9 +5227,18 @@ def create_app(settings: Settings) -> FastAPI:
     def profile_page(handle: str):
         """O endereço do perfil abre a mesma página, já dizendo de quem é (o "@" pode chegar como %40, e a página não
         pode confundir o perfil de alguém com a coleção de quem abriu)."""
-        page = page_html(WEB / "index.html").replace(
-            "<body>", f'<body data-profile="{html.escape(handle.strip().lstrip("@"), quote=True)}">', 1)
-        return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
+        return HTMLResponse(index_html(handle.strip().lstrip("@")), headers={"Cache-Control": "no-cache"})
+
+    def index_html(profile: str = "") -> str:
+        """A página, com o perfil do endereço (`data-profile`) e, no aidlepets, o site (`data-site`): a mesma página abre
+        só o bichinho, com a entrada e o título dele."""
+        page, attrs = page_html(WEB / "index.html"), ""
+        if profile:
+            attrs += f' data-profile="{html.escape(profile, quote=True)}"'
+        if not cards_here:
+            attrs += ' data-site="aidlepets"'
+            page = page.replace("<title>Cardline</title>", "<title>aidlepets</title>", 1)
+        return page.replace("<body>", f"<body{attrs}>", 1)
 
     app.mount("/img", StaticFiles(directory=settings.images_dir, check_dir=False), name="img")
     (settings.cache_dir / "sets").mkdir(parents=True, exist_ok=True)

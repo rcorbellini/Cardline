@@ -1,0 +1,24 @@
+# O aidlepets: o bichinho no domínio próprio, no mesmo PC e no mesmo banco do cardline (as contas são as mesmas). É o
+# mesmo código da versão no ar do cardline, aberto como o site do bichinho (`cardline serve --site aidlepets`): a página
+# só com o bichinho, o login do Google voltando para o aidlepets_url e os laços do bichinho (a agenda) rodando aqui.
+#   cp deploy/aidlepets.service ~/.config/systemd/user/
+#   mkdir -p ~/.config/systemd/user/aidlepets.service.d
+#   cp ~/.config/systemd/user/cardline.service.d/isolated-release.conf ~/.config/systemd/user/aidlepets.service.d/
+#   systemctl --user daemon-reload && systemctl --user enable --now aidlepets
+# Depois, no data/config.toml: aidlepets_url = "https://aidlepets.com" e pets_on_aidlepets = true (reinicie o cardline),
+# e a regra do túnel (deploy/cloudflared.yml). A publicação (deploy/publicar.sh) troca a versão dos dois juntos.
+[Unit]
+Description=aidlepets: o bichinho na porta 8001 (mesmo banco do cardline)
+After=cardline.service
+
+[Service]
+WorkingDirectory=%h/cardline
+ExecStart=%h/cardline/.venv/bin/cardline serve --site aidlepets --host 127.0.0.1 --port 8001
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:%h/cardline/data/aidlepets.log
+StandardError=inherit
+
+[Install]
+WantedBy=default.target
