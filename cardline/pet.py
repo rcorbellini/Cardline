@@ -280,12 +280,12 @@ SYLLABLES = ("bo", "lu", "ti", "ka", "mi", "zu", "pe", "ra", "no", "fi", "gu", "
 ITEMS = {
     "racao": {"label": "Ração", "food": 30, "joy": 0, "price": 0, "text": "Mata a fome, sem graça. Nunca acaba."},
     "biscoito": {"label": "Biscoito", "food": 20, "joy": 12, "price": 15, "text": "O petisco de sempre."},
-    "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 20, "element": "brasa", "text": "Arde: puxa para a Brasa."},
-    "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 20, "element": "mare", "text": "Salgada: puxa para a Maré."},
-    "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 20, "element": "folha", "text": "Doce: puxa para a Folha."},
-    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 20, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio."},
-    "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 20, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra."},
-    "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 20, "element": "rocha", "text": "Dura de roer: puxa para a Rocha."},
+    "pimenta": {"label": "Pimenta", "food": 15, "joy": 10, "price": 20, "element": "brasa", "text": "Arde: puxa para a Brasa. Se ele gosta, fica mais ousado; se detesta, mais cauteloso."},
+    "alga": {"label": "Alga", "food": 15, "joy": 10, "price": 20, "element": "mare", "text": "Salgada: puxa para a Maré. Se ele gosta, fica mais intenso; se detesta, mais estável."},
+    "fruta": {"label": "Fruta", "food": 15, "joy": 10, "price": 20, "element": "folha", "text": "Doce: puxa para a Folha. Se ele gosta, fica mais protetor; se detesta, mais independente."},
+    "mel": {"label": "Mel", "food": 15, "joy": 10, "price": 20, "element": "raio", "text": "Das abelhas do Pico: puxa para o Raio. Se ele gosta, fica mais experimentador; se detesta, mais apegado ao que conhece."},
+    "amora": {"label": "Amora", "food": 15, "joy": 10, "price": 20, "element": "sombra", "text": "Colhida no escuro: puxa para a Sombra. Se ele gosta, fica mais competitivo; se detesta, mais humilde."},
+    "castanha": {"label": "Castanha", "food": 15, "joy": 10, "price": 20, "element": "rocha", "text": "Dura de roer: puxa para a Rocha. Se ele gosta, fica mais metódico; se detesta, mais impulsivo."},
     # o dia de vida é raro de verdade (17/11/2026, o dono): a iguaria custa caríssimo na feira (era 150) e quase não
     # cai de graça (a pipeline com carta rara, `IGUARIA_FIND`; as Ruínas e o rancho não a dão mais). É épica (23/11/2026,
     # o dono): o efeito é forte e a venda é controlada
@@ -986,6 +986,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
         asleep = min(dt, max(0.0, state["sleep_until"] - t))
         if asleep > 0 and petmind.pending(state):  # o sono firma as lições de luta do dia (`petmind`)
             petmind.consolidate(state, t)
+        if asleep > 0 and petidentity.diet_pending(state):  # e a comida do dia (`petidentity.settle_diet`)
+            petidentity.settle_diet(state, state["identity"]["seed"], t, stage_of(state["xp"])[0])
         if asleep > 0:  # dormindo, ele acorda quando a energia para de subir: encheu (100) ou bateu no teto (ritmo zero)
             rate = 100 * rest_k * (1.2 if like > 0 else .85 if like < 0 else 1.0) / ENERGY_ASLEEP
             if state["energy"] >= 100 or rate <= 0:
@@ -1037,6 +1039,8 @@ def advance(state: dict, now: float, element: str = "neutro") -> dict:
             stay["drills"] = stay.get("drills", 0) + drills
     if petmind.due(state, now):  # um dia e meio sem sono: o rascunho firma assim mesmo
         petmind.consolidate(state, now, "cansaco")
+    if petidentity.diet_pending(state) and now - (state["identity"].get("diet_night") or {}).get("at", state["born"]) >= petmind.DRAFT_MAX:
+        petidentity.settle_diet(state, state["identity"]["seed"], now, stage_of(state["xp"])[0])  # sem sono, a comida firma também
     state["at"] = max(state["at"], state["dead"]["at"] if state["dead"] else now)
     return state
 
@@ -1105,6 +1109,7 @@ def age_days(state: dict, now: float) -> int:
     return int(max(0.0, (state["dead"]["at"] if state["dead"] else now) - state["born"]) // DAY)
 
 
+SPOIL_ADORE = 3  # o mimo da comida que ele adora (a que ele só gosta dá 2): o dono, 21/12/2026, "dar algo que ele gosta demais mima ele"
 RAISE_START = 30.0  # o mimo e o respeito de quem nasce (o vínculo de 30 fica abaixo do Arisco: a criação é que tira)
 STYLE_WILD = 35  # o vínculo (a média do mimo e do respeito) abaixo do qual ele sai Arisco
 STYLE_GAP = 12  # a diferença entre o mimo e o respeito acima da qual ele sai Dengoso ou Disciplinado
@@ -1370,6 +1375,12 @@ def _moment_diary(con: sqlite3.Connection, row: sqlite3.Row, state: dict, now: f
         if line:
             _event(con, row, "mind", line, night["at"], ref=f"noite:{night['at']}")
         night["told"] = True
+    diet = (state.get("identity") or {}).get("diet_night")
+    if diet and not diet.get("told"):  # a noite em que a comida mexeu nele (`petidentity.settle_diet`)
+        line = petidentity.diet_line(row["name"], diet)
+        if line:
+            _event(con, row, "mind", line, diet["at"], ref=f"dieta:{diet['at']}")
+        diet["told"] = True
 
 
 def _event(con: sqlite3.Connection, row: sqlite3.Row, kind: str, text: str, now: float, ref: str | None = None,
@@ -4001,7 +4012,8 @@ def _eat(row: sqlite3.Row, state: dict, item: str, now: float, out: dict) -> Non
                         + (f" e +{spec['joy']} de alegria." if sweet else "."))
         return
     state["joy"] = _clamp(state["joy"] + spec["joy"] * (1 + likes if likes >= 0 else likes))
-    state["spoil"] = _clamp(state["spoil"] + (2 if likes >= 0 else 0))
+    state["spoil"] = _clamp(state["spoil"] + (SPOIL_ADORE if likes >= .5 else 2 if likes >= 0 else 0))  # o que ele adora mima mais
+    petidentity.eat(state, row["seed"], spec.get("element"), likes, bool(spec.get("rarity")))  # a comida molda (`petidentity.DIET`)
     _stim(state, "comida", max(.2, .6 + .5 * likes) * used, now)
     if likes >= 0:  # o que ele gosta de comer o deixa mais brincalhão e curioso com a comida
         _mold(state, {"comida>brincalhao": .03, "comida>curioso": .02}, likes)

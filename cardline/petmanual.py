@@ -17,9 +17,9 @@ import math
 import re
 
 from . import pet, petarena, petcall, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
-from . import petbehavior, petbond, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
+from . import petbehavior, petbond, petidentity, petlean, petmind, petmoments, petranch, petreunion, petshop, pettalents
 
-VERSION = "2026.12.21.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.21.3"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -120,7 +120,8 @@ cuidado mexe nelas.
 
 ### Os cuidados
 - **Comer:** enche a comida. {FOOD['racao']} nunca acaba; as outras vêm das pipelines, dos lugares e da feira. A comida
-  de elemento puxa a afinidade.
+  de elemento puxa a afinidade e também molda o jeito dele (veja **A comida molda**, em Quem ele é). O que ele adora
+  mima mais ({_n(pet.SPOIL_ADORE)} de mimo; o que ele só gosta, 2).
 - **Carinho:** alegria e vínculo. {pets}
 - **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): {plays}. Gasta energia.
 - **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. {scolds}
@@ -154,9 +155,19 @@ humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica c
 **Quem ele é** (Ficha → Quem ele é): seis eixos, cada um com dois lados, que nascem com ele. A **Coragem** (cauteloso ou
 ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao que conhece ou experimentador) e a
 **Emoção** (estável ou intenso) são o valente, o carinhoso, o curioso e o sensível de antes, e pesam no que ele faz. A
-**Disciplina** (impulsivo ou metódico) e o **Orgulho** (humilde ou competitivo) ainda não mudam nada no jogo; a criação
+**Disciplina** (impulsivo ou metódico) pesa em onde ele rende (a defesa); o **Orgulho** (humilde ou competitivo), no quanto
+o resultado da luta ensina, em onde ele rende (a arena e a companhia) e, de dia, no quanto ele larga o posto. A criação
 puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
 (o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
+
+**A comida molda:** a comida de cada elemento puxa um eixo. A pimenta (Brasa) puxa a Coragem, a fruta (Folha) o Laço, a
+castanha (Rocha) a Disciplina, o mel (Raio) a Curiosidade, a alga (Maré) a Emoção e a amora (Sombra) o Orgulho; a rara do
+elemento conta como duas. O que ele gosta puxa para o lado de cima (a pimenta que ele adora o deixa mais ousado); o que
+ele detesta, comido assim mesmo, puxa para o de baixo (a pimenta que ele odeia o deixa escaldado, mais cauteloso). As
+refeições do dia firmam quando ele dorme, e o diário conta ("Dormiu e acordou diferente..."). Uma noite move um eixo no
+máximo {_n(petidentity.DIET_STEP * 100)} centésimos (três refeições do mesmo eixo enchem a noite), na medida do quanto ele
+ainda muda, e a comida nunca move um eixo mais de {_n(petidentity.DIET_CAP * 100)} centésimos na vida: muda a dieta, o
+eixo volta. Atenção antes de despertar: a comida que escolhe o elemento também molda o jeito.
 
 **O nascimento** (no mesmo painel): o que vem travado no ovo. Cada ovo traz de dois a quatro **traços**, jeitos de ser
 (o Teimoso, o Impulsivo, o Desconfiado, o Grudento...), e o raro traz mais traços, não mais força. Um traço nunca é bônus:

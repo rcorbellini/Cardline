@@ -85,3 +85,61 @@ def test_a_pet_from_before_the_sheet_gets_the_one_it_was_born_with_and_the_page_
     # a página lê a ficha do nascimento, e o temperamento de antes continua na resposta, igual
     temper = {t["key"]: t["value"] for t in r.json()["pet"]["temper"]}
     assert temper == petbrain.temperament(seed)
+
+
+def _likes(seed: int, element: str) -> tuple[str, str]:
+    """A comida do elemento que ele mais gosta e a que ele mais detesta."""
+    foods = {"pimenta": "brasa", "fruta": "folha", "castanha": "rocha", "mel": "raio", "alga": "mare", "amora": "sombra"}
+    t = {f: pet.taste(seed, element, f) for f in foods}
+    return foods[max(t, key=t.get)], foods[min(t, key=t.get)]
+
+
+def test_food_he_likes_pulls_its_axis_up_and_food_he_hates_pulls_it_down_only_at_night():
+    """A comida molda (o dono, 21/12/2026): a do elemento puxa o eixo dela para cima quando ele gosta e para baixo quando
+    detesta, e só firma quando ele dorme."""
+    seed, element = 7, "neutro"
+    st = {"identity": petidentity.from_seed(seed)}
+    up = petidentity.eat(st, seed, "brasa", .8)
+    assert up == "coragem" and petidentity.axis(st, seed, "coragem") == petidentity.from_seed(seed)["base"]["coragem"]
+    moved = petidentity.settle_diet(st, seed, T0, "filhote")
+    assert moved["coragem"] > 0 and not petidentity.diet_pending(st)
+    st2 = {"identity": petidentity.from_seed(seed)}
+    petidentity.eat(st2, seed, "brasa", -.8)
+    assert petidentity.settle_diet(st2, seed, T0, "filhote")["coragem"] < 0
+    assert "cauteloso" in petidentity.diet_line("Gota", st2["identity"]["diet_night"])
+    assert petidentity.eat(st2, seed, None, 1.0) is None  # o biscoito e a iguaria não têm eixo
+
+
+def test_the_diet_has_a_ceiling_keeps_one_entry_and_the_adult_moves_less():
+    """Comer a vida toda não apaga o nascimento: a comida move o eixo até `DIET_CAP`, numa entrada só, e o adulto anda
+    menos por noite que o filhote."""
+    seed = 21
+    young, adult = ({"identity": petidentity.from_seed(seed)} for _ in range(2))
+    for day in range(200):
+        for st, stage in ((young, "filhote"), (adult, "adulto")):
+            for _ in range(3):
+                petidentity.eat(st, seed, "folha", 1.0)
+            petidentity.settle_diet(st, seed, T0 + day * 86400, stage)
+            if day == 0:
+                first = st["identity"]["shifts"][0]["delta"]
+                st["first"] = first
+    assert adult["first"] < young["first"]
+    entries = [s for s in young["identity"]["shifts"] if s["from"] == "comida"]
+    assert len(entries) == 1 and entries[0]["delta"] == pytest.approx(petidentity.DIET_CAP)
+
+
+def test_eating_feeds_the_diet_and_the_sleep_tells_it_in_the_diary():
+    """Pelo jogo: comer a comida do elemento guarda a refeição; dormindo, ela firma; o que ele adora mima mais."""
+    st = pet._fresh(dict.fromkeys(pet.STATS, 10), T0, 11)
+    petidentity.ensure(st, 11)
+    best, _ = _likes(11, "neutro")
+    food = {"brasa": "pimenta", "folha": "fruta", "rocha": "castanha", "raio": "mel", "mare": "alga", "sombra": "amora"}[best]
+    st["items"][food] = 3
+    st["food"] = 10.0
+    row = {"name": "Gota", "seed": 11, "element": "neutro"}
+    spoil = st["spoil"]
+    pet._eat(row, st, food, T0, {})
+    assert petidentity.diet_pending(st) and st["spoil"] > spoil
+    st["energy"], st["sleep_until"] = 20.0, T0 + 4 * 3600
+    pet.advance(st, T0 + 600)
+    assert not petidentity.diet_pending(st) and st["identity"]["diet_night"]["moved"]

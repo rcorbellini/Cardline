@@ -320,7 +320,7 @@
    "joy": 10,
    "label": "Alga",
    "price": 20,
-   "text": "Salgada: puxa para a Maré."
+   "text": "Salgada: puxa para a Maré. Se ele gosta, fica mais intenso; se detesta, mais estável."
   },
   "alga_lunar": {
    "aff": 5,
@@ -341,7 +341,7 @@
    "joy": 10,
    "label": "Amora",
    "price": 20,
-   "text": "Colhida no escuro: puxa para a Sombra."
+   "text": "Colhida no escuro: puxa para a Sombra. Se ele gosta, fica mais competitivo; se detesta, mais humilde."
   },
   "amora_noite": {
    "aff": 5,
@@ -378,7 +378,7 @@
    "joy": 10,
    "label": "Castanha",
    "price": 20,
-   "text": "Dura de roer: puxa para a Rocha."
+   "text": "Dura de roer: puxa para a Rocha. Se ele gosta, fica mais metódico; se detesta, mais impulsivo."
   },
   "castanha_ferro": {
    "aff": 5,
@@ -399,7 +399,7 @@
    "joy": 10,
    "label": "Fruta",
    "price": 20,
-   "text": "Doce: puxa para a Folha."
+   "text": "Doce: puxa para a Folha. Se ele gosta, fica mais protetor; se detesta, mais independente."
   },
   "fruta_estrela": {
    "aff": 5,
@@ -440,7 +440,7 @@
    "joy": 10,
    "label": "Mel",
    "price": 20,
-   "text": "Das abelhas do Pico: puxa para o Raio."
+   "text": "Das abelhas do Pico: puxa para o Raio. Se ele gosta, fica mais experimentador; se detesta, mais apegado ao que conhece."
   },
   "mel_trovao": {
    "aff": 5,
@@ -474,7 +474,7 @@
    "joy": 10,
    "label": "Pimenta",
    "price": 20,
-   "text": "Arde: puxa para a Brasa."
+   "text": "Arde: puxa para a Brasa. Se ele gosta, fica mais ousado; se detesta, mais cauteloso."
   },
   "pimenta_dragao": {
    "aff": 5,
@@ -947,6 +947,7 @@
   45,
   80
  ],
+ "pet.SPOIL_ADORE": 3,
  "pet.STAGES": [
   [
    "filhote",

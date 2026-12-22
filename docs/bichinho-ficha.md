@@ -328,6 +328,29 @@ personalidade decide como, nunca se ele joga o jogo.
 | Coleção | Brilhar na vitrine, no Monstrodex e na ficha pública | A leitura de Coleção, a Constelação, os Epítetos |
 | Habilidades (com os Talentos v2) | Quando soltar, em quem, guardar para o combo ou para a janela | Disciplina, Laço, Curiosidade, Distraído, os Hábitos |
 
+### 8.1 O jeito em cada canto do jogo (21/12/2026, o dono)
+
+O dono, 21/12/2026: "a ideia é explorar tudo que podemos com as personalidades, mas sempre tentando ter trocas pra não ter
+uma soberana em tudo". E, sobre o que já é dele: "não tem problema ele batalhar sozinho, assim como hoje já se nega a fazer
+algo ou vai sozinho pra algum lugar é a personalidade dele agindo". A regra para ligar sem criar sistema: **cada lugar lê a
+tabela do jeito dele no `petlean`** (como `DEFENSE`, `BOSS`, `TRIP`, `LOOT` e o rancho já fazem). Lugar novo vira uma coluna,
+não um sistema; o traço muda a decisão (o alvo, a ordem, o ir ou não), nunca o dano; e cada inclinação tem o lado que
+custa em outro lugar.
+
+| Onde | O que ele decide sozinho | Quem puxa para cada lado | A troca | Degrau | Estado |
+|---|---|---|---|---|---|
+| **A comida** | Nada: o dono decide, e a comida molda | A comida do elemento puxa o eixo dele (a pimenta a Coragem, a fruta o Laço, a castanha a Disciplina, o mel a Curiosidade, a alga a Emoção, a amora o Orgulho); o gosto dá o lado; o que ele adora mima mais | Moldar pela comida que ele detesta deixa ele mais triste e frustrado na hora de comer; antes de despertar, a comida que escolhe o elemento também molda o jeito | 3 (a comida já puxava a afinidade) | **Feito** (`petidentity.DIET`, `scripts/bichinho_dieta.py`) |
+| **A Grande Ruptura** | A frente: troca de frente sozinho no meio, ou fica até o fim | O Inquieto, o experimentador e o competitivo trocam para onde falta gente ou para a frente do chefão; o Teimoso, o Leal e o metódico ficam | Quem troca cobre o buraco e perde as levas válidas da frente dele (o baú pede três); quem fica garante a dele e deixa a outra cair | 2 (a troca de frente já existe para o dono) | Proposta: espera a Ruptura sair do piloto |
+| **A Reunião dos Filhos** | O foco fora do Automático: às vezes larga o irmão que o dono marcou | O Oportunista vai no irmão mais ferido (já faz no Automático); o Rancoroso no irmão que o derrubou; o competitivo no Golpe; o protetor no que está batendo no parceiro | Largar o foco tira a parte da fatia combinada, e o acerto (o irmão que cai antes) dá a parte dele | 4 (estender `BOSS` do Automático ao foco marcado, com chance) | Proposta |
+| **O berrante de comando** | Se segue o alvo do berrante e se toca sozinho | O humilde, o Leal e o metódico seguem sempre; o competitivo e o Teimoso às vezes ignoram; o competitivo de Laço alto toca sozinho quando o grupo está espalhado | Quem toca sozinho gasta o berrante da conta (as mesmas regras do dono, como o presente sozinho); quem ignora perde a parte do alvo combinado | 2 (o berrante e o gasto da conta já existem) | Proposta |
+| **Chamar ajuda** (os amigos e o berrante do rancho) | Se aceita o chamado e se chama sozinho | O Grudento e o protetor atendem rápido; o Desconfiado e o independente recusam o chamado de quem não é amigo; o cauteloso chama sozinho quando está perdendo | Recusar deixa o amigo sem ajuda, mas o bichinho descansa (fica no que estava fazendo); chamar sozinho gasta o chamado do dia | 2 | Proposta |
+| **O Monstrodex** | Nada | Hoje mede só a espécie. A ideia: registrar o traço e o jeito (o épico Catador é outra entrada que o épico Teimoso), para o bichinho ruim de luta ter valor de coleção | — | A repaginação inteira, à parte (o dono: "precisa de uma repaginada completa") | Proposta numa análise própria |
+| **Os Momentos da comida** | A resposta do dono | A fome de verdade (dois dias com a barriga vazia, e depois alguém volta), a comida que ele detesta dada todo dia por uma semana (ele se acostuma ou se revolta), a iguaria da primeira vez | Cada um deixa uma Marca de dois lados (Sobrevivente, Paladar de ferro, Ressentido), sem bônus | 4 (estender `petmoments`) | Proposta |
+
+A medida, para cada linha nova: a régua do jeito (`scripts/ci/jeito.py`) põe a inclinação contra o gêmeo sem ela, no
+lugar dela e nos outros, e confere que nenhum jeito vence o gêmeo em todos os lugares (a "soberana") nem perde em todos
+(salvo os de coleção, como o Catador, que o dono aceita: "alguns são completamente ruins mesmo, só servem pra coleção").
+
 **O orçamento da personalidade:** a ficha muda o jeito, não a força bruta. A diferença que ela pode fazer no resultado de
 um contexto tem teto medido na régua (a proposta: nenhuma personalidade inviável, nenhuma dominante), e a força dos itens
 continua contando em todo lugar (a trava do dono de 14/12/2026).

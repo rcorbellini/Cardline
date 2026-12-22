@@ -124,6 +124,75 @@ def shift(state: dict, seed: int, key: str, delta: float, source: str, now: floa
     return moved
 
 
+# --- a comida molda (21/12/2026, o dono: "pimenta deixa ele mais alguma coisa, mel outra coisa, dar comida que ele não
+# gosta torna alguma coisa, dar algo que ele gosta demais mima ele") -------------------------------------------------
+# O degrau 3 da escada: a comida do elemento já puxava a afinidade; agora puxa também o eixo que o elemento conta na lore.
+# A Brasa arde (a Coragem), a Folha é a doçura de quem cuida (o Laço), a Rocha é dura de roer (a Disciplina), o Raio
+# agita (a Curiosidade), a Maré sobe e desce (a Emoção) e a Sombra é de quem vai sozinho (o Orgulho). O que ele gosta
+# puxa para o lado de cima; o que ele detesta, comido à força, para o de baixo (a pimenta que ele odeia o deixa escaldado,
+# mais cauteloso). As comidas do dia ficam num rascunho e firmam quando ele dorme, como as lições de luta (`petmind`).
+DIET = {"brasa": "coragem", "folha": "laco", "rocha": "disciplina", "raio": "curiosidade", "mare": "emocao", "sombra": "orgulho"}
+DIET_STEP = .03  # o quanto uma noite move um eixo, no máximo, antes da plasticidade, da fase e da Emoção
+DIET_FULL = 3.0  # quantas refeições adoradas do mesmo eixo num dia dão a noite inteira
+DIET_RARE = 2.0  # a comida rara do elemento conta como duas
+DIET_CAP = .3  # o máximo que a comida move um eixo na vida toda (um Momento move uns 0,1; a dieta é devagar e volta)
+DIET_FROM = "comida"
+
+
+def eat(state: dict, seed: int, element: str | None, likes: float, rare: bool = False) -> str | None:
+    """Uma refeição de comida do elemento entra no rascunho do dia, pesada pelo gosto (−1 a 1). Devolve o eixo."""
+    key = DIET.get(element or "")
+    if not key or not likes:
+        return None
+    ident = ensure(state, seed)
+    day = ident.setdefault("diet", {})
+    day[key] = round(day.get(key, 0.0) + likes * (DIET_RARE if rare else 1.0), 3)
+    return key
+
+
+def diet_pending(state: dict) -> bool:
+    return bool(((state.get("identity") or {}).get("diet")))
+
+
+def settle_diet(state: dict, seed: int, now: float, stage: str | None) -> dict[str, float]:
+    """O sono firma a comida do dia: cada eixo anda até `DIET_STEP`, pela plasticidade da fase e pela Emoção, sem passar
+    de `DIET_CAP` na vida. Fica numa entrada só por eixo em `shifts` (`from` = comida), que vai e volta com a dieta."""
+    ident = ensure(state, seed)
+    day = ident.pop("diet", None) or {}
+    feel = 1.0 + FEEL * axis(state, seed, "emocao")
+    phase = PHASE.get(stage or "filhote", 1.0)
+    moved = {}
+    for key, total in day.items():
+        raw = DIET_STEP * max(-1.0, min(1.0, total / DIET_FULL))
+        step = raw * ident["plastic"][key] * phase * feel
+        entry = next((s for s in ident["shifts"] if s["axis"] == key and s["from"] == DIET_FROM), None)
+        had = entry["delta"] if entry else 0.0
+        new = round(max(-DIET_CAP, min(DIET_CAP, had + step)), 4)
+        if new == had:
+            continue
+        if entry is None:
+            entry = {"axis": key, "delta": 0.0, "from": DIET_FROM, "at": round(now)}
+            ident["shifts"].append(entry)
+        entry.update(delta=new, at=round(now))
+        moved[key] = round(new - had, 4)
+    if moved:
+        ident["diet_night"] = {"at": round(now), "moved": moved}
+    return moved
+
+
+def diet_line(name: str, night: dict) -> str | None:
+    """A frase do diário da noite em que a comida mexeu nele (o eixo que mais andou)."""
+    if not night.get("moved"):
+        return None
+    key, v = max(night["moved"].items(), key=lambda kv: abs(kv[1]))
+    _, label, low, high, *_ = next(a for a in AXES if a[0] == key)
+    food = {v_: k for k, v_ in DIET.items()}[key]
+    what = {"brasa": "a comida que arde", "folha": "a comida doce", "rocha": "a comida dura de roer", "raio": "a comida que dá choque",
+            "mare": "a comida do mar", "sombra": "a comida do escuro"}[food]
+    side = high if v > 0 else low
+    return f"Dormiu e acordou diferente: {what} de ontem deixou {name} um pouco mais {side}."
+
+
 def _word(v: float, low: str, high: str) -> str:
     side = high if v > 0 else low
     a = abs(v)
