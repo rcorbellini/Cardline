@@ -17029,10 +17029,12 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       const next = i.next, elevate = i.elevate, cube = i.cube;
       const protection = next?.risk === 'quebra' ? `<label class="switchrow petstone"><input type="checkbox" data-gear-stone${stone && data.mats.pedra ? ' checked' : ''}${data.mats.pedra ? '' : ' disabled'}>
         <span>Usar pedra se falhar (tem ${nint(data.mats.pedra)})</span></label>` : '';
+      const luck = next?.sure_at ? `<span class="petluck">${next.chance >= 1 ? 'Esta é certa: as falhas de antes garantiram.'
+        : `${next.fails ? `${plural(next.fails, 'falha', 'falhas')} neste +. ` : ''}${next.chance_next > next.chance ? `Se falhar, a chance vai a ${Math.round(next.chance_next * 100)}%.` : `A chance sobe a partir da ${nint(next.grows_at)}ª falha.`} No pior azar, a ${nint(next.sure_at)}ª tentativa é certa.`}</span>` : '';  // a garantia da forja (22/12/2026, a sugestão #74)
       const backGuard = next?.guard ? `<label class="switchrow petstone"><input type="checkbox" data-gear-back${back && data.mats.pedra >= next.guard ? ' checked' : ''}${data.mats.pedra >= next.guard ? '' : ' disabled'}>
         <span>Não voltar: ${nint(next.guard)} pedras, só se falhar</span></label>` : '';  // a pedra contra a volta (05/12/2026, o dono)
       return operation('po', next ? `Refinar para +${nint(next.to)}` : 'Refino máximo',
-        next ? `${Math.round(next.chance * 100)}% de chance · ${poCost(next.po)} · ${coinCost(next.coins)} · ${esc(PET_RISK[next.risk])}${noPet}` : `Esta peça já está no +${nint(data.refine.max)}.`,
+        next ? `${Math.round(next.chance * 100)}% de chance · ${poCost(next.po)} · ${coinCost(next.coins)} · ${esc(PET_RISK[next.risk])}. ${luck}${noPet}` : `Esta peça já está no +${nint(data.refine.max)}.`,
         action(i, 'forjar', 'Refinar', next && canSpend(next)), protection + backGuard)
         + operation('subir', elevate ? `Elevar até o nível ${nint(elevate.to)}` : 'Elevar o nível',
           elevate ? `${poCost(elevate.po)} · ${coinCost(elevate.coins)}. Consome ${esc(elevate.fuel_name)}. O refino e o efeito ficam.${noPet}`
@@ -17146,7 +17148,7 @@ async function petChest(kind = null, itemId = null) {  // o baú: os itens de um
       ${pick ? `<div class="petchestbar"><span class="kvnote">${picked.length ? `${plural(picked.length, 'item', 'itens')} · +${nint(picked.reduce((a, i) => a + i.scrap_po, 0))} de pó · +${plural(picked.reduce((a, i) => a + i.scrap, 0), 'moeda', 'moedas')}` : 'Nenhum marcado.'}</span>
         <button type="button" class="btn danger small" data-pick-go${picked.length ? '' : ' disabled'}>Desmontar</button></div>` : ''}
       <details class="petmore pethow"><summary>Como funciona o refino</summary><p class="kvnote">O refino vai até o +${data ? nint(data.refine.max) : 15}: até o +${data ? nint(data.refine.safe) : 5} nunca falha; depois a falha volta um +, e do
-        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Do +${data ? nint(data.refine.regress) : 10} em diante, "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. Depois do +15, a chance fica em 10%. O pó vem de desmontar.</p></details>
+        +${data ? nint(data.refine.break) : 10} em diante pode partir o item (a pedra de proteção, só dos chefões, segura). Do +${data ? nint(data.refine.regress) : 10} em diante, "Não voltar" segura o + na falha por tantas pedras quanto o + que se tenta. Do +10 em diante o item se lembra das falhas em cada +: depois de algumas, a chance sobe a cada falha, até ser certa, e a conta zera quando dá certo. O pó vem de desmontar.</p></details>
       ${data && !shown.length ? `<p class="kvnote">${pick ? 'Nenhum item disponível para desmontar com esta seleção.' : setKey ? 'Nenhum item disponível nesse conjunto. Escolha outro ou limpe o filtro.' : current ? 'Nenhum outro item deste lugar no baú.' : part ? `Nada para ${esc(part.toLowerCase())} no baú.` : 'O baú está vazio.'}</p>` : ''}
       <p class="error" role="alert"${error ? '' : ' hidden'}>${esc(error)}</p></div>`;
     for (const select of body.querySelectorAll('select[data-assim]')) {  // o doador e o atributo da assimilação

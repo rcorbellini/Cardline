@@ -19,6 +19,7 @@ feirante evoluído; da rede neural, onde ela mais está sendo usada na prática"
   cápsulas (`capsulas`) vêm do gatilho da conexão (`install`): cada gravação do bichinho anota a diferença, com a origem
   de agora (`source`). A energia gasta entra pelo `energy`.
 - **`pet_rounds`**: cada rodada da defesa ao vivo (`round`), com a sala, o nível, o resultado e o que cada bichinho fez.
+- **`pet_forge`** (desde 22/12/2026): cada tentativa do refino, com a chance sorteada, o resultado e as pedras (`forge`).
 - **`pet_snapshots`**: a foto de cada bichinho vivo uma vez por dia (`snapshot`): a força, os níveis da conta em cada
   lugar, o estoque.
 - **O uso** (`pet_stats`, área `uso`): as rotas do bichinho que cada conta chamou no dia (`visit`).
@@ -103,7 +104,9 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-22a: quem sai de cena de verdade não apanha (`petreunion.fight`, `gone`): a Ave-trovão na Tempestade, o Escorpião-rei
 # enterrado (menos para quem vence a Brasa) e o Devorador no escuro. Ninguém bate nele e a garra não sobe nele; o bichinho bate
 # em outro alvo ou espera pronto. Nenhum número muda
-BALANCE = "2026-12-22a"
+# 2026-12-22b: a garantia da forja (`petgear.REFINE_LUCK`): do +10 em diante a chance começa em 80% da de antes e sobe com as
+# falhas do item naquele +, até ser certa; a média de pedras, pó e moedas é a de antes. E cada tentativa fica em `pet_forge`
+BALANCE = "2026-12-22b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
@@ -353,6 +356,15 @@ def round_row(con: sqlite3.Connection, at: float, place: str, map_: str, level: 
 def prune(con: sqlite3.Connection, now: float) -> None:
     """As rodadas velhas saem (`ROUND_DAYS`); as fotos e os contadores do dia ficam."""
     con.execute("DELETE FROM pet_rounds WHERE at < ?", (now - ROUND_DAYS * 86400,))
+
+
+def forge(con: sqlite3.Connection, user_id: int, item, info: dict, result: str, stones: int, at: float) -> None:
+    """Uma tentativa do refino: o + que se tentou, a chance sorteada, o que deu e o que custou. Fica para sempre: são poucas
+    por dia, e a taxa do +14 em diante só se mede juntando meses (`scripts/bichinho_refino.py --real`)."""
+    con.execute("INSERT INTO pet_forge(at, user_id, item_id, kind, rarity, goal, fails, chance, result, stones, po, coins, ver)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (at, user_id, item["id"], item["kind"], item["rarity"], info["to"], info["fails"], info["chance"], result, stones,
+                 info["po"], info["coins"], BALANCE))
 
 
 # --- a foto do dia -------------------------------------------------------------------------------------

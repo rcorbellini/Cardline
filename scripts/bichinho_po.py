@@ -36,11 +36,13 @@ def refine_po(rarity: str, to: int, runs: int = 4000) -> float:
     """O pó médio para levar uma peça do +0 ao `to` (até o +10 a falha só volta; sem a pedra)."""
     rng, total = random.Random(7), 0
     for _ in range(runs):
-        r = 0
+        r, fails = 0, {}  # as falhas em cada +: a garantia da forja (petgear.chance)
         while r < to:
             n = r + 1
             total += petgear.PO_COST[rarity] * n
-            r = n if rng.random() < petgear.REFINE_CHANCE.get(n, 1.0) else n - 2
+            won = rng.random() < petgear.chance(n, fails.get(n, 0))
+            fails[n] = 0 if won else fails.get(n, 0) + 1
+            r = n if won else n - 2
     return total / runs
 
 

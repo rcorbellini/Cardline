@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.22.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.22.2. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -501,10 +501,23 @@ item nasce no máximo em 12 vezes o nível do bichinho. A cada 40 itens de chef�
 ### Melhorar
 - **Forjar (refinar):** do +1 ao +50. Cada + soma 5% no bônus das forças do item
   (o poder do item vem só do nível). Até o +5 nunca falha; depois, a chance é
-  +6 90%, +7 80%, +8 70%, +9 60%, +10 50%, +11 40%, +12 30%, +13 20%, +14 15% e do +15 ao +50 10%. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
+  +6 90%, +7 80%, +8 70% e +9 60%, e do +10 em diante segue a tabela da garantia, abaixo. Do +6 ao +9 a falha volta um; do +10 em diante, a falha pode **partir o item**
   (50% das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +10 em diante,
   dá para marcar **"Não voltar"**: se falhar, tantas pedras de
   proteção quanto o + que se tenta (o +10, 10; o +50, 50) seguram o + de agora (só se gastam na falha).
+- **A garantia da forja:** do +10 em diante, cada item se lembra das falhas que teve em cada +. Depois de
+  algumas, a chance sobe a cada nova falha, até ser certa. A conta não se perde se o item volta, e zera quando ele acerta
+  aquele +. Se o item se parte, ela vai junto. A página mostra as falhas e a chance de agora:
+
+| O + que se tenta | A chance no começo | Sobe a partir da falha | Cada falha soma | Certa na tentativa |
+|---|---|---|---|---|
+| +10 | 40% | 2ª | 50 pontos | 4ª |
+| +11 | 32% | 2ª | 15 pontos | 7ª |
+| +12 | 24% | 3ª | 10 pontos | 11ª |
+| +13 | 16% | 6ª | 9 pontos | 16ª |
+| +14 | 12% | 8ª | 5 pontos | 26ª |
+| +15 ao +50 | 8% | 14ª | 4 pontos | 37ª |
+
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: comum 1, incomum 2, raro 6 e épico 12.

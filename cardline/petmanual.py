@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, pethora, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petidentity, petlean, petmind, petmoments, petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.22.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.22.2"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -553,8 +553,10 @@ conta sem mexer no seu, os monstrinhos que passaram e o que rendeu; no chefão, 
 def _equipamento() -> str:
     kinds = _and([f"{k['label'].lower()} ({k['part'].lower()}, {ST[k['stat']].lower()})" for k in petgear.KINDS.values()])
     rar = _and([r["label"].lower() for r in petgear.RARITIES.values()])
-    chance = _and([f"+{lvl} {_pct(c)}" for lvl, c in sorted(petgear.REFINE_CHANCE.items()) if lvl < 15]
-                  + [f"do +15 ao +{petgear.REFINE_MAX} {_pct(petgear.REFINE_CHANCE[15])}"])
+    chance = _and([f"+{lvl} {_pct(c)}" for lvl, c in sorted(petgear.REFINE_CHANCE.items()) if lvl < petgear.REFINE_BREAK])
+    same = [lvl for lvl in petgear.REFINE_LUCK if lvl > 15]  # do +15 em diante, a mesma linha
+    luck = "\n".join(f"| {f'+{lvl} ao +{same[-1]}' if lvl == 15 else f'+{lvl}'} | {_pct(petgear.chance(lvl))} | {wait + 1}ª | {_n(round(step * 100))} pontos | {petgear.sure_at(lvl)}ª |"
+                     for lvl, (_base, wait, step) in petgear.REFINE_LUCK.items() if lvl <= 15)
     po = _and([f"{petgear.RARITIES[r]['label'].lower()} {petgear.PO[r]}" for r in petgear.PO])
     cube = _and([f"{petgear.RARITIES[r]['label'].lower()} {c}" for r, c in petgear.CUBE_COST.items()])
     chests = _and([f"{n} lugares (ateliê {lvl}, {_n(price)} moedas)" for n, (lvl, price) in petshop.CHESTS.items()])
@@ -583,10 +585,18 @@ item nasce no máximo em {petgear.CAP_K} vezes o nível do bichinho. A cada {pet
 ### Melhorar
 - **Forjar (refinar):** do +1 ao +{petgear.REFINE_MAX}. Cada + soma {_pct(petgear.REFINE_STAT)} no bônus das forças do item
   (o poder do item vem só do nível). Até o +{petgear.REFINE_SAFE} nunca falha; depois, a chance é
-  {chance}. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
+  {chance}, e do +{petgear.REFINE_BREAK} em diante segue a tabela da garantia, abaixo. Do +6 ao +9 a falha volta um; do +{petgear.REFINE_BREAK} em diante, a falha pode **partir o item**
   ({_pct(petgear.BREAK)} das vezes), a não ser com a **pedra de proteção**. Cada + pede pó. Do +{petgear.REGRESS_FROM} em diante,
   dá para marcar **"Não voltar"**: se falhar, tantas pedras de
   proteção quanto o + que se tenta (o +{petgear.REGRESS_FROM}, {petgear.REGRESS_FROM}; o +{petgear.REFINE_MAX}, {petgear.REFINE_MAX}) seguram o + de agora (só se gastam na falha).
+- **A garantia da forja:** do +{petgear.REFINE_BREAK} em diante, cada item se lembra das falhas que teve em cada +. Depois de
+  algumas, a chance sobe a cada nova falha, até ser certa. A conta não se perde se o item volta, e zera quando ele acerta
+  aquele +. Se o item se parte, ela vai junto. A página mostra as falhas e a chance de agora:
+
+| O + que se tenta | A chance no começo | Sobe a partir da falha | Cada falha soma | Certa na tentativa |
+|---|---|---|---|---|
+{luck}
+
 - **Elevar:** o item sobe para o nível de um comum, incomum ou raro mais alto do baú, que some. O refino, o efeito e o
   conjunto ficam. Pede pó e moedas.
 - **Cubo:** três do mesmo tipo e raridade viram a raridade seguinte. Cristais: {cube}.

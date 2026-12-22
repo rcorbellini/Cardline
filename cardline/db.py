@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 96
+SCHEMA_VERSION = 97
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -534,9 +534,27 @@ CREATE TABLE IF NOT EXISTS pet_gear (  -- o baú de equipamentos da conta (petge
     source   TEXT,              -- de onde veio: "pipeline:12", "defesa:vulcao:37", "presente"
     effect   TEXT,              -- o efeito único (épico e lendário), gravado desde 16/11/2026; NULL nos de antes (sai da semente)
     refine   INTEGER NOT NULL DEFAULT 0,  -- o refino da forja (+0 a +15), separado do nível
-    quality  TEXT               -- a qualidade de cada atributo do lendário, em JSON (vazio: 50 em todos)
+    quality  TEXT,              -- a qualidade de cada atributo do lendário, em JSON (vazio: 50 em todos)
+    fails    TEXT               -- as falhas seguidas do refino em cada +, em JSON ({"14": 3}): a garantia da forja (petgear.chance)
 );
 CREATE INDEX IF NOT EXISTS pet_gear_user ON pet_gear(user_id, pet_id);
+CREATE TABLE IF NOT EXISTS pet_forge (  -- cada tentativa do refino (petmetrics.forge), para conferir a taxa real contra a chance
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    at       REAL NOT NULL,
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id  INTEGER NOT NULL,  -- o item (pode já ter partido ou virado pó)
+    kind     TEXT NOT NULL,
+    rarity   TEXT NOT NULL,
+    goal     INTEGER NOT NULL,  -- o + que se tentou
+    fails    INTEGER NOT NULL,  -- as falhas seguidas nesse +, antes desta
+    chance   REAL NOT NULL,     -- a chance sorteada (a mesma que a página mostrou)
+    result   TEXT NOT NULL,     -- certo | segurou (ficou no + de agora) | voltou | partiu
+    stones   INTEGER NOT NULL,  -- as pedras de proteção gastas
+    po       INTEGER NOT NULL,
+    coins    INTEGER NOT NULL,
+    ver      TEXT NOT NULL      -- a versão do equilíbrio (petmetrics.BALANCE)
+);
+CREATE INDEX IF NOT EXISTS pet_forge_goal ON pet_forge(goal, at);
 CREATE TABLE IF NOT EXISTS pet_lairs (  -- o covil dos chefões de cada conta (petlair.py): o melhor grau, os vencidos na semana e as tentativas do dia
     user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     boss     TEXT NOT NULL,
@@ -1109,6 +1127,7 @@ MIGRATIONS = {
     94: _respec_potions,  # o refazer da árvore vira o Elixir do esquecimento: um na conta de quem guardava um grátis
     95: lambda con: None,  # as tabelas da Ruptura nascem pelo SCHEMA
     96: lambda con: None,  # pet_moments (a resposta única de cada Momento Formador) nasce pelo SCHEMA
+    97: lambda con: _add_column(con, "pet_gear", "fails", "TEXT"),  # a garantia do refino; pet_forge nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

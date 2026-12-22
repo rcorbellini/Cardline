@@ -268,6 +268,14 @@ REFINE_MAX, REFINE_SAFE, REFINE_BREAK = 50, 5, 10
 REFINE_STAT = .05
 REFINE_CHANCE = {6: .9, 7: .8, 8: .7, 9: .6, 10: .5, 11: .4, 12: .3, 13: .2, 14: .15, 15: .1}  # a chance de dar certo (até o +5, sempre)
 REFINE_CHANCE.update({n: REFINE_CHANCE[15] for n in range(16, REFINE_MAX + 1)})  # do +16 ao +50, a do +15
+# a garantia da forja (22/12/2026, a sugestão #74 e o dono, depois de 26 falhas seguidas no +14: 390 pedras contra 85 de
+# média; "desde que a expectativa de gasto de pedra fique de acordo com a atual"). Do +10 em diante o item se lembra das
+# falhas em cada +: a chance começa em 80% da de `REFINE_CHANCE`, espera algumas falhas e sobe um passo por falha, até a
+# certeza. (inicial, espera, passo), calibrados para a média de falhas de antes, (1 - p) / p, a menos de 1% (o teste
+# confere). O contador é por item e por + de destino, fica quando o item volta e zera no acerto: assim a média também se
+# mantém em quem sobe sem "Não voltar". A troca de pedra do lendário segue no `REFINE_CHANCE`
+REFINE_LUCK = {10: (.4, 1, .5), 11: (.32, 1, .15), 12: (.24, 2, .1), 13: (.16, 5, .09), 14: (.12, 7, .05), 15: (.08, 13, .04)}
+REFINE_LUCK.update({n: REFINE_LUCK[15] for n in range(16, REFINE_MAX + 1)})
 BREAK = .5  # do +10 em diante, a falha parte o item tanto das vezes (sem a pedra)
 # a pedra contra a volta (05/12/2026, o dono: "proteger com pedra a regressiva no refinamento é outro checkbox"): na falha,
 # pedras de proteção seguram o + de agora; só se gastam se falhar. Estreou do +6 em diante por 5 pedras, e no mesmo dia o
@@ -756,15 +764,55 @@ def scrap_po(item) -> int:
     return PO[item["rarity"]] + int(REFINE_REFUND * PO_COST[item["rarity"]] * n * (n + 1) / 2)
 
 
+def fails_of(item) -> dict[str, int]:
+    """As falhas seguidas do item em cada + de destino ({"14": 3})."""
+    v = _col(item, "fails")
+    return {} if v is _MISSING or not v else json.loads(v)
+
+
+def chance(to: int, fails: int = 0) -> float:
+    """A chance de o refino para o +`to` dar certo depois de `fails` falhas nesse + (`REFINE_LUCK`)."""
+    if to not in REFINE_LUCK:
+        return REFINE_CHANCE.get(to, 1.0)
+    base, wait, step = REFINE_LUCK[to]
+    return round(min(1.0, base + step * max(0, fails - wait)), 4)
+
+
+def sure_at(to: int) -> int | None:
+    """Em qual tentativa o + é certo, no pior azar (None onde não há garantia)."""
+    if to not in REFINE_LUCK:
+        return None
+    n = 0
+    while chance(to, n) < 1:
+        n += 1
+    return n + 1
+
+
+def count_fail(con: sqlite3.Connection, item, to: int, won: bool) -> None:
+    """Depois de uma tentativa do +`to`: a falha soma no contador do item, e o acerto o zera."""
+    if to not in REFINE_LUCK:
+        return
+    fails = fails_of(item)
+    fails[str(to)] = fails.get(str(to), 0) + 1
+    if won:
+        del fails[str(to)]
+    con.execute("UPDATE pet_gear SET fails = ? WHERE id = ?", (json.dumps(fails) if fails else None, item["id"]))
+
+
 def refine_info(item) -> dict | None:
-    """O próximo refino: o + de destino, a chance, o pó e as moedas que pede, e o que acontece se falhar (None no +15)."""
+    """O próximo refino: o + de destino, a chance (com as falhas que o item já teve nele), a chance se esta falhar, em qual
+    tentativa é certo, o pó e as moedas que pede, e o que acontece se falhar (None no `REFINE_MAX`)."""
     n = refine_of(item) + 1
     if n > REFINE_MAX:
         return None
-    risk = "nada" if n <= REFINE_SAFE else "volta" if n < REFINE_BREAK else "quebra"
-    return {"to": n, "chance": REFINE_CHANCE.get(n, 1.0), "po": PO_COST[item["rarity"]] * n,
+    fails = fails_of(item).get(str(n), 0)
+    sure = chance(n, fails) >= 1  # até o +5, e a tentativa que a garantia já fez certa
+    risk = "nada" if sure else "volta" if n < REFINE_BREAK else "quebra"
+    luck = {"fails": fails, "chance_next": chance(n, fails + 1), "sure_at": sure_at(n),
+            "grows_at": REFINE_LUCK[n][1] + 1 if n in REFINE_LUCK else None}  # a falha em que a chance começa a subir
+    return {"to": n, "chance": chance(n, fails), **luck, "po": PO_COST[item["rarity"]] * n,
             "coins": round((20 + 6 * n * n) * RARITIES[item["rarity"]]["power"]), "risk": risk,
-            "guard": n if n >= REGRESS_FROM else None}  # as pedras que seguram o + na falha (o + de destino)
+            "guard": n if n >= REGRESS_FROM and not sure else None}  # as pedras que seguram o + na falha (o + de destino)
 
 
 # trocar a pedra do lendário (05/12/2026, a ideia do dono; docs/bichinho-pedra-lendario.md): a pedra (`element`) é o engaste
