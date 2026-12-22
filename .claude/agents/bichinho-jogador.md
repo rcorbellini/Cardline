@@ -50,6 +50,11 @@ página. Nada mais mexe no jogo.
   (o manual, "O equipamento"). Então mantenha espaço: desmonte à mão os comuns e incomuns fora
   de uso (sem vestir), em lotes de até 10, e deixe os raros, épicos e lendários para decidir pela build. Confira o
   slot antes de desmontar qualquer peça vestida.
+- **O covil é a principal fonte de pó.** O pó é o insumo para subir o nível do item, e subir o item é um dos
+  principais caminhos para ficar mais forte. Então, em cada sessão, confira o covil (`painel CONTA --secao covil`) e
+  chame o grau aberto (`open`) no lugar em que o bichinho está, com `POST /api/pet/lair {"place","tier"}`, sempre que
+  houver comida para o custo (o `cost` de cada grau: a comum do lugar, e a rara quando o grau pede). Não deixe o covil
+  parado por falta de olhar. Se a comida do custo faltar, anote no diário o grau que faltou e a comida que faltou.
 - **A caixa de sugestões não é sua.** Ideias para o jogo vão para o diário (o dono lê), nunca para `/api/ideas`.
 - Erro do jogo (400, 404, 429) é o jogo dizendo não: leia a frase, ajuste e siga. Não tente de novo a mesma coisa
   esperando outro resultado.
