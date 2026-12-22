@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.21.15. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.21.16. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -56,7 +56,8 @@ cuidado mexe nelas.
 
 ### Os cuidados
 - **Comer:** enche a comida. Ração nunca acaba; as outras vêm das pipelines, dos lugares e da feira. A comida
-  de elemento puxa a afinidade.
+  de elemento puxa a afinidade e também molda o jeito dele (veja **A comida molda**, em Quem ele é). O que ele adora
+  mima mais (3 de mimo; o que ele só gosta, 2).
 - **Carinho:** alegria e vínculo. *Cafuné:* acalma. *Elogio:* o que mais ensina depois de um treino. *Cócegas:* agita: alegra muito e cansa um pouco. *Abraço:* aproxima e faz bem à saúde.
 - **Brincar:** alegria e prática na força da brincadeira (o mini jogo dela fica mais fácil): Bola (velocidade), Cabo de guerra (força), Esconde-esconde (destreza), Enigma (inteligência), Dança (vida) e Guerra de almofadas (defesa). Gasta energia.
 - **Bronca:** respeito. A força certa depende de quão sensível ele é; forte demais machuca. *Olhar sério:* leve: só os sensíveis entendem. *Voz firme:* na medida para a maioria. *Castigo:* forte: ensina os cabeças-duras e machuca os sensíveis.
@@ -89,7 +90,164 @@ Quem decide o que ele faz é uma rede de neurônios que aprende com cada cuidado
 adulto: ele passa a agir sozinho (comer, cochilar, passear, fazer carinho num amigo) e pode **teimar** no treino. O
 humor do momento (a mente) muda o ritmo na luta: com a energia baixa, ele fica cansado e rende menos.
 
-**Pelo token:** `/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), `bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, a faixa da saúde em `pet.health_band`.
+**Quem ele é** (Ficha → Quem ele é): seis eixos, cada um com dois lados, que nascem com ele. A **Coragem** (cauteloso ou
+ousado), o **Laço** (independente ou protetor), a **Curiosidade** (apegado ao que conhece ou experimentador) e a
+**Emoção** (estável ou intenso) são o valente, o carinhoso, o curioso e o sensível de antes, e pesam no que ele faz. A
+**Disciplina** (impulsivo ou metódico) pesa em onde ele rende (a defesa); o **Orgulho** (humilde ou competitivo), no quanto
+o resultado da luta ensina, em onde ele rende (a arena e a companhia) e, de dia, no quanto ele larga o posto. A criação
+puxa a Disciplina (o disciplinado fica mais metódico, o selvagem mais impulsivo). O **Apetite** e o **Sono** são do corpo
+(o guloso e o dorminhoco). Cada eixo tem o quanto ainda pode mudar, menos a cada fase.
+
+**A comida molda:** a comida de cada elemento puxa um eixo. A pimenta (Brasa) puxa a Coragem, a fruta (Folha) o Laço, a
+castanha (Rocha) a Disciplina, o mel (Raio) a Curiosidade, a alga (Maré) a Emoção e a amora (Sombra) o Orgulho; a rara do
+elemento conta como duas. O que ele gosta puxa para o lado de cima (a pimenta que ele adora o deixa mais ousado); o que
+ele detesta, comido assim mesmo, puxa para o de baixo (a pimenta que ele odeia o deixa escaldado, mais cauteloso). As
+refeições do dia firmam quando ele dorme, e o diário conta ("Dormiu e acordou diferente..."). Uma noite move um eixo no
+máximo 3 centésimos (três refeições do mesmo eixo enchem a noite), na medida do quanto ele
+ainda muda, e a comida nunca move um eixo mais de 30 centésimos na vida: muda a dieta, o
+eixo volta. Atenção antes de despertar: a comida que escolhe o elemento também molda o jeito.
+
+**O nascimento** (no mesmo painel): o que vem travado no ovo. Cada ovo traz de dois a quatro **traços**, jeitos de ser
+(o Teimoso, o Impulsivo, o Desconfiado, o Grudento...), e o raro traz mais traços, não mais força. Um traço nunca é bônus:
+ele muda o que ele faz, e o mesmo traço ajuda num lugar e atrapalha noutro (o Teimoso segura o posto na defesa e não troca
+de alvo na arena). O primeiro traço vem à vista; os outros aparecem quando ele vive um lugar em que pesam. As estrelas de
+cada contexto (a arena, a defesa, os chefões, a expedição, a companhia e a coleção) são a leitura de onde o jeito dele
+tende a render hoje: o talento de nascença, os eixos de agora, os traços, as Marcas que não sararam e o Juramento (cada
+Marca e cada Juramento soma num lugar e tira de outro). Elas mudam com a vida dele; o "i" de cada lugar diz o porquê e
+quantas estrelas ele tinha no ovo. A raridade só pesa na coleção. Ele também tem a **terra natal** e o tempo que adora e o que
+detesta, e o tempo que ele adora dá o nome do jeito (o Calorento adora calor, o Friorento a neve, o Chuvoso a chuva, e
+assim por diante): no tempo que ele adora, a alegria cai menos, ele descansa melhor e não sai à toa do lugar; no que ele detesta, é o
+contrário, e ele pode voltar sozinho para o rancho (somado ao que o elemento já sente, nunca passa de um lado). Na arena e
+no desafio, os traços já pesam nas decisões, nunca no dano (veja o jeito na luta, abaixo).
+
+**Os Momentos** (no mesmo painel): de vez em quando, a vida dele abre um momento que pede a sua resposta: as **derrotas
+seguidas** (3 desafios perdidos em seguida para quem tem a força dele), a **primeira grande vitória**
+(vencer alguém muito mais forte, uma vez na vida), **por um fio** (vencer com quase nada de vida), **vencer fácil demais**
+(5 vitórias seguidas contra quem é bem mais fraco), **o rival** (perder 3 vezes a
+mais do que venceu para o mesmo), o **aliado salvo** e **caiu protegendo** (o socorro dele na Arena), **o chefão maior** (o primeiro grau
+novo vencido de cada chefão do covil que ele chamou), **passou de quem veio antes** (o nível do último que foi para o
+salão) e **o fim chegando** (aos 85% da vida). A resposta vale uma
+vez e não tem volta (mesmo com duas respostas ao mesmo tempo, só a primeira conta): ela move os eixos de Quem ele é, na medida do quanto ele ainda muda nesta fase (o intenso sente
+mais), e deixa uma **Marca**, que tem um lado bom e um custo, nunca um bônus. Se você não responder em
+3 dias, ele decide sozinho, pelo jeito dele, e o diário diz que foi ele. Há no mínimo
+2 dias entre um momento e outro. Se ele for para o salão com um momento aberto, ninguém escolhe por
+ele: fica na história que passou sem resposta.
+
+**O que passa ao próximo:** nunca a personalidade inteira. O bichinho que nasce depois de outro traz a **Saudade** dele
+(uma Paixão) e vai querer passar do nível a que ele chegou. Nada do jeito nem do que ele aprendeu na luta passa: cada
+um tem o seu.
+
+Algumas Marcas vêm de um padrão, sem pergunta: o **Calejado** (10 desafios contra quem é mais
+forte: cansa o mais forte de longe em vez de fugir), o **Traumatizado** (5 derrotas seguidas: recua
+cedo; sara com a Confiança alta) e o **Explorador** (8 expedições longas). As feridas se curam e param
+de pesar: o Desacreditado com uma vitória difícil, o Arrogante perdendo para alguém mais fraco. A Marca mais nova com
+nome vira o **epíteto** dele ("o que não desiste", "o vingador").
+
+**As Paixões:** o que ele sente por quem conhece, de 0 a 20: os laços dos combos, os rivais e os Momentos. A partir de
+16, a Paixão fica famosa. Elas mudam com a vida: a amizade esfria quando eles passam mais de
+7 dias sem lutar juntos (até 30% do que era) e esquenta quando voltam; a
+rivalidade esfria sem se enfrentarem e, vencida 3 vezes a mais do que perdeu, vira **respeito**; o
+amigo que o derruba muitas vezes vira rival (vale o saldo dos dois); a saudade e as Paixões dos Momentos diminuem devagar,
+sem sumir. Na arena, ele corre para cobrir o amigo que está apanhando.
+
+**As Paixões agem sozinhas:** do jovem em diante, quando ele encontra no mesmo lugar o amigo de Paixão forte (a partir de
+6), dá a ele, por conta própria, uma comida comum da sacola, a que o amigo mais gosta (a rara, a que dá
+dia de vida e o remédio ficam para você decidir). Quando encontra o rival (a partir de 8), chama para o
+1x1. São as mesmas ações que você faz, com as mesmas regras: o presente dele é o presente do dia da sua conta para aquele
+bichinho, e o desafio dele conta nos desafios do dia. Cada uma, no máximo uma vez por dia. Quem decide é o jeito: o Laço
+alto presenteia mais vezes, o Orgulho e a Coragem altos chamam mais vezes, e o cauteloso não chama o rival bem mais forte que
+ele. O respeito (o rival que ele já venceu) não vira desafio.
+
+**O Juramento:** uma vez na vida, do adulto em diante, e sem volta: Guardião, Duelista, Caçador, Andarilho, Companheiro
+ou Livre. Não dá força: muda o que ele valoriza e, com isso, o jeito dele (o Guardião fica no posto e cobre o parceiro, o
+Duelista encara o rival e aprende mais com cada luta, o Andarilho fica mais tempo fora e acha mais, o Livre decide
+sozinho e obedece um pouco menos).
+
+**A Assinatura** (no alto do painel): a ficha dele num desenho, a **Constelação**. O hexágono apagado é como ele
+nasceu e o colorido é quem ele é agora; cada estrela é uma Marca, cada linha é uma Paixão (a amizade sai do Laço, a
+rivalidade do Orgulho) e a cor vem do Juramento. Dois bichinhos nunca têm a mesma. Embaixo vêm o **Lema**, uma frase na
+voz dele tirada do que manda nele agora (o Juramento, a Marca mais nova ou o eixo mais forte), e a **vida dele**, na
+ordem em que aconteceu. Nada disso muda o que ele faz.
+
+**O Vínculo** (no mesmo painel): como você cria ele, nos últimos 14 dias, em quatro barras. A **Confiança**
+sobe com cada dia de cuidado (4 por dia, e mais 1 por cuidado na hora certa:
+comer com fome, remédio doente, dormir cansado) e cai 6 por dia sem ninguém e 4
+por dia doente. O **Afeto** é o mimo (o carinho, o petisco, a brincadeira) e o **Respeito**, o treino e a bronca justa.
+A **Autonomia** é o que ele faz sozinho entre tudo o que acontece com ele: é a barra de quem joga pouco. A **Lealdade** é a
+leitura das quatro. A Confiança alta deixa ele mais obediente e a baixa, mais teimoso; a Autonomia alta põe um pouco de
+teimosia (ele está acostumado a decidir). Os **Costumes** são o padrão que se repete, com nome: o Enjoado (quase sempre
+a mesma comida) e o Paladar aberto, o carinho que ele ama, o Madrugador e o Notívago (a hora em que é cuidado), o
+Esforçado (o mini jogo) e o Autodidata (o treino sozinho), e o Sente sua falta. Por enquanto, os Costumes só aparecem.
+
+**O jeito na luta** (na arena e no desafio): a rede escolhe a jogada, e o jeito dele (os traços e as Marcas) muda o que
+ela sente, em quem ele vai, a chance de ele seguir a escolha dela numa situação certa e as regras que ele dobra. O
+Impulsivo larga a guarda na abertura, o Paciente espera a garra cheia para cercar, o Cauteloso recua ferido, o
+Casca-grossa avança ferido, o Teimoso não troca de alvo, o Oportunista vai no mais ferido, o Grudento e o Protetor cobrem o
+parceiro, o Esquentado corre atrás de quem o acertou e revida por mais tempo, o Sangue-frio não revida, o Leal sozinho
+hesita, o Solitário não sente o parceiro e o Exibido cresce com plateia. Nenhum muda o dano: cada um rende num tipo de luta
+e custa em outro. O Resiliente desaprende menos depois de perder, e o Aprendeu a mudar, mais.
+
+**Como a luta ensina:** cada jogada que a rede escolheu vale pelo que ela causou até a próxima: o dano que ele deu, o que
+levou, se ficou de pé (mais ainda quando já estava ferido) e se o parceiro estava junto. O que conta como bom depende dele
+(os Instintos): o ousado liga mais para o dano que dá, o cauteloso para o que leva, o protetor para o parceiro junto, o
+competitivo para o resultado, e o intenso sente tudo mais. O recuo que salvou fica mesmo numa luta perdida, e o avanço que
+custou caro enfraquece mesmo numa vitória. A jogada ensina pelo quanto rendeu acima do que ele espera daquela situação
+(os **Hábitos**: sozinho na briga, com o parceiro perto, muito ferido): cair estando ferido acontece com qualquer escolha
+e não culpa o recuo. O resultado da luta inteira pesa pouco, pelo quanto surpreendeu (quem já esperava perder aprende
+pouco com mais uma derrota), e o que ele aprende na luta volta devagar para o jeito de nascença.
+
+**O dia e o sono:** as lições de luta do dia ficam num rascunho, e ele aprende quando dorme: acorda diferente, e o diário
+conta em quê. Sem sono por 36 horas, o rascunho firma assim mesmo. A fase pesa: cada lição do
+filhote vale 1,5 vez a do adulto, e ele esquece mais depressa; a do veterano vale
+0,6, e ele guarda quase tudo.
+
+**O ensino pela reprise:** na Cabeça, as jogadas das últimas lutas (das últimas 48 horas)
+podem ser elogiadas ou corrigidas: a proteção que salvou, o avanço que custou caro. Até 3 por dia, uma
+vez por jogada, e o mesmo ensino vale cada vez menos. Ensina, não programa: entra no rascunho e firma quando ele dorme.
+
+**O jeito nos outros lugares:** onde a rede não escolhe jogadas, o jeito entra pela regra do lugar, também sem mexer no
+dano. Na **defesa**, ele muda quantas vezes ele insiste no alvo antes de trocar (o Teimoso insiste, o Inquieto e o
+Desconfiado trocam cedo) e o quanto ele larga o lugar à toa (o Leal e o Protetor ficam, o Inquieto e o Impulsivo saem).
+Nos **chefões**, ele muda a distância de base que ele guarda do chefão (o Impulsivo, o Esquentado e o Casca-grossa colam e
+apanham mais; o Cauteloso e o Desconfiado ficam longe e apanham menos) e a chance de sair do combo avisado, e a rede escolhe
+por cima (abaixo); no Automático, o Oportunista larga o papel e vai no irmão mais ferido. Na **expedição**, ele muda o tempo fora (o Xereta e o Casca-grossa
+demoram, o Grudento, o Leal e o Caseiro voltam cedo), o quanto ele acha (o Xereta e o Inquieto acham mais) e se ele encara o
+guardião (o Desconfiado e o Cauteloso dão a volta e voltam sem as coisas do fim). No **rancho**, o Caseiro rende
+50% a mais no ofício e o Inquieto, 15% a menos;
+em troca, o Caseiro larga mais o posto da defesa. No **mapa**, com o Xereta no time, a cena da Praça (beber no chafariz,
+examinar a laranja) sai mais vezes: até metade das rodadas, em vez de uma em três. O **Catador**, raro, é o achador:
+traz 40% mais da expedição e, na defesa, a comida e o guaraná de cada nível novo caem
+50% mais vezes. Em troca, luta muito pior: em mais da metade das jogadas ele larga a briga
+para catar o que caiu, não revida e sente mais a pancada; na defesa, sai do posto atrás do que brilha, e nos chefões
+quase não sai do combo avisado.
+
+**O dia e a noite:** a noite da cena (das 19h às 6h, no horário do jogo) muda o peso dos eixos. À
+noite pesam a Coragem (o ousado avança mais, o cauteloso hesita e volta para casa), a Curiosidade (o experimentador
+passeia e acha mais na expedição que sai à noite, o apegado fica no lugar), o Laço (o protetor gruda no parceiro, o
+independente sai sozinho) e a Emoção (o intenso fica triste mais depressa, sente mais a pancada e aprende mais com a
+derrota; o estável, o contrário). De dia pesam a Disciplina (o metódico treina melhor, o impulsivo pior) e o Orgulho (o
+competitivo chama o rival mais vezes e sai mais do lugar, o humilde fica com o time). Cada eixo tem dois lados: todo
+bichinho ganha numa hora e perde noutra, e nada muda o dano.
+
+Onde a rede decide (o mapa completo em Treino → Cabeça → Na luta):
+- **Na arena e no desafio**, ela escolhe o jeito a cada 1,6 s: avançar, guardar, cercar ou recuar. O
+  temperamento muda o que ela sente, e o que ela aprendeu muda a escolha. O alvo é regra, e a regra troca a escolha em
+  quatro casos: a rede quieta, o revide depois de apanhar, cercar sem garra e a guarda cansada.
+- **Na defesa**, ela não escolhe jogadas: só o humor da hora mexe nas forças do posto.
+- **Nos chefões**, ela escolhe o jeito com o chefão a cada 8 s: colar, guardar distância, guardar o
+  poder ou sair do combo, com a dor, a vantagem e o parceiro perto. Ele lembra o que cada jeito rendeu na rodada inteira
+  contra cada chefão e leva o melhor como plano (contra o Dragão, por exemplo, aprende a guardar distância); às vezes
+  tenta outro (o experimentador mais, o apegado menos). Cada rodada também ensina a mesma rede da arena.
+  No Automático, o traço mais forte escolhe o papel.
+- **O elogio e a bronca** ensinam só o obedecer e o teimar do último treino (por 10 minutos). Na luta,
+  ela aprende pelo resultado: quem vence o desafio reforça tudo o que fez e quem perde enfraquece; na arena, só o campeão
+  da rodada reforça, e os outros enfraquecem.
+
+Em **Na luta**, a página mostra a rede dele nas mesmas situações de luta, ao lado de um gêmeo neutro (a mesma rede, sem
+temperamento nem elemento): o que é de nascença e o que ele aprendeu. Mostra também as decisões das lutas dos últimos
+14 dias e o que ensinou a rede.
+
+**Pelo token:** `/api/pet/act`: `comer` (a chave da comida), `carinho` (`cafune`, `elogio`, `cocegas`, `abraco`), `bronca` (`olhar`, `voz`, `castigo`), `brincar` (a chave da brincadeira), `descansar`, `acordar`. As barras em `pet.needs`, a faixa da saúde em `pet.health_band`. O comportamento (o mapa, a sonda e as decisões de luta) em `GET /api/pet/comportamento`.
 
 ## O elemento
 

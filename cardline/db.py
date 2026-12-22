@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 95
+SCHEMA_VERSION = 96
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sets (
@@ -493,6 +493,19 @@ CREATE TABLE IF NOT EXISTS pet_events (  -- o diário do bichinho; com `ref`, o 
     via     TEXT,              -- "api": gravada numa ação do dono por um token de acesso (o diário mostra o ícone)
     data    TEXT,              -- report: os números do boletim da hora, em JSON (petreport)
     UNIQUE (pet_id, kind, ref)
+);
+
+CREATE TABLE IF NOT EXISTS pet_moments (  -- os Momentos Formadores resolvidos (petmoments): a resposta vale uma vez, mesmo com duas chamadas ao mesmo tempo
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    pet_id      INTEGER NOT NULL REFERENCES pets(id) ON DELETE CASCADE,
+    user_id     INTEGER NOT NULL,
+    moment      TEXT NOT NULL,     -- o id do momento no estado (`<tipo>:<n>`)
+    kind        TEXT NOT NULL,     -- derrotas | grande_vitoria | salvou | ... | fim
+    opened_at   TEXT NOT NULL,
+    choice      TEXT,              -- a resposta; NULL quando passou sem resposta (foi para o salão)
+    by          TEXT NOT NULL,     -- dono | ele | ninguem
+    resolved_at TEXT NOT NULL,
+    UNIQUE (pet_id, moment)
 );
 
 CREATE TABLE IF NOT EXISTS pet_battles (  -- as lutas entre bichinhos: quem desafiou (a), quem foi desafiado (b) e as jogadas
@@ -1095,6 +1108,7 @@ MIGRATIONS = {
     93: lambda con: _add_column(con, "pet_bosses", "open_at", "REAL"),  # a cabeça nova da Rainha: quando ela cansou
     94: _respec_potions,  # o refazer da árvore vira o Elixir do esquecimento: um na conta de quem guardava um grátis
     95: lambda con: None,  # as tabelas da Ruptura nascem pelo SCHEMA
+    96: lambda con: None,  # pet_moments (a resposta única de cada Momento Formador) nasce pelo SCHEMA
 }
 OWNED = ("runs", "collection", "sealed", "jobs", "lists", "storages")  # tabelas com dono (user_id)
 

@@ -45,7 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 BALANCE_MODULES = ("pet", "petpower", "pettalents", "petfighter", "petbrain", "petarena", "petdefense", "petlair",
                    "petreunion", "petlive", "petnoite", "petunique", "petsupport", "petsessions", "petrupture",
-                   "petrupture_live")
+                   "petrupture_live", "petidentity", "petbirth", "petlean", "petmoments", "petmind", "petbond")  # a ficha (o PR #1):
+# o jeito muda a decisão, nunca o dano, mas os pesos dele são números de equilíbrio que o dono aprova
 ECONOMY_MODULES = ("petgear", "petshop", "petchest", "petranch", "petlegacy", "petcall", "petgoals", "petleague", "petdex",
                    "petlook")
 # nos módulos da luta, a constante com nome de dinheiro é da economia (o preço do remédio no `pet.py`, o prêmio do covil)

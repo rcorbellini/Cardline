@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlegacy, petpower, petreunion, petshop, petskills, pettalents, petunique, pipeline
+from cardline import accounts, auth, db, follows, pet, petarena, petchest, petart, petbrain, petdefense, petfighter, petgear, petgoals, petlair, petlean, petlegacy, petpower, petreunion, petshop, petskills, pettalents, petunique, pipeline
 from cardline.collection import register, save_scan
 from cardline.config import Settings
 from cardline.server import create_app
@@ -334,7 +334,8 @@ def test_the_gacha_cardline_picks_the_cards_they_decide_the_monster_and_the_card
 
 # --- o tempo e a morte ----------------------------------------------------------------------------
 
-def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(settings, people):
+def test_without_care_the_pet_gets_sick_and_dies_and_the_next_one_inherits(settings, people, monkeypatch):
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
     con, boss, _, third = people
     pet_id = pet.hatch(con, boss.id, None, "Bolota", now=T0)
     day = pet.view(con, boss.id, boss, now=T0 + DAY)["pet"]
@@ -1693,7 +1694,8 @@ def test_a_cheer_a_day_and_the_challenges_where_the_element_and_the_place_weigh(
     assert winner["energy"] >= 40  # a luta não gasta energia (18/11/2026): o limite é o das lutas do dia
     assert winner["coins"] == pet.START_COINS + 2 + 5
     assert (loser["losses"], loser["trophies"], loser["stats"], loser["health"], loser["coins"]) == (1, 0, before["stats"], before["health"], before["coins"])
-    assert winner["learned"] and loser["learned"]  # os dois aprendem com a luta
+    # os dois aprendem com a luta: a lição espera o sono no rascunho do dia (`petmind`) e firma quando ele dorme
+    assert winner["mind"]["draft"]["n"] == loser["mind"]["draft"]["n"] == 1 and winner["mind"]["draft"]["links"]
     with pytest.raises(LookupError):  # a luta é das duas contas
         pet.battle_json(con, battle_id, friend)
     last = con.execute("SELECT text, link FROM notifications WHERE user_id = ? ORDER BY id DESC", (third.id,)).fetchone()
@@ -2656,8 +2658,8 @@ def test_the_challenge_is_one_on_one_and_the_arena_is_everyone_against_everyone_
     winners = fight["winners"]
     assert len(winners) == 1 and sum(h > 0 for h in rp["hp"]) <= 1  # o campeão: o último em pé
     # os dois aprendem; quem estava na arena fica de fora da luta e da reprise
-    assert state_of(con, ids[0])["learned"] and state_of(con, ids[1])["learned"]
-    assert not state_of(con, ids[2]).get("learned") and state_of(con, ids[2])["bonds"][str(ids[3])]["combos"] == 40
+    assert state_of(con, ids[0])["mind"]["draft"]["n"] and state_of(con, ids[1])["mind"]["draft"]["n"]  # no rascunho, até o sono
+    assert not (state_of(con, ids[2]).get("mind") or {}).get("draft") and state_of(con, ids[2])["bonds"][str(ids[3])]["combos"] == 40
     for who in (fourth, friend):
         with pytest.raises(LookupError):
             pet.battle_json(con, fid, who)
@@ -2750,10 +2752,11 @@ def test_the_arena_bands_the_rhythm_and_reach_but_not_the_guard_or_the_thorns():
     assert t["thorns"] > .25 and t["guard"] > .35  # os tetos de antes da guarda e dos espinhos
 
 
-def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings):
+def test_walking_into_reach_does_not_release_the_hits_of_the_whole_walk(settings, monkeypatch):
     """A rajada guardada (10/12/2026, o relato do dono: "o primeiro que chega no range do outro evapora o outro"): o tempo até o
     próximo golpe parava de contar só quando ele batia. Andando fora do alcance, os golpes se acumulavam, e o primeiro passo no
     alcance soltava todos de uma vez. Agora o golpe fica pronto e espera: nenhum passo passa do ritmo dele."""
+    monkeypatch.setattr(petlean, "is_night", lambda ts: False)  # o teste é de antes do dia e da noite: tudo de dia
     row = {"id": 1, "user_id": 1, "name": "A", "element": "mare", "seed": 7}
     fast = pet._fresh(dict(dict.fromkeys(pet.STATS, 300), velocidade=6000, destreza=1), T0, 1) | WELL
     duel = [petarena.fighter(row | {"id": 1, "seed": 7}, fast, [], T0), petarena.fighter(row | {"id": 2, "seed": 8}, fast, [], T0)]
@@ -2858,13 +2861,14 @@ def test_the_single_fighter_is_the_only_motor_and_the_contexts_differ_only_by_na
             for place, ctx in ((petarena.ARENA, None), ("campo", "pvp")):
                 assert petarena.fighter(row, st, items, T0, place, ctx) == petfighter.arena(row, st, items, T0, place, ctx)
             lair = petreunion.brawler(row, st, items, T0, "praca", False, "covil")  # o covil: de verdade, na escala do muro
+            assert lair.pop("mind")["seed"] == row["seed"]  # a rede nos chefões: o que ela precisa para escolher (`petreunion.mind_of`)
             assert lair == petfighter.brawler(row, st, items, T0, "praca", False, "covil")
             if items:  # o item inteiro: o poder dos itens multiplica o golpe e a vida
                 real = petreunion.brawler(row, st, items, T0, "praca", False)
                 assert lair["dmg"] > real["dmg"] and lair["hp_max"] > real["hp_max"]
             for level in (True, False):
                 boss = petreunion.brawler(row, st, items, T0, "praca", level)
-                assert boss == petfighter.brawler(row, st, items, T0, "praca", level)
+                assert {k: v for k, v in boss.items() if k != "mind"} == petfighter.brawler(row, st, items, T0, "praca", level)
                 # o crítico pelas faixas, o da arena (o pacote 1, 15/12/2026; era o bruto até 75%)
                 lv_st, lv_items = petfighter.leveled(st, items) if level else (st, items)
                 raw = petfighter.fighter(row, lv_st, lv_items, T0, "praca", "arena", "pvm")
@@ -3242,7 +3246,7 @@ def test_partners_make_stronger_combos_and_rivals_remember(settings, people):
     team = [dict(fire, pet=pet_id, name="Fogo"), dict(bolt, pet=99, name="Trovão")]
     with con:
         petdefense._combos(con, row, mine, team, {"combos": {"brasa+raio": 12}, "combo_pets": {}, "mates": {99: 12}}, "praca", T0)
-    assert mine["bonds"]["99"] == {"name": "Trovão", "combos": 12} and pet.bond_level(12) == 2
+    assert mine["bonds"]["99"] == {"name": "Trovão", "combos": 12, "seen": T0} and pet.bond_level(12) == 2  # `seen`: a amizade esquenta
     assert "agora são parceiros" in diary(con, pet_id, "bond")[-1]
     assert petdefense.fighter(row, mine, None, T0, True, "praca")["bonds"] == {99: 2}
     patch_state(con, pet_id, bonds=mine["bonds"])  # (a conta da defesa grava o estado; aqui, o teste grava)
@@ -4881,7 +4885,9 @@ def test_a_lair_jump_eats_the_food_of_every_tier_on_the_way_and_pays_each_prize(
     assert arca["mats"]["po"] == sum(petlair.prize(g, petlair.NEW_PART)["po"] for g in range(11, 16))
     r = petlair._row(con, boss.id, "dragao")
     assert r["best"] == 15 and sorted(r["won"]) == [11, 12, 13, 14, 15]
-    assert "salto do 11" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? ORDER BY id DESC", (pid,)).fetchone()[0]
+    assert "salto do 11" in con.execute("SELECT text FROM pet_events WHERE pet_id = ? AND kind = 'boss' ORDER BY id DESC", (pid,)).fetchone()[0]
+    # o primeiro grau novo vencido do Dragão abre o chefão maior (a ficha v2; o estado é gravado por quem paga, `collect_boss`)
+    assert con.execute("SELECT 1 FROM pet_events WHERE pet_id = ? AND kind = 'moment' AND text LIKE '%Dragão%'", (pid,)).fetchone()
 
 
 def test_the_lair_step_migration_keeps_each_tier_at_its_level(settings, people):
@@ -9024,7 +9030,8 @@ def test_the_meteor_saving_does_not_vanish_in_a_friends_combo(skills_on, monkeyp
     casts = [s[0] - sk["delay"] for s in rp["skills"] if s[1] == 0 and s[2] == "meteoro"]  # a reprise guarda a queda
     assert casts and [c for c in rp["combos"] if c[1][0] == 1]  # o Meteoro saiu, e o amigo chamou combos
     joined = [c[0] for c in rp["combos"] if 0 in c[1][1:]]
-    assert all(any(cast - 1e-6 <= at < cast + sk["cd"] for cast in casts) for at in joined)  # só entra na recarga do Meteoro
+    # só entra na recarga do Meteoro (a reprise arredonda o tempo para 0,1 s: o combo na borda da recarga cai no mesmo décimo)
+    assert all(any(cast - 1e-6 <= at < cast + sk["cd"] + .1 for cast in casts) for at in joined)
 
 
 def test_the_fury_holds_the_power_from_the_hit_that_opens_it(skills_on):

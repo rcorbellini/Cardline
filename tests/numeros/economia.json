@@ -3,6 +3,8 @@
   "coins": 30,
   "po": 1.5
  },
+ "pet.GIFT_AT": 6.0,
+ "pet.GIFT_CHANCE": 0.3,
  "pet.NECTAR_DAYS": [
   3,
   2,
@@ -873,6 +875,7 @@
  },
  "petgoals.WEEK_PO": 30,
  "petgoals.WEEK_STONE": 1,
+ "petidentity.FEEL": 0.3,
  "petlair.COST_PART": 0.2,
  "petlair.EGG_CHANCE": 0.03,
  "petlair.QUEEN_CRYSTALS": 10,
@@ -891,6 +894,9 @@
  "petleague.STONE_EVERY": 3,
  "petleague.TABLE": 20,
  "petleague.WIN": 3,
+ "petlean.LOOT": {
+  "catador": 1.5
+ },
  "petlegacy.CATCHUP": 0.7,
  "petlegacy.CATCHUP_FULL": 0.85,
  "petlegacy.CRYSTAL": {
@@ -931,6 +937,7 @@
   "lendario": 4,
   "raro": 1
  },
+ "petlegacy.SAUDADE": 8,
  "petlook.LOOKS": {
   "arco_iris": {
    "kind": "rastro",

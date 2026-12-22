@@ -41,6 +41,8 @@
  "pet.BOOST_LIFE": 20,
  "pet.BOOST_RECOVER": 10800.0,
  "pet.BOOST_USE": 0.35,
+ "pet.BOSS_FADE": 0.55,
+ "pet.BOSS_LEARN": 0.05,
  "pet.CARE_TAU": 600.0,
  "pet.CLIMATE": {
   "abismo": {
@@ -148,6 +150,9 @@
  "pet.DISCOVER_XP": 10,
  "pet.DRILLS": 4,
  "pet.DRILL_EVERY": 10800.0,
+ "pet.DUEL_AT": 8.0,
+ "pet.DUEL_CARE": 1.3,
+ "pet.DUEL_CHANCE": 0.25,
  "pet.ELEMENTS": {
   "brasa": {
    "colors": [
@@ -322,7 +327,7 @@
    "joy": 10,
    "label": "Alga",
    "price": 20,
-   "text": "Salgada: puxa para a Maré."
+   "text": "Salgada: puxa para a Maré. Se ele gosta, fica mais intenso; se detesta, mais estável."
   },
   "alga_lunar": {
    "aff": 5,
@@ -343,7 +348,7 @@
    "joy": 10,
    "label": "Amora",
    "price": 20,
-   "text": "Colhida no escuro: puxa para a Sombra."
+   "text": "Colhida no escuro: puxa para a Sombra. Se ele gosta, fica mais competitivo; se detesta, mais humilde."
   },
   "amora_noite": {
    "aff": 5,
@@ -380,7 +385,7 @@
    "joy": 10,
    "label": "Castanha",
    "price": 20,
-   "text": "Dura de roer: puxa para a Rocha."
+   "text": "Dura de roer: puxa para a Rocha. Se ele gosta, fica mais metódico; se detesta, mais impulsivo."
   },
   "castanha_ferro": {
    "aff": 5,
@@ -401,7 +406,7 @@
    "joy": 10,
    "label": "Fruta",
    "price": 20,
-   "text": "Doce: puxa para a Folha."
+   "text": "Doce: puxa para a Folha. Se ele gosta, fica mais protetor; se detesta, mais independente."
   },
   "fruta_estrela": {
    "aff": 5,
@@ -442,7 +447,7 @@
    "joy": 10,
    "label": "Mel",
    "price": 20,
-   "text": "Das abelhas do Pico: puxa para o Raio."
+   "text": "Das abelhas do Pico: puxa para o Raio. Se ele gosta, fica mais experimentador; se detesta, mais apegado ao que conhece."
   },
   "mel_trovao": {
    "aff": 5,
@@ -476,7 +481,7 @@
    "joy": 10,
    "label": "Pimenta",
    "price": 20,
-   "text": "Arde: puxa para a Brasa."
+   "text": "Arde: puxa para a Brasa. Se ele gosta, fica mais ousado; se detesta, mais cauteloso."
   },
   "pimenta_dragao": {
    "aff": 5,
@@ -636,6 +641,7 @@
  "pet.NAME_MAX": 16,
  "pet.NAP": 14400.0,
  "pet.NEIGHBORS": 6,
+ "pet.OATH_FREE": 0.05,
  "pet.ORIGIN_V": 2,
  "pet.PERSONA_MIN": 0.3,
  "pet.PETTING": {
@@ -954,6 +960,7 @@
   45,
   80
  ],
+ "pet.SPOIL_ADORE": 3,
  "pet.STAGES": [
   [
    "filhote",
@@ -1334,6 +1341,958 @@
  "petarena.TRIP": 0.6,
  "petarena.TRIP_VULN": 0.5,
  "petarena.ZOOM": 45.0,
+ "petbirth.AXIS_FIT": {
+  "arena": [
+   [
+    "coragem",
+    0.2
+   ],
+   [
+    "orgulho",
+    0.15
+   ]
+  ],
+  "chefoes": [
+   [
+    "coragem",
+    0.15
+   ],
+   [
+    "laco",
+    0.1
+   ]
+  ],
+  "companhia": [
+   [
+    "laco",
+    0.45
+   ],
+   [
+    "orgulho",
+    -0.15
+   ]
+  ],
+  "defesa": [
+   [
+    "disciplina",
+    0.2
+   ]
+  ],
+  "expedicao": [
+   [
+    "curiosidade",
+    0.35
+   ]
+  ]
+ },
+ "petbirth.BIAS": 2.0,
+ "petbirth.COUNTS": {
+  "comum": [
+   0.55,
+   0.4,
+   0.05
+  ],
+  "epico": [
+   0.15,
+   0.5,
+   0.35
+  ],
+  "incomum": [
+   0.4,
+   0.5,
+   0.1
+  ],
+  "lendario": [
+   0.05,
+   0.45,
+   0.5
+  ],
+  "raro": [
+   0.25,
+   0.55,
+   0.2
+  ]
+ },
+ "petbirth.LATE": {
+  "caseiro": 0.13,
+  "catador": 0.06
+ },
+ "petbirth.MARK_FIT": {
+  "abnegado": {
+   "arena": [
+    -1,
+    "cai mais vezes"
+   ],
+   "companhia": [
+    1,
+    "cobre o aliado até o fim"
+   ]
+  },
+  "aprendeu_a_mudar": {
+   "arena": [
+    1,
+    "tenta outro jeito"
+   ],
+   "defesa": [
+    -1,
+    "troca de plano cedo"
+   ]
+  },
+  "arrogante": {
+   "arena": [
+    -1,
+    "subestima quem parece fraco"
+   ],
+   "chefoes": [
+    1,
+    "entra sem medo"
+   ]
+  },
+  "cacador_de_gigantes": {
+   "chefoes": [
+    1,
+    "chega perto do chefão maior"
+   ],
+   "defesa": [
+    -1,
+    "corre atrás do grande"
+   ]
+  },
+  "calejado": {
+   "arena": [
+    -1,
+    "demora a partir para cima"
+   ],
+   "chefoes": [
+    1,
+    "cansa o mais forte de longe"
+   ]
+  },
+  "confiante": {
+   "arena": [
+    1,
+    "encara o mais forte"
+   ],
+   "chefoes": [
+    -1,
+    "subestima o perigo"
+   ]
+  },
+  "desacreditado": {
+   "arena": [
+    -1,
+    "hesita contra iguais"
+   ],
+   "companhia": [
+    1,
+    "não se mete em briga à toa"
+   ]
+  },
+  "desapegado": {
+   "arena": [
+    -1,
+    "não guarda o que aprendeu com o rival"
+   ],
+   "companhia": [
+    1,
+    "não carrega derrota"
+   ]
+  },
+  "do_time": {
+   "arena": [
+    -1,
+    "sozinho, rende menos"
+   ],
+   "companhia": [
+    1,
+    "luta pelos que estão junto"
+   ]
+  },
+  "dono_do_caminho": {
+   "arena": [
+    1,
+    "tenta o próprio jeito"
+   ],
+   "companhia": [
+    -1,
+    "não segue ninguém"
+   ]
+  },
+  "explorador": {
+   "defesa": [
+    -1,
+    "fica fora mais tempo"
+   ],
+   "expedicao": [
+    1,
+    "acha mais nas longas"
+   ]
+  },
+  "guardiao": {
+   "arena": [
+    -1,
+    "larga o alvo"
+   ],
+   "defesa": [
+    1,
+    "cobre quem está caindo"
+   ]
+  },
+  "herdeiro": {
+   "arena": [
+    1,
+    "não foge do mais forte"
+   ],
+   "chefoes": [
+    -1,
+    "insiste quando devia sair"
+   ]
+  },
+  "jurou_revanche": {
+   "arena": [
+    1,
+    "não recua contra o rival"
+   ],
+   "defesa": [
+    -1,
+    "esquece o posto pelo rival"
+   ]
+  },
+  "ousado": {
+   "arena": [
+    1,
+    "vai até o fim"
+   ],
+   "chefoes": [
+    -1,
+    "não sabe parar"
+   ]
+  },
+  "pe_no_chao": {
+   "arena": [
+    -1,
+    "custa a crer que pode mais"
+   ],
+   "defesa": [
+    1,
+    "não se ilude"
+   ]
+  },
+  "perto_dos_seus": {
+   "companhia": [
+    1,
+    "cobre quem está do lado"
+   ],
+   "expedicao": [
+    -1,
+    "fica mais no posto"
+   ]
+  },
+  "primeiro_eu": {
+   "arena": [
+    1,
+    "não se arrisca à toa"
+   ],
+   "companhia": [
+    -1,
+    "os aliados contam menos com ele"
+   ]
+  },
+  "prudente": {
+   "arena": [
+    -1,
+    "larga luta que ia ganhar"
+   ],
+   "chefoes": [
+    1,
+    "sabe a hora de recuar"
+   ]
+  },
+  "resiliente": {
+   "arena": [
+    1,
+    "não larga o que funciona"
+   ],
+   "chefoes": [
+    -1,
+    "insiste no que não dá certo"
+   ]
+  },
+  "respeita_gigantes": {
+   "arena": [
+    -1,
+    "de longe, demora a derrubar"
+   ],
+   "chefoes": [
+    1,
+    "sai do combo"
+   ]
+  },
+  "sereno": {
+   "arena": [
+    -1,
+    "menos fome de vitória"
+   ],
+   "chefoes": [
+    1,
+    "ferido, mantém a calma"
+   ]
+  },
+  "traumatizado": {
+   "arena": [
+    -1,
+    "recua cedo, ferido"
+   ],
+   "chefoes": [
+    1,
+    "sai cedo do combo"
+   ]
+  },
+  "ultima_chama": {
+   "arena": [
+    1,
+    "vai com tudo"
+   ],
+   "chefoes": [
+    -1,
+    "cai mais vezes"
+   ]
+  }
+ },
+ "petbirth.OATH_FIT": {
+  "andarilho": {
+   "defesa": [
+    -1,
+    "não para no posto"
+   ],
+   "expedicao": [
+    1,
+    "quer conhecer o mundo"
+   ]
+  },
+  "cacador": {
+   "chefoes": [
+    1,
+    "vive para os chefões"
+   ],
+   "defesa": [
+    -1,
+    "larga o posto pelo chefão"
+   ]
+  },
+  "companheiro": {
+   "arena": [
+    -1,
+    "luta pelos outros, não pelo título"
+   ],
+   "companhia": [
+    1,
+    "estar com os outros"
+   ]
+  },
+  "duelista": {
+   "arena": [
+    1,
+    "vencer de frente"
+   ],
+   "companhia": [
+    -1,
+    "pensa na própria luta"
+   ]
+  },
+  "guardiao": {
+   "defesa": [
+    1,
+    "fica no posto"
+   ],
+   "expedicao": [
+    -1,
+    "não gosta de sair"
+   ]
+  },
+  "livre": {
+   "companhia": [
+    -1,
+    "obedece menos"
+   ],
+   "expedicao": [
+    1,
+    "decide sozinho para onde ir"
+   ]
+  }
+ },
+ "petbirth.RARITY_RANK": {
+  "comum": 0.0,
+  "epico": 0.75,
+  "incomum": 0.25,
+  "lendario": 1.0,
+  "raro": 0.5
+ },
+ "petbirth.STAR_CUTS": {
+  "arena": [
+   0.127,
+   0.25,
+   0.376,
+   0.497,
+   0.628
+  ],
+  "chefoes": [
+   0.098,
+   0.22,
+   0.341,
+   0.457,
+   0.576
+  ],
+  "colecao": [
+   0.05,
+   0.15,
+   0.3,
+   0.5,
+   0.7
+  ],
+  "companhia": [
+   0.03,
+   0.144,
+   0.264,
+   0.384,
+   0.515
+  ],
+  "defesa": [
+   0.112,
+   0.237,
+   0.352,
+   0.469,
+   0.588
+  ],
+  "expedicao": [
+   0.169,
+   0.287,
+   0.393,
+   0.506,
+   0.621
+  ]
+ },
+ "petbirth.TALENT_EXTRA": {
+  "comum": 0.0,
+  "epico": 0.4,
+  "incomum": 0.1,
+  "lendario": 0.6,
+  "raro": 0.2
+ },
+ "petbirth.TALENT_FIT": {
+  "arena": [
+   0.4,
+   [
+    "forca",
+    "velocidade",
+    "destreza"
+   ]
+  ],
+  "chefoes": [
+   0.4,
+   [
+    "inteligencia",
+    "vida"
+   ]
+  ],
+  "defesa": [
+   0.45,
+   [
+    "defesa",
+    "vida"
+   ]
+  ],
+  "expedicao": [
+   0.2,
+   [
+    "velocidade"
+   ]
+  ]
+ },
+ "petbirth.TRAITS": {
+  "brincalhao": [
+   "Brincalhão",
+   "Leva tudo na brincadeira.",
+   {
+    "chefoes": [
+     -1,
+     "perde o aviso do chefão"
+    ],
+    "companhia": [
+     1,
+     "o laço cresce rápido"
+    ],
+    "defesa": [
+     -1,
+     "não leva o posto a sério"
+    ],
+    "expedicao": [
+     1,
+     "o mau tempo não o abala"
+    ]
+   },
+   [
+    "mare",
+    "folha"
+   ]
+  ],
+  "casca_grossa": [
+   "Casca-grossa",
+   "Não sente a dor.",
+   {
+    "arena": [
+     -1,
+     "não percebe que está ferido e não recua"
+    ],
+    "chefoes": [
+     1,
+     "não se assusta com a pancada"
+    ],
+    "defesa": [
+     1,
+     "aguenta apanhar"
+    ],
+    "expedicao": [
+     -1,
+     "ignora o cansaço e volta esgotado"
+    ]
+   },
+   [
+    "rocha"
+   ]
+  ],
+  "caseiro": [
+   "Caseiro",
+   "Gosta de casa.",
+   {
+    "companhia": [
+     1,
+     "fica perto e cuida do rancho"
+    ],
+    "defesa": [
+     -1,
+     "larga o posto para voltar para casa"
+    ],
+    "expedicao": [
+     -1,
+     "volta cedo da trilha"
+    ]
+   },
+   [
+    "folha",
+    "rocha"
+   ]
+  ],
+  "catador": [
+   "Catador",
+   "Pega tudo o que brilha.",
+   {
+    "arena": [
+     -1,
+     "larga a briga para catar o que caiu"
+    ],
+    "chefoes": [
+     -1,
+     "vira as costas para o chefão para pegar o que caiu"
+    ],
+    "defesa": [
+     -1,
+     "sai do posto atrás do que brilha"
+    ],
+    "expedicao": [
+     1,
+     "acha o dobro do que os outros acham"
+    ]
+   },
+   [
+    "sombra",
+    "raio"
+   ]
+  ],
+  "cauteloso": [
+   "Cauteloso",
+   "Mede o risco antes de tudo.",
+   {
+    "arena": [
+     -1,
+     "recua cedo demais"
+    ],
+    "chefoes": [
+     1,
+     "sai da frente do golpe forte"
+    ],
+    "expedicao": [
+     1,
+     "volta inteiro da trilha difícil"
+    ]
+   },
+   [
+    "mare",
+    "folha"
+   ]
+  ],
+  "desconfiado": [
+   "Desconfiado",
+   "Não confia em ninguém de primeira.",
+   {
+    "chefoes": [
+     -1,
+     "coopera pouco com os aliados"
+    ],
+    "companhia": [
+     -1,
+     "demora a criar laço"
+    ],
+    "defesa": [
+     1,
+     "percebe o perigo antes"
+    ],
+    "expedicao": [
+     1,
+     "fareja a armadilha no caminho"
+    ]
+   },
+   [
+    "sombra"
+   ]
+  ],
+  "esquentado": [
+   "Esquentado",
+   "Pega fogo fácil.",
+   {
+    "arena": [
+     1,
+     "a fúria vira a luta"
+    ],
+    "chefoes": [
+     -1,
+     "persegue quem o acertou e sai do plano"
+    ],
+    "defesa": [
+     -1,
+     "sai do posto para revidar"
+    ]
+   },
+   [
+    "brasa"
+   ]
+  ],
+  "exibido": [
+   "Exibido",
+   "Quer plateia.",
+   {
+    "arena": [
+     1,
+     "cresce com gente olhando"
+    ],
+    "defesa": [
+     -1,
+     "acha o posto chato"
+    ],
+    "expedicao": [
+     -1,
+     "sozinho na trilha, perde o ânimo"
+    ]
+   },
+   [
+    "raio",
+    "brasa"
+   ]
+  ],
+  "grudento": [
+   "Grudento",
+   "Não sai de perto de quem gosta.",
+   {
+    "arena": [
+     -1,
+     "no todos contra todos, se expõe pelo amigo"
+    ],
+    "chefoes": [
+     1,
+     "fica junto do aliado e puxa os combos"
+    ],
+    "companhia": [
+     1,
+     "o laço cresce rápido"
+    ],
+    "expedicao": [
+     -1,
+     "sofre longe de casa"
+    ]
+   },
+   [
+    "mare"
+   ]
+  ],
+  "impulsivo": [
+   "Impulsivo",
+   "Age antes de pensar.",
+   {
+    "arena": [
+     1,
+     "abre a luta antes de todo mundo"
+    ],
+    "chefoes": [
+     -1,
+     "cai no golpe que o chefão avisou"
+    ],
+    "defesa": [
+     -1,
+     "larga o posto para correr atrás"
+    ]
+   },
+   [
+    "brasa",
+    "raio"
+   ]
+  ],
+  "inquieto": [
+   "Inquieto",
+   "Não para quieto.",
+   {
+    "arena": [
+     1,
+     "não fica parado para apanhar"
+    ],
+    "companhia": [
+     -1,
+     "não tem paciência para o treino"
+    ],
+    "defesa": [
+     -1,
+     "abandona o posto"
+    ],
+    "expedicao": [
+     1,
+     "anda mais e acha mais"
+    ]
+   },
+   [
+    "raio"
+   ]
+  ],
+  "leal": [
+   "Leal",
+   "Segue o dono.",
+   {
+    "arena": [
+     -1,
+     "sozinho, não sabe decidir"
+    ],
+    "companhia": [
+     1,
+     "faz o que você pede"
+    ],
+    "defesa": [
+     1,
+     "fica onde você mandou"
+    ],
+    "expedicao": [
+     -1,
+     "não se aventura sem você"
+    ]
+   },
+   [
+    "mare",
+    "folha"
+   ]
+  ],
+  "oportunista": [
+   "Oportunista",
+   "Vai no mais fácil.",
+   {
+    "arena": [
+     1,
+     "finaliza o ferido"
+    ],
+    "chefoes": [
+     -1,
+     "larga o chefão para pegar o fácil"
+    ],
+    "companhia": [
+     -1,
+     "os aliados confiam menos nele"
+    ]
+   },
+   [
+    "sombra"
+   ]
+  ],
+  "paciente": [
+   "Paciente",
+   "Espera o momento certo.",
+   {
+    "arena": [
+     -1,
+     "deixa os outros começarem e perde a iniciativa"
+    ],
+    "chefoes": [
+     1,
+     "guarda o poder para a janela"
+    ],
+    "defesa": [
+     1,
+     "aguenta o cerco sem se afobar"
+    ]
+   },
+   [
+    "rocha",
+    "folha"
+   ]
+  ],
+  "protetor": [
+   "Protetor",
+   "Cuida do mais fraco.",
+   {
+    "arena": [
+     -1,
+     "perde tempo cobrindo quem não é dele"
+    ],
+    "chefoes": [
+     1,
+     "cobre o aliado ferido"
+    ],
+    "defesa": [
+     1,
+     "não deixa ninguém passar"
+    ]
+   },
+   [
+    "rocha",
+    "mare"
+   ]
+  ],
+  "rancoroso": [
+   "Rancoroso",
+   "Não esquece quem o venceu.",
+   {
+    "arena": [
+     1,
+     "volta mais firme contra o mesmo rival"
+    ],
+    "companhia": [
+     -1,
+     "guarda a bronca por dias"
+    ]
+   },
+   [
+    "brasa",
+    "sombra"
+   ]
+  ],
+  "sangue_frio": [
+   "Sangue-frio",
+   "Não se abala com nada.",
+   {
+    "arena": [
+     -1,
+     "não tem a fúria que vira uma luta"
+    ],
+    "chefoes": [
+     1,
+     "lê o combo sem pânico"
+    ],
+    "companhia": [
+     -1,
+     "devolve pouco carinho"
+    ],
+    "defesa": [
+     1,
+     "não se apavora sob cerco"
+    ]
+   },
+   [
+    "rocha",
+    "sombra"
+   ]
+  ],
+  "solitario": [
+   "Solitário",
+   "Gosta da própria companhia.",
+   {
+    "arena": [
+     1,
+     "no todos contra todos, só pensa nele"
+    ],
+    "chefoes": [
+     -1,
+     "ignora o grupo"
+    ],
+    "companhia": [
+     -1,
+     "não faz questão de carinho"
+    ],
+    "expedicao": [
+     1,
+     "viaja sozinho sem se abalar"
+    ]
+   },
+   [
+    "sombra",
+    "brasa"
+   ]
+  ],
+  "teimoso": [
+   "Teimoso",
+   "Não larga uma ideia.",
+   {
+    "arena": [
+     -1,
+     "não troca de alvo quando devia"
+    ],
+    "chefoes": [
+     1,
+     "insiste no plano e não se desmancha com a fúria"
+    ],
+    "companhia": [
+     -1,
+     "obedece menos no treino"
+    ],
+    "defesa": [
+     1,
+     "segura o posto mesmo perdendo"
+    ]
+   },
+   [
+    "rocha"
+   ]
+  ],
+  "xereta": [
+   "Xereta",
+   "Mete o focinho em tudo.",
+   {
+    "chefoes": [
+     -1,
+     "vai mexer no que não devia"
+    ],
+    "defesa": [
+     -1,
+     "se distrai com qualquer barulho"
+    ],
+    "expedicao": [
+     1,
+     "acha o que ninguém acha"
+    ]
+   },
+   [
+    "folha"
+   ]
+  ]
+ },
+ "petbirth.VERSION": 2,
+ "petbond.AUTONOMY_STUBBORN": 0.1,
+ "petbond.MIN_DRILLS": 8,
+ "petbond.MIN_FOOD": 10,
+ "petbond.MIN_PETS": 6,
+ "petbond.ON_TIME_MAX": 3,
+ "petbond.TRUST_DAY": 4.0,
+ "petbond.TRUST_MISS": 6.0,
+ "petbond.TRUST_ON_TIME": 1.0,
+ "petbond.TRUST_SICK": 4.0,
+ "petbond.TRUST_START": 40.0,
+ "petbond.TRUST_STUBBORN": 0.25,
+ "petbond.VERSION": 1,
+ "petbond.WINDOW": 14,
  "petbrain.BINS": 24,
  "petbrain.DENSITY": 0.6,
  "petbrain.DRIVE": {
@@ -2520,6 +3479,31 @@
    "tatu": 3
   }
  },
+ "petidentity.DIET_CAP": 0.3,
+ "petidentity.DIET_FULL": 3.0,
+ "petidentity.DIET_RARE": 2.0,
+ "petidentity.DIET_STEP": 0.03,
+ "petidentity.PHASE": {
+  "adulto": 0.5,
+  "filhote": 1.0,
+  "jovem": 0.8,
+  "veterano": 0.3
+ },
+ "petidentity.PLASTIC": [
+  0.3,
+  1.0
+ ],
+ "petidentity.STYLE_PUSH": {
+  "disciplinado": 0.35,
+  "equilibrado": 0.15,
+  "mimado": -0.15,
+  "selvagem": -0.35
+ },
+ "petidentity.TEMPER": [
+  0.5,
+  1.5
+ ],
+ "petidentity.VERSION": 1,
  "petlair.ANCESTRAL": 8,
  "petlair.BASE_STEP": 50,
  "petlair.CAKE_PER_RARE": 2,
@@ -2591,12 +3575,1048 @@
  "petlair.WINDOW": 2,
  "petlair.XP_GRADE": 20,
  "petlair.X_LEVEL": 1050,
+ "petlean.AHEAD": 0.65,
+ "petlean.BOSS": {
+  "brincalhao": {
+   "escape": 0.7
+  },
+  "cacador_de_gigantes": {
+   "escape": 0.8,
+   "pref": -0.1
+  },
+  "casca_grossa": {
+   "pref": -0.15
+  },
+  "catador": {
+   "escape": 0.5,
+   "pref": -0.1
+  },
+  "cauteloso": {
+   "escape": 1.3,
+   "pref": 0.1
+  },
+  "confiante": {
+   "escape": 0.85,
+   "pref": -0.1
+  },
+  "desacreditado": {
+   "pref": 0.1
+  },
+  "desconfiado": {
+   "pref": 0.1
+  },
+  "esquentado": {
+   "escape": 0.8,
+   "pref": -0.15
+  },
+  "grudento": {
+   "pref": 0.05
+  },
+  "impulsivo": {
+   "escape": 0.6,
+   "pref": -0.1
+  },
+  "juramento:cacador": {
+   "escape": 1.15,
+   "pref": -0.05
+  },
+  "juramento:guardiao": {
+   "escape": 1.1
+  },
+  "oportunista": {
+   "wounded": true
+  },
+  "ousado": {
+   "pref": -0.05
+  },
+  "paciente": {
+   "escape": 1.15,
+   "pref": 0.05
+  },
+  "primeiro_eu": {
+   "escape": 1.15
+  },
+  "prudente": {
+   "escape": 1.1,
+   "pref": 0.05
+  },
+  "respeita_gigantes": {
+   "escape": 1.25,
+   "pref": 0.1
+  },
+  "sangue_frio": {
+   "escape": 1.3
+  },
+  "teimoso": {
+   "escape": 1.15
+  },
+  "xereta": {
+   "escape": 0.85
+  }
+ },
+ "petlean.CROWD": 4,
+ "petlean.DEFENSE": {
+  "brincalhao": {
+   "roam": 1.3
+  },
+  "casca_grossa": {
+   "roam": 0.8
+  },
+  "caseiro": {
+   "roam": 1.4
+  },
+  "catador": {
+   "retarget": -2,
+   "roam": 1.8
+  },
+  "desconfiado": {
+   "retarget": -1
+  },
+  "esquentado": {
+   "retarget": -1,
+   "roam": 1.3
+  },
+  "exibido": {
+   "roam": 1.3
+  },
+  "impulsivo": {
+   "retarget": -1,
+   "roam": 1.4
+  },
+  "inquieto": {
+   "retarget": -1,
+   "roam": 1.6
+  },
+  "juramento:guardiao": {
+   "retarget": 1,
+   "roam": 0.6
+  },
+  "juramento:livre": {
+   "roam": 1.2
+  },
+  "leal": {
+   "roam": 0.5
+  },
+  "paciente": {
+   "retarget": 1,
+   "roam": 0.7
+  },
+  "perto_dos_seus": {
+   "roam": 0.7
+  },
+  "protetor": {
+   "roam": 0.6
+  },
+  "sangue_frio": {
+   "retarget": 1
+  },
+  "teimoso": {
+   "retarget": 2,
+   "roam": 0.7
+  },
+  "xereta": {
+   "retarget": -1,
+   "roam": 1.3
+  }
+ },
+ "petlean.EQUAL": 3.0,
+ "petlean.FOE_HURT": 0.35,
+ "petlean.HURT": 0.5,
+ "petlean.LEANS": {
+  "abnegado": {
+   "target": "cover"
+  },
+  "arrogante": {
+   "nudge": [
+    [
+     "foe_weak",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.5
+    ]
+   ],
+   "sense": {
+    "any": {
+     "vantagem": 0.1
+    }
+   }
+  },
+  "calejado": {
+   "nudge": [
+    [
+     "stronger",
+     [
+      "hesita"
+     ],
+     "defende",
+     0.4
+    ]
+   ]
+  },
+  "casca_grossa": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.5
+    ]
+   ],
+   "pain": 0.6
+  },
+  "catador": {
+   "nudge": [
+    [
+     "any",
+     [
+      "ataca",
+      "defende",
+      "especial"
+     ],
+     "hesita",
+     0.55
+    ]
+   ],
+   "pain": 1.4,
+   "rules": [
+    "no_revenge"
+   ]
+  },
+  "cauteloso": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "ataca"
+     ],
+     "hesita",
+     0.35
+    ]
+   ],
+   "pain": 1.35
+  },
+  "confiante": {
+   "nudge": [
+    [
+     "stronger",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.5
+    ]
+   ],
+   "sense": {
+    "stronger": {
+     "vantagem": 0.15
+    }
+   }
+  },
+  "desacreditado": {
+   "nudge": [
+    [
+     "equal",
+     [
+      "ataca"
+     ],
+     "hesita",
+     0.25
+    ]
+   ],
+   "rules": [
+    "equal_hesitates"
+   ],
+   "sense": {
+    "equal": {
+     "vantagem": -0.15
+    }
+   }
+  },
+  "do_time": {
+   "nudge": [
+    [
+     "mate",
+     [
+      "defende"
+     ],
+     "ataca",
+     0.35
+    ],
+    [
+     "alone",
+     [
+      "ataca"
+     ],
+     "defende",
+     0.15
+    ]
+   ],
+   "sense": {
+    "alone": {
+     "vantagem": -0.05
+    },
+    "mate": {
+     "vinculo": 0.15
+    }
+   }
+  },
+  "esquentado": {
+   "nudge": [
+    [
+     "stung",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.6
+    ]
+   ],
+   "rules": [
+    "long_revenge"
+   ],
+   "target": "attacker"
+  },
+  "exibido": {
+   "nudge": [
+    [
+     "crowd",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.35
+    ]
+   ],
+   "sense": {
+    "crowd": {
+     "vantagem": 0.12
+    }
+   }
+  },
+  "grudento": {
+   "sense": {
+    "mate": {
+     "vinculo": 0.2
+    }
+   },
+   "target": "cover"
+  },
+  "guardiao": {
+   "target": "cover"
+  },
+  "herdeiro": {
+   "nudge": [
+    [
+     "stronger",
+     [
+      "hesita"
+     ],
+     "defende",
+     0.3
+    ]
+   ]
+  },
+  "impulsivo": {
+   "nudge": [
+    [
+     "open",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.6
+    ]
+   ],
+   "sense": {
+    "open": {
+     "vantagem": 0.2
+    }
+   }
+  },
+  "inquieto": {
+   "nudge": [
+    [
+     "any",
+     [
+      "defende"
+     ],
+     "ataca",
+     0.5
+    ]
+   ]
+  },
+  "juramento:companheiro": {
+   "sense": {
+    "mate": {
+     "vinculo": 0.15
+    }
+   },
+   "target": "cover"
+  },
+  "juramento:duelista": {
+   "nudge": [
+    [
+     "rival",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.3
+    ]
+   ]
+  },
+  "juramento:guardiao": {
+   "target": "cover"
+  },
+  "jurou_revanche": {
+   "nudge": [
+    [
+     "rival",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.6
+    ]
+   ],
+   "sense": {
+    "rival": {
+     "rival": 0.3
+    }
+   }
+  },
+  "leal": {
+   "nudge": [
+    [
+     "alone",
+     [
+      "ataca"
+     ],
+     "defende",
+     0.25
+    ]
+   ],
+   "rules": [
+    "alone_hesitates"
+   ]
+  },
+  "oportunista": {
+   "nudge": [
+    [
+     "foe_hurt",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.5
+    ]
+   ],
+   "target": "wounded"
+  },
+  "ousado": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "hesita"
+     ],
+     "ataca",
+     0.35
+    ]
+   ],
+   "pain": 0.8
+  },
+  "paciente": {
+   "nudge": [
+    [
+     "open",
+     [
+      "ataca"
+     ],
+     "defende",
+     0.35
+    ]
+   ],
+   "rules": [
+    "full_charge"
+   ],
+   "sense": {
+    "open": {
+     "vantagem": -0.15
+    }
+   }
+  },
+  "pe_no_chao": {
+   "nudge": [
+    [
+     "ahead",
+     [
+      "ataca"
+     ],
+     "defende",
+     0.2
+    ]
+   ],
+   "sense": {
+    "any": {
+     "vantagem": -0.05
+    }
+   }
+  },
+  "perto_dos_seus": {
+   "sense": {
+    "mate": {
+     "vinculo": 0.1
+    }
+   },
+   "target": "cover"
+  },
+  "primeiro_eu": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "ataca"
+     ],
+     "hesita",
+     0.25
+    ]
+   ],
+   "sense": {
+    "mate": {
+     "vinculo": -0.2
+    }
+   }
+  },
+  "protetor": {
+   "target": "cover"
+  },
+  "prudente": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "ataca"
+     ],
+     "hesita",
+     0.3
+    ]
+   ]
+  },
+  "rancoroso": {
+   "nudge": [
+    [
+     "rival",
+     [
+      "defende",
+      "hesita"
+     ],
+     "ataca",
+     0.5
+    ]
+   ],
+   "sense": {
+    "rival": {
+     "rival": 0.2
+    }
+   }
+  },
+  "sangue_frio": {
+   "rules": [
+    "no_revenge"
+   ]
+  },
+  "sereno": {
+   "pain": 0.75,
+   "sense": {
+    "ahead": {
+     "vantagem": -0.05
+    }
+   }
+  },
+  "solitario": {
+   "rules": [
+    "no_mate"
+   ]
+  },
+  "teimoso": {
+   "target": "sticky"
+  },
+  "traumatizado": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "ataca"
+     ],
+     "hesita",
+     0.35
+    ]
+   ],
+   "pain": 1.4
+  },
+  "ultima_chama": {
+   "nudge": [
+    [
+     "hurt",
+     [
+      "hesita",
+      "defende"
+     ],
+     "ataca",
+     0.3
+    ]
+   ],
+   "pain": 0.8
+  }
+ },
+ "petlean.LEARN": {
+  "aprendeu_a_mudar": 1.3,
+  "dono_do_caminho": 1.2,
+  "resiliente": 0.5
+ },
+ "petlean.LEARN_ALL": {
+  "juramento:duelista": 1.3
+ },
+ "petlean.MAP": {
+  "explorador": 1.2,
+  "inquieto": 1.2,
+  "xereta": 1.5
+ },
+ "petlean.NIGHT": [
+  19,
+  6
+ ],
+ "petlean.NIGHT_K": 0.3,
+ "petlean.OPENING": 8.0,
+ "petlean.RANCH": {
+  "caseiro": 1.5,
+  "inquieto": 0.85
+ },
+ "petlean.TRIP": {
+  "brincalhao": {
+   "hours": 1.1
+  },
+  "casca_grossa": {
+   "hours": 1.25
+  },
+  "caseiro": {
+   "hours": 0.75
+  },
+  "catador": {
+   "luck": 1.4
+  },
+  "cauteloso": {
+   "avoid": true
+  },
+  "desconfiado": {
+   "avoid": true
+  },
+  "exibido": {
+   "hours": 0.8
+  },
+  "explorador": {
+   "hours": 1.1,
+   "luck": 1.15
+  },
+  "grudento": {
+   "hours": 0.7
+  },
+  "inquieto": {
+   "hours": 0.85,
+   "luck": 1.15
+  },
+  "juramento:andarilho": {
+   "hours": 1.15,
+   "luck": 1.15
+  },
+  "leal": {
+   "hours": 0.8
+  },
+  "solitario": {
+   "hours": 1.15
+  },
+  "xereta": {
+   "hours": 1.2,
+   "luck": 1.3
+  }
+ },
  "petlive.KEEP": 172800.0,
  "petlive.L": 100.0,
  "petlive.PART_AID": 0.2,
  "petlive.PART_HELD": 0.3,
  "petlive.REPLAYS": 12,
  "petlive.STEP": 0.2,
+ "petmind.ALIVE": 0.15,
+ "petmind.CREDIT_K": 1.5,
+ "petmind.CREDIT_MAX": 1.0,
+ "petmind.DRAFT_MAX": 129600,
+ "petmind.FIGHTS_KEPT": 3,
+ "petmind.FORGET": 0.03,
+ "petmind.HABIT_RATE": 0.2,
+ "petmind.HURT_AT": 0.35,
+ "petmind.MOVES_MAX": 8,
+ "petmind.OUTCOME": 0.3,
+ "petmind.PHASE_FORGET": {
+  "adulto": 0.7,
+  "filhote": 1.5,
+  "jovem": 1.0,
+  "veterano": 0.4
+ },
+ "petmind.PHASE_LEARN": {
+  "adulto": 1.0,
+  "filhote": 1.5,
+  "jovem": 1.2,
+  "veterano": 0.6
+ },
+ "petmind.SAVED": 3.0,
+ "petmind.TEACH_DAY": 3,
+ "petmind.TEACH_K": 0.25,
+ "petmind.TEACH_REPEAT": 0.5,
+ "petmind.TEACH_WINDOW": 172800,
+ "petmoments.BOND_STEPS": [
+  3,
+  12,
+  40
+ ],
+ "petmoments.CLOSE_CALL": 0.15,
+ "petmoments.COOL_DAYS": 21,
+ "petmoments.COVER_FALL": 3.0,
+ "petmoments.DAY": 86400.0,
+ "petmoments.EASY_RUN": 5,
+ "petmoments.EQUAL": 3.0,
+ "petmoments.EXPLORER": 8,
+ "petmoments.FAMOUS": 16,
+ "petmoments.FRIEND_FLOOR": 0.3,
+ "petmoments.GAP_DAYS": 2,
+ "petmoments.HARD_FIGHTS": 10,
+ "petmoments.LIFE_END": 0.85,
+ "petmoments.LONG_DAYS": 60,
+ "petmoments.LONG_FLOOR": 0.4,
+ "petmoments.LONG_TRIP": 14400,
+ "petmoments.LOSS_RUN": 5,
+ "petmoments.MOMENTS": {
+  "caiu_protegendo": {
+   "ask": "Faria de novo?",
+   "choices": {
+    "faria": [
+     "Faria de novo",
+     "Valeu a queda.",
+     {
+      "coragem": 0.05,
+      "laco": 0.15
+     },
+     "abnegado"
+    ],
+    "primeiro_eu": [
+     "Primeiro você",
+     "Não precisa cair por ninguém.",
+     {
+      "laco": -0.1
+     },
+     "primeiro_eu"
+    ]
+   },
+   "label": "Caiu protegendo",
+   "what": "{name} caiu cobrindo {ally}."
+  },
+  "chefao_maior": {
+   "ask": "Eu tremi. Era para tremer?",
+   "choices": {
+    "foi": [
+     "Medo é normal, e você foi",
+     "Coragem não é não ter medo.",
+     {
+      "coragem": 0.15,
+      "emocao": 0.05
+     },
+     "cacador_de_gigantes"
+    ],
+    "respeito": [
+     "Respeite os gigantes",
+     "Chegar inteiro também é vencer.",
+     {
+      "coragem": -0.1,
+      "disciplina": 0.1
+     },
+     "respeita_gigantes"
+    ],
+    "time": [
+     "Ninguém derruba um gigante sozinho",
+     "Foi o time.",
+     {
+      "laco": 0.15,
+      "orgulho": -0.05
+     },
+     "do_time"
+    ]
+   },
+   "label": "O chefão maior",
+   "what": "{name} ajudou a derrubar {boss} no grau {grade}, o maior que ele já enfrentou."
+  },
+  "derrotas": {
+   "ask": "Será que eu sou forte o suficiente?",
+   "choices": {
+    "deixar": [
+     "Não precisa provar nada",
+     "Lutar não é tudo.",
+     {
+      "coragem": -0.15,
+      "laco": 0.1
+     },
+     "desacreditado"
+    ],
+    "persistir": [
+     "Vamos de novo",
+     "Perder faz parte.",
+     {
+      "coragem": 0.15,
+      "emocao": -0.1
+     },
+     "resiliente"
+    ],
+    "repensar": [
+     "Treinar e voltar diferente",
+     "Do mesmo jeito não dá.",
+     {
+      "curiosidade": 0.15,
+      "disciplina": 0.1
+     },
+     "aprendeu_a_mudar"
+    ]
+   },
+   "label": "Derrotas seguidas",
+   "what": "{name} perdeu {n} seguidas para quem tem a força dele."
+  },
+  "facil_demais": {
+   "ask": "Alguém aqui me para?",
+   "choices": {
+    "ninguem_para": [
+     "Ninguém te para",
+     "Você é o melhor daqui.",
+     {
+      "coragem": 0.05,
+      "orgulho": 0.2
+     },
+     "arrogante"
+    ],
+    "respeito": [
+     "Respeite todo mundo",
+     "Amanhã é outro dia.",
+     {
+      "disciplina": 0.05,
+      "orgulho": -0.1
+     },
+     "pe_no_chao"
+    ]
+   },
+   "label": "Vencer fácil demais",
+   "what": "{name} venceu {n} seguidas, sem dificuldade."
+  },
+  "fim": {
+   "ask": "O que fica de mim?",
+   "choices": {
+    "aproveitar": [
+     "Aproveitar cada dia",
+     "Sem pressa e sem medo.",
+     {
+      "emocao": -0.15
+     },
+     "sereno"
+    ],
+    "ficar": [
+     "Ficar perto dos seus",
+     "O tempo que resta é com quem está do lado.",
+     {
+      "disciplina": 0.05,
+      "laco": 0.1
+     },
+     "perto_dos_seus"
+    ],
+    "tudo": [
+     "Ir com tudo",
+     "Enquanto der, vale.",
+     {
+      "coragem": 0.15,
+      "orgulho": 0.05
+     },
+     "ultima_chama"
+    ]
+   },
+   "label": "O fim chegando",
+   "what": "{name} sente que a vida está perto do fim."
+  },
+  "grande_vitoria": {
+   "ask": "Foi sorte ou fui eu?",
+   "choices": {
+    "foi_voce": [
+     "Foi você",
+     "Você é forte.",
+     {
+      "coragem": 0.1,
+      "orgulho": 0.2
+     },
+     "confiante"
+    ],
+    "juntos": [
+     "Foi a gente junto",
+     "Ninguém vence sozinho.",
+     {
+      "laco": 0.15,
+      "orgulho": -0.05
+     },
+     "do_time"
+    ],
+    "sorte": [
+     "Foi sorte, e que sorte",
+     "Ninguém vence sempre.",
+     {
+      "emocao": -0.05,
+      "orgulho": -0.1
+     },
+     "pe_no_chao"
+    ]
+   },
+   "label": "A primeira grande vitória",
+   "what": "{name} venceu {rival}, muito mais forte que ele."
+  },
+  "por_um_fio": {
+   "ask": "Vale arriscar assim?",
+   "choices": {
+    "arriscar": [
+     "Valeu cada segundo",
+     "Até o fim.",
+     {
+      "coragem": 0.15,
+      "emocao": 0.05
+     },
+     "ousado"
+    ],
+    "cuidado": [
+     "Foi por pouco demais",
+     "Da próxima, recua antes.",
+     {
+      "coragem": -0.1,
+      "disciplina": 0.1
+     },
+     "prudente"
+    ]
+   },
+   "label": "Por um fio",
+   "what": "{name} venceu {rival} com quase nada de vida."
+  },
+  "recorde": {
+   "ask": "Eu sou melhor que ele?",
+   "choices": {
+    "brilhar": [
+     "Agora é a sua vez",
+     "Mostre do que é capaz.",
+     {
+      "orgulho": 0.2
+     },
+     "confiante"
+    ],
+    "orgulho": [
+     "Ele ficaria orgulhoso",
+     "Você carrega o nome dele.",
+     {
+      "coragem": 0.05,
+      "laco": 0.15
+     },
+     "herdeiro"
+    ],
+    "voce": [
+     "Você é você",
+     "Não precisa ser o outro.",
+     {
+      "curiosidade": 0.15,
+      "orgulho": -0.05
+     },
+     "dono_do_caminho"
+    ]
+   },
+   "label": "Passou de quem veio antes",
+   "what": "{name} passou do nível {level}, o maior a que {heir} chegou."
+  },
+  "rival": {
+   "ask": "Revanche ou deixar para lá?",
+   "choices": {
+    "deixa": [
+     "Deixa para lá",
+     "Ele não define você.",
+     {
+      "emocao": -0.1,
+      "orgulho": -0.05
+     },
+     "desapegado"
+    ],
+    "revanche": [
+     "Revanche",
+     "Até vencer.",
+     {
+      "coragem": 0.1,
+      "orgulho": 0.1
+     },
+     "jurou_revanche"
+    ]
+   },
+   "label": "O rival",
+   "what": "{name} perdeu {n} vezes a mais do que venceu para {rival}."
+  },
+  "salvou": {
+   "ask": "Valeu a pena se arriscar pelo outro?",
+   "choices": {
+    "cuide_de_si": [
+     "Valeu, mas cuide de você",
+     "Primeiro você inteiro.",
+     {
+      "coragem": -0.05,
+      "laco": -0.1
+     },
+     "primeiro_eu"
+    ],
+    "ninguem_fica": [
+     "Ninguém fica para trás",
+     "Faria de novo.",
+     {
+      "coragem": 0.05,
+      "laco": 0.2
+     },
+     "guardiao"
+    ]
+   },
+   "label": "Salvou um aliado",
+   "what": "{name} segurou {ally} de pé quando ia cair."
+  }
+ },
+ "petmoments.OPEN_DAYS": 3,
+ "petmoments.PASSION_MAX": 20,
+ "petmoments.RESPECT_AT": 3,
+ "petmoments.RIVAL_COOL": 60,
+ "petmoments.RIVAL_DEBT": 3,
+ "petmoments.SAVE_SHARE": 0.15,
+ "petmoments.SAVE_WINDOW": [
+  3.0,
+  6.0
+ ],
+ "petmoments.STREAK": 3,
+ "petmoments.STRONGER": 5.0,
+ "petmoments.TRAUMA_HEAL": 70.0,
+ "petmoments.VERSION": 1,
+ "petmoments.WARM_GRACE": 7,
  "petnoite.BACK": 691200.0,
  "petnoite.DAY": 5,
  "petnoite.FLOOR": 1.25,
@@ -4072,6 +6092,25 @@
  "petpower.TALENT_EVERY": 5,
  "petpower.TALENT_RANKS": 3,
  "petreunion.BASE": 10000000,
+ "petreunion.BOSS_EXPLORE": 0.2,
+ "petreunion.BOSS_MOVES": {
+  "ataca": [
+   -0.2,
+   0.6
+  ],
+  "defende": [
+   0.12,
+   1.0
+  ],
+  "especial": [
+   0.0,
+   1.0
+  ],
+  "hesita": [
+   0.08,
+   1.7
+  ]
+ },
  "petreunion.BOSS_R": 6.0,
  "petreunion.BOSS_VEL": 60.0,
  "petreunion.BROOD": {
@@ -4240,6 +6279,8 @@
   1.2,
   1.5
  ],
+ "petreunion.PLAN_K": 0.8,
+ "petreunion.PLAN_RATE": 0.3,
  "petreunion.PO": [
   60,
   60
@@ -4381,6 +6422,11 @@
  "petreunion.TAUNT_R": 35.0,
  "petreunion.TEASE": 172800.0,
  "petreunion.TELL": 2.0,
+ "petreunion.THINK_EVERY": 8.0,
+ "petreunion.THINK_FIRST": 1.0,
+ "petreunion.THINK_GAP": 0.7,
+ "petreunion.THINK_MS": 60,
+ "petreunion.THINK_SALTS": 4,
  "petreunion.THREAT_FADE": 0.98,
  "petreunion.TZ": -3,
  "petreunion.WARN": 3600.0,

@@ -4659,7 +4659,6 @@ perto de 19.500 de energia guardada, e o treino de hoje rende menos que o do com
   na força que mais rende dá de +26 a +2.263 pontos (de +5% a +90% do investido); o maior salto é de quem treinou as
   forças de talento baixo. É o que a regra quer (a build que ele teria se tivesse treinado ali), e o preço segura a volta.
 
-
 ## O prêmio dos chefões pela participação (21/12/2026, pedido do dono)
 
 O dono: "podemos fazer por participação, precisa colocar em algo pro suporte também". Na medida da v2 dos talentos, o tanque
@@ -4677,3 +4676,19 @@ atrai metade dos golpes dos chefões, mas o prêmio só via o dano, e a sala sem
   moedas, 1.430 → 1.428 de pó, 96 → 99 fragmentos, pelo arredondamento por conta).
 - **O degrau:** estender (o crédito do suporte de 13/12 virou a regra das três fatias, e o alvo que o chefão já persegue virou o
   "segurar"). Nada novo na tela: a Contribuição do grupo ganha a parte e o porquê.
+
+## O bichinho é um gacha de jeitos, e a comida molda (21/12/2026, decisões do dono no PR #1)
+
+- **A regra do nascimento:** o jogo é um gacha. O ovo traz a raridade, a personalidade e os traços, que apontam o lugar
+  em que ele rende mais (a arena, os chefões, a defesa, o rancho, a expedição), sem proibir os outros. Todo traço tem
+  custo, e alguns são ruins de vez ("só servem pra coleção, então tirar um épico ruim é possível"). Depois, o dia a dia
+  molda e os Momentos mudam para sempre. O mesmo épico com o mesmo sorteio, em duas contas, termina diferente.
+- **A personalidade age sozinha:** lutar, presentear, recusar e voltar antes são o jeito dele, e não um problema.
+- **O Catador acha mais guaraná:** fica. O guaraná cobra saúde, e o remédio é o recurso mais escasso; achar mais guaraná
+  não afrouxa a trava da energia.
+- **A comida molda** (o degrau 3: a comida do elemento já puxava a afinidade): cada elemento puxa um eixo, o gosto dá o
+  lado, e o sono firma. A comida tem teto na vida (0,3 por eixo, contra uns 0,1 de um Momento) e volta se a dieta mudar,
+  para o nascimento continuar contando. O que ele adora mima mais.
+- **O próximo passo:** levar o jeito à Grande Ruptura (a troca de frente), ao foco da Reunião, ao berrante e ao chamado de
+  ajuda, cada um como uma coluna da tabela do `petlean`, com troca, e a repaginação do Monstrodex à parte
+  (`docs/bichinho-ficha.md`, seção 8.1).

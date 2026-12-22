@@ -42,7 +42,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    O check "Aprovação do dono" (`scripts/ci/dono.py`) fica vermelho até ele pôr a etiqueta `dono-aprovou`, e um push novo a
    tira. **Nunca ponha nem tire essa etiqueta**: ela é a aprovação dele, e as sessões usam a conta dele.
    Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
-   a defesa, o covil, os chefões, a Grande Ruptura e a economia, `scripts/ci/reguas.py`) também são checks, com a main contra o PR:
+   a defesa, o covil, os chefões, a Grande Ruptura, a economia e o jeito, `scripts/ci/reguas.py` e `scripts/ci/jeito.py`) também são checks, com a main contra o PR:
    só informam, mas leia a tabela antes de entregar uma mudança no bichinho. No PR que mexe no bichinho, nas réguas ou
    na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
    mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
@@ -126,7 +126,19 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
   na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
   aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
-  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petmetrics.py` (as métricas do equilíbrio: o fluxo de tudo o que entra e sai, as rodadas da defesa com o placar de cada bichinho, a foto do dia e o uso; a leitura é o `scripts/bichinho_painel.py`; suba o `BALANCE` a cada mudança de número ou de regra), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petmanual.py`
+  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petmetrics.py` (as métricas do equilíbrio: o fluxo de tudo o que entra e sai, as rodadas da defesa com o placar de cada bichinho, a foto do dia e o uso; a leitura é o `scripts/bichinho_painel.py`; suba o `BALANCE` a cada mudança de número ou de regra), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petbirth.py` (o Nascimento: os traços de dois lados do ovo, nunca bônus, a terra natal, os tempos e onde o jeito rende em estrelas; a
+  régua em `scripts/bichinho_vocacao.py`), `petmoments.py` (os Momentos Formadores: o detector no desafio e no ciclo da
+  Arena, a escolha sem volta que move os eixos e deixa uma Marca de dois lados, e ele decidindo sozinho quando o prazo acaba), `petlean.py` (o motor
+  das inclinações: os traços e as Marcas mudam a decisão na arena, no desafio, na defesa, nos chefões e na expedição, nunca
+  o dano; a régua em
+  `scripts/bichinho_jeitos.py`), `petbond.py` (o Vínculo: a Confiança, o Afeto, o Respeito e a Autonomia dos últimos
+  dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petmind.py` (a Mente: a luta ensina pelo
+  crédito de cada jogada e pelos Instintos dele, pela vantagem sobre os Hábitos, com o resultado pesando pouco, as lições
+  do dia firmando no sono, a fase no tamanho da lição e no esquecimento, o ensino pela reprise e o esquecimento lento; a régua D compara com
+  `--mente velha`), `petsignature.py` (a Assinatura: a Constelação, o Lema e a biografia, só leitura da ficha), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
+  `pet.personality` leem dela), `petbehavior.py` (o comportamento à vista, a etapa 1 da Rede Neural v2: o mapa do que pesa nas decisões em cada lugar, a sonda da
+  rede em três camadas e as decisões de luta e o ensino dos últimos dias, em `GET /api/pet/comportamento`; a régua D em
+  `scripts/bichinho_regua_d.py`, `docs/bichinho-rede-v2.md`), `petmanual.py`
   (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
   para os programas; revise a cada mudança de regra) e `petpower.py`
   (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petfighter.py` (o lutador, o motor único
@@ -267,6 +279,8 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
   jogadores leem).
 - `docs/bichinho-mecanicas.md`: o mapa das mecânicas do bichinho (os sistemas, os recursos, as famílias, a escada do
   reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
+- `docs/bichinho-rede-v2.md`: a Rede Neural v2 (a identidade, o aprendizado e os Momentos Formadores): a auditoria do que
+  hoje muda as decisões, o baseline da régua D e as etapas que faltam, com os portões de decisão.
 - `docs/bichinho-sugestoes/`: como se analisa cada sugestão da caixa do rancho (o processo e o registro, no `README.md`)
   e a análise de cada uma.
 - `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a

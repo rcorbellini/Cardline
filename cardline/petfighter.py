@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from . import pet, petarena, petdefense, petpower, petskills, pettalents, petsupport
+from . import pet, petarena, petdefense, petlean, petpower, petskills, pettalents, petsupport
 
 
 @dataclass(frozen=True)
@@ -184,7 +184,8 @@ def as_defense(f: dict, owner: bool, place: str, ctx: str | None) -> dict:
             "dmg": round(f["dmg"], 3), "rate": round(f["rate"], 3), "gain": f["gain"], "reach": round(f["reach"], 2), "crit": round(f["crit"], 3),
             "every": f["every"], "miss": round(f["miss"], 3), "splash": round(f["splash"], 3), "slow": round(f["slow"], 3),
             "lives": min(petdefense.LIVES_MAX - petdefense.LIVES, int(s["vida"] // 60) + m["lives"]) if owner else 0,
-            "mood": f["mind"]["label"], "retarget_tries": petdefense.RETARGET_TRIES.get(f["mind"].get("top"), 2),
+            "mood": f["mind"]["label"],
+            "retarget_tries": max(0, petdefense.RETARGET_TRIES.get(f["mind"].get("top"), 2) + petlean.defense(state)["retarget"]),
             "spice": k["spice"], "double": m["double"], "fx_k": m["fx"], "chain_add": m["chain"],
             "basic_chance": m["basic_chance"], "talents": k["talents"], "bonds": k["bonds"], "hp": round(f["hp"], 3),
             "defense_stat": s["defesa"], "defense": f["armor"], "guard": f["guard"], "hp_k": m["hp"], "tree_sig": k["tree_sig"],
@@ -219,12 +220,14 @@ def as_brawler(f: dict) -> dict:
     valente cola, o sensível fica na ponta do alcance)."""
     row, k, traits = f["row"], f["kit"], f["traits"]
     m = k["m"]
+    lean = petlean.boss(f["state"])  # o jeito contra os chefões (`petlean.BOSS`): a distância e o sair do combo
     return {"pet": row["id"], "user": row["user_id"], "name": row["name"], "element": f["element"], "element2": f["element2"],
             "hp_max": float(round(f["hp"])), "dmg": f["dmg"], "splash": f["splash"], "rate": f["rate"], "reach": f["reach"], "speed": f["speed"],
             "armor": f["armor"], "dex": k["stats"]["destreza"], "crit": f["crit"], "critdmg": m["critdmg"], "pierce": m["pierce"], "every": f["every"],
             "guard": f["guard"], "thorns": m["thorns"], "regen": m["regen"], "lifesteal": m["lifesteal"], "spell_heal": m.get("spell_heal", 0.0),
             "taunt": m["taunt"], "echo": m["echo"], "bleed": m["bleed"], "double": m["double"], "disrupt": m["disrupt"],
-            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0))), "brave": traits.get("valente", 0.0),
+            "pref": max(.35, min(.95, .8 - .4 * traits.get("valente", 0.0) + .15 * traits.get("sensivel", 0.0) + lean["pref"])),
+            "brave": traits.get("valente", 0.0), "escape_k": lean["escape"], "wounded": lean["wounded"],
             "gain": f["gain"], **{key: m[key] for key in petsupport.MODS}, **_skill(f)}
 
 

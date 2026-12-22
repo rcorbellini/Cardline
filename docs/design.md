@@ -712,6 +712,12 @@ mesmo em todos os gráficos:
   confira o círculo ampliado na captura, não só a tela inteira.
 - **`<details>` fechado esconde a tabela da captura:** abra com
   `document.querySelectorAll('details.charttable').forEach(d => d.open = true)`.
+- **O `.kindchip` não quebra a linha (Quem ele é, 21/12/2026).** A etiqueta "Traço escondido · aparece em arena, chefões e
+  companhia" alargava a página a 320 px. Etiqueta com frase precisa de `white-space: normal` e `max-width: 100%` (e o canto
+  menos redondo, que a pílula de duas linhas fica estranha).
+- **`overflow-wrap: anywhere` parte a palavra no meio** ("experimentad / or" nos lados dos eixos, a 1200 px, na coluna
+  estreita do bichinho). Nos dois rótulos de uma barra, use `break-word` no da esquerda (quebra nos espaços) e `flex: none`
+  no da direita. E a grade de duas colunas com nome, estrelas e "i" (`.petvocation`) vira uma coluna abaixo de 440 px.
 
 ## Checklist de cada mudança na página
 

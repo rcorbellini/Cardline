@@ -30,7 +30,7 @@ KEYS = {"areas": "📸 A fotografia dos números", "triangulo": "🔺 O triângu
         "defesa": "🛡️ Builds contra cada defesa", "covil": "🕳️ Builds contra cada chefão do covil",
         "chefoes": "👑 A força de cada chefão", "alvos": "🎯 O jeito de cada chefão nos níveis 60, 120 e 400",
         "ruptura": "🌀 Builds na Grande Ruptura",
-        "economia": "💰 A economia de cada recurso"}
+        "economia": "💰 A economia de cada recurso", "jeito": "🧠 O jeito da Rede Neural v2"}
 # o que faz a régua valer: o código do bichinho, as réguas e a esteira, a fotografia dos números
 TOUCH = re.compile(r"^(cardline/pet\w*\.py|scripts/ci/|scripts/arena_balance\.py|scripts/bichinho_\w+\.py|tests/numeros/|\.github/)")
 LIMIT = 60_000  # o GitHub aceita até 65.536 caracteres num comentário

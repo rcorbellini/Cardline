@@ -54,6 +54,7 @@ luta (a regra da multidão, `petdefense.crowd_k`).
 from __future__ import annotations
 
 import collections
+import functools
 import json
 import math
 import random
@@ -61,7 +62,7 @@ import sqlite3
 import zlib
 from datetime import datetime, timedelta, timezone
 
-from . import auth, feed, notify, pet, petarena, petchest, petchronicle, petdefense, petgear, petpower, petsessions, petskills, petsupport
+from . import auth, feed, notify, pet, petarena, petbrain, petchest, petchronicle, petdefense, petgear, petlean, petmind, petpower, petsessions, petskills, petsupport
 
 DAY, HOUR, TZ = 1, 16, -3  # a terça (segunda é 0), às 16h, no horário de Brasília (UTC-3)
 # a Reunião em duas fases (11/12/2026, o dono): ela começa às 16h (era 19h), com a mesma batalha e a mesma janela de 5 h, e
@@ -486,7 +487,11 @@ def targets(con: sqlite3.Connection, rv: dict, fighters: list[dict], bros: list[
         role = choices[f["user"]]
         if role == "auto":
             r = rows.get(f["pet"])
-            role = auto_role(r["seed"], json.loads(r["state"]), f["pet"]) if r else ORDER[f["pet"] % len(ORDER)]
+            st = json.loads(r["state"]) if r else {}
+            if r and alive and petlean.boss(st)["wounded"]:  # o Oportunista larga o papel e vai no irmão mais ferido
+                out.append(min(alive, key=lambda j: (bros[j]["hp"] / max(1.0, bros[j]["hp_max"]), j)))
+                continue
+            role = auto_role(r["seed"], st, f["pet"]) if r else ORDER[f["pet"] % len(ORDER)]
         k = ORDER.index(role)
         out.append(next(j for j in (list(range(k, len(ORDER))) + list(range(k))) if j in alive) if alive else k)
     return out
@@ -735,7 +740,93 @@ def brawler(row: sqlite3.Row, state: dict, items, now: float, place: str, level:
     A personalidade decide a distância: o valente cola, o sensível fica na ponta do alcance. A conta mora no lutador: aqui só
     o campo de luta (a sala)."""
     from . import petfighter  # o petfighter importa este módulo
-    return petfighter.brawler(row, state, items, now, place, level, profile)
+    return petfighter.brawler(row, state, items, now, place, level, profile) | {"mind": mind_of(row, state, now)}
+
+
+# --- a rede nos chefões (20/12/2026, o dono: "a rede precisa aprender também nos chefes") -------------------------------
+# Até aqui o jeito decidia a distância e o sair do combo de uma vez, no começo (`petlean.BOSS`). Agora a rede escolhe de
+# `THINK_EVERY` em `THINK_EVERY` segundos, com o que ele sente na hora (a dor, a vantagem, o parceiro perto), um dos quatro
+# motores da luta, e cada um vira um jeito de lutar com o chefão (`BOSS_MOVES`); os traços e as Marcas continuam por cima,
+# na distância e no sair do combo de base. Cada escolha abre um trecho (`petmind.segment`), e o trecho vale pelo dano dado
+# menos o levado: a rodada fechada ensina a rede (`pet.learn_boss`), a mesma rede da arena. A defesa fica de fora (o dono).
+THINK_EVERY = 8.0  # de quanto em quanto a rede escolhe o jeito com o chefão
+THINK_FIRST = 1.0  # a primeira escolha; cada bichinho começa desencontrado (`THINK_GAP` por posição)
+THINK_GAP = .7
+THINK_MS = 60  # quanto a rede roda em cada escolha
+# A memória de cada chefão (21/12/2026, o dono: "aprender mais forte"): o crédito de cada trecho de 8 s é míope (contra o
+# Dragão, colar rende no trecho e custa na rodada), então ele guarda também o que cada jeito rendeu na rodada inteira contra
+# cada chefão (`pet.learn_boss`, `mind.boss_plan`). Em cada rodada ele leva um plano para cada chefão: o jeito que mais
+# rendeu, ou, com a chance da Curiosidade, outro (o que ele ainda não tentou primeiro). Em cada escolha, o plano vence a rede
+# com a chance `PLAN_K`; o resto é dela. A rodada ensina a rede pelo crédito de cada trecho e a memória pelo saldo da rodada.
+BOSS_EXPLORE = .2  # a chance de tentar outro plano, vezes 1 + a Curiosidade (o experimentador até 40%, o apegado menos)
+PLAN_K = .8
+PLAN_RATE = .3  # o quanto cada rodada move o valor do plano na memória
+# o motor da rede → o jeito com o chefão: (a distância somada ao `pref` de base, o sair do combo vezes o de base)
+BOSS_MOVES = {"ataca": (-.2, .6), "defende": (.12, 1.0), "especial": (0.0, 1.0), "hesita": (.08, 1.7)}
+
+
+THINK_SALTS = 4  # os sorteios da rede por situação: a mesma situação sente igual (a régua roda milhares de rodadas)
+
+
+def _think(mind: dict, felt: dict, salt: int) -> tuple[str | None, dict]:
+    """A escolha da rede e o rastro de cada motor, com o que ele sente arredondado (a dor e a vantagem de 0,1 em 0,1): a mesma
+    situação, com o mesmo sorteio (`THINK_SALTS` por situação), dá a mesma escolha e sai da memória (a luta dos chefões roda
+    muitas vezes: a reprise, a prévia do chamado e as réguas)."""
+    q = tuple(sorted((k, round(v, 1)) for k, v in felt.items()))
+    return _think_cached(mind["seed"], tuple(sorted(mind["temper"].items())), tuple(sorted(mind["learned"].items())), q,
+                         salt % THINK_SALTS, tuple(sorted((mind.get("tune") or {}).items())))
+
+
+@functools.lru_cache(maxsize=20000)
+def _think_cached(seed, temper, learned, felt, k, tune) -> tuple[str | None, dict]:
+    activity = petbrain.run(seed, dict(temper), dict(learned), dict(felt), ms=THINK_MS,
+                            salt=zlib.crc32(f"reuniao-rede:{seed}:{felt}:{k}".encode()) & 0x7FFFFFFF, tune=dict(tune))
+    move = activity.winner(petbrain.FIGHT)
+    traces = {m: petbrain.trace(activity, m) for m in BOSS_MOVES}
+    return move, traces
+
+
+def mind_out(p: dict) -> dict:
+    """O que a rodada leva para a lição (`pet.learn_boss`): o crédito de cada ligação, o valor de cada situação, as jogadas
+    e o que a rede escolheu, arredondados (a rodada fechada guarda isto)."""
+    top = dict(sorted(p["trace"].items(), key=lambda kv: -kv[1])[:12])
+    return {"acct": {k: round(v, 4) for k, v in p["acct"].items()}, "acct_e": {k: round(v, 4) for k, v in p["acct_e"].items()},
+            "sit_v": {k: [round(v[0], 4), v[1]] for k, v in p["sit_v"].items()}, "moves": p["moves"],
+            "trace": {k: round(v, 4) for k, v in top.items()}, "instinct": p.get("instinct"), "habits": p.get("habits") or {},
+            "seen": dict(p["seen"]), "plans": {k: v for k, v in (p.get("plans") or {}).items() if v}, "value": round(round_value(p), 4)}
+
+
+def round_value(p: dict) -> float:
+    """O saldo da rodada inteira, em vidas dele, pelos Instintos (o que é recompensa para ele): o dano dado menos o levado."""
+    want = p.get("instinct") or {"dealt": 1.0, "taken": 1.0}
+    hp = max(1.0, p["hp_max"])
+    return want["dealt"] * sum(p["dealt"]) / hp - want["taken"] * p["taken"] / hp
+
+
+def mind_of(row, state: dict, now: float) -> dict:
+    """O que a rede precisa para escolher nos chefões, tirado do bichinho quando ele entra na sala (a sala guarda isto: a
+    reprise da rodada sai igual mesmo depois de ele aprender)."""
+    from . import petidentity, petmind
+    seed = row["seed"]
+    return {"seed": seed, "tune": pet.ELEMENTS[row["element"]]["tune"],
+            "temper": {k: round(v, 4) for k, v in petidentity.temper(state, seed).items()},
+            "learned": dict(state.get("learned") or {}),
+            "felt": {k: round(v, 3) for k, v in pet.senses(state, now).items()},
+            "instinct": petmind.instinct(state, seed), "habits": dict(((state.get("mind") or {}).get("boss_habits")) or {}),
+            "explore": round(max(0.0, BOSS_EXPLORE * (1 + petidentity.axis(state, seed, "curiosidade"))), 3),
+            "plan": {k: dict(v) for k, v in (((state.get("mind") or {}).get("boss_plan")) or {}).items()}}
+
+
+def plan_for(mind: dict, boss: str, salt: str) -> str | None:
+    """O plano da rodada contra o chefão `boss`: com a chance da Curiosidade (`explore`), um jeito que ele ainda não tentou
+    (ou outro qualquer, se já tentou todos); senão, o que mais rendeu entre os que ele já tentou. Sem memória e sem tentar,
+    nenhum: a rede escolhe sozinha."""
+    memory = (mind.get("plan") or {}).get(boss) or {}
+    rng = random.Random(zlib.crc32(f"plano:{mind['seed']}:{salt}:{boss}".encode()))
+    if rng.random() < mind.get("explore", 0.0):
+        fresh = [m for m in BOSS_MOVES if m not in memory]
+        return rng.choice(fresh or list(BOSS_MOVES))
+    return max(memory, key=lambda m: (memory[m][0], m)) if memory else None
 
 
 def room(con: sqlite3.Connection, fighters: list[dict], row: sqlite3.Row, state: dict, now: float) -> list[dict]:
@@ -837,7 +928,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                   "taunt": TAUNT_EVERY / 2, "heal": HEAL_EVERY, "wound": 0.0, "taken": 0.0, "healed": 0.0, "hide": 0.0, "meal": None, "bleed": None, "bled": 0.0,
                   "defense": DEFENSE.get(b["key"], (0.0, 0.0))[0] * scale, "guard": DEFENSE.get(b["key"], (0.0, 0.0))[1],
                   "guard_out": (DEFENSE.get(b["key"], (0.0, 0.0)) + (None,))[2],
-                  "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
+                  "hp0": max(1e-9, EVENT_HP * scale if event else float(b["hp"])), "keys": [[0.0, round(x, 1), round(y, 1), round(b["hp"], 2)]]})
         # o momento dele, em todo contexto (09/12/2026, o dono: "o chefe que dá poder no covil não pode simplesmente não ter esses
         # poderes em outro contexto"): no chefão sozinho e em cada irmão da Reunião, que começam desencontrados
         # presa, a cabeça nova luta no momento do filho, mesmo de quem tem o golpe da lore como momento (`LORE_MOMENT`), e
@@ -887,6 +978,12 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     meteors: list[list] = []  # [hora da queda, bichinho, x, y]
     skill_log: list[list] = []  # [tempo, bichinho, a habilidade, quantos pegou] (a reprise, como na arena)
     open_modes: dict[int, list] = {}  # o modo aberto de cada bichinho (a linha dele): ganha a hora em que acabou, para o desenho
+    for i, p in enumerate(P):  # a rede nos chefões: a base do jeito e a primeira escolha de cada um
+        if p.get("mind"):
+            mind = p["mind"]
+            p.update(base_pref=p["pref"], base_escape=p.get("escape_k", 1.0), think_at=THINK_FIRST + THINK_GAP * (i % 6), thought=0,
+                     instinct=mind.get("instinct"), habits=mind.get("habits") or {}, dealt_sum=0.0, taken_sum=0.0, seg=None,
+                     acct={}, acct_e={}, sit_v={}, moves=[], trace={}, seen=collections.Counter())
     capacity = [p["every"] for p in P]
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
     rec = {"cracks": [], "breaths": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
@@ -1203,6 +1300,40 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 return min(near, key=lambda s: dist(p, s))
         return mine
 
+    def think(p: dict, g: dict) -> None:
+        """A rede escolhe o jeito com o chefão para o próximo trecho (`BOSS_MOVES`), com o que ele sente agora."""
+        mind = p["mind"]
+        p["think_at"] = t + THINK_EVERY
+        p["thought"] += 1
+        mate = any(q is not p and q["down"] is None and not q["out"] and dist(p, q) <= petarena.MATE_NEAR for q in P)
+        mine = p["hp"] / max(1.0, p["hp_max"])
+        theirs = max(0.0, min(1.0, g["hp"] / g["hp0"])) if "hp0" in g else 1.0
+        felt = dict(mind["felt"])
+        felt.update(dor=max(felt.get("dor", 0.0), (1 - mine) * petarena.PAIN), vantagem=max(0.0, min(1.0, .5 + (mine - theirs) / 2)),
+                    rival=0.0, vinculo=1.0 if mate else felt.get("vinculo", 0.0))
+        brain_salt = zlib.crc32(f"reuniao-rede:{salt}:{p['pet']}:{p['thought']}".encode()) & 0x7FFFFFFF
+        move, chosen = _think(mind, felt, brain_salt)
+        p["dealt_sum"], p["taken_sum"] = sum(p["dealt"]), p["taken"]
+        plans = p.setdefault("plans", {})
+        if g["key"] not in plans:  # o plano contra este chefão, um por rodada (a memória do chefão)
+            plans[g["key"]] = plan_for(mind, g["key"], salt)
+        if plans[g["key"]] and move != plans[g["key"]] and random.Random(brain_salt).random() < PLAN_K:
+            move = plans[g["key"]]
+            p["seen"]["plano"] += 1
+        if move is None:  # a rede quieta: fica o jeito de antes, e o trecho não é dela
+            petmind.drop(p, t)
+            p["seen"]["quieta"] += 1
+            return
+        d, k = BOSS_MOVES[move]
+        p["pref"] = max(.3, min(.98, p["base_pref"] + d))
+        p["escape_k"] = p["base_escape"] * k
+        chosen = chosen.get(move) or {}
+        p["trace"] = petbrain.merge(p["trace"], chosen)
+        petmind.segment(p, t, move, chosen, mate)
+        p["seg"]["boss"] = g["key"]
+        p["seen"][move] += 1
+        log[f"rede:{move}"] += 1
+
     def dash(b: dict, up_: list[dict], amount: float) -> None:
         """A arrancada: o irmão pula no bichinho mais longe e bate nele."""
         far = max(up_, key=lambda p: (p["threat"], dist(p, b), -p["i"]))
@@ -1268,6 +1399,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             return False  # ninguém vindo nele
         p["hits"] += gain_  # o ataque vira a habilidade: a garra dele entra antes de ela gastar
         p["hits"] -= sk["garra"]
+        if model:  # o mesmo teto de dois poderes do ataque (o I12): o que passa vira a sobra, e não garra guardada
+            p["lost"] = p.get("lost", 0.0) + petskills.overflow(p, petskills.ceiling(p, p["every"]), p["every"], "hits")
         if record:
             petpower.record_charge(charge_tracks[p["i"]], t, p["hits"], p["every"], p["hits"] + sk["garra"])
         p["sk_ready"] = t + sk["cd"]
@@ -1458,6 +1591,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             g = goal(p)
             if g is None:
                 break
+            if p.get("mind") and t >= p["think_at"] - 1e-6 and "kit" in g:  # a rede escolhe o jeito com o chefão (não com a cria)
+                think(p, g)
             if p["push"]:  # empurrado pela onda: vai para trás, sem bater
                 p["y"] = min(H - 2.0, p["y"] + PUSH * DT * 2)
                 p["push"] = max(0.0, p["push"] - DT)
@@ -2032,7 +2167,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                                              petpower.combo(*els)["label"]])
                     for p in up:  # quem vê o aviso a tempo sai do raio
                         if math.hypot(p["x"] - center["x"], p["y"] - center["y"]) <= PAIR_R and not on(p, "stun") and not on(p, "root") \
-                                and rng.random() < ESCAPE * min(1.0, p["speed"] / 10) * (1 - .5 * p["brave"]):
+                                and rng.random() < ESCAPE * min(1.0, p["speed"] / 10) * (1 - .5 * p["brave"]) * p.get("escape_k", 1.0):
                             p["x"] = min(W - 2.0, max(2.0, p["x"] + PAIR_R * (1 if p["x"] >= center["x"] else -1)))
                             key(p, True)
                             log["saiu do combo"] += 1
@@ -2040,11 +2175,16 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
     def _net(b: dict) -> float:
         return max(0.0, 1 - b["healed"] / b["taken"]) if b["taken"] else 1.0
 
+    for p in P:  # fecha o último trecho de cada um: a lição da rodada (`pet.learn_boss`)
+        if p.get("mind"):
+            p["dealt_sum"], p["taken_sum"] = sum(p["dealt"]), p["taken"]
+            petmind.close(p, t)
     if record and skill_log:
         rec["skills"] = skill_log
     out = {"t": t, "mid": mid, "log": log, "command": command, "opened": head["opened"], "net": [1.0, 1.0, 1.0], "bros": B, "brood": [round((t if s["down"] is None else s["down"]) - s["born"], 1) for s in S],
            "pets": [{"pet": p["pet"], "dealt": p["dealt"], "falls": p["falls"], "taken": p["taken"], "took": p["took"], "held": p["held"], "healed": p["healed"], "starved": p["starved"],
-                     "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"]} for p in P]}
+                     "biggest": p["biggest"], "pulls": p["pulls"], "combos": p["combos"], "hp_max": p["hp_max"],
+                     **({"mind": mind_out(p)} if p.get("mind") else {})} for p in P]}
     if support.active:
         for i, stats in enumerate(out["pets"]):
             stats["support"] = support.credit[i]

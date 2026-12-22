@@ -42,7 +42,7 @@ from collections import Counter
 from functools import lru_cache
 from datetime import datetime
 
-from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petgoals, petlegacy, petlook, petmetrics, petpower, petreport, petskills, petsupport, pettalents
+from . import auth, feed, notify, pet, petchest, petchronicle, petgear, petgoals, petlean, petlegacy, petlook, petmetrics, petpower, petreport, petskills, petsupport, pettalents
 
 PATH = 100.0  # o comprimento do caminho
 SLOTS = (16.0, 38.0, 60.0, 82.0)  # os postos ao lado do caminho: o primeiro é o do dono
@@ -2825,7 +2825,7 @@ def _combos(con: sqlite3.Connection, row: sqlite3.Row, state: dict, fighters: li
     for mate, n in sorted(res.get("mates", {}).items()):  # o laço com quem fez combo junto
         tie = bonds.setdefault(str(mate), {"name": names.get(mate, "?"), "combos": 0})
         before = pet.bond_level(tie["combos"])
-        tie.update(name=names.get(mate, tie["name"]), combos=tie["combos"] + n)
+        tie.update(name=names.get(mate, tie["name"]), combos=tie["combos"] + n, seen=round(at))  # `seen`: a amizade esquenta
         after = pet.bond_level(tie["combos"])
         if after > before:
             pet._event(con, row, "bond", f"{row['name']} e {tie['name']} agora são {pet.bond_label(after).lower()}: o combo dos dois sai mais forte.", at)
@@ -2867,9 +2867,10 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
     boss = level % 10 == 0
     home = pet.PLACES[place].get("element")
     got: Counter = Counter()
-    if rng.random() < FOOD_DROP:
+    find = petlean.loot(state)  # o Catador acha mais (`petlean.LOOT`)
+    if rng.random() < FOOD_DROP * find:
         got[pet.PLACES[place].get("item", "biscoito")] += 1
-    if boss or rng.random() < RARE_DROP:
+    if boss or rng.random() < RARE_DROP * find:
         got[pet.RARE_OF[home or rng.choice(pet.WHEEL)]] += 1
     if boss and rng.random() < CAKE_BOSS:
         got["bolo"] += 1
@@ -2896,7 +2897,7 @@ def _reward(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, fig
                 notify.add(con, row["user_id"], "pet", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)}.",
                            link="#/inicio/bichinho")
                 pet._event(con, row, "gear", f"A defesa {OF[place]} rendeu um item {label}: {petgear.name(item)} (nível {level}).", at)
-    if rng.random() < (ACAI_BOSS if boss else BOOST_DROP):  # o pique: o idle ajuda a treinar
+    if rng.random() < (ACAI_BOSS if boss else BOOST_DROP * find):  # o pique: o idle ajuda a treinar
         key = "acai" if boss else "guarana"
         state["items"][key] = state["items"].get(key, 0) + 1
         away["items"][key] = away["items"].get(key, 0) + 1

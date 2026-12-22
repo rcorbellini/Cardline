@@ -106,6 +106,7 @@ jobs:
           - { chave: alvos, titulo: "O jeito de cada chefão (os alvos) nos níveis 60, 120 e 400", comando: "scripts/ci/reguas.py comparar alvos --base HEAD^1" }
           - { chave: ruptura, titulo: "Builds na Grande Ruptura (a corrupção)", comando: "scripts/ci/reguas.py comparar ruptura --base HEAD^1" }
           - { chave: economia, titulo: "A economia de cada recurso: uma semana da conta de referência", comando: "scripts/ci/reguas.py comparar economia --base HEAD^1" }
+          - { chave: jeito, titulo: "O jeito: a rede nos chefões, a ficha que prevê, o dia e a noite, o sozinho e as vocações", comando: "scripts/ci/reguas.py comparar jeito --base HEAD^1" }
     steps:
       # o primeiro pai do merge do PR é a main de antes, o "antes" da régua
       - uses: actions/checkout@v4

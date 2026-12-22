@@ -757,7 +757,8 @@ def _close_reunion(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, 
     petreunion.descend(con, rv)  # o último caiu dentro da janela: a Rainha das Doze desce no mesmo lugar (a fase 2)
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
                                     **({"support": round(r["support"], 2)} if r.get("support") else {}),
-                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {})}
+                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {}),
+                                    **({"mind": r["mind"]} if r.get("mind") else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]}, "command": res["command"]}
 
@@ -924,7 +925,8 @@ def _close_free(con: sqlite3.Connection, F: dict, row: sqlite3.Row, a: dict, res
         petreunion.queen_round(con, boss["slot"], a["pets"], row["t0"] + (t_c if t_c is not None else row["length"]))
     return {"pets": {str(p["pet"]): {"user": p["user"], "dealt": [round(x, 2) for x in r["dealt"]], "combos": r["combos"], "falls": r["falls"],
                                     **({"support": round(r["support"], 2)} if r.get("support") else {}),
-                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {})}
+                                    **({"held": round(sum(r["held"]), 2)} if sum(r.get("held", ())) else {}),
+                                    **({"mind": r["mind"]} if r.get("mind") else {})}
                      for p, r in zip(a["pets"], res["pets"])},
             "names": {str(p["pet"]): p["name"] for p in a["pets"]},
             # o dano do time sai das mesmas partes arredondadas de cada um: a parte de um nunca passa do time
@@ -949,6 +951,8 @@ def credit(con: sqlite3.Connection, row: sqlite3.Row, state: dict, d: dict, F: d
     st["log"] = ([{"level": d["level"], "siege": True, "reunion": F["kind"] == "reuniao", "at": petdefense._iso(ts), "combos": len(mine["combos"]),
                    "falls": mine["falls"], "solo": int(sum(mine["dealt"]))}] + st.get("log", []))[:petdefense.LOG]
     petchronicle.count_falls(st, F["key"], mine["falls"])  # as quedas do bichinho nesta luta (o relato do diário)
+    if mine.get("mind"):  # a rede nos chefões: o que cada escolha rendeu na rodada ensina a mesma rede da arena
+        pet.learn_boss(row, state, mine["mind"], mine["falls"] == 0, ts)
     if F["kind"] == "chefao" and tally is not None:
         boss = F["boss"]
         tally.add("chefao", place, ts, rounds=1, falls=mine["falls"], team_falls=result["team"]["falls"], combos=len(mine["combos"]),

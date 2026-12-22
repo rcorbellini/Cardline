@@ -17,7 +17,7 @@ from fastapi.openapi.utils import get_openapi
 
 from . import auth
 
-VERSION = "2026.12.21.15"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
+VERSION = "2026.12.21.16"  # suba quando o contrato mudar (rota, corpo, ação, campo da resposta ou o texto do guia)
 CHARGE_REPLAY = (" Nas reprises novas, `replay.charge` tem uma lista por lutador, na ordem do time. Cada mudança traz "
                  "[segundo, fração de garra de 0 a 1] e, quando há gasto, um terceiro valor com a fração antes do poder.")
 SCOPE = "bichinho"
@@ -135,7 +135,36 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                           "que se sabe antes de abrir: `rarity` quando é fixa, senão o piso `floor`, o teto `best`, a chance do "
                           "lendário `legend` e a tabela `odds`), os baús e o "
                           "`diary` (as últimas 30 linhas; o boletim da hora tem `kind` = `report` e os números em `data`). "
-                          "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho."),
+                          "Ler já faz a conta do tempo: a defesa, a volta da expedição, o que ele fez sozinho. Quem ele é fica em "
+                          "`pet.identity`: os seis eixos (`axes`, de −1 a +1, com os dois lados em `low` e `high`, a palavra em `word`, "
+                          "o nascimento em `born`, o que a criação e a vida mexeram em `raising` e `life` e o quanto ainda muda nesta "
+                          "fase em `plastic`) e o corpo (`body`, o Apetite e o Sono). `pet.temper` é a mesma ficha no formato de antes. O que nasceu travado no ovo fica em "
+                          "`pet.birth`: os traços (`traits`, de dois a quatro jeitos de ser; cada um com o que faz em cada contexto em "
+                          "`leans`, `sign` +1 se ajuda e −1 se atrapalha; nenhum é bônus; os escondidos vêm com `hidden` e só os "
+                          "contextos que os revelam em `reveal`), onde o jeito rende (`vocation`, de 0 a 5 estrelas na arena, na "
+                          "defesa, nos chefões, na expedição, na companhia e na coleção, com o porquê em `why`, e o resumo em "
+                          "`best_at`), onde ele rende hoje (`today`, por lugar: as estrelas de agora em `stars`, as do ovo em `born`, a "
+                          "diferença em `change` e o porquê em `why`, cada parte com o quanto somou em `delta`: o talento, os "
+                          "eixos de agora, os traços, as Marcas e o Juramento), a terra natal (`home`) e os tempos (`likes`, `hates`). Os Momentos Formadores ficam em "
+                          "`pet.moments`: o aberto (`open`, com o que aconteceu em `what`, o conflito em `ask`, as respostas em "
+                          "`choices`, cada uma com os eixos que move em `moves` e a Marca que deixa, e as horas que faltam em "
+                          "`hours_left`), a história (`log`, com `by` = `dono` ou `ele`), as Marcas (`marks`, cada uma com o lado "
+                          "bom em `good`, o custo em `cost` e, na ferida, a cura em `cure`), as Paixões (`passions`, de 0 a 20, `kind` "
+                          "`amizade`, `rivalidade`, `respeito` (o rival vencido) ou `saudade` (de quem veio antes); elas mudam com o "
+                          "tempo: `cooling` quando estão esfriando, `turned` quando mudaram de lado; `famous` a "
+                          "partir de 16), o nome que a vida deu (`epithet`) e o Juramento (`oath`: o feito em `sworn`, e `open` "
+                          "quando ele já pode jurar). A Assinatura fica em `pet.signature`: o nome com o epíteto (`title`), o Lema "
+                          "(`motto`, a frase em `text` e de onde veio em `from`), a Constelação (`constellation`, pontos de 0 a "
+                          "1: os seis eixos de nascença em `born` e os de agora em `now`, as Marcas em `stars`, as Paixões em "
+                          "`passions` e a cor do Juramento em `color`) e a biografia (`biography`, as frases da vida dele em "
+                          "ordem, cada uma com `at` e `kind`). É só leitura: nada nela muda o que ele faz. O dia da Mente fica em "
+                          "`pet.mind_day`: as lições de luta esperando o sono (`draft`, com quantas em `n`), a última noite "
+                          "(`night`, as ligações que mais mudaram em `moved`; `why` = `sono` ou `cansaco`, quando firmou sem "
+                          "dormir) e os Hábitos (`habits`, o valor que ele espera de cada situação; `resultado` vai de −1, "
+                          "espera perder, a +1) e as lutas que dá para ensinar (`teach`, veja `POST /api/pet/ensinar`). O Vínculo fica em "
+                          "`pet.vinculo`: as quatro barras de 0 a 100 (`bars`: a Confiança, o Afeto, o Respeito e a Autonomia, dos "
+                          "últimos `window_days` dias), a Lealdade (`loyalty`, o valor e a palavra), os Costumes que já têm nome "
+                          "(`habits`) e o quanto o Vínculo mexe na teimosia agora (`stubborn_shift`, de −0,25 a +0,35)."),
     ("GET", "/api/pet/openapi"): ("Ler", "Este contrato", "Leia quando `info.version` mudar: rota, ação ou campo novo."),
     ("GET", "/api/pet/manual"): ("Ler", "O manual do jogador",
                                  "As regras de cada sistema, com os números de agora (o mesmo texto da página, em Mais → Manual). "
@@ -330,6 +359,39 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                          "faixas e da potência da arena. Sem `now` nem `next`, o talento não mexe na Ficha (age na luta: a área, "
                                          "os efeitos, quem vem nele, a ajuda aos aliados). `base` traz o crítico bruto, o efetivo e quanto bruto "
                                          "custa o próximo ponto. Use antes de gastar um ponto (`talento`). Só leitura; leva uns décimos de segundo."),
+    ("POST", "/api/pet/momento"): ("Cuidar", "Responder ao Momento Formador",
+                                  "Quando `pet.moments.open` existe: `choice` é a chave de uma das respostas (`open.choices[].key`). "
+                                  "Vale uma vez e não tem volta: move os eixos de `pet.identity` e deixa uma Marca. Sem resposta até o "
+                                  "prazo, ele decide sozinho, pelo jeito dele. Com `pet`, o de outro bichinho vivo da conta. A resposta "
+                                  "é a tela de novo, com o que ficou em `result`."),
+    ("POST", "/api/pet/ensinar"): ("Cuidar", "Ensinar uma jogada da reprise",
+                                  "O elogio ou a bronca numa jogada de uma luta das últimas 48 horas: `fight` é o `id` de uma luta de "
+                                  "`pet.mind_day.teach.fights`, `move` o `i` da jogada (`moves`, a primeira de cada jogada em cada "
+                                  "situação) e `verdict` `elogio` ou `bronca`. Até `teach.per_day` por dia (o que sobra em "
+                                  "`left_today`), uma vez por jogada, e cada vez menos na mesma jogada e situação. Ensina, não "
+                                  "programa: entra no rascunho do dia e firma quando ele dorme. Com `pet`, o de outro bichinho vivo da "
+                                  "conta. A resposta é a tela de novo, com o que ficou em `result`."),
+    ("POST", "/api/pet/juramento"): ("Cuidar", "Fazer o Juramento do adulto",
+                                    "Quando `pet.moments.oath.open` é verdadeiro (do adulto em diante, uma vez só): `oath` é uma "
+                                    "das chaves de `oath.choices`. Não tem volta e não dá força: muda o que ele valoriza e, com "
+                                    "isso, o jeito dele (`changes`). Com `pet`, o de outro bichinho vivo da conta. A resposta é a "
+                                    "tela de novo, com o que ficou em `result`."),
+    ("GET", "/api/pet/comportamento"): ("Ler", "O comportamento: o que pesa nas decisões, as tendências e o ensino",
+                                        "Do bichinho ativo ou, com `pet`, de outro da conta (o rancho, a reserva, o salão). `influence` é o mapa "
+                                        "de hoje: em cada lugar, se a rede decide jogadas (`brain`) e o que a natureza, o aprendido e o ensino "
+                                        "alcançam (só a arena, o desafio e o treino de luta têm jogadas da rede; o elogio e a bronca só ensinam "
+                                        "o obedecer e o teimar do treino). `probe` é a sonda: a rede dele nas mesmas situações de luta "
+                                        "(`situations`, cada uma rodada `salts` vezes, descansado e alimentado) em três camadas, `neutro` (a mesma "
+                                        "rede sem temperamento nem elemento), `natureza` e `agora` (com o que aprendeu); em `tendencies`, a fração "
+                                        "de cada tendência (`share`), a do neutro, quanto vem da natureza e do aprendido e se a diferença passa do "
+                                        "ruído (`clear`, `nature_clear`, `learned_clear`). A sonda é determinística: compare dois bichinhos por "
+                                        "ela. `decisions` traz as decisões de luta dos últimos `window.days` dias, por lugar: o que a rede escolheu "
+                                        "(`chose`, `quieta` quando nada passou do mínimo), o que valeu (`applied`), as trocas pela regra "
+                                        "(`overrides`; `jeito` é a troca que um traço de nascença ou uma Marca fez), a parte que foi escolha dele (`own`) e a guarda com o parceiro perto (`with_mate`); "
+                                        "abaixo de `window.min_sample` (`enough` falso), a amostra é pequena para falar em tendência. `teaching` "
+                                        "traz o ensino por origem (`by_origin`: quantas vezes, a recompensa somada e as ligações que mais "
+                                        "mudaram, `fight` quando a ligação leva a uma jogada de luta) e os últimos elogios, broncas e mini jogos "
+                                        "(`recent`, com a decisão do treino a que se ligaram, `did`). Só leitura; leva cerca de um segundo."),
     ("GET", "/api/pet/looks"): ("Cuidar", "A vitrine do visual", "Só aparência; não muda a força."),
     ("GET", "/api/pet/feira"): ("Cuidar", "A feira", "As barracas, os preços e o estoque do dia do ferreiro. Comprar exige ele na feira (`ir` `feira`)."),
     ("GET", "/api/pet/ranch"): ("Ler", "Os bichinhos que a conta vê, e a liga do dia", "Para achar com quem brincar, a quem presentear e quem desafiar."),
@@ -382,11 +444,11 @@ GUIDE: dict[tuple[str, str], tuple[str, str, str]] = {
                                 "não o acelera); `every` é o preço da garra em golpes. A reprise vem dentro de `result`." + CHARGE_REPLAY),
     ("POST", "/api/pet/{pet_id}/cheer"): ("Outras contas", "Torcer por um bichinho", "Uma por dia em cada um."),
     ("POST", "/api/pet/{pet_id}/play"): ("Outras contas", "Brincar junto", "No mesmo lugar, uma vez por dia em cada par."),
-    ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "A comida da sua sacola é consumida na hora, com os efeitos e limites normais. O cristal vai para a conta. Um presente por dia em cada um."),
+    ("POST", "/api/pet/{pet_id}/gift"): ("Outras contas", "Dar uma comida de presente", "A comida da sua sacola é consumida na hora, com os efeitos e limites normais. O cristal vai para a conta. Um presente por dia em cada um, e o que o seu bichinho dá sozinho ao amigo conta como o de hoje."),
     ("POST", "/api/pet/{pet_id}/battle"): ("Outras contas", "Desafiar",
                                            "5 desafios por dia, até 3 contra o mesmo. Um contra um, sem sair do lugar: a luta de um "
                                            "ciclo da Arena só com os dois (quem cai volta, a areia fecha, vence o último em pé). "
-                                           "Quem é desafiado nunca perde nada." + CHARGE_REPLAY),
+                                           "Quem é desafiado nunca perde nada. O desafio que o seu bichinho faz sozinho ao rival conta nos do dia." + CHARGE_REPLAY),
     ("GET", "/api/notifications"): ("Sino", "Os avisos", "Fome, a volta da expedição, o chefão, o placar da Arena."),
     ("POST", "/api/notifications/read"): ("Sino", "Marcar os avisos como lidos", "Depois de ler."),
     ("GET", "/api/bots/estado"): ("Bots de teste", "Ler se os bots estão pausados",
@@ -495,7 +557,8 @@ ACTIONS: dict[str, tuple[str, str, str]] = {
 SCREEN = {("GET", "/api/pet"), ("POST", "/api/pet"), ("PATCH", "/api/pet"), ("POST", "/api/pet/act"), ("POST", "/api/pet/train"),
           ("POST", "/api/pet/train/finish"), ("POST", "/api/pet/spar"), ("POST", "/api/pet/eggs/open"), ("POST", "/api/pet/eggs/name"),
           ("POST", "/api/pet/swap"), ("POST", "/api/pet/release"), ("POST", "/api/pet/fuse"), ("POST", "/api/pet/retire"),
-          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/escalar"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado")}  # as que devolvem a tela
+          ("POST", "/api/pet/lair"), ("POST", "/api/pet/reuniao/oferenda"), ("POST", "/api/pet/reuniao/escalar"), ("POST", "/api/pet/reuniao/foco"), ("POST", "/api/pet/chamado"),
+          ("POST", "/api/pet/momento"), ("POST", "/api/pet/juramento"), ("POST", "/api/pet/ensinar")}  # as que devolvem a tela
 
 REPORT_FIELDS = {
     "what": "o que a hora conta: `defesa` (a defesa e a caça), `chefao` ou `arena`",

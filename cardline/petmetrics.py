@@ -92,7 +92,15 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # e o prêmio dos chefões em grupo pela participação (dano 50%, o que segurou 30%, o que ajudou 20%)
 # 2026-12-21h: todo erro quebra a sequência da Fúria, de onde vier (`petreunion.fight`): o golpe que erra na tinta do Kraken e o
 # que passa pela Sombra ou pelo Devorador no escuro zeram a contagem como o erro de sempre; a Fúria aberta segue. Nenhum número muda
-BALANCE = "2026-12-21h"
+# 2026-12-19a: a Rede Neural v2 (o PR #1): os traços e as Marcas mudam a decisão em cada lugar, nunca o dano (`petlean`); a luta
+# ensina pelo crédito de cada jogada e pelos Instintos (`petmind`); o Juramento Livre põe um pouco de teimosia (`pet.OATH_FREE`)
+# 2026-12-19b: a herança da ficha v2: a Saudade de quem veio antes (`petlegacy.SAUDADE`); nenhuma força muda
+# 2026-12-20e: sem herança de jeito (o Mestre virou Perto dos seus, que cobre o time na vida dele)
+# 2026-12-20f: a rede escolhe e aprende nos chefões (`petreunion.BOSS_MOVES`, `pet.BOSS_LEARN`): a distância e o sair do combo
+# 2026-12-21a: a memória de cada chefão (`petreunion.plan_for`, `PLAN_K`, `PLAN_RATE`): o plano da rodada pelo saldo da rodada
+# 2026-12-21i: a comida molda o jeito (`petidentity.DIET`, `pet.SPOIL_ADORE`): a do elemento puxa um eixo, o gosto dá o lado,
+# e o sono firma; e a Rede Neural v2 (o PR #1) sobre a main com os talentos v2
+BALANCE = "2026-12-21i"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

@@ -613,6 +613,23 @@ class PetPatch(BaseModel):
     name: str
 
 
+class PetMoment(BaseModel):
+    choice: str  # a resposta ao Momento Formador aberto (as chaves vêm em `pet.moments.open.choices`)
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
+class PetTeach(BaseModel):
+    fight: str  # a luta (`pet.mind_day.teach.fights[].id`)
+    move: int  # a jogada (`moves[].i`)
+    verdict: str  # elogio ou bronca
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
+class PetOath(BaseModel):
+    oath: str  # o Juramento (as chaves vêm em `pet.moments.oath.choices`)
+    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
+
+
 class PetGift(BaseModel):
     item: str  # a comida da sacola que vai de presente
 
@@ -2092,6 +2109,38 @@ def create_app(settings: Settings) -> FastAPI:
         (`now`) e com o próximo grau (`next`), depois das faixas e da potência da arena. O texto do talento diz o que ele promete;
         isto diz o que muda na luta. Só leitura."""
         return pet_call(pet_mod.talent_values, con(), me())
+
+    @app.get("/api/pet/comportamento")
+    def pet_behavior(pet: int | None = None):
+        """O comportamento do bichinho ativo de quem entrou (ou, com `pet`, de outro da conta): o que pesa nas decisões em cada
+        lugar, a sonda da rede (o gêmeo neutro, a natureza e o agora), as decisões de luta e o ensino dos últimos dias. Só
+        leitura."""
+        return pet_call(pet_mod.behavior, con(), me(), pet)
+
+    @app.post("/api/pet/momento")
+    def pet_moment(body: PetMoment):
+        """Responde ao Momento Formador aberto: vale uma vez e não tem volta. A resposta move os eixos de Quem ele é e deixa
+        uma Marca. Sem resposta em três dias, ele decide sozinho. Devolve a tela de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.moment, c, me(), body.choice, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/ensinar")
+    def pet_teach(body: PetTeach):
+        """O ensino pela reprise: o elogio ou a bronca numa jogada de uma luta das últimas 48 horas (até 3 por dia, uma vez
+        por jogada, e cada vez menos na mesma situação). Entra no rascunho do dia e firma quando ele dorme. Devolve a tela
+        de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.teach, c, me(), body.fight, body.move, body.verdict, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
+
+    @app.post("/api/pet/juramento")
+    def pet_oath(body: PetOath):
+        """O Juramento do adulto: uma vez e sem volta. Muda o que ele valoriza e, com isso, o jeito dele na luta e fora dela.
+        Devolve a tela de novo, com o que ficou em `result`."""
+        c = con()
+        result = pet_call(pet_mod.oath, c, me(), body.oath, body.pet)
+        return pet_mod.view(c, me(), viewer().user) | {"result": result}
 
     @app.get("/api/pet/looks")
     def pet_looks():

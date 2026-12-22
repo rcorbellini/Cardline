@@ -579,9 +579,9 @@
   "moradores: trabalho ×": 1.25
  },
  "tempo · 24 h sem comida · neutro": {
-  "alegria": -66.6667,
+  "alegria": -68.8667,
   "energia": 50.0,
-  "saúde": -21.25
+  "saúde": -21.3542
  },
  "tempo · 24 h triste · neutro": {
   "energia": 50.0,
@@ -589,43 +589,43 @@
   "saúde": -10.0
  },
  "tempo · 6 h acordado no rancho · brasa": {
-  "alegria": -13.3333,
+  "alegria": -14.2933,
   "energia": 50.0,
   "fome": -12.5,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · folha": {
-  "alegria": -13.3333,
+  "alegria": -14.2933,
   "energia": 50.0,
   "fome": -10.0,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · mare": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 46.875,
   "fome": -12.5,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 46.875,
   "fome": -12.5,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · raio": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 50.0,
   "fome": -12.5,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · rocha": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 46.875,
   "fome": -12.5,
   "saúde": 9.375
  },
  "tempo · 6 h acordado no rancho · sombra": {
-  "alegria": -13.3333,
+  "alegria": -14.2933,
   "energia": 48.0469,
   "fome": -12.5,
   "saúde": 9.375
@@ -634,13 +634,13 @@
   "achados": {
    "amora": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · arena · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -649,13 +649,13 @@
   "achados": {
    "fruta": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · campo · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "experiência": 2,
   "fome": -12.5,
@@ -666,7 +666,7 @@
   "achados": {
    "mel": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -675,19 +675,19 @@
   "achados": {
    "pimenta": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · feira · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · forte · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -696,7 +696,7 @@
   "achados": {
    "alga": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -705,7 +705,7 @@
   "achados": {
    "amora": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -714,7 +714,7 @@
   "achados": {
    "fruta": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -723,7 +723,7 @@
   "achados": {
    "castanha": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -732,13 +732,13 @@
   "achados": {
    "mel": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · praca · neutro": {
-  "alegria": -10.0,
+  "alegria": -10.72,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
@@ -747,13 +747,13 @@
   "achados": {
    "alga": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h acordado · rancho · neutro": {
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 46.875,
   "fome": -12.5,
   "saúde": 9.375
@@ -762,49 +762,49 @@
   "achados": {
    "pimenta": 1
   },
-  "alegria": -16.6667,
+  "alegria": -17.8667,
   "energia": 37.5,
   "fome": -12.5,
   "saúde": 6.25
  },
  "tempo · 6 h dormindo no rancho · brasa": {
-  "alegria": -3.83333,
+  "alegria": -4.10933,
   "energia": 80.0,
   "fome": -8.64583,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · folha": {
-  "alegria": -3.83333,
+  "alegria": -4.10933,
   "energia": 80.0,
   "fome": -6.91667,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · mare": {
-  "alegria": -6.0,
+  "alegria": -6.432,
   "energia": 80.0,
   "fome": -8.5,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · neutro": {
-  "alegria": -6.0,
+  "alegria": -6.432,
   "energia": 80.0,
   "fome": -8.5,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · raio": {
-  "alegria": -8.46154,
+  "alegria": -9.07077,
   "energia": 80.0,
   "fome": -9.42308,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · rocha": {
-  "alegria": -6.0,
+  "alegria": -6.432,
   "energia": 80.0,
   "fome": -8.5,
   "saúde": 9.375
  },
  "tempo · 6 h dormindo no rancho · sombra": {
-  "alegria": -8.4549,
+  "alegria": -9.06365,
   "energia": 80.0,
   "fome": -9.08088,
   "saúde": 9.375
@@ -819,7 +819,7 @@
   "alegria": 26.08,
   "fome": 20.0,
   "força: inteligência": 3,
-  "mimo": 2.0
+  "mimo": 3.0
  },
  "usar · Amora": {
   "afinidade sombra": 2.0,
@@ -831,7 +831,7 @@
   "alegria": 29.28,
   "fome": 20.0,
   "força: destreza": 3,
-  "mimo": 2.0
+  "mimo": 3.0
  },
  "usar · Açaí": {
   "alegria": 16.32,
@@ -860,7 +860,7 @@
   "alegria": 29.6,
   "fome": 20.0,
   "força: defesa": 3,
-  "mimo": 2.0
+  "mimo": 3.0
  },
  "usar · Fruta": {
   "afinidade folha": 2.0,
@@ -889,7 +889,7 @@
   "dias de vida": 1.0,
   "fome": 35.0,
   "força: vida": 3,
-  "mimo": 2.0
+  "mimo": 3.0
  },
  "usar · Mel": {
   "afinidade raio": 2.0,
@@ -933,7 +933,7 @@
   "alegria": 25.12,
   "fome": 20.0,
   "força: força": 3,
-  "mimo": 2.0
+  "mimo": 3.0
  },
  "usar · Ração": {
   "fome": 30.0
