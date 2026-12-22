@@ -4605,3 +4605,13 @@ dialog.dlg.petcalldlg { width: min(540px, calc(100vw - 24px)); }
 .pethorachip:disabled { cursor: default; opacity: .7; }
 .pethoranum { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 50%;
   display: grid; place-items: center; background: var(--accent); color: var(--accent-ink, #fff); font-size: 12px; }
+
+/* ---- os dois sites (data-site no <body>, SITE no app.js) ---------------------------------------------------------------
+   No aidlepets, a mesma página é só o bichinho: sem a coleção, as negociações, as pipelines, o jogo e a moeda do topo, e o
+   painel do administrador só com os chefões. No cardline, o que é do aidlepets fica escondido. */
+body:not([data-site="aidlepets"]) [data-site-only="aidlepets"],
+body[data-site="aidlepets"] [data-site-only="cardline"],
+body[data-site="aidlepets"] :is(nav.tabs, .docktabs) a:is([data-tab="colecao"], [data-tab="negociacoes"], [data-tab="pipelines"]),
+body[data-site="aidlepets"] :is(#home-tabs, #game-pick, #currency, .newbtn, .dockaction),
+body[data-site="aidlepets"] #admin-tabs [data-subtab]:not([data-subtab="#/admin/chefoes"]) { display: none !important; }
+.sitename { display: block; line-height: 1.2; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }

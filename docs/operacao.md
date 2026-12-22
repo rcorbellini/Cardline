@@ -104,6 +104,29 @@ etiqueta `publicar`). Depois ela comenta o resultado na issue e a fecha. O corpo
 - **As dependências:** a cópia usa o `.venv` de `~/cardline`. Se o `uv.lock` mudou, rode `uv sync` (com os extras do
   CLAUDE.md) na pasta de trabalho antes de pedir a publicação. A suíte da cópia acusa um pacote faltando.
 
+## O aidlepets: o bichinho no domínio próprio
+
+O bichinho está mudando para o aidlepets.com (o repositório rcorbellini/aidlepets). Enquanto a virada não termina, o
+aidlepets é este mesmo código, aberto como o site do bichinho, num segundo serviço no mesmo PC e no mesmo banco: a conta é
+uma só nos dois, e o login do Google vale nos dois endereços (cada um entra uma vez).
+
+| Parte | O quê |
+|---|---|
+| `deploy/aidlepets.service` | `cardline serve --site aidlepets --host 127.0.0.1 --port 8001`, na versão que o drop-in dele aponta (o mesmo `isolated-release.conf` do cardline) |
+| `data/config.toml` | `aidlepets_url = "https://aidlepets.com"` (o login volta para lá) e `pets_on_aidlepets = true` (o cardline tira o bichinho da página e deixa os laços dele para o aidlepets) |
+| O túnel (`deploy/cloudflared.yml`) | o aidlepets.com vai para a porta 8001; no endereço do cardline, as rotas do bichinho (`/api/pet…`, o chat, as sugestões e o estado dos bots, o `PET_ROUTES` do `server.py`) também vão para a 8001, sem redirecionar: os bots e os tokens continuam iguais |
+| Google Cloud | o retorno `https://aidlepets.com/api/auth/google/callback` cadastrado no mesmo cliente web (`data/google/web.json`) e o aidlepets.com nos domínios autorizados da tela de consentimento |
+
+O que roda onde: o aidlepets roda a parte do bichinho da agenda (a Ruptura, a Reunião, a varredura e a arena) e guarda a
+memória da luta ao vivo e das sessões de chefão; o cardline roda as pipelines, as publicações e o resto. A publicação
+(`deploy/publicar.sh`) troca a versão dos dois juntos: reinicia o cardline, espera o banco migrar e só então reinicia o
+aidlepets. Se o aidlepets não subir, o cardline fica no ar e a issue avisa (`aidlepets=fora-do-ar`); o log dele é o
+`data/aidlepets.log`.
+
+Para ligar, nesta ordem: o serviço do aidlepets (o comentário de `deploy/aidlepets.service`), as chaves no
+`data/config.toml`, a regra do túnel com `cloudflared tunnel route dns <túnel> aidlepets.com` e o reinício do cloudflared,
+e por último o reinício do cardline. Para desligar, tire o `pets_on_aidlepets` e a regra de caminho do túnel e reinicie os dois.
+
 ## Conferir ao vivo com uma sessão temporária
 
 Para chamar a API como uma conta sem passar pelo Google, crie uma sessão, use e **apague no fim**:

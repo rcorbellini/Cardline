@@ -4693,6 +4693,25 @@ atrai metade dos golpes dos chefões, mas o prêmio só via o dano, e a sala sem
   ajuda, cada um como uma coluna da tabela do `petlean`, com troca, e a repaginação do Monstrodex à parte
   (`docs/bichinho-ficha.md`, seção 8.1).
 
+## A garantia da forja (22/12/2026, a sugestão #74 da caixa)
+
+O dono falhou 26 vezes seguidas no +14 (15%): 390 pedras, contra 85 de média. O sorteio estava certo (1,5% de chance de
+acontecer), mas a regra não tinha limite para o azar. A sugestão #74 já pedia "um teto de azar". Ele aprovou a garantia
+"desde que a expectativa de gasto de pedra fique de acordo com a expectativa atual".
+
+- **A regra** (`petgear.REFINE_LUCK`): do +10 em diante, o item se lembra das falhas em cada +. A chance começa em 80% da de
+  antes, espera algumas falhas e sobe um passo por falha, até a certeza. No +14: 12%, sobe 5 pontos por falha a partir da
+  8ª, e a 26ª tentativa é certa. Do +15 em diante: 8%, 4 pontos a partir da 14ª, certa na 37ª.
+- **A média é a mesma** (diferença de até 0,4% em cada +; do +13 ao +20, 1.084 → 1.086 pedras). Muda a cauda: no +14, 1 em
+  cada 10 gastava 210 pedras ou mais e agora 180; 1 em cada 100, 420 e agora 240. O preço é a mediana (60 → 75).
+- **Por que não a rampa desde a primeira falha:** a chance teria de começar na metade (7,5% no +14). **Por que não só um
+  teto:** não mexe em quem tem azar comum.
+- **O contador** é por item e por + de destino (`pet_gear.fails`), fica quando o item volta e zera no acerto. Por isso a média
+  também vale para quem sobe sem "Não voltar". Quem forja sem a pedra da quebra perde um pouco: o item chega inteiro ao +14
+  em 13% das vezes, e não 17%.
+- **A troca de pedra do lendário** continua nos 50% do +10 de antes (`REFINE_CHANCE`).
+- **Cada tentativa fica gravada** (`pet_forge`), e `scripts/bichinho_refino.py --real` compara os acertos com a chance.
+
 ## O cristal de memória não vai de presente (22/12/2026, a sugestão #80 da caixa)
 
 - **A regra:** o presente para o bichinho de outra conta é só comida. Desfaz o "vai de presente" de 17/11.

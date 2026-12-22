@@ -19,11 +19,17 @@
 <div class="bgfx" id="bgfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <main class="login" id="login" hidden>
   <div class="panel logincard">
-    <img class="loginicon" src="/brand/icon.png" alt="">
-    <h1>Cardline</h1>
-    <p class="muted">Lorcana, Magic e Pokémon</p>
-    <p class="loginabout">Envie o vídeo da abertura dos seus boosters e receba de volta o vídeo com o preço de cada carta,
+    <img class="loginicon" src="/brand/icon.png" alt="" data-site-only="cardline">
+    <h1 data-site-only="cardline">Cardline</h1>
+    <p class="muted" data-site-only="cardline">Lorcana, Magic e Pokémon</p>
+    <p class="loginabout" data-site-only="cardline">Envie o vídeo da abertura dos seus boosters e receba de volta o vídeo com o preço de cada carta,
       a sua coleção organizada e quanto ela vale.</p>
+    <!-- o aidlepets (data-site no <body>): a mesma entrada, com a conta do Google que já vale no cardline -->
+    <h1 data-site-only="aidlepets">aidlepets</h1>
+    <p class="muted" data-site-only="aidlepets">Um bichinho que vive, luta e aprende com você</p>
+    <p class="loginabout" data-site-only="aidlepets">Cuide, treine e leve o seu bichinho para a defesa dos lugares, os chefões
+      e a arena. Ele segue jogando quando você sai, e dá para jogar também pelo seu agente de IA, com um token de acesso.</p>
+    <p class="muted" data-site-only="aidlepets">Já joga pelo Cardline? Entre com a mesma conta do Google: o seu bichinho está aqui.</p>
     <div id="login-body" aria-live="polite"></div>
     <p class="sitelinks"><a href="/privacidade">Política de privacidade</a> · <a href="/termos">Termo de uso dos vídeos</a></p>
   </div>
@@ -32,7 +38,7 @@
   <header class="top">
     <div class="brand">
       <a class="brandicon" href="#/inicio" aria-label="Cardline: início"><img id="brand-icon" src="/brand/lorcana-light-icon.png" alt=""></a>
-      <div class="brandtext"><h1 class="brandword"><img id="brand-word" src="/brand/lorcana-light-word.png" alt="Cardline"></h1>
+      <div class="brandtext"><h1 class="brandword"><img id="brand-word" src="/brand/lorcana-light-word.png" alt="Cardline" data-site-only="cardline"><span class="sitename" data-site-only="aidlepets">aidlepets</span></h1>
         <!-- o jogo: a pílula embaixo da marca abre o menu com os três, o mesmo menu dos seletores (MENUS.game) -->
         <button type="button" class="gamepick" id="game-pick" data-menu="game" data-menu-start aria-haspopup="menu" aria-expanded="false">
           <span id="brand-sub">Disney Lorcana</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></div>
