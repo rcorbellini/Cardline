@@ -9403,3 +9403,63 @@ def test_the_reunion_fight_counts_what_each_pet_held_from_each_brother(monkeypat
     held = [sum(p["held"]) for p in res["pets"]]
     assert held[0] > 0 and held[0] == max(held)  # quem provoca segura mais
     assert all(sum(p["held"]) <= sum(p["took"]) + 1e-9 for p in res["pets"])  # segurar é parte do que veio nele
+
+
+def test_the_forge_guarantee_keeps_the_average_cost_and_ends_the_bad_luck():
+    """A garantia da forja (22/12/2026, a sugestão #74): a média de falhas de cada + é a de antes, e o azar tem fim."""
+    for to in range(petgear.REFINE_BREAK, petgear.REFINE_MAX + 1):
+        p, alive, mean = petgear.REFINE_CHANCE[to], 1.0, 0.0
+        chances = [petgear.chance(to, k) for k in range(petgear.sure_at(to))]
+        assert chances == sorted(chances) and chances[-1] == 1 and chances[-2] < 1
+        for c in chances:  # a conta exata: a chance de chegar a cada tentativa vezes a de falhar nela
+            alive *= 1 - c
+            mean += alive
+        assert mean == pytest.approx((1 - p) / p, rel=.01)
+    assert petgear.chance(6, 50) == petgear.REFINE_CHANCE[6] and petgear.sure_at(6) is None  # antes do +10, nada muda
+    unique = petgear.uniquify({"kind": "luvas", "shape": 0, "rarity": "lendario", "level": 50, "element": None, "seed": 3})
+    assert petgear.gem_info(unique)["chance"] == petgear.REFINE_CHANCE[10]  # a troca de pedra não muda
+
+
+def test_the_forge_remembers_the_fails_of_each_step_and_logs_every_try(settings, people, monkeypatch):
+    con, boss, *_ = people
+    gota = pet.hatch(con, boss.id, None, "Gota", now=T0)
+    patch_state(con, gota, coins=10 ** 9)
+    with con:
+        petgear.give(con, boss.id, "po", 10 ** 6)
+        petgear.give(con, boss.id, "pedra", 1000)
+        gid = petgear.add(con, boss.id, {"kind": "luvas", "shape": 0, "rarity": "raro", "level": 50, "element": None, "seed": 3}, "teste", T0)
+        con.execute("UPDATE pet_gear SET refine = 13 WHERE id = ?", (gid,))
+    item = lambda: petgear.own(con, boss.id, gid)  # noqa: E731
+    monkeypatch.setattr(petgear, "ROLL", lambda: .999)
+    sure = petgear.sure_at(14)
+    for k in range(sure - 1):
+        info = petgear.refine_info(item())
+        assert info["fails"] == k and info["chance"] == petgear.chance(14, k) and info["chance_next"] == petgear.chance(14, k + 1)
+        pet.act(con, boss.id, "forjar", f"{gid}:pedra:volta", now=T0 + 1)
+    assert petgear.refine_info(item())["risk"] == "nada" and petgear.refine_info(item())["guard"] is None  # a certa não pede pedra
+    pet.act(con, boss.id, "forjar", f"{gid}:pedra:volta", now=T0 + 2)  # a certa
+    assert item()["refine"] == 14 and petgear.fails_of(item()) == {}
+    pet.act(con, boss.id, "forjar", f"{gid}:pedra", now=T0 + 3)  # sem "Não voltar", o item volta, e a conta do +15 fica
+    assert item()["refine"] == 13 and petgear.fails_of(item()) == {"15": 1}
+    pet.act(con, boss.id, "forjar", f"{gid}:pedra", now=T0 + 4)
+    assert item()["refine"] == 12 and petgear.fails_of(item()) == {"15": 1, "14": 1}
+    rows = con.execute("SELECT goal, fails, chance, result, stones FROM pet_forge ORDER BY id").fetchall()
+    assert len(rows) == sure + 2
+    assert tuple(rows[0]) == (14, 0, petgear.chance(14), "segurou", 15)
+    assert tuple(rows[sure - 1]) == (14, sure - 1, 1.0, "certo", 0)
+    assert tuple(rows[-1]) == (14, 0, petgear.chance(14), "voltou", 1)
+    monkeypatch.setattr(petgear, "ROLL", iter((.999, 0.0)).__next__)
+    pet.act(con, boss.id, "forjar", str(gid), now=T0 + 5)  # sem pedra nenhuma, partiu
+    assert con.execute("SELECT result FROM pet_forge ORDER BY id DESC").fetchone()[0] == "partiu"
+
+
+def test_the_forge_counter_migrates_an_old_chest(tmp_path):
+    path = tmp_path / "antigo.db"
+    db.connect(path).close()
+    raw = sqlite3.connect(path)
+    raw.executescript("ALTER TABLE pet_gear RENAME COLUMN fails TO outra; DROP TABLE pet_forge; PRAGMA user_version = 96;")
+    raw.close()
+    con = db.connect(path)
+    assert "fails" in {r[1] for r in con.execute("PRAGMA table_info(pet_gear)")}
+    assert con.execute("SELECT COUNT(*) FROM pet_forge").fetchone()[0] == 0
+    assert con.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION >= 97

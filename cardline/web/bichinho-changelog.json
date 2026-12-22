@@ -2,7 +2,8 @@
   {
     "date": "2026-12-22",
     "changes": [
-      "Mudou: quando o chefão sai de cena de verdade (a Ave-trovão na Tempestade, lá no alto; o Escorpião-rei enterrado, para quem não vence a Brasa; o Devorador no escuro), o bichinho não bate nele e a garra não enche nele: ele bate em outro alvo, se houver (a cria, o outro irmão na Reunião), ou espera pronto até o chefão voltar. Vale no evento, no covil, na Reunião e na Rainha. Quem só se protege (a casca do Golem, a tinta do Kraken, a raiz do Ent, a ninhada da Gosmatriz, o escuro da Sombra) continua ali: o golpe sai, a garra enche e o bloqueio segura."
+      "Mudou: quando o chefão sai de cena de verdade (a Ave-trovão na Tempestade, lá no alto; o Escorpião-rei enterrado, para quem não vence a Brasa; o Devorador no escuro), o bichinho não bate nele e a garra não enche nele: ele bate em outro alvo, se houver (a cria, o outro irmão na Reunião), ou espera pronto até o chefão voltar. Vale no evento, no covil, na Reunião e na Rainha. Quem só se protege (a casca do Golem, a tinta do Kraken, a raiz do Ent, a ninhada da Gosmatriz, o escuro da Sombra) continua ali: o golpe sai, a garra enche e o bloqueio segura.",
+      "Novo: a garantia da forja. Do +10 em diante, o item se lembra das falhas em cada +: depois de algumas, a chance sobe a cada falha, até ser certa (no +14, no pior azar, a 26ª tentativa; do +15 em diante, a 37ª). A conta fica quando o item volta e zera quando dá certo. Em troca, a chance no começo é um pouco menor (no +14, 12% em vez de 15%; do +15 em diante, 8% em vez de 10%), para o gasto médio de pedras, pó e moedas ficar igual ao de antes: o que muda é o azar extremo. Todos começam a contar do zero. O baú mostra as falhas, a próxima chance e a tentativa certa."
     ]
   },
   {
