@@ -441,7 +441,8 @@ def participation(points: dict, held: dict, aid: dict) -> dict[int, dict[str, fl
             cols["segurou"][u] *= cap / side
             cols["ajudou"][u] *= cap / side
     rest = 1 - sum(cols["segurou"].values()) - sum(cols["ajudou"].values())  # a fatia do dano, com o que passou do teto
-    return {u: {"dano": total * rest * max(0.0, points[u]) / total, "segurou": total * cols["segurou"][u],
+    # o `total` não multiplica os pontos: no covil de grau alto cada um passa de 10^154, e o produto virava infinito (21/12/2026)
+    return {u: {"dano": rest * max(0.0, points[u]), "segurou": total * cols["segurou"][u],
                 "ajudou": total * cols["ajudou"][u]} for u in users}
 
 
@@ -1200,7 +1201,7 @@ def free_view(F: dict, live: dict) -> tuple[dict, dict]:
     rp["bros"] = [dict(b, track=[[k[0], k[1], k[2], round(left(k[0]) / top * petreunion.HP, 2)] for k in b["track"]]) for b in rp["bros"]]
     t_c = _cross(cum, life, total)
     rp["bro_downs"] = [[t_c, 0]] if t_c is not None else []
-    steps = [[t, round(total * c / end, 6)] for t, c in cum] if end > 0 else []
+    steps = [[t, round(total * (c / end), 6)] for t, c in cum] if end > 0 else []  # a divisão antes: o produto dos dois passava do float
     return rp, {"starts_at": petdefense._iso(F["boss"]["start"]), "steps": steps}
 
 
