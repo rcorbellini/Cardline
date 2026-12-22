@@ -28,6 +28,8 @@ fi
 CASA="${CARDLINE_CASA:-$HOME/cardline}"
 RELEASES="${CARDLINE_RELEASES:-$HOME/cardline-releases}"
 DROPIN="${CARDLINE_DROPIN:-$HOME/.config/systemd/user/cardline.service.d/isolated-release.conf}"
+# o aidlepets (deploy/aidlepets.service), se estiver instalado: o mesmo código, trocado junto, depois do cardline
+DROPIN_PETS="${AIDLEPETS_DROPIN:-$HOME/.config/systemd/user/aidlepets.service.d/isolated-release.conf}"
 PY="$CASA/.venv/bin/python"
 DB="$CASA/data/cardline.db"
 FILA_ESPERA="${FILA_ESPERA:-3600}"  # quanto esperar a fila esvaziar (s) antes de desistir
@@ -159,8 +161,19 @@ fi
 passo "5. Trocar a versão e reiniciar"
 apontar() {
   sed -i "s|^Environment=PYTHONPATH=.*|Environment=PYTHONPATH=$1|" "$DROPIN"
+  if [ -f "$DROPIN_PETS" ]; then sed -i "s|^Environment=PYTHONPATH=.*|Environment=PYTHONPATH=$1|" "$DROPIN_PETS"; fi
   systemctl --user daemon-reload
-  systemctl --user restart cardline
+  systemctl --user restart cardline  # o aidlepets só depois que o cardline migrou o banco (os dois abrem o mesmo)
+}
+aidlepets() {  # reinicia o aidlepets na versão que o drop-in dele aponta e confere a página dele
+  [ -f "$DROPIN_PETS" ] || return 0
+  systemctl --user restart aidlepets
+  for _ in $(seq 1 30); do
+    sleep 2
+    systemctl --user is-active --quiet aidlepets || continue
+    [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/)" = "200" ] && return 0
+  done
+  return 1
 }
 conferir() {
   for _ in $(seq 1 30); do
@@ -175,11 +188,17 @@ conferir() {
 apontar "$DEST"
 if conferir "$NOVO"; then
   echo "No ar: $SHA (esquema $NOVO)."
+  if ! aidlepets; then
+    echo "AVISO: o aidlepets não subiu na versão nova (o cardline está no ar). Veja data/aidlepets.log." >&2
+    tail -n 40 "$CASA/data/aidlepets.log" >&2 || true
+    saida aidlepets fora-do-ar
+  fi
 else
   echo "A versão nova não subiu direito (serviço, página ou esquema). Voltando para $ATIVA." >&2
   tail -n 40 "$CASA/data/servidor.log" >&2 || true
   apontar "$ATIVA"
   if conferir "$NOVO" || conferir "$ATUAL"; then
+    aidlepets || echo "AVISO: o aidlepets também não voltou. Veja data/aidlepets.log." >&2
     echo "Voltou para $ANTERIOR_SHA." >&2
     saida resultado voltou
   else

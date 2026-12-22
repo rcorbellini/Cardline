@@ -43,9 +43,10 @@ def cmd_sync(s: Settings, a: argparse.Namespace) -> None:
 
 
 def cmd_serve(s: Settings, a: argparse.Namespace) -> None:
+    from .config import for_site
     from .server import serve
 
-    serve(s, a.host, a.port)
+    serve(for_site(s, a.site), a.host, a.port)
 
 
 def cmd_process(s: Settings, a: argparse.Namespace) -> None:
@@ -179,6 +180,8 @@ def main(argv: list[str] | None = None) -> None:
     sp = sub.add_parser("serve", help="abre a página local: coleção, pipelines e upload de vídeos")
     sp.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 para acessar de outro aparelho na rede")
     sp.add_argument("--port", type=int, default=8000)
+    sp.add_argument("--site", choices=["cardline", "aidlepets"], default="cardline",
+                    help="aidlepets: o bichinho no domínio próprio (o aidlepets_url), com o mesmo banco do cardline")
     sp.set_defaults(func=cmd_serve)
 
     sp = sub.add_parser("process", help="cria uma pipeline para um vídeo e roda tudo (sem o servidor)")

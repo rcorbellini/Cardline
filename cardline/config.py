@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
 
@@ -43,12 +43,18 @@ class Settings:
     narration_voice: str = "Damien Black"  # voz do XTTS-v2 na narração (lista: cardline voz)
     narration_writer: str = "gemma3:4b"  # modelo do Ollama que escreve as piadas do roteiro; vazio = roteiro padrão
     public_url: str = ""  # endereço público do cardline (o Instagram baixa o vídeo dele); vazio = o do túnel ngrok
+    # o bichinho no domínio próprio (o aidlepets, no mesmo PC e no mesmo banco): o endereço público dele e, no processo do
+    # cardline, se o bichinho já mudou para lá. Com `pets_on_aidlepets`, o cardline tira o bichinho da página e deixa os laços
+    # dele para o aidlepets; o túnel do Cloudflare leva as rotas do bichinho que chegam pelo cardline.com.br para lá
+    aidlepets_url: str = ""
+    pets_on_aidlepets: bool = False
     youtube_tags: list[str] = field(default_factory=lambda: [  # tags dos vídeos no YouTube (o nome do set entra junto)
         "lorcana", "disney lorcana", "booster", "abertura de booster", "tcg", "br", "brasil"])
     admin_email: str = ""  # dono dos dados de antes das contas e quem cuida dos sets; vazio = o primeiro a entrar
     # quem pode criar conta: "*" = qualquer conta do Google (entra no plano grátis); uma lista fecha a entrada
     allowed_emails: list[str] = field(default_factory=lambda: ["*"])
     account: int | None = None  # interno: o usuário das credenciais de YouTube/Instagram (não vem do toml)
+    site: str = "cardline"  # interno: qual dos dois sites este processo atende (`cardline serve --site`; não vem do toml)
 
     @property
     def data_dir(self) -> Path:
@@ -83,7 +89,7 @@ def load_settings(root: Path | None = None) -> Settings:
     """`cardline.toml` (no git) e, por cima, `data/config.toml`: o que é só desta instalação (e-mails das contas)."""
     root = Path(root or os.environ.get("CARDLINE_HOME") or Path.cwd()).resolve()
     cfg: dict = {}
-    known = {f.name for f in fields(Settings)} - {"root", "account"}
+    known = {f.name for f in fields(Settings)} - {"root", "account", "site"}
     for path in (root / "cardline.toml", root / "data" / "config.toml"):
         if path.exists():
             part = tomllib.loads(path.read_text())
@@ -96,3 +102,17 @@ def load_settings(root: Path | None = None) -> Settings:
     if settings.currency not in ("USD", "BRL"):
         raise SystemExit("cardline.toml: currency deve ser USD ou BRL")
     return settings
+
+
+SITES = ("cardline", "aidlepets")
+
+
+def for_site(settings: Settings, site: str) -> Settings:
+    """O processo do aidlepets (`cardline serve --site aidlepets`): o mesmo banco e as mesmas pastas do cardline, então a
+    conta é uma só nos dois, com o endereço público dele (o login do Google volta para lá) e sem repassar o bichinho para
+    si mesmo."""
+    if site not in SITES:
+        raise SystemExit(f"site desconhecido: {site} (use {' ou '.join(SITES)})")
+    if site == "cardline":
+        return settings
+    return replace(settings, site=site, public_url=settings.aidlepets_url, pets_on_aidlepets=False)
