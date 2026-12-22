@@ -865,9 +865,12 @@ def _check_job(args: tuple) -> tuple[str, int | None, list[Row]]:
 
 def conferir(places: list[str], seeds: int, levels: tuple, skip: tuple = (), procs: int | None = None) -> dict:
     """A conferência dos alvos de `places` em cada nível de `levels`, em paralelo: {(lugar, nível): as linhas de `check`}."""
+    import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
     jobs = [(p, seeds, lv, skip) for lv in levels for p in places]
-    with ProcessPoolExecutor(procs) as ex:
+    # spawn, e não fork: dentro de um processo com threads (a suíte rodando na publicação, ao lado do servidor), o fork
+    # copia uma trava presa e o processo filho espera para sempre
+    with ProcessPoolExecutor(procs, mp_context=multiprocessing.get_context("spawn")) as ex:
         return {(p, lv): rows for p, lv, rows in ex.map(_check_job, jobs)}
 
 
