@@ -1,15 +1,6 @@
 # Quem aprova o quê (o GitHub pede a aprovação do dono do caminho quando a proteção da main exige "code owner review").
-# O pedido do dono (19/12/2026): o código fica livre; quem pede a aprovação dele são os testes do balanceamento e da economia.
-# Mudou um número ou uma fórmula do bichinho? O teste da fotografia quebra, o PR grava a fotografia nova
-# (`scripts/ci/numeros.py --gravar`), e o arquivo novo pede a aprovação aqui. O que não está listado precisa só dos testes.
-
-# --- Testes do balanceamento e da economia -----------------------------------------------------------------------------------
-# a fotografia das constantes da luta e da progressão, a da economia (o que entra e sai de cada recurso) e a ficha do lutador
-/tests/numeros/                              @rcorbellini
-# as metas que os testes conferem: o alvo de cada chefão (`test_each_boss_meets_the_target_the_agent_set_for_him`) e a régua
-# do triângulo das builds (a do checklist do motor único, que a esteira mostra antes e depois)
-/scripts/bichinho_chefoes_alvos.py           @rcorbellini
-/scripts/bichinho_checklist.py               @rcorbellini
+# O pedido do dono (19/12/2026): o código fica livre; pedem a aprovação dele a esteira e a publicação. Os testes do
+# balanceamento e da economia do bichinho mudaram com ele para o aidlepets. O que não está listado precisa só dos testes.
 
 # --- A própria esteira: as regras que escolhem o que roda e o que pede aprovação ---------------------------------------------
 /.github/                                    @rcorbellini

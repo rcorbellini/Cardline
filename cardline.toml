@@ -133,14 +133,10 @@ narration_writer = "gemma3:4b"
 # ou o que o ngrok informa na API local dele (http://127.0.0.1:4040).
 public_url = ""
 
-# O bichinho no domínio próprio, o aidlepets, rodando no mesmo PC (`cardline serve --site aidlepets --port 8001`, com o mesmo
-# banco e as mesmas contas). aidlepets_url é o endereço público dele (ex.: "https://aidlepets.com"): o login do Google volta
-# para lá. Com pets_on_aidlepets = true, este processo, o do cardline, tira o bichinho da página (os links dele abrem no
-# aidlepets) e deixa os laços do bichinho para o aidlepets. O túnel do Cloudflare leva as rotas do bichinho que chegam pelo
-# endereço do cardline (/api/pet…, o chat, as sugestões) para a porta do aidlepets: os bots continuam funcionando
-# (deploy/cloudflared.yml). Sem isso, o bichinho continua aqui, como antes.
-aidlepets_url = ""
-pets_on_aidlepets = false
+# O bichinho mudou para o aidlepets (rcorbellini/aidlepets, 22/12/2026): o endereço dele, para onde a página leva os links
+# do bichinho que sobraram (avisos antigos, favoritos). As rotas do bichinho que chegam pelo endereço do cardline vão para
+# lá pela regra do túnel do Cloudflare (deploy/cloudflared.yml).
+aidlepets_url = "https://aidlepets.com"
 
 # Tags dos vídeos postados no YouTube pela API; o nome do set de cada abertura entra junto.
 # Na página dá para editar antes de postar.

@@ -11,12 +11,11 @@ spec.loader.exec_module(dono)
 RULES = dono.owners_file()
 
 
-def test_the_owner_areas_come_from_the_codeowners_and_catch_the_picture_and_the_pipeline():
-    owned = dono.touched(RULES, ["tests/numeros/premios.json", "scripts/ci/premios.py", ".github/workflows/testes.yml",
-                                 "scripts/bichinho_checklist.py", "tests/conftest.py", "cardline/petlair.py",
-                                 "tests/test_pet.py", "README.md"])
-    assert set(owned) == {"tests/numeros/premios.json", "scripts/ci/premios.py", ".github/workflows/testes.yml",
-                          "scripts/bichinho_checklist.py", "tests/conftest.py"}
+def test_the_owner_areas_come_from_the_codeowners_and_catch_the_pipeline_and_the_deploy():
+    owned = dono.touched(RULES, ["scripts/ci/bateria.py", ".github/workflows/testes.yml", "deploy/publicar.sh",
+                                 "tests/conftest.py", "cardline/server.py", "tests/test_server.py", "README.md"])
+    assert set(owned) == {"scripts/ci/bateria.py", ".github/workflows/testes.yml", "deploy/publicar.sh",
+                          "tests/conftest.py"}
     assert all(who == ["rcorbellini"] for who in owned.values())
 
 
@@ -26,7 +25,7 @@ def test_a_pr_out_of_the_owner_areas_passes_without_the_label():
 
 
 def test_a_pr_in_the_owner_areas_waits_for_the_label_from_an_owner():
-    owned = {"tests/numeros/premios.json": ["rcorbellini"]}
+    owned = {"deploy/publicar.sh": ["rcorbellini"]}
     assert dono.decide(owned, [], "opened", None)[0] is False
     ok, why, _ = dono.decide(owned, [dono.LABEL], "labeled", "alguem")
     assert not ok and "não é dono" in why
@@ -34,7 +33,7 @@ def test_a_pr_in_the_owner_areas_waits_for_the_label_from_an_owner():
 
 
 def test_a_new_push_after_the_label_drops_the_approval():
-    owned = {"scripts/ci/numeros.py": ["rcorbellini"]}
+    owned = {"scripts/ci/bateria.py": ["rcorbellini"]}
     ok, why, drop = dono.decide(owned, [dono.LABEL], "synchronize", "rcorbellini")
     assert not ok and drop and "push novo" in why
 
@@ -42,6 +41,6 @@ def test_a_new_push_after_the_label_drops_the_approval():
 def test_the_patterns_follow_the_codeowners_rules():
     assert dono.matches("/tests/numeros/", "tests/numeros/x.json")
     assert not dono.matches("/tests/numeros/", "old/tests/numeros/x.json")
-    assert dono.matches("/scripts/bichinho_checklist.py", "scripts/bichinho_checklist.py")
-    assert not dono.matches("/scripts/bichinho_checklist.py", "scripts/bichinho_checklist.py.bak")
+    assert dono.matches("/scripts/ci/dono.py", "scripts/ci/dono.py")
+    assert not dono.matches("/scripts/ci/dono.py", "scripts/ci/dono.py.bak")
     assert dono.matches("*.lock", "deep/uv.lock")

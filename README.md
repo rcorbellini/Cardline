@@ -286,12 +286,11 @@ Os **selados** também entram: na aba Selados da coleção de outra pessoa, cada
 de quem entrega e vira um selado de quem recebe, pelo preço de mercado do dia (sem valor pago). Se o dono abrir o
 booster antes, a unidade fica indisponível e o aceite é pedido de novo.
 
-### Início: feed, rankings, bichinho e seus números
+### Início: feed, rankings e seus números
 
-No Bosque, a cachoeira e a vegetação se movem na clareira. As copas deixam ver quem passa atrás delas. Na Praia, a maré avança sobre a areia e as folhas do coqueiro se movem sobre os bichinhos. Consulte [como importar cenários do Asset Factory](docs/cenas-modulares.md).
-
-O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Rankings**, **Bichinho** e **Seus números**
-(`#/inicio`, `#/inicio/rankings`, `#/inicio/bichinho`, `#/inicio/numeros`).
+O Início tem três partes, num seletor ao lado do título: **Feed**, **Rankings** e **Seus números**
+(`#/inicio`, `#/inicio/rankings`, `#/inicio/numeros`). O bichinho, que era a quarta, mudou para o
+[aidlepets](https://aidlepets.com) em 22/12/2026: um link antigo dele abre lá.
 
 - **Feed:** um card por acontecimento de quem você segue, de todos os jogos. A abertura, o cadastro e o registro de
   selados são um story em pé: um carrossel das cartas, da que mais vale para a que menos vale, em 2,5D, com "Tenho
@@ -319,318 +318,6 @@ O Início tem quatro partes, num seletor ao lado do título: **Feed**, **Ranking
   dias; embaixo, as estatísticas de antes.
 - **No perfil de outra pessoa**, o Início é o perfil dela: a foto, quem segue, os selos, o botão **Seguir**, o valor da
   coleção com a linha dos últimos dias e os cards dela (**Atividade**), e os **Números** dela.
-
-### O bichinho
-
-A Bolota de Raio, os Bípedes de Brasa e de Rocha, o Golem de Brasa, a Bolota de Maré e a Serpente de Sombra têm três corpos de 384×384 pixels. A afinidade modifica a anatomia. No Bípede de Brasa, o Dante, ela muda o desenho da cabeça e dos membros desde a fase de filhote. Na Praça ele abaixa o focinho para beber e estende a mão para colher. O Inseto de Folha também usa quadros de 384×384. O cristal cresce a cada fase, e o veterano ganha mechas claras sob a viseira. O Bípede de Rocha herdou o dragão de placas nas costas e cauda articulada. Essas espécies mantêm o corpo à vista quando equipam itens de combate. [Padrão de personagens e animação](docs/bichinho-personagens.md)
-
-Cada conta tem um bichinho no estilo dos jogos de 16 bits, que anda solto num cenário visto de cima, no Início (`#/inicio/bichinho`). Ele
-nasce de uma pipeline, cresce com o cuidado e o treino, reage às suas pipelines, viaja por lugares onde encontra os
-bichinhos dos outros e, sem cuidado, **morre**.
-
-- **O gacha:** um monstrinho novo nasce de uma pipeline sua de abertura ou de cadastro. O cardline escolhe as cartas
-  mais marcantes dela (uma até cinco cartas, duas num booster, três a partir de trinta): a mais rara que ainda não virou
-  monstrinho (no empate, a mais valiosa) e as seguintes de preferência de outra cor. São elas que decidem o monstrinho:
-  as mesmas cartas dão sempre o mesmo, em qualquer conta e em qualquer pipeline. As que ficam de fora puxam a sorte: a raridade (comum ★, incomum, raro, épico, lendário ★★★★★, que dá mais
-  forças no começo, mais talento no treino, mais força a cada nível (+1 no comum, +2 no épico, +2,5 no lendário) e mais
-  dias de vida) e o brilho (só a aparência). Uma carta escaneada sozinha sai comum; uma abertura grande ou
-  um cadastro grande dão chance de lendário. O diálogo mostra a chance de cada raridade em cada pipeline. Cada
-  pipeline vira um monstrinho uma vez, e a carta escolhida fica travada na conta (se sair de novo em outra pipeline,
-  o cardline pula ela). A revelação é o ovo balançando, rachando e o clarão na cor da raridade.
-- **A reserva:** com um bichinho no rancho, o novo vai para a reserva (até 12), onde o tempo não passa: ele não come,
-  não cresce e não envelhece. Trazer um da reserva guarda o do rancho no lugar dele; soltar leva para o salão e deixa
-  moedas para o do rancho. Sem nenhuma pipeline e sem monstrinho, existe o ovo do rancho, sempre comum.
-- **Chocar o ovo:** escolha uma pipeline sua (abertura ou cadastro). As cartas dela decidem a aparência (um de nove
-  corpos: bolota, bípede, quadrúpede, ave, serpente, fantasma, inseto, golem ou anfíbio; as medidas, as orelhas, a cauda,
-  a estampa, os olhos, as cores), o elemento e as forças do começo. O elemento com que ele nasce pesa no corpo (o da
-  Maré sai mais anfíbio, o da Sombra mais fantasma), e o corpo não muda depois. Um em cada quarenta nasce **brilhante**
-  (outra cor e faíscas em volta; um em vinte quando a pipeline teve carta rara). A semente decide também o que não se vê: o
-  talento em cada força, o temperamento, o gosto por cada comida, carinho e brincadeira e quanto ele vive (de 45 a 80
-  dias). Dois ovos quase nunca saem iguais. Sem pipeline, sai o "ovo do rancho", sem elemento.
-- **Cada um com a sua cara:** a raridade aparece no corpo, na cor dela (as pontas e as pintinhas verdes do incomum, os
-  espinhos azuis do raro, os olhos acesos roxos do épico e dourados do lendário, que ganha a auréola); a cor da arte da
-  carta de origem vai para o enfeite (ou para a barriga). O jeito é sorteado no nascimento, não vem da espécie: a
-  orelha caída, a mancha num olho, o dente torto e, raro, os olhos de duas cores, então dois iguais das mesmas cartas se
-  distinguem. O corpo conta a história: uma cicatriz a cada tanto de lutas perdidas, a barriga de quem come bem (ou o
-  magrinho), os pelos brancos do veterano e a medalha (bronze, prata, ouro) do recorde dele na defesa. Na cena, cada um
-  pisca, respira, anda e quica no seu ritmo, puxado pela personalidade (o dorminhoco devagar, o arisco agitado).
-- **Personalidade:** os traços fortes do temperamento (curioso, guloso, carinhoso, valente, dorminhoco, sensível), a
-  teimosia que a criação deu e a marca do jeito como foi criado (disciplinado, mimado, arisco, sereno). Ela age sozinha
-  conforme ele cresce: nada no filhote, de vez em quando no jovem, de verdade no adulto. O teimoso às vezes treina a
-  força que quer em vez da que você pediu e empaca na hora de viajar; o curioso e o arisco saem sozinhos do lugar onde
-  você o deixou (e o sino avisa); o guloso com fome come da sacola, às vezes a comida rara; o dorminhoco cochila onde
-  estiver; o sensível volta para casa quando a defesa vai mal; o carinhoso faz carinho nos bichinhos que encontra; o
-  disciplinado treina sozinho; o valente bate mais forte na defesa e o dorminhoco, mais devagar; o sereno fica onde
-  está e rende mais segurando a defesa; o mimado entristece mais depressa sem carinho. O diário conta o que ele fez por
-  conta própria. À toa na cena, o que ele faz (e com quem) também sai do jeito dele.
-- **Equipamento:** seis lugares no corpo (cabeça, olhos, pescoço, peito, mãos e pés), um item de cada tipo (elmo,
-  óculos, lenço, amuleto, luvas e botas, com três desenhos cada), cinco raridades (comum, incomum, raro, épico e
-  lendário: o material, de couro a ouro) e um nível. Todos aparecem no corpo, no material do mais forte, e ampliam o
-  treino: cada um soma uma porcentagem das forças treinadas, pela raridade (comum 10%, incomum 15%, raro 25%, épico 40%,
-  lendário 60%) na principal do tipo e a metade nas outras sorteadas; o refino soma 5% disso a cada +. O nível do item
-  vale na defesa (o multiplicador do golpe), até o teto pelo nível do bichinho. Na defesa, o item mais forte multiplica o golpe e cada
-  um dos outros soma um pouco. O épico traz um **efeito único** geral (Fúria, Passo leve, Mira, Eco…). O lendário,
-  a raridade mais alta, é um **item único** (desde 17/11/2026): nome, história, cores, desenho e marca de elemento
-  próprios, e um efeito que vale sempre, outro em cada contexto (na defesa, contra os chefões, na arena) e a
-  ressonância no bichinho do elemento dele. Começam doze, dois de cada elemento e de cada lugar do corpo (Punhos de
-  Magma, Coroa das Cinzas, Capa do Kraken, Grevas do Trovão, Véu da Lua sem Nome, Elmo da Montanha…). Os lendários de
-  antes guardam o efeito de antes, e trocar o efeito (3 cristais) os transforma num único. Na ficha,
-  cada lugar abre o baú já nele. Vem das pipelines (às vezes; com carta rara, sempre), da defesa (o chefão de dez em
-  dez níveis e, segurando o muro, um item a cada umas sete horas), do covil, das expedições e do ferreiro da feira. Desde
-  19/11/2026, o item nasce no máximo em 12 × o nível do bichinho: o teto sobe com ele, e o muro
-  da defesa anda com o nível dele em vez de fugir. A forja refina (+1 a +15) com pó e moedas; **elevar** leva o item ao
-  nível de um comum, incomum ou raro mais alto do baú, que vira o combustível e some, com o refino e o efeito de antes
-  (o épico refinado não fica para trás quando cai um item mais alto); o **cubo** junta três do mesmo tipo e
-  raridade, mais cristais de memória, e o primeiro sobe de raridade, no nível do mais alto; desmontar vira moedas e pó.
-  A defesa e o covil de um lugar com elemento puxam o tipo da força dele (metade das vezes): o Vulcão, as luvas; a
-  Praia, os óculos. O ferreiro vende do teto do item, e a moeda por nível da defesa para de crescer no nível 300. O baú é da conta
-  (até 60 itens) e fica quando o bichinho se vai; o primeiro item vem de presente. Na ficha de recompensa, desmarque as
-  peças que quer guardar e use **Desmanchar selecionados** para trocar as demais por moedas e pó.
-- **O golpe de todo dia é do elemento:** a Brasa atira bolas de fogo que chamuscam, a Maré gotas que molham (mais
-  devagar), a Folha folhas que às vezes enroscam, o Raio um raio que solta faísca no vizinho, a Sombra bolas de sombra
-  que marcam de leve e a Rocha pedras em arco que lascam a casca; cada uma com o seu acerto.
-- **Poderes:** cada elemento tem o seu, grande, com o desenho dele (ele junta a força antes, e a cena treme e clareia): a Labareda (Brasa) explode e queima, a Onda (Maré) empurra
-  para trás e molha, o Cipó (Folha) prende no chão, a Corrente (Raio) salta de um monstrinho para outro, a Maldição
-  (Sombra) marca quem vai levar mais dano e o Tremor (Rocha) atordoa e racha a casca; o sem elemento solta a Estrela.
-  Na defesa ele sai de tantos em tantos golpes, e o efeito fica desenhado em cada monstrinho (o fogo, a água, o cipó, as
-  estrelas, a marca, a rachadura). **Combos:** quando um solta o poder, o amigo do time que já está com o poder pela
-  metade e alcança o mesmo ponto solta junto: o combo soma a força dos dois e tem o efeito do par (Vapor, Incêndio,
-  Plasma, Magma, Pântano, Choque d'água, Eclipse, Ímã, Cripta...; dois iguais fazem a Ressonância), ainda maior. O nome aparece
-  embaixo da cena, o primeiro de cada tipo vai para o diário e a ficha conta quantos ele já fez. À toa, ele treina o poder
-  sozinho e, com outro bichinho perto, os dois soltam juntos; na luta, o golpe especial é o poder dele.
-  **Tempero:** o poder é da natureza; quem pende para o arcano (mais talentos e escolhas de arcano que de tanque ou de
-  golpe) leva, na defesa, metade do efeito do poder do segundo elemento (a Labareda de quem tem Raio em segundo também
-  salta). Na arena, não: lá ele desequilibrava os arquétipos.
-- **A defesa dos lugares** (fora do rancho): os monstrinhos vêm atrás do Primeiro Ovo. Na caça, os bichinhos perseguem
-  a leva e aguentam as mordidas. No Forte, o time luta em postos pelos quatro caminhos do Ovo. A força dá o golpe, a
-  velocidade o ritmo, a destreza o alcance e o crítico, e a inteligência o poder do elemento (acerta todos em volta e
-  atravessa a casca). A Defesa desacelera os monstrinhos por perto. O elemento pesa como na luta, e o equipamento
-  multiplica. **Os níveis não acabam:** a vida dos monstrinhos cresce 7,5% por nível, vêm mais deles, os tipos novos
-  chegam aos poucos (gosma, morcego, besouro, assombração, cogumelo, lesma de cristal), um chefão a cada dez níveis, e do
-  50 em diante as levas ganham jeitos (veloz, blindado, gigante, esquivo, furioso). **Anda sozinha**, como os jogos
-  idle: uma rodada a cada 100 segundos enquanto ele está lá, até 12 horas sem você olhar. Passou, o próximo nível (com
-  moedas, às vezes comida e equipamento; o chefão sempre dá equipamento e comida rara); não passou, ele segura o último
-  e rende um pouco a cada dez rodadas. **Os amigos ajudam:** na caça, todos os bichinhos acordados no lugar lutam na
-  mesma sala. Quem ajuda ganha uma moeda por nível (até dez por dia em cada lugar de cada amigo). Cada lugar tem o seu
-  nível e o seu recorde, por conta, e eles ficam quando o bichinho se vai.
-  Nas caças do mapa, a sala passa se terminar com alguém de pé e respeitar o limite de monstros vivos mostrado na cena.
-  A maior Defesa equipada entre os bichinhos de pé aumenta esse limite por faixas, até metade da leva prevista.
-  No Forte, as vidas são do Primeiro Ovo, e ele precisa terminar com pelo menos uma.
-- **Elemento:** Brasa, Folha, Rocha, Raio, Maré ou Sombra. O primeiro é a **natureza**: vem das cores das cartas de que
-  ele nasceu e não muda (quem nasce sem elemento desperta na primeira afinidade que chega a 6, e daí fica). Ela decide o
-  poder, a força que ele puxa, contra quem é forte e as formas raras. O **segundo** vem da afinidade, que sobe com as
-  cartas das pipelines, a comida e o rancho (ficar num lugar não dá): aparece na cor, dá um bônus menor no treino e o
-  tempero do poder, e só troca quando outro passa o atual com folga. Cada elemento puxa uma força no treino e segura outra, muda o que ele sente (o de Brasa liga menos para
-  a bronca, o de Folha sente menos fome) e é forte contra dois e fraco contra outros dois.
-- **Níveis:** a experiência conta em níveis, e cada nível pede um pouco mais que o anterior. Ela sobe com o treino
-  (+6 completo, +3 sem completar), as brincadeiras (+2), as pipelines (+8), as lutas (+6, +3 perdendo) e cada nível
-  novo da defesa (+1). Cada nível dá +1 em todas as forças. A barra fica embaixo das outras quatro, com o nível, o que
-  falta e quando vem a próxima fase; o "+3 XP" sobe do bichinho na cena, e o nível novo solta estrelas.
-- **Talentos:** um ponto a cada cinco níveis até o 400, num total de 80. Na Ficha, Golpe, Tanque e Arcano
-  dividem o saldo. Cada talento tem cinco graus e quatro atributos com ganhos fixos em combate. Golpe Firme,
-  Espinhos e Vastidão têm duas especializações no grau V. Dá para completar oito talentos e sobram oito pontos.
-- **Escolhas únicas:** complete o grau V e os dois atributos depois dele para liberar a próxima das seis escolhas,
-  com três opções por vez. A Ficha mostra as escolhas ativas e as guardadas. Refazer a árvore de graça guarda as
-  decisões e elas voltam a valer conforme você recompõe os caminhos. O refazer pago também libera escolher de novo
-  conforme você completa os caminhos.
-- **O caminho:** na ficha, os próximos marcos nível a nível (a fase nova, o talento, a escolha única, o lugar que abre),
-  para ter sempre um objetivo à vista.
-- **O humor na defesa:** o humor que a rede tira do que ele sente, na hora, muda o posto dele (foco: crítico; alerta:
-  ritmo; curioso: alcance; brincalhão: o poder antes; calmo: lentidão; frustrado: mais força e mais erro; cansado e
-  triste: menos). Cada cuidado diz o que mudou na cabeça dele, e a aba Cabeça mostra o humor de agora e o que ele dá.
-- **O Forte:** um lugar do mapa com um cristal no meio e quatro caminhos chegando nele. Os monstrinhos vêm de todos os
-  lados, param no cristal e mordem até cair (cada mordida tira uma vida; a do chefão, duas). O bichinho do dono fica
-  colado no cristal e alcança os quatro lados de perto; os amigos ficam nas diagonais e seguram dois lados cada um, mais
-  longe. Sozinho, ele segura os primeiros níveis; com o time cheio, chega perto de onde chegaria nos outros lugares. Não
-  recebe o chefão de evento.
-- **O covil dos chefões** (Lugares, Covil): o chefão de cada lugar de defesa em graus sem fim, com a vida fixa pelo
-  grau. Cada chamado custa comida, sem energia e sem limite por dia: 8 da comida comum do lugar e a rara do elemento do
-  chefão, que cresce devagar com o grau (1 no I, 7 no X, 12 no L); a Gosmatriz come biscoito e qualquer rara. A
-  chave "Completar com bolo", ao lado do custo, troca cada rara que falta por dois Bolos de festa, inclusive num salto. Duas
-  mecânicas por semana (blindado, espelho, furioso, curandeiro, imune a um elemento). A primeira vitória da semana nos
-  graus perto do melhor (ele, o seguinte e os dois abaixo) dá o item do grau, pó, às vezes a pedra de proteção, a
-  **relíquia** do chefão (o sétimo lugar no corpo, que sobe de estrela com os fragmentos dele) e um ovo do elemento
-  do chefão (3%); abaixo disso, só fragmentos. Vencer de novo o melhor grau dá o item, o pó, as moedas e a experiência.
-  O grau novo sempre dá fragmentos; num grau já vencido, eles saem nos três primeiros chamados do dia de cada chefão.
-- **Conjuntos:** o item que cai na defesa ou no covil de um lugar é do conjunto dele; duas, quatro e seis peças do mesmo
-  lugar dão bônus no estilo do lugar (tanque, golpe ou arcano).
-- **Chefões de evento:** a cada seis horas, um chefão aparece num lugar (a Gosmatriz na Praça, o Dragão de Brasa no
-  Vulcão, o Kraken na Praia, o Ent Ancião no Bosque, a Ave-trovão Gigante no Pico, a Sombra Faminta na Gruta, o Golem
-  Colossal na Pedreira, e os cinco da fronteira) por três horas, com a vida dividida por todo mundo. Os lugares vêm em
-  ciclos de três dias: cada chefão uma vez, e o mesmo nunca volta nos três seguintes. Enquanto ele está no lugar, as levas param (o
-  nível espera) e o time inteiro bate nele: o golpe e o poder chegam com 15% da força, e o combo, que pede amigos no
-  lugar, chega inteiro. Ele fica grande no fundo da cena, com a vida em cima, e cada combo manda um raio até
-  ele. Quando cai, quem bateu ganha moedas pela parte do dano, experiência, um bolo e o visual
-  do chefão (a coroa ou o rastro), que não se vende. O prêmio sai 20 minutos depois da queda, quando o dano de todo
-  mundo já entrou na conta (a defesa de cada bichinho só anda quando alguém olha ou na varredura), e a tela mostra a
-  parte de cada um como porcentagem do dano total. Quem chega tão perto da queda que a primeira rodada (100 s depois da
-  chegada) vem depois dela fica sem dano, e a tela diz isso. O painel do evento fica no alto da aba Lugares.
-- **Clima:** cada lugar tem o seu tempo (sol, nublado, chuva, tempestade, neve, névoa, calor, vento), que muda a cada
-  três horas e é o mesmo para todo mundo, e cada elemento gosta de uns e não de outros (a Maré adora a chuva, a Brasa
-  murcha nela; o Raio se anima na tempestade; a Sombra gosta da névoa). Gostando, a alegria cai mais devagar, ele
-  descansa mais e bate mais forte na defesa; não gostando, o contrário. À toa, quem não gosta se esconde e cochila, e
-  quem gosta brinca e corre; o curioso explora a névoa. O tempo fica no alto da cena, junto do lugar.
-- **Expedições:** na beira do mapa da aba Lugares, mande ele para a Trilha da mata (2 horas), as Ruínas antigas (4) ou
-  a Ilha distante (8), gastando energia; o mapa mostra a rota até lá. Longe, ele some da cena e não come, não treina nem defende; volta com moedas, experiência,
-  comida, às vezes equipamento, comida rara e, nas de longe, o visual que não se vende (o rastro
-  de pegadas). A personalidade muda a viagem: o curioso explora mais e acha mais coisa rara, o sensível volta mais cedo
-  e traz menos, o dorminhoco demora, o guloso come metade no caminho, o valente enfrenta monstrinhos, o carinhoso faz
-  amizade e o disciplinado treina. O diário conta, e o sino avisa quando ele volta.
-- **Laços:** quem faz combo junto na defesa cria laço com o seu (conhecidos com 3 combos, parceiros com 12,
-  inseparáveis com 40): o combo dos dois sai mais forte e, de parceiros em diante, leva o nome dos dois ("Vapor de Katu
-  e Xotaku"); na cena, aparece um coração entre eles. Quem vence o seu numa luta vira rival: quando se encontram, eles
-  se provocam, e vencer o rival é a revanche (o diário conta). Os laços ficam na ficha, só para o dono.
-- **Itens do rancho:** a máquina de cápsulas do rancho (na aba Lugares, com o Rancho escolhido no mapa) dá um de 22
-  itens por 80 moedas, ou de graça: a primeira, os chefões de evento, às vezes os chefões da defesa e as expedições de
-  longe. Raridades: comum 50%, incomum 30%, raro 14%, épico 5%, lendário 1%; o que você ainda não tem sai mais, e o
-  repetido sobe de nível (★★ com 2 cópias, ★★★ com 4) e depois vira moedas. O rancho tem 4 lugares (5 com 6 itens
-  diferentes, 6 com 12), e cada item posto faz alguma coisa **com ele em casa**: a cama, a rede e a cama de nuvem fazem
-  a energia voltar mais depressa; o comedouro segura a fome; a bola, a caixa de brinquedos, o balanço e a caixa de
-  música seguram a alegria; a fonte o faz sarar; o forninho, o canteiro de ervas, a horta e a árvore encantada dão
-  biscoito, remédio, a comida do elemento dele e a comida rara; um item de cada elemento (braseiro, aquário, bonsai,
-  para-raios, lanterna roxa, jardim de pedras) puxa a afinidade; o boneco de treino dá prática; o observatório,
-  experiência; a fonte da juventude o faz envelhecer mais devagar. Vários mudam aos poucos a cabeça dele. Na cena, os
-  itens ficam nos lugares deles e ele os usa à toa (dorme na cama, brinca com a bola, se molha na fonte).
-- **Caixa de sugestões:** no rancho, qualquer conta com login manda uma ideia de melhoria para o cardline (até 5 por dia, de 10 a 400 letras) e vê as das outras. Dá para dizer gostei ou não gostei em cada uma, uma vez por pessoa. A equipe responde com a decisão ("Na fila", "Em análise", "Vamos fazer", "Feita" ou "Não vamos fazer"), e a resposta fica na ideia; quem mandou recebe um aviso no sino. Quem mandou só apaga a ideia enquanto a equipe não respondeu.
-- **Estilo:** o ateliê da feira vende com as moedas o que fica em volta dele, sem mudar o corpo (um de cada vez: a Brasa
-  mansa, o Anel de bolhas, o Pó de estrela, as Asas de fumaça e de luz, os Tentáculos de sombra e da maré, as Raízes vivas,
-  o Vagalume, o Orbe guardião e o Halo de luz), e sete rastros que aparecem quando ele anda (bolhas, folhas, corações,
-  notas, fagulhas, estrelas, arco-íris); o ícone de cada um é o próprio rastro. O que a conta compra fica com ela, para os
-  próximos. Não muda as forças. A tinta e o chapéu saíram em 03/12/2026 (não combinavam com os bichinhos novos): quem tinha
-  comprado recebeu cinco vezes o preço, uma vez, no bichinho ativo, com o aviso no sino.
-- **Formas raras:** doze combinações escondidas de elemento, forma do treino e jeito da criação despertam, no adulto,
-  uma forma rara com desenho próprio (Fênix, Vulcânico, Leviatã, Sereia, Guardião da mata, Fada, Pássaro-trovão,
-  Arcano, Espectro, Oráculo, Colosso, Titã) e +10 em todas as forças. Ninguém conta a combinação: o álbum, na aba
-  Álbum, separa por elemento as que um bichinho seu já despertou (com quem e como), quantas faltam, a combinação de
-  quem ainda cresce (o que já saiu e o que ele seria hoje, com o aviso quando ela já foi tentada) e o histórico das
-  combinações já tentadas, com quem tentou e se deu forma rara.
-- **Formas:** ele passa de Filhote a Jovem no nível 25 (ganha a forma da força que mais treinou: Robusto,
-  Brutamontes, Sábio, Acrobata, Alado ou Couraçado), a Adulto no 100 (a marca do jeito como foi criado: Dengoso,
-  Disciplinado, Arisco ou Sereno) e a Veterano no 200 (a segunda forma).
-- **Cuidar:** os cinco botões redondos abrem os tipos de cada cuidado. **Comer:** ração (de graça), biscoito, a comida
-  de cada elemento (pimenta, alga, fruta, mel, amora, castanha), a iguaria (épica, 25 mil moedas: dá um dia de vida, e dia de vida é raro), remédio e o guaraná (+35 de energia na hora;
-  um atrás do outro rende menos, o dorminhoco crescido aproveita menos e o do Raio, mais; tira 6 de saúde, o açaí 12, e
-  com a saúde abaixo de 20 tira um dia de vida; o boticário vende 3 por dia, cada um o dobro). A saúde abaixo de 70
-  tira 25% da experiência e 10% da força; abaixo de 30, metade da experiência. O Boticário vende dois remédios comuns por dia e tem outra cota de duas compras para o remédio forte e o tônico juntos. **Carinho:** cafuné, elogio, cócegas
-  e abraço. As comidas raras não se vendem: a de cada elemento (pimenta-dragão, alga-lunar, fruta-estrela,
-  mel-trovão, amora-da-noite, castanha-de-ferro: muita afinidade e uma força), o açaí (raro: enche a energia), o bolo
-  de festa (épico) e o néctar dourado (lendário: saúde cheia e dias de vida, 3, 2 e 1 nos três primeiros de cada
-  bichinho; depois, só a saúde). Vêm da sorte das pipelines, dos lugares e da defesa. O néctar é o mais raro: só a
-  pipeline com carta rara (2%), o chefão de cem em cem níveis num recorde novo (10%) e a divisão Diamante da
-  liga. Ele fica guardado na conta, passa de um bichinho para o outro e não vai de presente. Toda pipeline que termina dá um guaraná, e a defesa dá guaraná nos níveis novos e açaí nos chefões. **Bronca:** olhar sério,
-  voz firme e castigo. **Brincar:** bola, cabo de guerra, esconde-esconde, enigma,
-  dança e guerra de almofadas. Cada bichinho gosta mais de uns do que de outros (o temperamento e o elemento), e cada
-  tipo molda as ligações da rede dele: a bronca forte ensina o cabeça-dura e machuca o sensível. Cada tipo tem a cena
-  dele: a comida aparece na boca e some a cada mordida, a bola quica e ele corre atrás, a mão faz cafuné, a nuvem de
-  chuva fica em cima no castigo, e no fim um balão diz o que ele achou.
-- **Vida e morte:** a comida e a alegria caem (dois dias e um dia e meio da barra cheia até o zero). Com a comida no
-  zero a saúde cai (acaba em cinco dias); a tristeza adoece já abaixo de 20 de alegria, mais devagar; e o lugar do
-  elemento que vence o dele o desgasta (a Folha no Vulcão), mesmo bem cuidado. Ele sara com a comida e a alegria acima
-  de 40, mais depressa em casa e no lugar do elemento dele. O mesmo carinho ou a mesma brincadeira em seguida enjoa por
-  umas duas horas. Com a saúde no zero
-  ele morre, e morre de velhice quando a vida dele acaba. O sino avisa antes: a fome, a doença e a velhice. Quem morre
-  ou se aposenta vai para o salão, e o próximo ovo herda parte das forças.
-- **Herança** (aba Mais, Salão): quem vai para o salão deixa **cristais de memória**, pela raridade (comum 1, incomum
-  2, raro 4, épico 8, lendário 16) vezes 1 + nível ÷ 50; o solto da reserva, só do raro para cima. Quem chega a
-  adulto deixa 1 ponto de **linhagem**; veterano, 2; o nível 100, mais 1. Cada ponto (até 30) dá 1% nas forças de
-  quem nasce depois e mais 1% na herança das forças do último (de 10% até 25%). O bichinho novo ganha o dobro de
-  experiência até 70% do maior nível que a conta já teve (a **volta rápida**). A **fusão** junta dois do salão ou da
-  reserva num ovo: o filho herda o talento mais forte de cada um, o elemento do mais velho e o "+" (o maior dos dois,
-  mais um, ou menos um: quanto maior o "+", mais chance de ele voltar, até metade das vezes; cada um dá 3% nas forças).
-  A chance de a raridade subir cai a cada raridade (30%, 20%, 12% e 6%, mais 1% por "+", até o dobro): do comum ao
-  lendário são umas 21 fusões, e a última subida é a mais difícil. Os dois viram ele, e a fusão custa 2 cristais
-  por estrela dos dois. Os cristais também trocam o efeito único de um item épico ou lendário (3) e vão de presente
-  para os amigos.
-- **Treino:** seis forças, cada uma com o seu **mini jogo**: Quebra-pedra (força), Corrida (velocidade), Pega-fruta
-  (destreza), Memória (inteligência), Escudo (defesa) e Fôlego (vida). Quem decide se ele treina é a rede neural:
-  obedece ou teima, conforme a fome, o sono, o humor e o vínculo. Se obedece, a nota do jogo decide o resultado:
-  completar rende a força cheia, moedas e reforça a obediência; ir pela metade rende menos; falhar rende quase nada e
-  o deixa frustrado. O jogo fica mais fácil conforme ele pratica (e com a brincadeira da mesma força). O **elogio**
-  depois de obedecer e a **bronca** depois de teimar ensinam a rede. "Sozinho" treina sem o jogo: a nota sai do foco dele.
-  O treino é onde ele está: não leva mais ao **Campo de treino** (desde 03/12/2026). O campo, por escolha, rende mais.
-  Cada força tem o seu canto no campo (a pedra de quebrar, a pista, a árvore das frutas, as placas da memória, o muro do
-  escudo, o laguinho do fôlego); com amigos acordados por lá, o treino rende 10% a mais por amigo (até dois), e parado
-  lá ele repete sozinho o último treino, um ponto a cada três horas (até quatro por visita).
-- **Lugares:** num mapa do mundo visto de cima, na aba Lugares: o Rancho (a casa: ele descansa e sara mais rápido,
-  sozinho), a Praça (onde os bichinhos se encontram), o Campo de treino (onde ele treina), a Feira (onde se compra) e um lugar de cada elemento (Vulcão, Praia, Bosque, Pico, Gruta e Pedreira), que dá, de tempos em tempos, a
-  comida de lá (ficar lá não dá afinidade: ela só vem do que se escolhe, a comida, as cartas e o rancho). Ir de um lugar para outro não gasta energia. No mapa, cada lugar mostra o tempo de agora, quantos
-  bichinhos dos outros estão lá e o chefão de evento; tocar num lugar abre o cartão dele (o que ele ganha lá, a defesa,
-  quem está lá) com o botão de ir. As expedições ficam na beira do mapa. Todas podem trazer comida rara, e a Trilha da mata também pode trazer um remédio comum. Fora do rancho aparecem na cena os bichinhos das contas que
-  você pode ver e que estão no mesmo lugar. **Tocar num deles troca o card para ele**: o nome, as barras, o nível, o
-  equipamento, as forças e os talentos, e os botões redondos viram o que o seu pode fazer com ele: **Carinho** (um por
-  dia), **Brincar** (os dois no mesmo lugar: alegra os dois e cansa um pouco o seu, uma vez por dia em cada par),
-  **Presente** (uma comida da sua sacola vai para a dele, um por dia), **Desafiar** e o **Perfil**. Quando não dá, o
-  motivo aparece embaixo; **Voltar** traz o seu de volta.
-- **A fronteira:** o segundo mapa da aba Lugares (o seletor **O vale** | **A fronteira**). Cinco lugares que abrem com o
-  nível dele: o **Pântano** (nível 12: sapos-saltadores e vagalumes, o Sapo-rei), a **Geleira** (20: pinguins e iétis, o
-  Mamute de gelo), as **Dunas** (30: escaravelhos e múmias, o Escorpião-rei), a **Cidadela do céu** (45: harpias e
-  nuvenzinhas, o Grifo da tempestade) e o **Abismo** (60: sombras-vivas e devoradores, o Devorador do abismo). Fechados,
-  ficam na névoa, com o cadeado e o nível; o cartão diz o que tem lá e quanto falta. Cada um tem a cena, os monstrinhos e
-  o chefão dele, e a defesa de lá começa mais forte e rende mais (moedas e equipamento de nível mais alto); a comida rara
-  do elemento de lá aparece mais. A primeira ida a cada um é uma descoberta (+10 de experiência). O chefão de evento também
-  visita a fronteira: enquanto ele está lá, o lugar abre para quem ainda não tem o nível, e o bichinho volta sozinho para
-  onde estava quando o chefão cai ou vai embora.
-- **Moedas e a feira:** as moedas vêm das pipelines, dos treinos completos, das lutas, da defesa e do carinho nos
-  bichinhos dos outros. São de brinquedo: não se compram nem valem dinheiro. A loja é a **Feira**, um lugar do mapa
-  (perto da praça): comprar pede levar o bichinho até lá. Na cena, cada barraca é um botão: a **Quitanda** (as comidas
-  de todo dia e as de cada elemento; do nível 3, ela compra de volta as comidas que vende, por 30% do preço, e no 7 por
-  70%), o **Boticário** (remédio e guaraná), o **Ateliê** (o estilo; sobe de nível só com moedas, e no nível 3 vende o baú de 80 lugares, no 5 o de 100, no 7 o de 120
-  e no 9 o de 140, cada um uma vez por conta) e o **Ferreiro**
-  (equipamento novo todo dia, do nível dele, que vai para o baú). Toda peça do ferreiro tem conjunto. A vitrine mostra
-  qual é antes da compra, a encomenda permite escolher e a aposta revela o conjunto no resultado. No ferreiro, o
-  lendário só sai na aposta. As moedas no topo da cena
-  abrem a feira de qualquer lugar, para ver o que tem; longe dela, o botão leva até lá. A quitanda, o boticário e o
-  ferreiro crescem com o nível de cada um (de 1 a 10), e a cena mostra: o toldo maior, as prateleiras, a placa nova, as
-  lanternas, o telhado e o ouro, e o que o nível abre (a vitrine das comidas raras e o bolo; o remédio forte, o tônico,
-  o açaí e o alambique; a fornalha da encomenda, a bandeja das pedras, a pedra de proteção e o baú da aposta). Quando a
-  barraca sobe, a obra toca no diálogo e na cena: o andaime, as marteladas, a placa nova e a festa de quem atende.
-- **Pipelines:** cada pipeline sua que termina vira biscoito, a comida da cor das cartas, moedas e afinidade; a que traz
-  carta rara (a partir de US$ 10 ou das raridades altas), às vezes (5%) uma iguaria, que fortalece e dá mais um dia de vida. Enquanto
-  uma pipeline roda, ele fica olhando; a que falha o deixa emburrado. A rede decide o que ele faz com as cartas que
-  chegam: bem cuidado, estuda as cartas (o dobro de experiência e de afinidade) ou festeja a carta rara (metade a mais
-  de moedas e alegria); com fome, pede um petisco a mais; cansado ou triste, não aproveita. E a pipeline volta para a
-  rede: a carta rara ensina a festejar, a comum ensina a prestar atenção, e a que falha ensina a frustração.
-- **Cabeça:** na aba Treino, o monitor da rede (354 neurônios que disparam): os sentidos, o humor e a ação, com a taxa
-  de cada grupo e os disparos no tempo, e "O que aprendeu" (as ligações que os cuidados mudaram).
-- **Liga da semana** (em cima da Turma): desafiar e vencer vale 3 pontos, perder vale 1 e segurar quem desafia vale 1. A
-  divisão é pelos pontos (Bronze 10, Prata 30, Ouro 60, Diamante 90), e o prêmio dela chega na segunda; a tabela mostra
-  quem você pode ver.
-- **Lutas:** um carinho por dia em cada bichinho dos outros (o dono recebe um aviso) e os desafios. Desafiar leva o seu
-  para a **Arena** (ir não gasta energia), o desafiado é chamado para lá, e quem mais estiver acordado na arena entra
-  na luta, até seis, todos contra todos. A luta é em tempo real, como a defesa: cada um anda pela areia e troca golpes
-  de longe (o golpe do elemento, com o efeito dele: queima, molha, prende, atordoa, marca, racha), e de tantos em tantos
-  golpes sai o poder. A rede de cada um escolhe o jeito a cada 1,6 s, com o que ele sente na hora (o rival, a vantagem,
-  a dor, o parceiro perto): avançar, guardar (segura metade do golpe; o poder passa), cercar (o poder sai antes) ou
-  recuar. Contam as forças com o equipamento, o elemento, os talentos, as escolhas únicas e o efeito único dos itens.
-  Quem tem laço luta do mesmo lado, vai no alvo do parceiro e faz o combo do par (e o laço cresce). A luta fica guardada
-  para a reprise de quem entrou. São 5 desafios por dia, até 3 contra o mesmo bichinho. Quem desafia gasta energia; os outros nunca
-  perdem nada e ganham o troféu se vencerem. A **revanche** contra o rival que venceu ele mais vezes do que perdeu não
-  gasta o desafio do dia, e vencer vale o dobro na liga. A reprise diz **por que perdeu** (o triângulo dos jeitos, o
-  elemento, os itens, o treino) e o que tentar. Os **equipamentos salvos** (até 3, no painel do equipamento) vestem
-  tudo de uma vez: um de tanque, um de golpe, para trocar de jeito sem refazer os talentos.
-- **Manual** (Mais → Manual): as regras do jogo por seção (o começo, as barras, o elemento, o treino, os talentos, os
-  lugares e a defesa, o equipamento, a feira, os chefões, a Reunião, a Arena, o rancho, os ovos, os objetivos, os
-  amigos e os recursos), cada uma um recolhível. Os números vêm das constantes do jogo, então acompanham o balanço. É o
-  mesmo texto que os programas leem em `GET /api/pet/manual` (veja os tokens de acesso), e a cópia revisada fica em
-  `docs/manual-bichinho.md`.
-- **Berrantes:** no muro da Defesa, chame até três amigos com o **Berrante de reforço**. Eles voltam após cinco níveis
-  vencidos, 30 minutos ou retirada antecipada. O **Berrante de comando** põe o grupo inteiro no mesmo alvo na
-  Reunião dos Filhos, até o alvo cair ou quem tocou trocar ou liberar. O Ferreiro vende os dois.
-- **Diário e salão:** o diário guarda o que aconteceu (só você vê), incluindo as idas e voltas por Berrante. Os avisos
-  de Sistema aparecem ali durante a sessão do navegador. O salão mostra os bichinhos que morreram ou se aposentaram. Cada
-  hora da defesa, da caça, do chefão e da Arena vira um **boletim** (uma linha que se refaz enquanto a hora corre): na
-  defesa, as rodadas passadas e perdidas e em que nível, os monstrinhos abatidos, os que passaram e as vidas que eles
-  tiraram, os chefões da defesa vencidos e o que rendeu; na caça (Bosque e Abismo), em quantas rodadas ele caiu e quantos
-  monstrinhos ficaram de pé; contra o chefão, quantas vezes ele caiu e quanto do dano do time foi dele; na Arena, os
-  ciclos, os pontos e de onde vieram (abate, ajuda, time, último em pé) e quantas vezes caiu. Quando **outra conta
-  chama o covil** (ou a Rainha) no lugar onde o seu está, o diário dele conta quem chamou, o chefão, o grau e até que
-  horas ele fica (quem não pode ver a conta de quem chamou lê "Alguém"). O `GET /api/pet` manda os
-  mesmos números em `diary[].data`, para um programa ler sem interpretar o texto.
-- **No perfil de outra pessoa** aparecem o bichinho dela, o lugar onde está, as forças e o jeito, com **Fazer carinho**
-  e **Desafiar**.
-
-A rede é uma implementação própria (`cardline/petbrain.py`, em numpy), inspirada nas ideias documentadas do projeto
-[pestinha](https://github.com/mille-okws/pestinha) (GPL-3.0): nenhum código dele foi copiado.
 
 ### Seus números (as Estatísticas)
 
@@ -1029,17 +716,6 @@ O ícone aparece na capa e no painel do vídeo que vai somando o booster, na lis
 detalhe de cada carta. A foto é guardada em resolução cheia (até 1000 px) para a capa, e a página usa uma
 miniatura leve; ícones guardados pela versão anterior, menores, são baixados de novo na próxima sincronização.
 
-### Admin: Chefões
-
-Também dentro da aba **Admin**, só para o administrador, para testar e calibrar os chefões do bichinho. Ele chama o
-**chefão de evento** (o que vem de tempo em tempo), a **Reunião dos Filhos** (os três juntos) ou a **Rainha das Doze**,
-escolhe o lugar, a duração e se começa **agora** ou numa hora marcada. A **potência** vale só para aquela sessão e mexe
-nos dois lados: com 2, o chefão aguenta o dobro e bate o dobro; com 0,5, metade dos dois; com 1, é a luta de sempre. O
-prêmio não muda. O evento comum cuja janela cruza a da sessão não vem, e a Rainha chamada por aqui não gasta relíquias.
-A lista mostra cada sessão com o estado e a vida de cada chefão; a agendada pode ser cancelada, e a que está
-acontecendo, encerrada. As rotas são `GET`/`POST /api/admin/chefoes` e `DELETE /api/admin/chefoes/{id}`
-(`cardline/petsessions.py`).
-
 ### Contas: entrar com o Google e compartilhar
 
 A página pede login com a conta do Google. Cada pipeline, carta, selado, atualização e histórico de valor tem
@@ -1050,21 +726,6 @@ dono: cada um vê e mexe só no que é seu, e as redes (YouTube, Instagram) e os
   **Entrar com o Google** mostra um código: abra google.com/device, entre com a conta e digite o código (o mesmo
   fluxo da conexão do YouTube). A sessão dura 30 dias, se renova enquanto a página é usada e vale só no endereço
   em que você entrou.
-- **Tokens de acesso** (menu da foto → Tokens de acesso): para um programa seu (um agente, um script) jogar o bichinho
-  por você. Dê um nome e a validade (30 dias, 90 dias ou 1 ano) e copie o token na hora: ele começa com `cl_` e não
-  aparece de novo (o banco guarda só o sha256). O programa manda `Authorization: Bearer <token>` e alcança só o escopo
-  `bichinho`: `/api/pet…` e o sino (`/api/notifications`). A coleção, as pipelines, a conta, o compartilhamento, o
-  admin e os próprios tokens respondem 403, o administrador não tem os poderes dele por um token, e o token age só na
-  conta de quem o criou (sem `X-Cardline-Owner`). Ele não se renova com o uso, e revogar vale na hora. Até 10 por conta.
-  No diário do bichinho, o que uma ação do token gravou (POST, PATCH…; olhar não conta) ganha um terminal pequeno antes
-  da hora. Só nos seus bichinhos: a torcida ou o presente que o seu programa dá a outra conta aparece no diário dela
-  sem a marca. **O contrato** (OpenAPI 3.1) está em `GET /api/pet/openapi`, alcançável pelo próprio token: as rotas do
-  escopo, o que cada uma faz e quando usar, o catálogo das ações do `/api/pet/act` com o formato do `arg`, os erros e
-  os números do boletim. Quando `info.version` muda, o programa relê. **As regras** estão no manual do jogador, também
-  alcançável pelo token: `GET /api/pet/manual` (as seções em JSON, cada uma com o que um programa precisa saber em
-  `api`) ou `GET /api/pet/manual?formato=md` (o texto inteiro). O `/openapi.json` e o `/docs` automáticos do
-  FastAPI não existem mais (mostravam a todos as rotas do administrador). O que o tempo jogou sozinho (o boletim da hora, a defesa, a volta da viagem) nunca leva a marca, mesmo
-  quando foi a chamada do token que fez a conta andar.
 - **Quem entra:** qualquer conta do Google, no plano grátis. Para fechar a entrada, liste os e-mails em
   `allowed_emails` (aí entram só eles, o administrador e quem recebeu um compartilhamento). O administrador
   (`admin_email`) fica com tudo o que existia antes das contas (e com o que a linha de comando cria) e é quem
@@ -1256,9 +917,10 @@ mas um site de vídeos com muito acesso precisaria de outro caminho.
 ### API
 
 Toda a API, menos `/api/auth/*` e `/api/profiles/*`, exige a sessão (o cookie `cardline_sessao`) e responde só com
-os dados de quem entrou. Um token de acesso (`Authorization: Bearer cl_…`, criado no menu da foto) vale no lugar da
-sessão, só nas rotas do escopo dele (`bichinho`: `/api/pet…` e `/api/notifications…`); fora delas, inclusive no
-`/api/auth`, a resposta é 403. Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você ou
+os dados de quem entrou. Os tokens de acesso eram só do bichinho e mudaram com ele para o aidlepets: uma chamada com
+`Authorization: Bearer` responde 401. As rotas do bichinho no endereço do cardline (`/api/pet…`, `/api/pet-chat…`,
+`/api/ideas…`, `/api/bots/estado`) vão para o aidlepets pela regra do túnel, então as automações seguem funcionando.
+Com o cabeçalho `X-Cardline-Owner: <id>`, mostra os dados de quem compartilhou com você ou
 tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página do perfil usa).
 
 | Método | Rota | Para quê |
@@ -1267,7 +929,6 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | GET | `/api/auth/google` | entrar pelo botão (no endereço público): vai para a escolha da conta no Google, que volta para `/api/auth/google/callback` e abre a sessão |
 | POST | `/api/auth/start`, `/api/auth/poll` | entrar pelo código: pede o código para google.com/device; `{"id": "…"}` pergunta se já foi digitado e, quando foi, abre a sessão |
 | POST | `/api/auth/logout` | sai (encerra a sessão) |
-| GET / POST / DELETE | `/api/tokens`, `/api/tokens/{id}` | os tokens de acesso (só com a sessão da página): a lista sem o valor; `{"name": "…", "days": 90, "scope": "bichinho"}` cria e devolve o `token` uma vez; `DELETE` revoga na hora |
 | GET / POST / DELETE | `/api/shares`, `/api/shares/{email}`, `/api/shares/user/{id}` | com quem você compartilha (`{"email": "…"}` adiciona; o que veio de uma negociação vem como `{"user": {…}}`, sem o e-mail, e sai por `user/{id}`) e quem compartilha com você |
 | GET | `/api/profiles/{handle}` | o perfil de um endereço: se quem abriu pode ver (dono, público ou compartilhado), sem o e-mail |
 | PATCH | `/api/profile` | `{"handle": "rafael", "name": "Rafael", "public": true, "ranked": true}`: o endereço, o nome que aparece, se o perfil é público e se aparece nos rankings |
@@ -1283,34 +944,6 @@ tem o perfil público, e aí só `GET` (sem sessão, só as rotas que a página 
 | DELETE | `/api/comments/{id}` | apaga o comentário (quem escreveu, o dono do card ou o administrador) |
 | GET | `/api/people/recent` | quem acessou nos últimos 30 dias, entre os perfis que você pode ver (sem a hora), com quantas cartas tem e se você segue |
 | GET | `/api/rankings?game=lorcana&scope=todos` | os rankings do jogo (`&board=valor` para um só), com a sua posição (`hidden`: só você vê) |
-| GET | `/api/pet/manual` | o manual do jogador do bichinho (o mesmo de Mais → Manual): as seções com o texto em Markdown e em HTML e o que um programa precisa saber (`api`); `?formato=md` devolve o manual inteiro em Markdown |
-| GET | `/api/pet/eventos` | a agenda e a Grande Ruptura, com as cinco frentes, o relógio, a corrupção e o relatório |
-| POST | `/api/pet/ruptura/segurar` | vota para adiar a última leva da frente indicada em `place` |
-| GET | `/api/pet/openapi` | o contrato das automações do bichinho (OpenAPI 3.1, recortado para o escopo `bichinho` dos tokens): as rotas, o que fazer, as ações do `/api/pet/act` e o boletim; a cópia revisada fica em `docs/openapi-bichinho.json` (`scripts/openapi_bichinho.py`) |
-| GET | `/api/pet` | o bichinho da conta mostrada (com o `X-Cardline-Owner`: o de outra pessoa, sem o diário): as barras, as forças, o elemento e as afinidades, o lugar com os bichinhos que estão lá (na feira, o nível de cada barraca, `scene.stalls`), os tipos de cada cuidado, os quadros do desenho, a atividade da rede e, sem bichinho, as pipelines que chocam um ovo (`discs`) |
-| POST / PATCH | `/api/pet` | `{"run_id": 12, "name": "Fagulha"}`: o gacha (o cardline escolhe as cartas da pipeline e elas viram o monstrinho; com um ativo, ele vai para a reserva; `result` traz as cartas, a raridade, as estrelas, o brilho e o desenho da revelação; a lista das pipelines, com a chance de cada raridade, vem em `pulls` no `GET`); sem `run_id`, o ovo do rancho; `{"name": "…"}` muda o nome (até 16 caracteres) |
-| POST | `/api/pet/act` | `{"action": "comer", "arg": "biscoito"}`: um cuidado com o tipo em `arg` (`comer`, `carinho`, `bronca`, `brincar`), `descansar`, `acordar`, `ir` (o lugar), `comprar` (a comida da quitanda e do boticário, só com ele na feira), `vender` (uma comida para a quitanda, do nível 3 dela, só na feira), `bau` (o baú maior do ateliê, `80` ou `100`, só na feira), `ferreiro` (o item do estoque do dia, pelo índice em `arg`, só na feira), `talento` (`chave:grau`, com `:variante` quando o V tem escolha), `atributo_talento` (`chave:nó:atributo`), `refazer` (`livre` ou `pago`), `caminho` (a escolha única da vez) ou o equipamento (`vestir`, `tirar`, `forjar`, `elevar`, `desmontar`, com o id do item em `arg`). Devolve a tela e, em `result`, o que aconteceu (`fx`: o que a cena anima) |
-| POST | `/api/pet/swap`, `/api/pet/release` | `{"pet_id": 4}`: traz o monstrinho da reserva para o rancho (o ativo vai para a reserva) ou o solta (vai para o salão e deixa moedas) |
-| GET | `/api/pet/defense` | a defesa de onde o bichinho de quem entrou está: o nível, o recorde, o time (os postos), as últimas rodadas, o que rendeu enquanto a pessoa estava fora (`away`, uma vez), os monstrinhos de cada nível e a rodada de agora (`replay`: o caminho de cada monstrinho e cada golpe, a partir de `since`) |
-| GET | `/api/pet/gear` | o baú de equipamentos da conta: cada item com o nome, o lugar no corpo, a raridade, o nível, os bônus, o poder, o efeito único (épico e lendário), as cores do ícone e os preços da forja, do elevar (`elevate`: o combustível, o nível de destino, o pó e as moedas) e do desmonte; `top` é o teto do item para o bichinho; `worn` são os vestidos (`tirar` leva o id do item em `arg`) |
-| GET | `/api/pet/defense` | (também) o chefão de evento de agora (`boss`): onde, até quando, a vida, quem mais bateu e quanto a conta bateu |
-| GET | `/api/pet/{id}` | o bichinho de outra conta, tocado na cena: as barras, o nível, as forças, o equipamento, os talentos e o poder, e o que o seu pode fazer com ele (`actions`, com o motivo quando não pode) e a sua sacola (`bag`) para o presente |
-| POST | `/api/pet/{id}/play` | brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par; 429 depois). Devolve a tela dele e `result` |
-| POST | `/api/pet/{id}/gift` | `{"item": "pimenta_dragao"}`: uma comida da sua sacola para a dele (um presente por dia em cada um; 429 depois) |
-| GET | `/api/pet/chamado` | a prévia do chamado de amigos no chefão do evento (só leitura): o chefão, o custo (o Berrante), cada amigo de laço (quem vem, quem não pode e por quê, o que larga, quanto ajuda) e se o time derruba; `?pets=1,2` são os marcados. `?defense=true` mostra a prévia de reforços no muro da Defesa |
-| POST | `/api/pet/chamado` | toca o Berrante: `{pets, ver, understood}`, tudo ou nada; 409 com a prévia nova se algo mudou desde a prévia (nada é gasto). O "Tirar de lá" vai pelo `/api/pet/act` (`voltar_chamado`) e o Berrante se compra pelo mesmo (`berrante`, na Feira). Envie `defense: true` para chamar reforços. Na Feira, compre com `berrante_reforco` ou `berrante_comando`. Use `dispensar_reforcos` para mandá-los de volta |
-| POST | `/api/pet/reuniao/comando` | `{"focus": "cura"}` mira nesse irmão pelo grupo inteiro e gasta um Berrante de comando na primeira ordem. Quem tocou pode trocar para outro irmão vivo ou liberar com `auto` |
-| GET | `/api/pet/feira` | a feira: as barracas (quem atende e o que cada uma vende, com quantos ele tem e o gosto), o estoque do dia do ferreiro (o item, o preço e se já foi vendido) e se ele está lá para comprar |
-| GET | `/api/pet/looks` | a vitrine do estilo: o que fica em volta (as auras e as asas) e os rastros, o que a conta tem e o que ele usa (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`) |
-| POST | `/api/pet/train` | `{"stat": "forca", "solo": false}`: manda treinar. Se ele obedece, `result.game` traz o mini jogo (o jogo, a facilidade e o `token`); com `solo`, o treino sai sem jogo |
-| POST | `/api/pet/train/finish` | `{"token": "…", "score": 0.8}`: o fim do mini jogo (a nota de 0 a 1 decide o quanto a força sobe e o que a rede aprende; vale uma vez, em até 10 minutos) |
-| POST | `/api/pet/spar` | `{"mode": "ataque"}` ou `"defesa"`: a rodada de 30 s com o treinador do campo (ele vai até lá). `result` traz a reprise, a medida de segundo em segundo (`meter`: o dano por segundo, os críticos, o golpe, o arcano, o efeito; na defesa, a vida, as esquivas, o guardado, o devolvido e o curado) e a ficha. Não gasta nem rende nada |
-| POST | `/api/pet/retire` | aposenta o bichinho (vai para o salão, como o que morre) |
-| POST | `/api/pet/fuse` | `{"a": 4, "b": 9, "name": "Nome"}`: a fusão de dois do salão ou da reserva num ovo, por cristais de memória; devolve a tela e, em `result`, quem nasceu |
-| GET | `/api/pet/ranch` | os bichinhos das contas que você pode ver, com o que dá para fazer com cada um (`can_cheer`, `can_fight`, `fight_block`) |
-| POST | `/api/pet/{id}/cheer` | o carinho no bichinho de outra conta (um por dia em cada um; 429 depois) |
-| POST | `/api/pet/{id}/battle` | desafia o bichinho de outra conta: devolve a luta, jogada a jogada (429 com o motivo quando não dá: o limite do dia, o sono, a saúde) |
-| GET | `/api/pet/battles/{id}` | a reprise de uma luta (só as duas contas dela) |
 | DELETE | `/api/account` | `{"confirm": "rafael"}` (o endereço do perfil): exclui a conta de quem entrou e tudo o que é dela |
 | GET | `/api/quota` | o plano de quem entrou, os limites por dia e o que já foi usado hoje |
 | POST | `/api/runs/{id}/release` | coloca na fila a pipeline que aguardava o limite do dia (429 se o limite de hoje já foi usado) |

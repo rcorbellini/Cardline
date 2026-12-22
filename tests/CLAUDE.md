@@ -53,17 +53,8 @@ Monkeypatch o que sairia do PC:
   motivo para `sleep` maior. Rode o arquivo várias vezes (`for i in 1 2 3 4; do uv run -q pytest -q tests/; done`)
   antes de dar por resolvido.
 
-## As baterias e a fotografia dos números
+## A bateria
 
-- **Cada teste cai em uma bateria** (`tests/baterias.py`), pelo arquivo e pelo nome: a esteira do GitHub roda cada uma num check.
-  `--bateria NOME` roda uma; `--bateria todas` mostra quantos caem em cada. Teste novo do bichinho com nome claro
-  (`test_the_lair_...`, `test_..._arena_...`) cai sozinho na bateria certa; confira com `--bateria todas` que ele não foi
-  para "Bichinho: o resto".
-- **A fotografia dos números** (`tests/numeros/`): as constantes do balanceamento e da economia, a ficha do lutador das
-  builds da régua e o que cada prêmio paga em pontos fixos (`premios.json`, de `scripts/ci/premios.py`). Prêmio novo, ou
-  prêmio que passa a depender de algo novo (a parte do dano, o grau, o recorde), ganha o ponto dele no `premios.py`. A lista
-  de cada recurso e de cada evento (`recursos.json` e `eventos.json`, de `scripts/ci/catalogo.py`) e o que cada item faz
-  no bichinho e o tempo nas barras (`efeitos.json`, de `scripts/ci/efeitos.py`) também ficam lá: recurso ou evento novo só
-  entra com a autorização do dono. Recurso guardado num lugar novo (fora dos catálogos e de `petgear.give`/`take`/`flow`)
-  ganha a leitura dele no `catalogo.py`. Não edite os JSON à mão: grave com `uv run python scripts/ci/numeros.py --gravar`. A mudança neles pede
-  a aprovação do dono.
+- **Cada teste cai na bateria `cartas`** (`tests/baterias.py`), a única desde que o bichinho mudou para o aidlepets
+  (22/12/2026). A esteira do GitHub roda a bateria e o check "Testes" junta o resultado. As baterias do bichinho, as réguas
+  e a fotografia dos números ficaram no repositório do aidlepets.

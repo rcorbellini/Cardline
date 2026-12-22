@@ -77,3 +77,28 @@ def test_deleting_the_account_takes_everything_of_it_and_nothing_of_the_others(s
     assert con.execute("SELECT COUNT(*) FROM partner_runs").fetchone()[0] == 1
     assert auth.shares(con, boss.id) == [{"email": "amigo@teste.dev"}]
     assert (settings.data_dir / "youtube" / "client.json").exists()
+
+
+def test_deleting_the_account_also_clears_the_old_pet_tables(settings):
+    """As tabelas do bichinho ficam paradas no banco do cardline depois da virada: a conta excluída sai delas também."""
+    from cardline import accounts
+
+    con = db.connect(settings.db_path)
+    con.executescript("""
+        CREATE TABLE pets (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id));
+        CREATE TABLE pet_gear (id INTEGER PRIMARY KEY, user_id INTEGER, pet_id INTEGER REFERENCES pets(id));
+        CREATE TABLE pet_battles (id INTEGER PRIMARY KEY, a_user INTEGER, b_user INTEGER);
+        CREATE TABLE idea_votes (idea_id INTEGER, user_id INTEGER);
+    """)
+    gone = auth.upsert_user(con, "x@teste.dev", "Xis").id
+    stays = auth.upsert_user(con, "y@teste.dev", "Ípsilon").id
+    for uid in (gone, stays):
+        con.execute("INSERT INTO pets (id, user_id) VALUES (?, ?)", (uid, uid))
+        con.execute("INSERT INTO pet_gear (user_id, pet_id) VALUES (?, ?)", (uid, uid))
+        con.execute("INSERT INTO idea_votes VALUES (1, ?)", (uid,))
+    con.execute("INSERT INTO pet_battles (a_user, b_user) VALUES (?, ?)", (gone, stays))
+    con.commit()
+    accounts.delete(settings, con, gone)
+    for table in ("pets", "pet_gear", "idea_votes"):
+        assert [r[0] for r in con.execute(f"SELECT user_id FROM {table}")] == [stays], table
+    assert con.execute("SELECT COUNT(*) FROM pet_battles").fetchone()[0] == 0
