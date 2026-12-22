@@ -116,3 +116,8 @@ dele fechando, de cima e de baixo, com os dentes. Dentro dela, só a lanterna de
   cura quando ela sobe (a bíblia, seção 8, "O escuro, a boca e a fome do Devorador na luta solta").
 - **21/12/2026:** o escuro também quebra a Fúria. O golpe que passa por ele sumido é um erro como outro: zera os acertos
   seguidos de quem vinha juntando a fúria (o dono: todo erro quebra a sequência, de onde vier).
+- **21/12/2026:** no escuro, ele sai de cena de verdade (o dono: "quando o chefão sai de cena de verdade, o bichinho não
+  bate nele e a garra não sobe"). Com a lanterna apagada e a casca da cor do fundo, ninguém o acha, nem o poder: quem o tinha
+  de alvo bate em outro (o irmão à vista, na Reunião) ou espera pronto até a lanterna voltar. O "só o que é grande demais para
+  errar, o poder e o combo" vale agora só na defesa do caminho. O escuro segue curto (1,5 s): ele segura a sala derrubando e se
+  fartando. Com isso, o golpe que passava por ele sumido (o erro que quebrava a Fúria) deixa de existir: ninguém bate no escuro.

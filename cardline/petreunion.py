@@ -684,7 +684,8 @@ SKILLS = {
     # boca morde quem mais ameaça: arranca `bite` da vida dele (a de quem pega: a conta forte sente) atravessando a casca e deixa
     # a fome por `bite_secs` (quem foi mordido não se cura: a regeneração, o roubo de vida e a cura do poder; o dobro do intervalo,
     # para o mordido não encher a vida antes da próxima). O pedaço vira vida dele (`drain`, o roubo de vida: "isso ajuda ele a ser
-    # um atacante único"). O sumir é curto: ele segura a sala derrubando e se fartando, não se escondendo (o dono, 09/12/2026)
+    # um atacante único"). O sumir é curto: ele segura a sala derrubando e se fartando, não se escondendo (o dono, 09/12/2026).
+    # No escuro ele sai de cena de verdade (`gone`, 21/12/2026, o dono): ninguém bate nele, e a garra não sobe por golpes nele
     # o ferrão do Escorpião-rei (09/12/2026, separado do sopro do Dragão: a lore diz que ele não chega perto, o ferrão alcança
     # de longe): crava em quem está mais colado nele, de qualquer distância, e deixa o veneno, `venom` da vida do meio ao longo de
     # `secs` (duas doses do intervalo: quem segue colado leva a picada nova com a outra ainda correndo, e as doses somam). A
@@ -701,7 +702,7 @@ SKILLS = {
     "raio": {"every": 9.0, "k": .24, "r": 0.0, "fx": "raio", "secs": 1.5, "jolt": .10, "dash": 0.0, "label": "o raio"},
     "ferrao": {"every": 8.0, "k": .06, "r": 0.0, "fx": "veneno", "secs": 16.0, "numb": 1.0, "venom": .20, "close": (8.0, 14.0, .1), "label": "o ferrão"},
     "escuro": {"every": 7.0, "k": 0.0, "r": 0.0, "fx": "hide", "secs": 1.5, "bite": .4, "bite_fx": "fome", "bite_secs": 14.0,
-               "drain": .7, "pierce": True, "label": "o escuro e a boca"},
+               "drain": .7, "pierce": True, "gone": True, "label": "o escuro e a boca"},
 }
 # o golpe da lore na luta solta, quando não é o da defesa do lugar (`petdefense.BOSSES[...]["skill"]`, a lama do Sapo-rei no
 # caminho): o Sapo-rei estica a língua, e a lama fica na defesa (a peça dele, não mais a tinta do Kraken)
@@ -1032,10 +1033,26 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         """Se a cabeça da Rainha ainda está presa: nova, sem a resposta e dentro do teto."""
         return head["opened"] is None and t < cap
 
+    def dark(b: dict) -> bool:
+        """Se o irmão está no escuro (o `hide` da Sombra e do Devorador) e não está comendo (a refeição é à vista)."""
+        return b["hide"] > t and b["meal"] is None
+
+    def gone(b: dict, p: dict) -> bool:
+        """Se o irmão `b` saiu de cena para `p` (21/12/2026, o dono: "quando o chefão sai de cena de verdade, o bichinho não bate
+        nele e a garra não sobe"): o momento que o tira de vez (`gone` em `petdefense.MOMENTS`: a Ave no alto, o Escorpião
+        enterrado), menos para quem o acha (`pass`: quem vence o elemento dele), ou o escuro que o tira de vez (`gone` em
+        `SKILLS`: o do Devorador). Quem só se protege (a casca, a tinta, a raiz, a ninhada, o escuro da Sombra, em que o poder a
+        acha) está ali: o golpe sai, a garra sobe e o bloqueio segura o dano."""
+        if dark(b) and b["sk"].get("gone"):
+            return True
+        return moment_on(b) and bool(b["MO"].get("gone")) and not (b["MO"].get("pass") == "weak" and beats(p, b))
+
     def gate(kind: str, p: dict, b: dict, crit: bool = False, combo: str | None = None) -> float:
         """O quanto do golpe (`hit`), do poder (`power`) ou do combo entra no chefão de evento: o momento (quem vence o
         elemento dele passa, onde vale), a janela de castigo depois dele, a semana (o Blindado e o Espelho seguram o golpe e o
         poder, o Imune quase não sente o combo do elemento da semana). A defesa do chefão vem antes (`DEFENSE`)."""
+        if gone(b, p):
+            return 0.0  # fora de cena: nem o estouro de perto o acha
         k = 1.0
         if moment_on(b):
             if not (b["MO"].get("pass") == "weak" and beats(p, b)):
@@ -1280,24 +1297,30 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         return amount
 
     def goal(p: dict):
-        """Em quem o bichinho bate agora: o Escudo, se ele chamou; a cria que está no caminho; ou o irmão dele."""
+        """Em quem o bichinho bate agora: o Escudo, se ele chamou; a cria que está no caminho; ou o irmão dele. O irmão que saiu
+        de cena (`gone`) não é alvo: vale a cria mais perto ou o próximo irmão à vista; sem nenhum, o bichinho fica pronto sem
+        bater, de olho nele."""
         live = alive()
         if not live:
             return None
+        seen = [b for b in live if not gone(b, p)]
         if command:
-            chosen = next((b for b in live if b["role"] == command["role"]), None)
+            chosen = next((b for b in seen if b["role"] == command["role"]), None)
             if chosen is not None:
                 return chosen
-        esc = next((b for b in live if b["role"] == "escudo"), None)
+        esc = next((b for b in seen if b["role"] == "escudo"), None)
         if esc and p["pulled"] > t:
             return esc
         mine = next((b for b in live if b["k"] == p["aim"]), None)
         if mine is None:  # o irmão dele caiu nesta rodada: o próximo de pé, na ordem dos papéis
             mine = next(b for j in list(range(p["aim"], 3)) + list(range(p["aim"])) for b in live if b["k"] == j)
-        if S and (p["auto"] or mine["skill"] == "divide"):
-            near = [s for s in S if s["down"] is None and dist(p, s) - BROOD_R <= p["reach"]]
-            if near:
-                return min(near, key=lambda s: dist(p, s))
+        hidden = gone(mine, p)
+        if S and (p["auto"] or mine["skill"] == "divide" or hidden):
+            crias = [s for s in S if s["down"] is None and (hidden or dist(p, s) - BROOD_R <= p["reach"])]
+            if crias:
+                return min(crias, key=lambda s: (dist(p, s), s["j"]))
+        if hidden:  # o dele sumiu: o próximo à vista, na ordem dos papéis
+            return next((b for j in list(range(mine["k"], 3)) + list(range(mine["k"])) for b in seen if b["k"] == j), mine)
         return mine
 
     def think(p: dict, g: dict) -> None:
@@ -1362,7 +1385,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         """Um estouro de `p` no ponto (o Meteoro, o Avatar, o Leque fora do alvo): os irmãos e as crias no raio. Devolve quantos."""
         n = 0
         for b in alive():
-            if math.hypot(b["x"] - x, b["y"] - y) <= radius + BOSS_R:
+            if math.hypot(b["x"] - x, b["y"] - y) <= radius + BOSS_R and not gone(b, p):
                 felt = power_damage(b, size, petarena.edge(p, b), guard(b, p)) * gate("power", p, b)
                 if felt > 0:
                     p["threat"] += bro_hurt(b, felt, p)
@@ -1433,7 +1456,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             p["tguard"] = (t + sk["guard_dur"], sk["guard"])
             got = 0
             for b in alive():
-                if dist(b, g) <= sk["radius"] + BOSS_R:
+                if dist(b, g) <= sk["radius"] + BOSS_R and not gone(b, p):
                     blow_, open_ = p["dmg"] * sk["k"], gate("hit", p, b)
                     felt = blow_ * petarena.through(b["defense"], False, blow_) * (1 - guard(b, p)) * open_ * petarena.edge(p, b)
                     if felt > 0:
@@ -1646,7 +1669,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             gap = dist(p, g) - edge_r
             if p["cd"] > 0:
                 continue
-            if gap > p["reach"] or on(p, "disarm"):  # pronto, sem bater: não guarda golpe (o mesmo ritmo da arena, 10/12/2026)
+            if gap > p["reach"] or on(p, "disarm") or ("kit" in g and gone(g, p)):  # pronto, sem bater: não guarda golpe (o mesmo
+                # ritmo da arena, 10/12/2026); nem em quem saiu de cena, sem outro alvo (o golpe não sai, e a garra não sobe)
                 p["cd"] = 0.0
                 continue
             sk = p.get("skill")
@@ -1719,9 +1743,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 # todo erro quebra a sequência da Fúria, de onde vier (o dono, 21/12/2026: "as regras sempre devemos priorizar
                 # ser uniformes"): o golpe que erra na tinta e o que atravessa quem sumiu no escuro zeram a contagem como o erro
                 # de sempre, e a Fúria aberta segue (o erro de sempre também não a encerra). O poder que sai no lugar do golpe
-                # acerta (a tinta e o escuro não o seguram) e conta
-                dark = g["hide"] > t and g["meal"] is None
-                if not power and (missed and not deflected or dark):
+                # acerta (a tinta e o escuro não o seguram) e conta. Em quem saiu de cena (`gone`) ninguém bate
+                if not power and (missed and not deflected or dark(g)):
                     p["sk_hits"] = 0
                 else:
                     p["sk_hits"], p["sk_tgt"] = (p["sk_hits"] + 1, g["k"]) if p["sk_tgt"] == g["k"] else (1, g["k"])
@@ -1776,7 +1799,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             # a roda da arena, com o segundo elemento (o pacote 1, 15/12/2026; antes, só o primeiro). A roda é a dos bichinhos (1,08 e
             # 0,93), e não a dos monstrinhos da defesa: o chefão sente o elemento como um bichinho (a exceção com nome é o monstrinho)
             edge = petarena.edge(p, g)
-            basic = 0.0 if (g["hide"] > t and g["meal"] is None) or not blow else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * luck  # no escuro, só o poder e o combo acertam
+            basic = 0.0 if dark(g) or not blow else p["dmg"] * (petarena.CRIT_K + p["critdmg"] if crit else 1.0) * luck  # no escuro, só o poder e o combo acertam
             # a guarda do chefão, que pode valer só na janela do poder dele (o terceiro número de `DEFENSE`, a guarda fora dela;
             # no Kraken, a janela é a tinta: o manto que o golpe não acha é para quem está nela)
             gd = guard(g, p)

@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, pethora, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petidentity, petlean, petmind, petmoments, petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.16"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.22.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
@@ -469,8 +469,8 @@ def _arvore_nova() -> str:
   do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
   {petskills.GARRA_TOP} poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
 - **A sequência da Fúria:** {petskills.SKILLS["furia"]["hits"]} acertos seguidos no mesmo alvo. Qualquer erro zera a conta, de
-  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra ou pelo Devorador sumidos no
-  escuro. A fúria já aberta segue: só trocar de alvo ou acabar a garra a encerram.
+  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra sumida no escuro. A fúria já
+  aberta segue: só trocar de alvo ou acabar a garra a encerram.
 - **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
   bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele."""
 
@@ -700,7 +700,10 @@ acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada u
 personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
 à vista, o Golpe caça quem mais bate). Aos {_n(petdefense.MOMENT_FIRST)} segundos e depois de
 {_n(petdefense.MOMENT_EVERY)} em {_n(petdefense.MOMENT_EVERY)} ele faz o **momento** dele, e a resposta certa passa e o
-encerra antes do tempo (a lista acima diz como). As respostas: {answers}. Na Gosmatriz, na Sombra e no Sapo-rei, o momento
+encerra antes do tempo (a lista acima diz como). As respostas: {answers}. Quando ele sai de cena de verdade (a
+Ave-trovão no alto, o Escorpião-rei enterrado para quem não vence a Brasa, o Devorador no escuro), ninguém bate nele e a garra
+não enche nele: o bichinho bate em outro alvo, se houver (a cria, o outro irmão), ou espera pronto até ele voltar. Quem só se
+protege (a casca, a tinta, a raiz, a ninhada, o escuro da Sombra) está ali: o golpe sai, a garra enche e o bloqueio segura. Na Gosmatriz, na Sombra e no Sapo-rei, o momento
 da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): {defense}. Ele também bate: quem cai fica
 {_n(petreunion.DOWN)} segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.

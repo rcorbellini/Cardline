@@ -261,6 +261,45 @@ def test_the_mammoth_ice_stuns_the_front_one_and_freezes_the_feet_around_and_the
     assert not [f for f in golem["replay"]["fx"] if f[2] == "frost"]
 
 
+def test_who_leaves_the_scene_takes_no_hit_and_fills_no_claw_and_who_only_shields_himself_still_does(monkeypatch):
+    """Quem sai de cena de verdade (21/12/2026, o dono: "o bichinho não bate nele e a garra não sobe"): a Ave lá no alto e o
+    Escorpião enterrado (`gone` no momento) e o Devorador no escuro (`gone` no golpe da lore). Ninguém bate nele, nem o poder,
+    e o bichinho fica pronto sem bater ou bate em outro alvo (o irmão à vista na Reunião). Quem acha (`pass`: quem vence o
+    elemento do Escorpião) segue batendo. Quem só se protege (a raiz funda do Ent, a mesma trava do Escorpião) está ali: o
+    golpe sai e a garra sobe, e o bloqueio segura o dano."""
+    monkeypatch.setattr(petdefense, "MOMENT_FIRST", 0.0)
+    monkeypatch.setattr(R, "MOMENT_LAG", 0.0)
+    for key in ("avetrovao", "escorpiao", "ent"):  # o momento a luta inteira, sem resposta nem ataque
+        monkeypatch.setitem(petdefense.MOMENTS, key, dict(petdefense.MOMENTS[key], len=1e4, end={}, strike=None, sting=None))
+    monkeypatch.setitem(R.SKILLS, "raio", dict(R.SKILLS["raio"], every=1e4))  # sem o raio que atordoa (o teste é de quem bate)
+
+    def landed(res: dict, k: int) -> list:
+        return [s for s in res["replay"]["shots"] if s[2] == k and s[0] > R.DT * 2]
+
+    def claw(res: dict) -> float:  # o máximo que a garra do primeiro bichinho chegou (a reprise da garra)
+        return max(c[1] for c in res["replay"]["charge"][0])
+
+    golpe, arcano = H.pets_for("pico")[1:3]
+    for pet_ in (golpe, arcano):
+        high = boss_fight("pico", "evento", [dict(pet_)], "ave:alto")
+        assert not landed(high, 0) and sum(high["pets"][0]["dealt"]) == 0 and claw(high) == 0  # nem o golpe nem o poder
+    room = boss_fight("pico", "reuniao", [dict(golpe)], "ave:reuniao")
+    assert not landed(room, room["me"]) and any(s[4] > 0 for s in room["replay"]["shots"])  # bate no irmão à vista
+    scorpion = H.pets_for("dunas")
+    buried = boss_fight("dunas", "evento", [dict(scorpion[1])], "escorpiao")
+    assert not landed(buried, 0) and claw(buried) == 0
+    finder = boss_fight("dunas", "evento", [dict(scorpion[3])], "escorpiao")  # vence a Brasa: acha na areia
+    assert any(s[4] > 0 for s in landed(finder, 0))
+    ent = boss_fight("bosque", "evento", [dict(H.pets_for("bosque")[1])], "ent")
+    shots = landed(ent, 0)
+    released = [c for c in ent["replay"]["charge"][0] if len(c) == 3]
+    assert len(shots) > 10 and released  # bate, e a garra solta o poder (o bloqueio segura o dano)
+    monkeypatch.setitem(R.SKILLS, "escuro", dict(R.SKILLS["escuro"], every=.1, secs=1e4, bite=0.0))  # o escuro a luta inteira
+    dark = boss_fight("abismo", "evento", [dict(H.pets_for("abismo")[2])], "escuro")
+    start = dark["replay"]["hides"][0][0]
+    assert not [s for s in landed(dark, 0) if s[0] > start + R.DT]
+
+
 def test_each_boss_meets_the_target_the_agent_set_for_him():
     """O alvo de cada chefão (o agente `bichinho-chefoes`): a régua confere, nos três contextos, que ele é quem a ficha diz,
     com o bichinho da árvore de verdade nos níveis 60, 120 e 400 (21/12/2026, o dono: "refazer a régua, mas precisa cobrir o

@@ -250,8 +250,9 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 
 - **Quem é:** a tempestade em forma de ave, caçadora que nunca pousa. Bate primeiro e rápido, porque não aguenta apanhar.
 - **O jeito:** glass cannon que voa: o golpe não alcança lá em cima, e os raios pedem o tanque.
-- **As peças:** o raio (`raio`, dela, desde 10/12/2026); a arrancada (em todo contexto; na luta, só para chegar ao alvo, sem dano); frágil; Golpe; o momento Tempestade (some no alto, só o poder
-  e o combo; um raio por segundo atordoa, quem provoca puxa; a resposta é o tanque); na defesa, voa.
+- **As peças:** o raio (`raio`, dela, desde 10/12/2026); a arrancada (em todo contexto; na luta, só para chegar ao alvo, sem dano); frágil; Golpe; o momento Tempestade (sobe e sai de cena: ninguém
+  a alcança e a garra não enche nela, desde 21/12/2026, `gone`; antes, o poder e o combo passavam; um raio por segundo
+  atordoa, quem provoca puxa; a resposta é o tanque, que não depende de bater); na defesa, voa.
 
 | Contexto | Como ela aparece | Tangível? |
 |---|---|---|
@@ -284,7 +285,9 @@ crias caem depressa, e o golpe passa à frente). Com a cria que segura o golpe, 
 - **O jeito:** o atacante frágil (o Golpe da Reunião, o glass cannon) que apaga a luz e morde o que protege: a mordida atravessa a
   casca, a fome corta a cura (a ideia do dono, que ninguém mais tem) e A fome come o poder e o combo.
 - **As peças:** na luta solta, o golpe da lore é o escuro com a boca (`SKILLS["escuro"]`, `LORE_SKILL`). A cada 7 s (mais
-  depressa na fúria), ele apaga tudo e some por 1,5 s: só o poder e o combo o acham. No escuro, a boca morde o que mais ameaça
+  depressa na fúria), ele apaga tudo e some por 1,5 s: sai de cena (`SKILLS["escuro"]["gone"]`, desde 21/12/2026), e
+  ninguém o acha, nem o poder; a garra de ninguém sobe nele, e quem o tinha de alvo bate em outro ou espera pronto (antes, só o
+  poder e o combo o achavam). No escuro, a boca morde o que mais ameaça
   e arranca 40% da vida dele, sem guarda nem defesa, e deixa 14 s de fome, sem regeneração, roubo de vida nem cura do poder. O
   pedaço vira vida dele (`drain`, o roubo de vida: 0,7 s do dano que a sala tira dele por mordida inteira).
 - **Ele segura derrubando e se fartando, não defendendo** (o dono, 09/12/2026: "a forma do Devorador segurar mais não é
@@ -428,7 +431,8 @@ O caminho, medido:
     veneno, 20% da vida do meio, que pinga por 16 s (duas picadas: quem segue colado soma as doses). A dose é inteira até 8
     de distância e cai até 10% dela a 14 (quem fica na ponta do alcance leva a picada rasa). A defesa e a guarda de quem é
     picado contam na picada;
-  - o Escudo; o momento Enterrado (só quem vence a Brasa acerta; a resposta é o elemento); na defesa do lugar, o ferrão de
+  - o Escudo; o momento Enterrado (sai de cena, `gone`, desde 21/12/2026: só quem vence a Brasa o acha, bate e enche a
+    garra; os outros nem batem, e a garra deles não sobe nele; a resposta é o elemento); na defesa do lugar, o ferrão de
     antes (2 s sem bater) e não queima.
 - **Ele e o Dragão** (o par do sopro, separado em 09/12/2026): o Dragão cospe fogo triplo em quem não provoca (pede o
   tanque); o Escorpião crava em quem cola e envenena (castiga quem fica perto, não pede o tanque). Não dê ao Dragão o veneno
@@ -545,7 +549,7 @@ zero é contra todos igual.
 
 | Chefão | O golpe da lore | O momento | O ajuste | O número (a defesa) | O que o faz ser o que é, hoje |
 |---|---|---|---|---|---|
-| Kraken | a tinta, −3 | Nuvem de tinta, +13 | tinta grossa, empurrão e enrosco, −3 | +37 | **o número**: a tinta prejudica todos igual |
+| Kraken | a tinta, −3 | Nuvem de tinta, +13 | tinta grossa, empurrão e enrosco, −3 (o empurrão e o enrosco saíram em 08/12/2026: no lugar, os braços prendem quem a tinta pegou) | +37 | **o número**: a tinta prejudica todos igual |
 | Gosmatriz | a ninhada, +13 (o tanque perde 56%) | (é a ninhada) | — | +34 | o poder e o número, os dois |
 | Sombra Faminta | o escuro, +25 | (é o escuro) | — | +35 | o poder, e o número em dobro |
 | Devorador | o escuro, +27 | A fome, −18 | — | — | **o poder briga com o momento**: o escuro é contra o golpe, a fome contra o arcano |
@@ -574,10 +578,11 @@ são poucos: o escuro (contra o golpe), a ninhada (contra o alvo único), o vent
    pelos acertos, atrasa igual. O texto do jogo diz "o poder não atrasa".
 3. **Empurrar tira o time da tinta.** O empurrão do Kraken joga todos para fora enquanto a tinta dura: quando eles voltam, a
    tinta já passou. O empurrão e a lentidão prejudicam todos igual (os três têm alcance parecido, 17 a 19), e ainda apagam o
-   que a tinta faria.
+   que a tinta faria. (O empurrão saiu do Kraken em 08/12/2026: no lugar dele, os braços prendem quem a tinta pegou, dentro
+   dela, `BOSS_TUNE["kraken"]["grab"]`. Ninguém empurra mais na luta solta.)
 
-A pergunta do dono, "o Mamute empurra todos e deixa lento, isso prejudica mais quem?": hoje, quem empurra e deixa lento é o
-Kraken (a onda da tinta); o Mamute atordoa em volta (o pisão) e a Nevasca deixa o time lento. Medido, os dois prejudicam **todos
+A pergunta do dono, "o Mamute empurra todos e deixa lento, isso prejudica mais quem?": naquele dia, quem empurrava e deixava lento
+era o Kraken (a onda da tinta, até 08/12/2026); o Mamute atordoa em volta (o pisão) e a Nevasca deixa o time lento. Medido, os dois prejudicam **todos
 igual** (o golpe e o arcano perdem a mesma coisa, ±3 pontos). Empurrar e deixar lento só é contra alguém quando vem ligado a
 uma das outras regras: a lentidão que pega só o golpe é contra o golpe; a que poupa quem vence o elemento (a Nevasca) é a favor
 do elemento.
@@ -603,7 +608,7 @@ A leitura de cada poder (o que o efeito faz, contra quem ele é, e o que falta p
 | O poder | Contra quem | A favor de quem | Hoje |
 |---|---|---|---|
 | cegar (a tinta) | o golpe | o poder | falta a regra 1 |
-| sumir (o escuro) | o golpe | o poder e o combo | funciona |
+| sumir (o escuro) | o golpe | o poder e o combo | funciona na Sombra; o Devorador sai de cena no escuro (21/12/2026): ninguém o acha |
 | segurar o golpe pequeno, o grande racha (a carapaça: defesa sem guarda) | o golpe miúdo | o golpe forte (o crítico) | a peça existe (`petarena.through`) |
 | a casca: o golpe e o poder não entram, o combo atravessa | quem bate sozinho | o grupo | a régua não mede o combo ainda |
 | bloquear o poder (o vento) | o arcano | o golpe | funciona |
@@ -616,7 +621,7 @@ A leitura de cada poder (o que o efeito faz, contra quem ele é, e o que falta p
 | comer quem cai | o frágil | quem não cai | funciona |
 | curar as feridas | o dano lento | a explosão (o combo, o crítico) e o fogo | pouco (12% de todos) |
 | deixar o golpe lento (o enrosco) | o golpe | o poder | falta a regra 2 |
-| empurrar | todos (o ritmo) | ninguém | apaga a tinta (regra 3) |
+| empurrar | todos (o ritmo) | ninguém | apagava a tinta (regra 3); saiu do Kraken em 08/12/2026 (os braços no lugar) |
 
 E cada chefão com o jeito que a lore e os poderes dele pedem. Ninguém repete o par "contra quem / a favor de quem" com outro do
 mesmo papel, e nenhum tanque é anti-golpe pelo mesmo poder:
@@ -632,7 +637,7 @@ mesmo papel, e nenhum tanque é anti-golpe pelo mesmo poder:
 | Curandeiro | Sapo-rei | quem luta sem tanque | o tanque | **a língua como golpe da lore** (engole o que mais bate; quem provoca se oferece), no lugar da tinta do Kraken | no corpo, pequeno |
 | Curandeiro | Ent | o dano lento | a Brasa (queimando não se cura) e a explosão | a cura, as raízes, a Raiz funda | no corpo, pequeno (a casca da árvore) |
 | Golpe | Dragão | quem luta sem tanque, com dano | o tanque | o fogo no que mais bate, triplo sem provocar; o Fôlego | nenhum (frágil) |
-| Golpe | Ave-trovão | quem não é tanque (o frágil) | a vida | **o raio em todos como golpe da lore** (no lugar da arrancada do Grifo); a Tempestade (no alto, o golpe não alcança) | nenhum (frágil) |
+| Golpe | Ave-trovão | quem não é tanque (o frágil) | a vida | **o raio em todos como golpe da lore** (no lugar da arrancada do Grifo); a Tempestade (no alto: sai de cena, ninguém a alcança) | nenhum (frágil) |
 | Golpe | Grifo | o arcano | o golpe | o vento (Escudo de vento); a arrancada, mais vezes | na janela: o vento |
 | Golpe | Sombra | o golpe | o poder e o combo | o escuro (some: o golpe não acha); come quem cai | na janela: só quando some (sem a guarda fixa, que hoje conta em dobro) |
 
@@ -1505,6 +1510,7 @@ as arrancadas do Grifo na Reunião (sem a Fúria, 10,3 → 5,6: passou de ≈ a 
 | **A escala do 400 na razão.** No 400 o golpe vence os doze, com a Fúria e sem ela (o meio, 5,37; sem a Fúria, 2,91) | Gosmatriz, a área vale mais (400); Sapo-rei e Ent, o golpe não dispara (400) | a Gosmatriz 4,05 (sem a v2, 1,88; na escala, 0,76); o Sapo-rei 5,14 e o Ent 5,26 (na escala, 0,98 os dois) |
 | **No 400 quem mais ameaça é o golpe** | Grifo: a arrancada pega mais o arcano (400) | +14,0 (sem a Fúria, +9,1): a arrancada vai no golpe, que tira 3,6 vezes o arcano dele. O jeito (contra quem mais bate) segue; o sinal da medida inverte, como já acontecia na Reunião (o ponto 7 do "O que pede atenção") |
 | **O golpe do 400 bate de longe** (a Águia e o Atirador da árvore) | Escorpião: o ferrão no que cola (400); o ferrão não pede o tanque (400, na beira com 8 sementes) | −13,2 desde o ganho por fase (era −1,9; sem a Fúria, −7,1; o alvo, 5 ou mais); 27,0 contra 23,5 (com 16 sementes, passa) |
+| **A amostra pequena** (a saída de cena sobre a Rede Neural v2, 22/12/2026) | Escorpião: o ferrão não pede o tanque (120, na beira com 8 sementes) | 58,5 contra 55,0 com 8 sementes; com 24, 49,5, e com 48, 47,2: passa |
 | **O arcano da árvore baixa solta pouco poder** (a cada 4 golpes no 60 e 3 no 120; o kit de antes, a cada golpe): menos dois poderes juntos | Golem: o combo faz boa parte do dano (60, 120, 400), a Casca de pedra (120); a casca no 400 (o evento e a Reunião) | o combo 8,1 · 5,4 · 6,5 (sem a Fúria, 10,6 · 10,8 · 13,6; o alvo, 15); a Casca de pedra 1,2 (sem a Fúria, 3,6); a casca no 400, 1,9 e −1,4 (sem a Fúria, 4,1 e 4,8; o alvo, 8): o golpe do 400 atravessa a casca |
 | **A fúria pesa menos com o bichinho de verdade** | Mamute: furioso, o gelo pesa mais (60, 120); Ent: furioso, cura mais (400); a seiva na Reunião (120) | o Mamute +3,1 e +5,6 (o alvo, +8); o Ent +1,1 (o alvo, +8), e a seiva 7,4 (o alvo, 8; sem a Fúria, 4,3) |
 | **O raio da Ave e o tanque** | Ave: o raio poupa quem tem vida (400); na Reunião (60, 400) | no 400 o arcano não perde para o raio (com ele ligado, tira 33% a mais) e o tanque perde 3%; na Reunião, o tanque e o arcano perdem quase o mesmo. As quedas do raio seguem (+38 no 400) |
@@ -1594,6 +1600,55 @@ outra vêm do banco de produção, que anda.
 alvos`) mede a main de antes e o PR com 8 sementes e mostra, por chefão, o total de cada nível ("9 de 10 · 1 ○") e cada alvo com a
 medida, o limite e o sinal; no PR, só as linhas que mudaram. Só informa, como as outras réguas; quem trava é o teste dos alvos
 (`tests/test_chefoes_identidade.py`), que roda os doze nos três níveis em paralelo (uns 70 s com 16 núcleos).
+
+## Sair de cena: quem some não apanha (21/12/2026)
+
+O dono (21/12/2026): quando o chefão sai de cena de verdade, o bichinho não bate nele e a garra não sobe. Antes, no momento, o
+golpe saía, enchia a garra e só o dano era zerado (o `block`). A regra é uma só, um campo no lugar de exceção por chefão:
+
+- **`gone` no momento** (`petdefense.MOMENTS`): a Ave-trovão na Tempestade (lá no alto) e o Escorpião-rei enterrado. Quem acha
+  (`pass`: quem vence a Brasa) segue batendo e contando os acertos que o arrancam. Na Ave, a resposta é o tanque que puxa os
+  raios: não depende de bater, e ninguém bate nela.
+- **`gone` no golpe da lore** (`petreunion.SKILLS`): o escuro do Devorador (1,5 s a cada 7 s).
+- **Como fica na luta** (`petreunion.fight`, `gone`): ninguém bate nele, nem o poder, e o estouro de perto não o pega. O
+  bichinho bate em outro alvo, se houver (a cria mais perto, o próximo irmão à vista na ordem dos papéis), ou fica pronto sem
+  bater, como o `gap > reach`. Vale no evento, no covil, na Reunião, na Rainha e na luta ao vivo (todos são o `fight`). A reprise
+  não mostra golpe no vazio: o golpe que não sai não vira tiro.
+- **Ficam como estão, protegidos** (estão ali e apanham no bloqueio): a casca do Golem, a tinta do Kraken, o Apagão da Sombra, a
+  ninhada da Gosmatriz, a fome do Devorador, o vento do Grifo, o Fôlego do Dragão, a Nevasca do Mamute, a língua do Sapo-rei e a
+  raiz funda do Ent (a lore é a raiz cravada: ele está lá, e a raiz fecha a ferida).
+- **O escuro da Sombra ficou protegido, à espera do dono.** Com ele de fora de cena também, a Sombra perde o jeito: o escuro
+  deixa de ser contra o golpe (o poder também não a acha) e passa a pegar o arcano igual. Medido (`--conferir --so gruta`, com
+  `SKILLS["some"]["gone"]`): 15 de 36 alvos (hoje 31 de 36). A razão do evento no 60 vai de 0,47 para 1,03 (o alvo é 0,80); o
+  `ga:lore` de +55 para +5 (o alvo, 20); o arcano perde 38% no escuro (o alvo, até 10); o trio tira 0,77 do de hoje no 60 (o alvo, 0,85). A cabeça da Rainha na forma dela não abre mais (são 4 poderes do
+  mesmo bichinho em 8 s, e ela fica no escuro mais da metade do tempo), e salas de verdade da semana não a derrubam. Ajustar o
+  tempo do escuro não devolve o jeito: o que a faz anti-golpe é o poder achá-la no escuro.
+
+| Chefão | Contexto | O dano nele (antes → depois) | Golpe ÷ arcano | A peça (golpe − arcano) |
+|---|---|---|---|---|
+| Ave-trovão | evento 60 / 120 / 400 | 0,96 / 0,98 / 0,96 | 4,17 → 4,23 · 3,39 → 3,40 · 5,74 → 5,71 | Tempestade −7 → −8 · −12 → −12 · −1 → 0 |
+| Ave-trovão | Reunião 60 / 120 / 400 | 0,83 / 0,90 / 0,84 (a sala bate no irmão à vista) | 3,63 → 3,98 · 2,47 → 2,65 · 4,62 → 5,61 | +21 → +9 · 0 → −6 · +20 → 0 |
+| Escorpião-rei | evento 60 / 120 / 400 | 1,06 / 0,98 / 1,04 | 1,57 → 1,66 · 1,46 → 1,59 · 5,59 → 5,56 | Enterrado +11 → +8 · +11 → +7 · −8 → −9 |
+| Escorpião-rei | Reunião 60 / 120 / 400 | 0,76 / 0,72 / 0,84 (a sala bate no irmão à vista) | 2,18 → 1,93 · 1,61 → 1,46 · 3,92 → 3,19 | +6 → +13 · +5 → +10 · −12 → +7 |
+| Devorador | evento 60 / 120 / 400 | 1,11 / 1,18 / 1,05 | 3,75 → 5,29 · 3,63 → 4,48 · 6,55 → 7,37 | escuro +14 → 0 · +1 → −9 · +10 → +1 |
+| Devorador | Reunião 60 / 120 / 400 | 0,89 / 0,84 / 0,70 (a sala bate no irmão à vista) | 3,24 → 3,52 · 2,41 → 2,44 · 4,23 → 3,94 | +25 → +16 · +18 → +21 · +15 → +16 |
+
+O relatório da régua (8 sementes). Na Reunião, o "dano nele" cai porque a sala passa a bater nos outros dois enquanto ele some;
+a sala inteira (seis bichinhos, os três irmãos, 16 sementes) tira 0,83 a 0,91 do de antes no 60 e 0,82 a 0,93 no 400 (a
+Ave 0,90 e 0,93, o Escorpião 0,83 e 0,86, o Devorador 0,91 e 0,82): o golpe que ia no vazio vai num irmão de casca (o Golem e o
+Ent). A terça de 08/12 refeita: `noite` 88,6% → 87,5% (o alvo de 94% já falhava antes, com a v2 dos talentos). O Devorador no
+evento fica um pouco mais fácil (1,05 a 1,18 vez o dano de antes, dentro da faixa da dificuldade
+do alvo nos três níveis): ninguém bate no escuro, então o golpe que atravessava e
+quebrava a sequência da Fúria deixou de existir, e o golpe sobe (a razão 3,75 → 5,29 no 60). A Sombra, o Kraken, o Golem, o
+Ent e os outros não mudam (a mesma luta, semente por semente).
+
+Os alvos (`--conferir`, os doze, 8 sementes): 370 de 374 antes e depois, com as mesmas quatro falhas de antes (a Gosmatriz e o
+Mamute no 400, a terça e a semana da Sombra). Três alvos abertos (○) passaram a ✓: o tanque perde menos que o arcano para o raio
+da Ave na Reunião (60 e 400) e o ferrão do Escorpião não pede o tanque (400).
+
+**A matriz** (quem sai de cena × contexto): a Tempestade e o Enterrado chegam no evento, no covil, na Reunião (o momento de cada
+irmão) e na Rainha (a cabeça presa); o escuro do Devorador chega no evento, no covil, na Reunião e na Rainha, e na defesa do
+lugar o escuro de antes segue (lá o golpe já não acha quem some).
 
 ## Os pontos de melhoria
 
@@ -1828,6 +1883,11 @@ pelo dono antes de virar código.
   (`razao_n`) e a faixa da dificuldade por nível. As exceções de cada nível ficam no alvo, com o porquê: 17 da Fúria (aceita pelo
   dono) e 26 abertas. 371 de 374 (as três da terça de antes). Nenhum chefão mudou. A Fúria não paga o tradeoff que o dono pediu
   (pontos 17 e 18). Na esteira, o check `alvos`. A seção "A régua dos alvos com a árvore v2, nos níveis 60, 120 e 400".
+- **21/12/2026, quem sai de cena não apanha (o dono):** o campo `gone` no momento (a Tempestade da Ave, o Enterrado do Escorpião,
+  menos para quem vence a Brasa) e no golpe da lore (o escuro do Devorador). Ninguém bate nele e a garra não sobe nele; o
+  bichinho bate em outro alvo ou espera pronto. O escuro da Sombra fica protegido até o dono decidir (com ele de fora, 15 de 36
+  alvos dela). 370 de 374, as mesmas falhas de antes. A seção "Sair de cena". No mesmo dia, o trecho da régua de 08/12 ganhou a
+  nota de que o empurrão do Kraken saiu em 08/12/2026.
 - **21/12/2026, o ganho por fase da main (`pet.LEVEL_STAGE_GAIN`):** o bichinho da régua no 400 ficou com 313 de base em cada
   força (eram 414; o 60 e o 120 não mudam). Quatro alvos do 400 saíram do lugar e ficam registrados com o porquê: a fúria do
   Kraken (29,4 contra 31,8, ≈), o ferrão do Escorpião (−13,2, ○), os combos do Golem (6,5, ○; a Casca de pedra 4,6, ≈) e as

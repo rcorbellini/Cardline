@@ -1,6 +1,6 @@
 # O manual do Bichinho
 
-Versão 2026.12.21.16. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
+Versão 2026.12.22.1. O manual do Bichinho do cardline: as regras do jogo, por seção. Os números são os de agora, tirados do próprio jogo.
 
 ## O começo
 
@@ -378,8 +378,8 @@ somam no atributo do ramo: o 1º (+3) abre o grau III, o 2º (+5) abre os graus 
   do galho viram o grau dela (o Letal deixa a Fúria mais forte, a Vastidão alarga o Meteoro). A garra guarda até
   2 poderes; o que passa disso só o Meteoro aproveita, num meteoro maior.
 - **A sequência da Fúria:** 5 acertos seguidos no mesmo alvo. Qualquer erro zera a conta, de
-  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra ou pelo Devorador sumidos no
-  escuro. A fúria já aberta segue: só trocar de alvo ou acabar a garra a encerram.
+  onde vier: a esquiva, a mira de longe, a tinta do Kraken e o golpe que passa pela Sombra sumida no escuro. A fúria já
+  aberta segue: só trocar de alvo ou acabar a garra a encerram.
 - **O protegido:** a habilidade segue a regra dele: o que é golpe não o fere, o que é estouro pega os vizinhos dele. O
   bestiário da defesa diz, na leva protegida, o que a habilidade do seu bichinho faz nele.
 - **Suporte:** Golpe de Socorro cura o aliado com a menor porcentagem de vida. Bolha de Guarda divide a proteção
@@ -609,7 +609,7 @@ e o poder, quando sai, toma o lugar do golpe. O que muda é o chefão: o jeito, 
 - **Mamute de gelo** (Geleira, Maré): A casca de gelo segura quase metade do golpe, e o pisão atordoa os bichinhos perto. Gigante, as pontas de gelo atordoam o da frente e prendem o pé de todos em volta: o golpe sai mais devagar. Defesa na luta solta: tanque. Momento, Nevasca: passa o elemento que vence o dele e acaba antes com três acertos de quem vence o elemento dele. Relíquia: Presa do Mamute (tanque).
 - **Escorpião-rei** (Dunas, Brasa): O ferrão deixa o bichinho mais perto dois segundos sem bater. O fogo não o queima. Gigante, a carapaça segura o golpe miúdo (o golpe forte a racha) e o ferrão envenena quem cola nele. Defesa na luta solta: tanque. Momento, Enterrado: passa o elemento que vence o dele e acaba antes com três acertos de quem vence o elemento dele. Relíquia: Ferrão do Escorpião-rei (golpe).
 - **Grifo da tempestade** (Cidadela do céu, Raio): Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder. Defesa na luta solta: frágil. Momento, Escudo de vento: passa o golpe (a build de golpe) e acaba antes com três golpes firmes de perto. Relíquia: Pluma do Grifo (arcano).
-- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Momento, A fome: passa o golpe (a build de golpe) e acaba antes com três golpes firmes de perto. Relíquia: Boca do Devorador (arcano).
+- **Devorador do abismo** (Abismo, Sombra): Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, o escuro o tira de cena (ninguém o acha, nem o poder) e, de lá, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura. Defesa na luta solta: frágil. Momento, A fome: passa o golpe (a build de golpe) e acaba antes com três golpes firmes de perto. Relíquia: Boca do Devorador (arcano).
 - **Golem Colossal** (Pedreira, Rocha): A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro. Defesa na luta solta: tanque. Momento, Casca de pedra: passa o grupo (o combo) e acaba antes com dois combos. Relíquia: Núcleo do Golem (tanque).
 
 ### O chefão de evento
@@ -623,7 +623,10 @@ acordado lá entra na luta. Ela é a **luta solta**, a mesma da Reunião: cada u
 personalidade dele escolhe, e o chefão anda pelo papel dele (o Escudo segura e chama todos para perto, o Curandeiro se cura
 à vista, o Golpe caça quem mais bate). Aos 12 segundos e depois de
 30 em 30 ele faz o **momento** dele, e a resposta certa passa e o
-encerra antes do tempo (a lista acima diz como). As respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Na Gosmatriz, na Sombra e no Sapo-rei, o momento
+encerra antes do tempo (a lista acima diz como). As respostas: o tanque (quem provoca), o elemento que vence o dele, o grupo (o combo), o golpe (a build de golpe) e o poder (a build de arcano). Quando ele sai de cena de verdade (a
+Ave-trovão no alto, o Escorpião-rei enterrado para quem não vence a Brasa, o Devorador no escuro), ninguém bate nele e a garra
+não enche nele: o bichinho bate em outro alvo, se houver (a cria, o outro irmão), ou espera pronto até ele voltar. Quem só se
+protege (a casca, a tinta, a raiz, a ninhada, o escuro da Sombra) está ali: o golpe sai, a garra enche e o bloqueio segura. Na Gosmatriz, na Sombra e no Sapo-rei, o momento
 da luta solta é o golpe da lore deles (a ninhada, o escuro, a língua). Cada terço da vida que ele perde o deixa mais bravo (bate mais forte e mais depressa). Cada um tem a
 defesa dele, a mesma conta da arena (a lista acima diz qual): o **tanque** segura o golpe pequeno (o golpe grande e o poder passam mais), o **anti-golpe** quase não sente o golpe (o poder e o combo passam), o **equilibrado** segura bastante do golpe e um pouco do poder e o **frágil** sente tudo (o golpe é a resposta). Ele também bate: quem cai fica
 10 segundos fora e volta. Os primeiros minutos contam: com o time forte no lugar, ele cai depressa.

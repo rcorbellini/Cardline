@@ -83,3 +83,7 @@ deixa quem a leva tão rápido quanto ela.
   trouxe a arrancada de volta para a luta solta, em todo contexto, sem dano: é o jeito de ela chegar ao alvo, o gavião que
   mergulha até quem mais ameaça, com as asas para trás e o raio no rastro, e depois volta para o alto. As regras do desenho
   estão na bíblia (seção 8, "O raio e o mergulho da Ave-trovão na luta solta").
+- **21/12/2026:** na Tempestade, ela sai de cena de verdade (o dono: "quando o chefão sai de cena de verdade, o bichinho não
+  bate nele e a garra não sobe"). Lá no alto, ninguém a alcança: nem o golpe, nem o poder, nem o combo, e a garra de ninguém
+  enche nela. O bichinho bate em outro alvo, se houver (o irmão à vista, na Reunião), ou espera pronto. A resposta segue o
+  tanque, que puxa os raios: ela não depende de bater. Antes, o poder e o combo ainda a achavam lá em cima.

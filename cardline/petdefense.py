@@ -230,7 +230,7 @@ BOSSES = {
     "cidadela": {"key": "grifo", "label": "Grifo da tempestade", "element": "raio", "hp": 11.0, "speed": 5.0, "armor": .2, "skill": "arrancada",
                  "every": 4.5, "fly": True, "text": "Voa (a lentidão e o cipó não pegam) e dá arrancadas para a frente, mais vezes. Gigante, mergulha no bichinho que mais ameaça, e o vento das asas desvia o poder."},
     "abismo": {"key": "devoradorrei", "label": "Devorador do abismo", "element": "sombra", "hp": 18.0, "speed": 3.2, "armor": .35, "skill": "some",
-               "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."},
+               "every": 5.5, "regen": .01, "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, o escuro o tira de cena (ninguém o acha, nem o poder) e, de lá, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."},
     "pedreira": {"key": "golem", "label": "Golem Colossal", "element": "rocha", "hp": 15.0, "speed": 3.0, "armor": .6, "skill": "pisao", "every": 8.0,
                  "text": "A casca segura mais da metade do golpe (a rachadura abre) e o pisão atordoa os bichinhos perto. Gigante, a casca segura o golpe e o poder de quem bate sozinho, e o combo a racha e passa inteiro."},
 }
@@ -260,7 +260,7 @@ EVENT_TEXT_BY = {"kraken": "cobre o time de tinta grossa (erram nove de cada dez
                  "ent": "prende o time nas raízes e a seiva fecha as feridas dele, menos as que quem vence a Folha abriu (a queimada fica)",
                  "golem": "faz o chão tremer (o time fica um segundo sem bater); a casca segura quem bate sozinho, e o combo a racha e passa inteiro",
                  "sombra": "some no escuro (só o poder e o combo a acham) e come quem cai perto, à vista: o poder a espanta da refeição",
-                 "devoradorrei": "apaga tudo e, no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
+                 "devoradorrei": "apaga tudo e sai de cena (ninguém o acha, nem o poder); no escuro, morde quem mais ameaça (a casca não segura), se cura com o pedaço e deixa a fome: quem foi mordido não se cura"}  # o que muda num chefão só, pela chave
 # o golpe que tira vida (30/11/2026, o pedido do dono: "eles precisam atacar, tirar vida dos personagens, fazer eles darem
 # respawn"; a proposta em docs/bichinho-chefoes-golpe.md). É o poder da Rainha das Doze (`QUEEN_ARCANE`) levado a todo
 # chefão de evento e chamado: no ataque de longe (`EVENT_EVERY`), o poder do elemento dele tira vida. Seis chefões batem
@@ -429,6 +429,9 @@ def petreunion_defense(key: str) -> tuple | None:
 # a regra do dono: num chefão um jeito vale mais que outro). As peças são as da defesa:
 # - `block`: o quanto do golpe (`hit`), do poder (`power`) e do combo (`combo`) entra durante o momento;
 # - `pass`: "weak" deixa passar inteiro quem tem o elemento que vence o dele (a fraqueza de sempre);
+# - `gone`: ele sai de cena de verdade (21/12/2026, o dono): ninguém bate nele, e a garra não sobe por golpes nele; o bichinho
+#   bate em outro alvo, se houver (a cria, o outro irmão), ou fica pronto sem bater. Quem passa (`pass`) continua achando. A
+#   Ave lá no alto e o Escorpião enterrado; quem só se protege (a casca, a tinta, a raiz cravada) está ali e apanha no bloqueio;
 # - `end`: acaba antes com tantos combos (`combo`), acertos de quem vence o elemento dele (`pass`), ataques do momento em quem
 #   provoca (`taunt`), golpes firmes de perto (`firm`: a chance do Golpe firme de cada golpe, somada), poderes de um bichinho
 #   só nele (`power`)
@@ -441,16 +444,16 @@ def petreunion_defense(key: str) -> tuple | None:
 # A resposta (`answer`) diz qual build ou jeito de time passa melhor: o tanque, o elemento, o grupo, o golpe ou o arcano.
 MOMENT_FIRST, MOMENT_EVERY = 12.0, 30.0
 MOMENTS = {
-    "avetrovao": {"label": "Tempestade", "answer": "tanque", "len": 10.0, "block": {"hit": 0.0},
+    "avetrovao": {"label": "Tempestade", "answer": "tanque", "len": 10.0, "gone": True,
                   "strike": {"each": 1.0, "kind": "stun", "secs": 2.5, "target": "rand", "taunt": True}, "end": {"taunt": 8},
                   "window": (4.0, .5),
-                  "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta."},
+                  "text": "Sobe e some da tela: ninguém a alcança, e a garra não enche nela. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta."},
     "grifo": {"label": "Escudo de vento", "answer": "golpe", "len": 10.0, "block": {"power": .2, "combo": .2},
               "strike": {"each": 2.5, "kind": "blind", "secs": 2.0, "target": "rand"}, "end": {"firm": 3}, "window": (4.0, .5),
               "text": "O vento desvia o poder e o combo (só um quinto entra); o golpe de perto passa inteiro, e três golpes firmes rasgam o vento."},
     "escorpiao": {"label": "Enterrado", "answer": "elemento", "len": 10.0, "block": {"hit": 0.0, "power": 0.0, "combo": 0.0}, "pass": "weak",
-                  "end": {"pass": 3}, "sting": {"kind": "stun", "secs": 3.0, "target": "strong", "splash": True}, "window": (4.0, .5),
-                  "text": "Se enterra: só quem vence a Brasa o acha na areia, e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão."},
+                  "gone": True, "end": {"pass": 3}, "sting": {"kind": "stun", "secs": 3.0, "target": "strong", "splash": True}, "window": (4.0, .5),
+                  "text": "Se enterra: só quem vence a Brasa o acha na areia (os outros nem batem), e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão."},
     "dragao": {"label": "Fôlego de fogo", "answer": "tanque", "len": 8.0,
                "strike": {"each": 2.0, "kind": "stun", "secs": 2.5, "target": "strong", "taunt": True}, "end": {"taunt": 3}, "window": (3.0, .5),
                "text": "Cospe fogo de dois em dois segundos no bichinho que mais bate (quem provoca toma o fogo no lugar). Três sopros em quem provoca o deixam sem fôlego."},

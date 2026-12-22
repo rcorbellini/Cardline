@@ -99,3 +99,7 @@ volta a cada dez níveis. Do monte de areia sobra o ferrão em pé, o Ferrão do
   gota no bichinho lia como fogo num chefão de brasa. É uma troca do jeito, e não da identidade (o escorpião que pica com
   veneno); a casca de forno continua castanha com o reflexo de âmbar. As regras estão na bíblia (seção 8, "O ferrão e o
   veneno do Escorpião-rei na luta solta").
+- **21/12/2026:** enterrado, ele sai de cena de verdade (o dono: "quando o chefão sai de cena de verdade, o bichinho não
+  bate nele e a garra não sobe"). Só quem vence a Brasa o acha na areia: esse bate, enche a garra e o arranca. Os outros nem
+  batem, e a garra deles não sobe nele; batem em outro alvo, se houver, ou esperam prontos. Antes, todos batiam na areia à toa,
+  e a garra enchia.

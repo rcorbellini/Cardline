@@ -100,7 +100,10 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-21a: a memória de cada chefão (`petreunion.plan_for`, `PLAN_K`, `PLAN_RATE`): o plano da rodada pelo saldo da rodada
 # 2026-12-21i: a comida molda o jeito (`petidentity.DIET`, `pet.SPOIL_ADORE`): a do elemento puxa um eixo, o gosto dá o lado,
 # e o sono firma; e a Rede Neural v2 (o PR #1) sobre a main com os talentos v2
-BALANCE = "2026-12-21i"
+# 2026-12-22a: quem sai de cena de verdade não apanha (`petreunion.fight`, `gone`): a Ave-trovão na Tempestade, o Escorpião-rei
+# enterrado (menos para quem vence a Brasa) e o Devorador no escuro. Ninguém bate nele e a garra não sobe nele; o bichinho bate
+# em outro alvo ou espera pronto. Nenhum número muda
+BALANCE = "2026-12-22a"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])
