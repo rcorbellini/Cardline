@@ -10,8 +10,11 @@ README ("Domínio próprio, sem IP fixo"). O que é específico deste PC (endere
    Registre as mudanças que quem usa vai perceber, em frases curtas. Use a data da publicação no formato
    `AAAA-MM-DD`. Se já houver uma entrada para a data, acrescente as mudanças nela. Caso contrário, adicione uma
    entrada no topo. Valide com `uv run python -m json.tool cardline/web/bichinho-changelog.json` e inclua o arquivo no commit.
-2. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit e o `git push`. Na instalação
-   com versão isolada, prepare a cópia do commit conforme `CLAUDE.local.md`.
+2. **Testes passando e o código no git:** `uv run -q pytest -q`, depois o commit no branch, o `git push` e o PR. A
+   publicação é sempre de um commit que já está na `origin/main` (o merge do PR): confira com
+   `git merge-base --is-ancestor <commit> origin/main` antes de preparar a cópia. Branch, commit local e `main` local à
+   frente da do GitHub não se publicam (21/12/2026, o dono: o projeto caminha para inner source). Na instalação com
+   versão isolada, prepare a cópia do commit conforme `CLAUDE.local.md`.
    **Teste pelo token e revise o contrato das automações.** Toda função nova ou alterada do Bichinho que a página oferece
    ao jogador também precisa estar disponível pelo token do escopo `bichinho`. Use rotas `/api/pet/…` para funções
    novas. Exercite as operações com `Authorization: Bearer`, sem cookie de sessão. Documente as rotas, entradas e
