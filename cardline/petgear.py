@@ -1019,19 +1019,30 @@ def gone(con: sqlite3.Connection, user_id: int, source: str | None, why: str) ->
     flow(con, user_id, "itens", -1, f"{why}:{origin(source)}")
 
 
-def spare_for(con: sqlite3.Connection, user_id: int, rarity: str) -> sqlite3.Row | None:
-    """O item que sai do baú cheio para um novo de `rarity` entrar: o pior guardado de raridade menor (a raridade, depois o
-    nível, depois o mais antigo), fora de uso, sem refino e que não é relíquia. O refino é o cuidado de quem joga, e a
-    relíquia não cai de novo. Até 08/12/2026 (a sugestão #49 da caixa) só saíam o comum e o incomum: com o baú cheio de
-    raros, o épico e o lendário novos viravam pó (22 numa semana, só na defesa)."""
+def spare_for(con: sqlite3.Connection, user_id: int, rarity: str, level: int | None = None) -> sqlite3.Row | None:
+    """O item que sai do baú cheio para um novo de `rarity` entrar: o pior guardado de raridade menor, fora de uso, sem
+    refino e que não é relíquia. O refino é o cuidado de quem joga, e a relíquia não cai de novo. Até 08/12/2026 (a
+    sugestão #49 da caixa) só saíam o comum e o incomum: com o baú cheio de raros, o épico e o lendário novos viravam pó
+    (22 numa semana, só na defesa).
+
+    Quem tem elemento ou efeito sai por último dentro da raridade (a sugestão #81 da caixa, 22/12/2026): é base e
+    combustível de elevar, e quem desmonta na mão escolhe primeiro o item sem nada. E, sabendo o `level` do item que
+    entra, um guardado da mesma raridade, sem elemento nem efeito e de nível menor, também pode sair: com o baú só de
+    raro para cima, o raro novo virava pó mesmo tendo raro pior guardado."""
     order = list(RARITIES)
-    lower = order[:order.index(rarity)] if rarity in order else []
-    if not lower:
+    if rarity not in order:
         return None
+    lower = order[:order.index(rarity)]
     rank = " ".join(f"WHEN '{r}' THEN {i}" for i, r in enumerate(order))
+    plain = "element IS NULL AND COALESCE(effect, '') = ''"
+    where = f"rarity IN ({','.join('?' * len(lower))})" if lower else "0"
+    params: list = [user_id, RELIC, *lower]
+    if level is not None:
+        where = f"({where} OR (rarity = ? AND {plain} AND level < ?))"
+        params += [rarity, level]
     return con.execute(f"SELECT * FROM pet_gear WHERE user_id = ? AND pet_id IS NULL AND kind != ? AND COALESCE(refine, 0) = 0"
-                       f" AND rarity IN ({','.join('?' * len(lower))}) ORDER BY CASE rarity {rank} END, level, id LIMIT 1",
-                       (user_id, RELIC, *lower)).fetchone()
+                       f" AND {where} ORDER BY CASE rarity {rank} END, (element IS NOT NULL),"
+                       f" (COALESCE(effect, '') != ''), level, id LIMIT 1", params).fetchone()
 
 
 def lost_entry(thing, new: bool) -> dict:
@@ -1081,7 +1092,7 @@ def add(con: sqlite3.Connection, user_id: int, item: dict, source: str, now: flo
             lost.append(lost_entry(thing, new))
 
     if stored(con, user_id) >= chest(con, user_id):
-        spare = spare_for(con, user_id, item["rarity"])
+        spare = spare_for(con, user_id, item["rarity"], item["level"])
         if spare is not None:
             scrap(spare["source"], spare, False)
             con.execute("DELETE FROM pet_gear WHERE id = ?", (spare["id"],))
