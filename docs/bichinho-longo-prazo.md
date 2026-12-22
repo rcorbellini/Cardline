@@ -155,7 +155,7 @@ Como o bichinho vive de 45 a 100 dias, a fonte é lenta e não se farma: uns 10 
 - **Trocar o efeito único** do épico e do lendário: 3 cristais, com sorteio.
 - **O refazer** passa a pedir cristais no lugar da pedra.
 
-**A troca.** O cristal vai de presente entre contas, como a comida, até um por dia. Mais adiante, entra na negociação
+**A troca** (saiu em 22/12/2026, a sugestão #80 da caixa). O cristal vai de presente entre contas, como a comida, até um por dia. Mais adiante, entra na negociação
 do cardline, junto das cartas. É ele que vira a moeda dos jogadores.
 
 ### 4.2 A linhagem e a volta rápida (o que se foi ajuda o próximo)

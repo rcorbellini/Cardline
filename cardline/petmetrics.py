@@ -103,7 +103,7 @@ ROUND_DAYS = 30  # quantos dias as rodadas da defesa ficam (uma por lugar a cada
 # 2026-12-22a: quem sai de cena de verdade não apanha (`petreunion.fight`, `gone`): a Ave-trovão na Tempestade, o Escorpião-rei
 # enterrado (menos para quem vence a Brasa) e o Devorador no escuro. Ninguém bate nele e a garra não sobe nele; o bichinho bate
 # em outro alvo ou espera pronto. Nenhum número muda
-BALANCE = "2026-12-22a"
+BALANCE = "2026-12-22b"
 SKILL_POSTS = 4  # os postos da defesa (petdefense.SLOTS)
 
 _pending: dict[tuple[int, str, str], list[float]] = defaultdict(lambda: [0, 0.0])

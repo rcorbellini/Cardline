@@ -163,3 +163,4 @@ entra em `docs/decisoes.md` com a data, citando "a sugestão #N da caixa".
 | 63 | "Covil começar a lutar na hora, ao mesmo tempo que a Defesa" | Em análise (13/12/2026) | [63-chamado-durante-a-defesa.md](63-chamado-durante-a-defesa.md) |
 | 64 | "Imunidade elemental aplicada ao poder, com golpe físico passando pela defesa" | Em análise (13/12/2026) | [64-imunidade-e-golpe.md](64-imunidade-e-golpe.md) |
 | 77 | "O bônus semanal deveria somar sobre o grau novo do covil, não competir com ele" | Vamos fazer (20/12/2026): o grau novo dá a pedra, a relíquia e o ovo com 1,25 vez a chance da beira, no PR #18 | [77-bonus-semanal-grau-novo.md](77-bonus-semanal-grau-novo.md) |
+| 80 | "Proibir dar cristal de memória de presente" | Vamos fazer (22/12/2026): o presente passa a ser só comida (issue #39) | [80-cristal-presente.md](80-cristal-presente.md) |

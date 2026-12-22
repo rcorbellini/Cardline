@@ -4692,3 +4692,12 @@ atrai metade dos golpes dos chefões, mas o prêmio só via o dano, e a sala sem
 - **O próximo passo:** levar o jeito à Grande Ruptura (a troca de frente), ao foco da Reunião, ao berrante e ao chamado de
   ajuda, cada um como uma coluna da tabela do `petlean`, com troca, e a repaginação do Monstrodex à parte
   (`docs/bichinho-ficha.md`, seção 8.1).
+
+## O cristal de memória não vai de presente (22/12/2026, a sugestão #80 da caixa)
+
+- **A regra:** o presente para o bichinho de outra conta é só comida. Desfaz o "vai de presente" de 17/11.
+- **Por quê:** o cristal é progressão (o cubo gasta até 12, a pedra do lendário 2, o efeito 3). Com um por dia de cada
+  conta, contas secundárias juntariam numa só o que devia nascer do que cada uma viveu.
+- **A medida** (banco de produção, só leitura): 172 presentes de 17/11 a 20/12, nenhum de cristal. Ninguém perde nada. No
+  jogo todo entraram 40 cristais nos últimos 7 dias; uma conta secundária mandando um por dia seria +7.
+- **O degrau:** 1, desligar a ligação. Cristal vinculado ou um por semana criavam regra nova para um uso que ninguém tem.
