@@ -72,8 +72,9 @@ def tale(con: sqlite3.Connection, slots: list[int], place: str, start: float, ti
     q = ",".join("?" * len(slots))
     bosses = con.execute(f"SELECT slot, place, done, hp, hp_max, owner, tier FROM pet_bosses WHERE slot IN ({q})", slots).fetchall()
     by_slot = {b["slot"]: b for b in bosses}
-    rows = con.execute(f"SELECT h.user_id, h.dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id"
-                       f" WHERE h.slot IN ({q}) ORDER BY h.rowid", slots).fetchall()
+    from .petdefense import _DMG_CAP  # o placar no teto (o dano que passou do float); aqui, só na hora: a defesa importa a crônica
+    rows = con.execute(f"SELECT h.user_id, MIN(h.dmg, ?) AS dmg, h.combos, p.name FROM pet_boss_hits h LEFT JOIN pets p ON p.id = h.pet_id"
+                       f" WHERE h.slot IN ({q}) ORDER BY h.rowid", (_DMG_CAP, *slots)).fetchall()
     who: dict[int, dict] = {}
     for r in rows:
         w = who.setdefault(r["user_id"], {"name": r["name"], "dmg": 0.0, "combos": 0})
