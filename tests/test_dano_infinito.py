@@ -1,8 +1,11 @@
 """O placar do chefão aguenta o dano que passa do float: o prêmio nunca vira NaN e o painel não cai (21/12/2026)."""
 
+import json
 import math
 
-from cardline import auth, db, pet, petdefense  # o pet primeiro: a ordem dos imports circulares
+import pytest
+
+from cardline import auth, db, pet, petdefense, petlive  # o pet primeiro: a ordem dos imports circulares
 
 
 def _people(con) -> None:
@@ -39,3 +42,25 @@ def test_gravar_o_dano_fica_no_teto(tmp_path):
     got = con.execute("SELECT dmg FROM pet_boss_hits WHERE slot = -1").fetchone()[0]
     assert got == petdefense._DMG_CAP and math.isfinite(got)
     assert petdefense.capped(math.nan) == 0.0 and petdefense.capped(3.0) == 3.0
+
+
+def test_participacao_com_numeros_enormes_fica_finita_e_soma_o_mesmo():
+    points = {1: 2.2e157, 2: 1.2e145, 3: 8.0e44}
+    parts = petlive.participation(points, {1: 2e145, 3: 8e34}, {2: 1e140})
+    got = [sum(v.values()) for v in parts.values()]
+    assert all(math.isfinite(x) for x in got)
+    assert sum(got) == pytest.approx(sum(points.values()))
+
+
+def test_a_luta_do_covil_de_grau_alto_chega_a_pagina():
+    """O chamado no grau 411 (21/12/2026): a rodada tinha infinito, a API respondia 500 e a cena ficava parada."""
+    hit = 1.9e159
+    a = {"pets": [{"pet": 1, "user": 1}, {"pet": 2, "user": 2}], "crowd": 2, "life": 8.93e150, "hp_max": 8.93e150,
+         "event": {"ref": {"level": 4700, "dps": 7.64e147, "rounds": 18}}}
+    res = {"net": [1.0], "pets": [{"dealt": [hit], "held": [2e145]}, {"dealt": [1e33], "held": [8e34]}],
+           "cum": [[0.0, 0.0], [10.0, hit / 2], [20.0, hit]], "replay": {"bros": [{"track": [[0.0, 1, 1, 100.0], [20.0, 1, 1, 0.0]]}]}}
+    F = {"kind": "chefao", "boss": {"start": 1797904213.9}}
+    replay, meter = petlive.free_view(F, {"args": a, "res": res, "length": 100.0})
+    json.dumps([replay, meter], allow_nan=False)  # como a API: infinito ou NaN derruba a resposta
+    assert replay["bro_downs"] == [[20.0, 0]]
+    assert meter["steps"][1][1] == pytest.approx(meter["steps"][2][1] / 2)

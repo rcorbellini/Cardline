@@ -19,7 +19,8 @@
       "A partir da segunda 28/12, os objetivos não pedem mais pipeline: o dia passa a sortear também elevar um item, tentar a forja, lutar contra um chefão e comprar na quitanda, no boticário e no ferreiro; a semana, elevar itens, lutar contra chefões e lutar na Reunião dos Filhos. A pipeline continua dando comida e moedas ao bichinho.",
       "No Covil, subir um grau novo agora paga mais que repetir: o grau novo paga um quarto do prêmio grande (era um quinto), e o grau já vencido (repetir o seu melhor, ou a primeira vitória da semana nos graus perto dele) paga a metade disso (era o prêmio inteiro). A pedra, a relíquia e o ovo da semana também saem com mais chance no grau novo que no já vencido. E quem chama leva metade do prêmio garantida e a outra metade pela participação do bichinho na luta: a arca mostra quanto veio pela sua parte.",
       "Na Reunião dos Filhos, escale o seu bichinho no cartão dela, ao lado da oferenda e do foco: quando ela começa, ele vai sozinho para o lugar da Reunião, mesmo dormindo (ele acorda) ou numa expedição (vai quando voltar). Você pode mudá-lo de lugar quando quiser.",
-      "Correção: o painel do bichinho não abria depois de um chamado no covil em que o dano passou do maior número que o jogo guarda. O dano agora para num teto, o prêmio sai com a sua parte certa e o painel volta a abrir."
+      "Correção: o painel do bichinho não abria depois de um chamado no covil em que o dano passou do maior número que o jogo guarda. O dano agora para num teto, o prêmio sai com a sua parte certa e o painel volta a abrir.",
+      "Correção: a luta do chefão chamado no Covil em grau muito alto não aparecia na cena, e os bichinhos ficavam parados, como se ninguém estivesse brigando. Ela volta a aparecer."
     ]
   },
   {
