@@ -2,6 +2,8 @@
   {
     "date": "2026-12-21",
     "changes": [
+      "Novo: cada habilidade da build tem o seu desenho na luta, o mesmo na Arena, na defesa, na Reunião e nos chefões. A Fúria pega fogo vermelho, o Tiro certeiro fecha a mira no alvo, a Cambalhota risca o arco no ar, o Leque gira três esferas, o Meteoro marca o chão antes de cair, o Avatar acende o círculo do elemento, a Investida racha o chão, o Brado solta as ondas e o \"!\", e a Carapaça fecha uma casca que racha e estoura. O ícone dela sobe em cima de quem soltou, e na Ficha cada opção leva o seu ícone.",
+      "Mudou: os poderes em cima dos chefões e na Reunião ficaram menos transparentes.",
       "Novo: a árvore de talentos mudou. Alguns talentos se juntaram (o Brilho no Canalizar, a Pele de pedra na Pele gelada, a Retomada no Vigor, o Ritmo de Caça no Golpe duplo, o Talho Rápido na Sangria), e o Aparo e o Alento Arcano saíram: os graus foram para o talento que ficou, e os pontos que sobraram voltaram para você gastar. Cada bichinho que tinha pontos ganhou um refazer grátis, uma vez, que não gasta o Elixir do esquecimento.",
       "Novo: com 10 pontos no galho de luta, o bichinho leva uma habilidade da build. O golpe escolhe entre a Fúria, o Tiro certeiro e a Cambalhota; o arcano, entre o Leque, o Meteoro e o Avatar do elemento; o tanque, entre a Investida de pedra, o Brado e a Carapaça. Ela gasta a garra, tem recarga e sai na arena, na defesa e nos chefões. Escolha e troque quando quiser, na aba Talentos.",
       "A Fúria conta os acertos seguidos, e qualquer erro zera a conta, de onde vier: além da esquiva e da mira, agora também o golpe que erra na tinta do Kraken e o que passa pela Sombra ou pelo Devorador sumidos no escuro. A fúria já aberta segue até trocar de alvo ou acabar a garra.",

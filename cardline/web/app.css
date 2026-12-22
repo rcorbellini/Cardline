@@ -2752,6 +2752,9 @@ a.petround { text-decoration: none; }
 button.pettalentchoice { cursor: pointer; border-color: var(--muted); }
 .pettalentchoice.on { border-color: var(--muted); }
 .pettalentchoice small, .pettalentlocked { color: var(--muted); font-size: 12px; }
+.pettalentchoicehead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pettalentchoicehead .petskill { width: 32px; height: 32px; }
+.pettalentchoicehead .petskill .petico { width: 18px; }
 .pettalentgain { float: inline-end; margin-inline-start: 3px; color: var(--text); }
 .pettalentlocked, .pettalentchosen { display: flex; align-items: flex-start; gap: 6px; }
 .pettalentlocked .petico, .pettalentchosen .petico { width: 12px; height: 12px; flex: none; margin-top: 1px; }

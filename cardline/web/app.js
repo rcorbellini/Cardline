@@ -6210,7 +6210,7 @@ function petVeil(c, keep, draw) {  // desenha o efeito inteiro numa tela à part
 // combo em chefe me pareceu bom de transparência do jeito que tá"): o golpe de todo dia no chefão também passa pelo véu, e o
 // chefão do lugar (o que anda no caminho da defesa) leva o mesmo véu do de evento, que antes ele não tinha (o poder cheio
 // cobria o corpo inteiro dele)
-const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .6], shot: .65, small: .8 };  // [a escala, a opacidade]; shot: a opacidade do golpe e do acerto; small: a escala a mais no chefão do lugar (o corpo dele tem a metade do de evento)
+const PET_ON_BOSS = { combo: [.8, .6], power: [.85, .75], shot: .65, small: .8 };  // [a escala, a opacidade]; shot: a opacidade do golpe e do acerto; small: a escala a mais no chefão do lugar (o corpo dele tem a metade do de evento)
 // -- o acerto espalhado pelo corpo do chefão (04/12/2026, o dono: "Os golpes podem não sair exatamente bem um em cima do
 //    outro? Exemplo bater um pouco deslocado do centro pra evitar de ter muito overlap de poder no mesmo lugar?"): cada golpe,
 //    poder e combo que acerta um chefão (o de evento, o chamado, a Rainha, os irmãos da Reunião e o chefão do lugar) bate num
@@ -6657,6 +6657,275 @@ const PET_STATUS_FX = {  // o que fica no monstrinho enquanto dura: (x, y) é o 
   bleed(c, x, y, top, tk) { for (let i = 0; i < 2; i++) { const k = (tk + i * 4) % 8; petPx(c, '#c0182a', x - 3 + i * 6, top + 6 + k, 1, 2); petPx(c, '#ff5a5a', x - 3 + i * 6, top + 6 + k, 1, 1); } },  // a ferida da Sangria pingando
   disrupt(c, x, y, top, tk) { for (let i = 0; i < 4; i++) { const a = i * 1.57 + tk * .4; petPx(c, '#c8ccd4', x + Math.round(Math.cos(a) * 6), top - 2 + Math.round(Math.sin(a) * 2)); } },  // a concentração quebrada
 };
+// -- as habilidades da build (a árvore v2 dos talentos, `petskills.SKILLS`; 21/12/2026, o dono: "não seria o fato de ter uma
+//    animação única indiferente do lugar onde for usar?"). Um desenho só por habilidade, o mesmo na Arena, na defesa e na
+//    Reunião: cada luta guarda o registro (`skills`: [hora, quem, a habilidade, quantos pegou, ...]) e chama `petAbilityLayer`
+//    dizendo só onde está cada um (o pé, o alvo do tiro, o ponto do Meteoro). Cada uma tem uma forma própria que se lê em
+//    um segundo: a Fúria pega fogo vermelho com a marca da raiva, o Tiro fecha a mira no alvo, a Cambalhota risca o arco
+//    no ar, o Leque gira três esferas, o Meteoro marca o chão e cai, o Avatar acende o círculo do elemento, a Investida
+//    racha o chão com pedra, o Brado solta as ondas e o "!", a Carapaça fecha a casca de favos que racha e estoura.
+//    Com "reduzir movimento", fica a marca parada de cada uma, sem partícula nem tremor.
+const PET_ABILITY = {  // a build (a cor do ícone que sobe), quanto o que fica dura (s) e o nome (o aviso de quem é seu)
+  furia: { build: 'golpe', dur: 6, label: 'Fúria', say: 'entrou em fúria' },
+  tiro: { build: 'golpe', aim: .8, label: 'Tiro certeiro', say: 'mirou o tiro certeiro' },
+  cambalhota: { build: 'golpe', label: 'Cambalhota', say: 'deu uma cambalhota para trás' },
+  leque: { build: 'arcano', dur: 6, label: 'Leque', say: 'abriu o leque' },
+  meteoro: { build: 'arcano', delay: 1, label: 'Meteoro', say: 'chamou um meteoro' },
+  avatar: { build: 'arcano', dur: 6, label: 'Avatar do elemento', say: 'virou o avatar do elemento' },
+  investida: { build: 'tanque', guard: 1.5, label: 'Investida de pedra', say: 'virou pedra e saltou' },
+  brado: { build: 'tanque', taunt: 3, label: 'Brado', say: 'soltou o brado' },
+  carapaca: { build: 'tanque', dur: 4, label: 'Carapaça', say: 'fechou a carapaça' },
+};
+const PET_ABILITY_INK = { golpe: '#ff7a5a', arcano: '#c4a0ff', tanque: '#f0c060' };
+const PET_ABILITY_ICONS = {  // 9×9, a silhueta de cada uma (a ficha e o ícone que sobe na luta)
+  furia: ['.##...##.', '##.....##', '#.......#', '.........', '.........', '.........', '#.......#', '##.....##', '.##...##.'],  // a marca da raiva
+  tiro: ['....#....', '..#####..', '.#..#..#.', '.#.....#.', '####.####', '.#.....#.', '.#..#..#.', '..#####..', '....#....'],  // a mira
+  cambalhota: ['..#####..', '.#.....#.', '#.......#', '#.......#', '#.......#', '.........', '#.#......', '.##......', '###......'],  // o arco para trás
+  leque: ['#...#...#', '.#..#..#.', '.#..#..#.', '..#.#.#..', '..#.#.#..', '...###...', '...###...', '....#....', '.........'],  // três que abrem
+  meteoro: ['#........', '.#.#.....', '..#.#....', '.#.#.###.', '..#.#####', '....#####', '....#####', '.....###.', '.........'],  // a pedra com o rastro
+  avatar: ['....#....', '.#..#..#.', '..#...#..', '...###...', '##.###.##', '...###...', '..#...#..', '.#..#..#.', '....#....'],  // o miolo que irradia
+  investida: ['....####.', '...######', '##.######', '...######', '####.####', '...######', '##.######', '...######', '....####.'],  // a pedra que avança, com os riscos da corrida
+  brado: ['.....#...', '..#...#..', '#..#...#.', '##..#..#.', '##..#..#.', '#..#...#.', '..#...#..', '.....#...', '.........'],  // a boca e as ondas
+  carapaca: ['...###...', '..#...#..', '.#.###.#.', '#.#...#.#', '#.#...#.#', '#.#...#.#', '.#.###.#.', '..#...#..', '...###...'],  // a casca de favo
+};
+const PET_FURY_K = ['#ffffff', '#ffe0a0', '#ff8a3a', '#e0302a', '#8a1010', '#3a0808'];
+const PET_STONE_K = ['#ffffff', '#f0e8d8', '#c8bca8', '#8a7e70', '#5a5048', '#2a2420'];
+const PET_SHELL_K = ['#fff6d0', '#ffe08a', '#e0b050', '#a87428', '#5a3a10'];
+function petAbilityGlyph(c, key, x, y, ink, z = 1) {  // o ícone com o contorno escuro, para ler em qualquer chão; z, o tamanho do pixel
+  const rows = PET_ABILITY_ICONS[key];
+  if (!rows) return;
+  const put = (col, ox, oy) => { c.fillStyle = col; rows.forEach((row, r) => { for (let k = 0; k < row.length; k++) if (row[k] === '#') c.fillRect(Math.round(x) + k * z + ox, Math.round(y) + r * z + oy, z, z); }); };
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put('#120a14', dx, dy);
+  put(ink, 0, 0);
+}
+const PET_ABILITY_BACK = {  // o que fica atrás do corpo enquanto o modo dura: a aura na cor dele
+  furia: (c, x, y, top, u, o) => { if (u < o.end) petAbilityAura(c, x, y, top, PET_FURY_K[3], PET_FURY_K[2], o); },
+  avatar: (c, x, y, top, u, o) => { if (u < o.end) petAbilityAura(c, x, y, top, petK(o.el)[2], petK(o.el)[3], o); },
+};
+function petAbilityAura(c, x, y, top, col, lit, o) {  // a aura atrás do corpo: a elipse da cor, que pulsa, com a borda clara
+  const h = y - top + 6, cy = Math.round(y - h / 2), p = o.calm ? 0 : (o.tk >> 1) % 2;
+  c.globalAlpha = .35; petDisc(c, col, x, cy, 11 + p, Math.round(h / 2) + p); c.globalAlpha = .55; petDisc(c, lit, x, cy, 8, Math.round(h / 2) - 3); c.globalAlpha = 1;
+}
+function petAbilitySpan(log, n) {  // de quando a quando o desenho do registro n aparece (null: a linha não desenha sozinha)
+  const ev = log[n], [t, i, key] = ev, A = PET_ABILITY[key];
+  if (!A) return null;
+  if (A.dur && key !== 'carapaca') return [t, (ev[4] ?? t + A.dur) + .4];
+  if (key === 'carapaca') {
+    if (ev.length > 4) return null;  // o estouro: quem desenha é a abertura dela
+    const end = log.find((e, m) => m > n && e[1] === i && e[2] === 'carapaca' && e.length > 4)?.[0] ?? t + A.dur;
+    return [t, end + .6, end];
+  }
+  if (key === 'tiro') return [t - A.aim, t + .5];
+  if (key === 'meteoro') return [t - A.delay, t + 1.4];
+  if (key === 'investida') return [t, t + A.guard + .2];
+  if (key === 'brado') return [t, t + A.taunt];
+  return [t, t + 1.1];  // a Cambalhota
+}
+// cada desenho recebe o pé (x, y), o alto da cabeça, u (segundos desde a hora do registro; antes dela, negativo) e o resto em o:
+// o.end (os segundos até acabar, nos que ficam), o.el (o elemento), o.tk, o.calm, o.foe (onde o tiro acerta), o.land (o ponto do Meteoro), o.seed
+const PET_ABILITY_FX = {
+  furia(c, x, y, top, u, o) {  // pega fogo vermelho: a onda ao abrir, as labaredas em volta do corpo e a marca da raiva piscando ao lado da cabeça
+    const left = o.end - u;
+    if (left < 0) {  // acabou: a fumaça cinza sobe
+      if (o.calm) return;
+      const q = -left / .4;
+      for (let k = 0; k < 5; k++) { c.globalAlpha = 1 - q; petDisc(c, k % 2 ? '#6a6070' : '#8a8090', x - 8 + k * 4, top + 6 - Math.round(q * 10) - (k % 2) * 2, 2, 2); }
+      c.globalAlpha = 1;
+      return;
+    }
+    if (!o.calm && u < .45) petShock(c, x, y, u / .45, 18, .4, PET_FURY_K.slice(1));
+    if (!o.calm) for (let k = 0; k < 14; k++) {  // as labaredas: colunas de 2 px que sobem e encolhem, do pé até acima da cabeça, nas duas beiras do corpo
+      const side = k % 2 ? 1 : -1, off = 8 + (k % 4), h = 5 + ((o.tk + k * 3) % 6), by = y - Math.round(((o.tk * 2 + k * 5) % (y - top + 8)));
+      petPx(c, PET_FURY_K[4], x + side * off - 1, by - h, 3, h);
+      petPx(c, PET_FURY_K[3], x + side * off, by - h, 2, h - 1);
+      petPx(c, PET_FURY_K[2], x + side * off, by - h, 2, Math.max(1, h - 3));
+      petPx(c, PET_FURY_K[1], x + side * off, by - h, 2, 1);
+    }
+    c.globalAlpha = o.calm ? .6 : .45; petDisc(c, PET_FURY_K[3], x, y, 14, 4); c.globalAlpha = 1;  // o chão vermelho
+    if (o.calm || (o.tk >> 1) % 3) petAbilityGlyph(c, 'furia', x + 6, top - 6, '#ff3a2a');  // a marca da raiva
+  },
+  tiro(c, x, y, top, u, o) {  // a mira fecha no alvo, a linha da visada aparece e o tiro sai numa linha reta de luz
+    const [tx, ty] = o.foe || [x + 26 * (o.dir || 1), y - 12], sx = x, sy = y - 12;
+    if (u < 0) {
+      const q = 1 + u / PET_ABILITY.tiro.aim, r = Math.round(14 - 8 * q), col = q > .8 && (o.tk & 1) ? '#ffffff' : '#ffe066';
+      petRing(c, tx, ty, r, 1, col);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) petPx(c, col, tx + dx * (r + 1) - (dx ? 0 : 0), ty + dy * (r + 1), dx ? 3 : 1, dy ? 3 : 1);
+      petPx(c, '#ff3a2a', tx, ty);
+      if (!o.calm) { const L = Math.hypot(tx - sx, ty - sy), n = Math.floor(L / 4); for (let k = 1; k < n; k++) if ((k + (o.tk >> 1)) % 2) petPx(c, '#ffe066', sx + (tx - sx) * k / n, sy + (ty - sy) * k / n); }
+      petPx(c, '#ffffff', sx + 2 * Math.sign(tx - sx || 1), sy - 2);  // o brilho no olho de quem mira
+      return;
+    }
+    if (o.calm) { petGlyph(c, PET_ABILITY_ICONS.tiro, tx - 4, ty - 4, '#ffe066'); return; }
+    const q = u / .5;
+    if (q < .35) { petRay(c, sx, sy, tx, ty, '#ffe066'); petRay(c, sx, sy - 1, tx, ty - 1, '#ffffff'); petRay(c, sx, sy + 1, tx, ty + 1, '#c09000'); }
+    petFlare(c, tx, ty, 6 * (1 - q) + 2, PET_EL.raio);
+    petSparks(c, tx, ty, u, 6, o.seed, ['#ffffff', '#fff090', '#f0c820', '#c09000'], { v: 22, g: 18, spread: 2 });
+  },
+  cambalhota(c, x, y, top, u, o) {  // o arco branco no ar (do pé, por cima, até o pé), a poeira onde aterrissa e a estrela do crítico armado
+    const dir = o.dir || 1;
+    if (!o.calm && u < .45) {
+      const q = u / .45, n = 16;
+      for (let k = 0; k < n; k++) {
+        const a = Math.PI * k / (n - 1); if (k / n > q + .25 || k / n < q - .45) continue;
+        petPx(c, k / n > q - .1 ? '#ffffff' : '#a0d8ff', x + dir * Math.round(Math.cos(a) * 10), y - 10 - Math.round(Math.sin(a) * 14), 2, 1);
+      }
+      for (let k = 0; k < 4; k++) { c.globalAlpha = 1 - q; petDisc(c, '#d8cdb8', x - 6 + k * 4, y - Math.round(q * 3), 1 + Math.round(q * 2), 1); }
+      c.globalAlpha = 1;
+    }
+    const tw = o.calm ? 2 : 1 + ((o.tk >> 1) % 3);  // a estrela do golpe que vai critar
+    petPx(c, '#ffe066', x - 4, top - 6 - tw, 1, tw * 2 + 1); petPx(c, '#ffe066', x - 4 - tw, top - 6, tw * 2 + 1, 1); petPx(c, '#ffffff', x - 4, top - 6);
+  },
+  leque(c, x, y, top, u, o) {  // os três raios abrem em leque e três esferas do elemento giram em volta dele enquanto dura
+    const k = petK(o.el), left = o.end - u, my = y - 11;
+    if (!o.calm && u < .45) {
+      const q = u / .45;
+      for (const a of [-.6, 0, .6]) { const L = 14 + 20 * q; petRay(c, x, top + 2, x + Math.round(Math.sin(a) * L), top + 2 - Math.round(Math.cos(a) * L), q < .5 ? '#ffffff' : k[3]); }
+    }
+    if (left < 0) { if (!o.calm) for (let j = 0; j < 3; j++) petSparks(c, x + (j - 1) * 10, my, -left, 3, o.seed + j, ['#ffffff', k[3], k[2], k[1]], { v: 14, g: 8, spread: 2 }); return; }
+    for (let j = 0; j < 3; j++) {
+      const a = (o.calm ? 0 : o.tk * .35) + j * 2.094, ox = Math.round(Math.cos(a) * 16), oy = Math.round(Math.sin(a) * 6), z = Math.sin(a) > 0;
+      if (!o.calm) for (let b = 1; b <= 3; b++) petPx(c, b < 2 ? k[2] : k[1], x + Math.round(Math.cos(a - b * .22) * 16), my + Math.round(Math.sin(a - b * .22) * 6), 2, 2);  // o rastro
+      petDisc(c, k[0], x + ox, my + oy, z ? 5 : 4, z ? 5 : 4);
+      petDisc(c, k[2], x + ox, my + oy, z ? 4 : 3, z ? 4 : 3);
+      petDisc(c, k[3], x + ox - 1, my + oy - 1, z ? 2 : 1, z ? 2 : 1);
+      petPx(c, '#ffffff', x + ox - 2, my + oy - 2);
+    }
+  },
+  meteoro(c, x, y, top, u, o) {  // o chão marcado e a sombra crescendo um segundo antes; a pedra em brasa do elemento cai; a cratera, a onda e as lascas
+    const k = petK(o.el), [lx, ly] = o.land || [x, y], D = PET_ABILITY.meteoro.delay;
+    if (u < 0) {
+      const q = 1 + u / D;
+      c.globalAlpha = .3 + .4 * q; petDisc(c, '#000000', lx, ly, Math.round(4 + 12 * q), Math.round(2 + 4 * q)); c.globalAlpha = 1;
+      petRing(c, lx, ly, 18, .4, (o.tk >> 1) % 2 ? '#ff5a3a' : k[3], null, 0, .35, 7);  // o chão que avisa (quem anda rápido sai de baixo)
+      if (o.calm) { petAbilityGlyph(c, 'meteoro', lx - 4, ly - 16, k[3]); return; }
+      if (q > .5) {
+        const f = (q - .5) / .5, e = f * f, rx = lx - 34 + 34 * e, ry = ly - 110 + 110 * e;
+        for (let j = 1; j <= 7; j++) petDisc(c, j < 3 ? '#ffffff' : j < 5 ? k[3] : k[2], rx - j * 3, ry - j * 9, Math.max(1, 4 - (j >> 1)), Math.max(1, 4 - (j >> 1)));  // o rastro
+        petDisc(c, '#2a1a14', rx, ry, 6, 6); petDisc(c, '#5a3a28', rx - 1, ry - 1, 4, 4); petPx(c, k[3], rx - 3, ry - 3, 2, 2); petPx(c, k[2], rx + 2, ry + 2, 3, 2);
+      }
+      return;
+    }
+    const q = u / 1.4;
+    c.globalAlpha = Math.max(0, 1 - q); petDisc(c, '#1a1410', lx, ly + 1, 15, 5); petDisc(c, '#3a2e24', lx, ly, 11, 3); c.globalAlpha = 1;  // a cratera
+    if (o.calm) return;
+    if (o.burst) petPowerFx(o.el)(c, lx, ly, Math.min(1, q * 1.1), o.tk, .9);
+    petShock(c, lx, ly, Math.min(.999, q * 1.4), 32, .4, ['#ffffff', k[3], k[2], k[1]]);
+    if (q < .25) petFlare(c, lx, ly - 6, 12 * (1 - q * 4) + 3, k);
+    petSparks(c, lx, ly - 2, u, 10, o.seed, ['#ffffff', k[3], k[2], '#5a3a28', '#2a1a14'], { v: 40, g: 46, spread: 1.4, size: 2 });
+  },
+  avatar(c, x, y, top, u, o) {  // vira o elemento: a coluna de luz ao abrir, o círculo com as runas girando no chão e as chamas do elemento subindo do corpo
+    const k = petK(o.el), left = o.end - u;
+    if (left < 0) { if (!o.calm) petSparks(c, x, y - 10, -left, 8, o.seed, ['#ffffff', k[3], k[2], k[1]], { v: 22, g: -6, spread: 2 }); return; }
+    if (!o.calm && u < .4) { const q = u / .4; c.globalAlpha = 1 - q; petPx(c, k[3], x - 6, top - 40, 13, y - top + 40); petPx(c, '#ffffff', x - 2, top - 40, 5, y - top + 40); c.globalAlpha = 1; }
+    const rot = o.calm ? 0 : o.tk * .2;
+    petRing(c, x, y, 17, .38, k[2], k[3]); petRing(c, x, y, 16, .38, k[1], null, 1);
+    petRing(c, x, y, 12, .38, k[2], null, 1, .5, 3);
+    for (let j = 0; j < 6; j++) { const a = rot + j * 1.047; petPx(c, '#ffffff', x + Math.round(Math.cos(a) * 17) - 1, y + Math.round(Math.sin(a) * 6.5) - 1, 3, 3); petPx(c, k[3], x + Math.round(Math.cos(a) * 17), y + Math.round(Math.sin(a) * 6.5), 1, 1); }
+    if (!o.calm) for (let j = 0; j < 12; j++) {  // as chamas do elemento subindo do corpo, até acima da cabeça
+      const ph = (o.tk * 1.5 + j * 4.3) % (y - top + 10), px = x - 11 + (j * 37 % 23), py = y - 2 - ph, f = ph / (y - top + 10);
+      petPx(c, f < .3 ? '#ffffff' : f < .7 ? k[3] : k[2], px, py, 2, f < .7 ? 3 : 2);
+    }
+    for (let j = -1; j <= 1; j++) petPx(c, j ? k[3] : '#ffffff', x + j * 3, top - 4 - (j ? 0 : 2) - (o.calm ? 0 : (o.tk >> 2) % 2), 1, j ? 2 : 3);  // a coroa
+  },
+  investida(c, x, y, top, u, o) {  // vira pedra e cai no ponto: o chão racha, a onda de pedra abre, as lascas voam; a pele de pedra fica enquanto segura
+    const G = PET_ABILITY.investida.guard;
+    if (!o.calm && u < .9) {
+      const q = u / .9;
+      petShock(c, x, y, q, 30, .4, PET_STONE_K.slice(1));
+      for (let j = 0; j < 8; j++) {  // as rachaduras no chão
+        const a = j * .785 + .3, L = Math.round(8 + 10 * Math.min(1, q * 3)) - (j % 3) * 3;
+        c.globalAlpha = Math.max(0, 1 - q); petRay(c, x + Math.cos(a) * 4, y + Math.sin(a) * 1.5, x + Math.cos(a) * L, y + Math.sin(a) * L * .38, '#2a2420'); c.globalAlpha = 1;
+      }
+      petSparks(c, x, y - 3, u, 9, o.seed, PET_STONE_K.slice(1), { v: 34, g: 52, spread: 1.6, size: 2 });
+      if (q < .5) { c.globalAlpha = 1 - q * 2; for (let j = 0; j < 4; j++) petDisc(c, '#d8cdb8', x - 12 + j * 8, y - 2 - Math.round(q * 6), 3 + Math.round(q * 4), 2); c.globalAlpha = 1; }
+    }
+    if (u < G) {  // a pele de pedra: as placas em volta do corpo, que caem no fim
+      const fall = Math.max(0, (u - (G - .3)) / .3);
+      for (let j = 0; j < 10; j++) {
+        const a = j * .628 + .2, px = x + Math.round(Math.cos(a) * 10), py = y - 11 + Math.round(Math.sin(a) * 11) + Math.round(fall * 8);
+        petPx(c, PET_STONE_K[4], px - 1, py - 1, 3, 3); petPx(c, j % 3 ? PET_STONE_K[2] : PET_STONE_K[1], px - 1, py - 1, 2, 2);
+      }
+    }
+  },
+  brado(c, x, y, top, u, o) {  // o grito: as ondas que abrem dos dois lados, o "!" grande em cima e o chão que chama enquanto dura
+    const T = PET_ABILITY.brado.taunt;
+    if (!o.calm && u < 1) for (let j = 0; j < 3; j++) {
+      const q = (u - j * .15) / .7; if (q <= 0 || q >= 1) continue;
+      petRing(c, x, top + 6, Math.round(8 + 30 * petOut(q)), .55, q < .4 ? '#fff3c0' : '#ffd27a', null, 0, .2 + q * .5, j * 5);
+    }
+    const hop = o.calm || u > .3 ? 0 : -Math.round(Math.sin(u / .3 * Math.PI) * 4), bx = x - 1, by = top - 13 + hop;
+    if (u < T - .3 || (o.tk >> 1) % 2) {
+      petPx(c, '#120a14', bx - 1, by - 1, 4, 8); petPx(c, '#120a14', bx - 1, by + 8, 4, 4);
+      petPx(c, '#ffd27a', bx, by, 2, 6); petPx(c, '#fff3c0', bx, by, 1, 5); petPx(c, '#ffd27a', bx, by + 9, 2, 2);
+    }
+    c.globalAlpha = .45; petRing(c, x, y, 12 + ((o.calm ? 0 : o.tk >> 1) % 3), .38, '#ff9a3a'); c.globalAlpha = 1;  // o chão que chama
+  },
+  carapaca(c, x, y, top, u, o) {  // a casca de favos em volta dele, que racha conforme segura; no fim estoura em lascas que voltam em quem bateu
+    const K = PET_SHELL_K, after = u - o.end, cy = y - 11;
+    if (after >= 0) {  // o estouro
+      if (o.calm) return;
+      const q = after / .6;
+      petShock(c, x, cy, q, 22, .9, K);
+      petSparks(c, x, cy, after, 12, o.seed, K, { v: 36, g: 20, spread: 2, size: 2 });
+      return;
+    }
+    const life = Math.min(1, u / Math.max(.1, o.end)), open = o.calm ? 1 : Math.min(1, u / .25);
+    const rx = Math.round(15 * open), ry = Math.round(17 * open);
+    c.globalAlpha = .22; petDisc(c, K[1], x, cy, Math.max(1, rx - 1), Math.max(1, ry - 1)); c.globalAlpha = 1;  // o vidro de mel por dentro
+    for (let j = 0; j < 6; j++) for (let m = 0; m < 3; m++) {  // os favos: hexágonos pequenos no vidro, que se leem como casca
+      const hx = x - 9 + m * 9 + (j % 2) * 4, hy = cy - 12 + j * 5;
+      if (((hx - x) / rx) ** 2 + ((hy - cy) / ry) ** 2 > .7) continue;
+      c.globalAlpha = .55; petPx(c, K[2], hx - 1, hy - 2, 3, 1); petPx(c, K[2], hx - 2, hy - 1, 1, 2); petPx(c, K[2], hx + 2, hy - 1, 1, 2); petPx(c, K[2], hx - 1, hy + 1, 3, 1); c.globalAlpha = 1;
+    }
+    for (let j = 0; j < 44; j++) {  // a borda grossa: 2 px, o lado da luz em cima à esquerda, o escuro embaixo à direita
+      const a = j / 44 * 6.283, cs = Math.cos(a), sn = Math.sin(a), px = x + Math.round(cs * rx), py = cy + Math.round(sn * ry), lit = -.7 * cs - .7 * sn;
+      petPx(c, K[4], px - 1, py - 1, 3, 3);
+      petPx(c, lit > .3 ? K[0] : lit > -.3 ? K[1] : K[3], px, py, 2, 2);
+    }
+    const cracks = Math.floor(life * 4);  // as rachaduras: uma a cada quarto do tempo
+    for (let j = 0; j < cracks; j++) {
+      const a = j * 1.9 + .6, sx = x + Math.round(Math.cos(a) * rx), sy = cy + Math.round(Math.sin(a) * ry);
+      petRay(c, sx, sy, sx - Math.round(Math.cos(a) * 4) + (j % 2 ? 2 : -2), sy - Math.round(Math.sin(a) * 4), '#ffffff');
+    }
+    if (!o.calm) { const g = (o.tk * .25) % 6.283; petPx(c, '#ffffff', x + Math.round(Math.cos(g) * rx), cy + Math.round(Math.sin(g) * ry), 2, 2); }  // o brilho que corre a casca
+  },
+};
+// o desenho das habilidades numa luta: `log` é o registro dela (`skills`) e `o` diz onde está cada um (o.foot(i) → [x, y] do pé,
+// ou null; o.top(i), o alto da cabeça; o.foe(ev) e o.land(ev), o alvo do tiro e o ponto do Meteoro; o.el(i); o.mine(i), o seu, que
+// ganha o nome embaixo da cena; o.dir(i), para onde olha; o.burst: o Meteoro desenha o estouro do elemento, onde a luta não o
+// desenha como poder; o.shake(el, i), o tremor do Meteoro, onde a luta não o dá pelo poder; o.seen, o Set dos tremores e dos
+// avisos já dados)
+function petAbilityStarts(log, from, to) {  // as habilidades que começaram entre from e to: [a hora em que se vê, quem, a habilidade]
+  const out = [];
+  for (let n = 0; n < (log || []).length; n++) {
+    const span = petAbilitySpan(log, n);
+    if (span && span[0] >= from && span[0] <= to) out.push([span[0], log[n][1], log[n][2]]);
+  }
+  return out;
+}
+function petAbilityLayer(things, c, log, time, tick, o) {
+  if (!log?.length) return;
+  const calm = calmMotion();
+  for (let n = 0; n < log.length; n++) {
+    const span = petAbilitySpan(log, n);
+    if (!span || time < span[0] || time >= span[1]) continue;
+    const ev = log[n], [t, i, key] = ev, A = PET_ABILITY[key], at = o.foot(i);
+    if (!at) continue;
+    const [x, y] = at, top = o.top?.(i) ?? y - 22, u = time - t, el = o.el?.(i) || 'neutro', dir = o.dir?.(i) || 1, seed = Math.round(t * 10) + i * 7;
+    const fx = { end: key === 'carapaca' ? span[2] - t : (ev[4] ?? t + (A.dur || 0)) - t, el, tk: tick, calm, dir, seed, burst: o.burst !== false };
+    if (key === 'tiro') fx.foe = o.foe?.(ev);
+    if (key === 'meteoro') {
+      fx.land = o.land?.(ev);
+      if (u >= 0 && o.shake && o.seen && !o.seen.has(`ab${t}:${i}`)) { o.seen.add(`ab${t}:${i}`); o.shake(el, i); }  // o Meteoro é poder: o tremor dele
+    }
+    const z = key === 'meteoro' ? (fx.land?.[1] ?? y) + 2 : 997;
+    things.push({ y: z, draw: () => PET_ABILITY_FX[key](c, x, y, top, u, fx) });
+    if (PET_ABILITY_BACK[key]) things.push({ y: y - 1, draw: () => PET_ABILITY_BACK[key](c, x, y, top, u, fx) });  // atrás do corpo
+    const t0 = span[0], pop = time - t0;  // o ícone que sobe em cima de quem soltou, na cor da build, e o nome embaixo da cena para o seu
+    if (pop < 1.4) things.push({ y: 999, draw: () => petAbilityGlyph(c, key, x - 9, top - 30 - (calm ? 0 : Math.round(Math.min(1, pop / .25) * 5)), PET_ABILITY_INK[A.build], 2) });
+    if (o.mine?.(i) && o.seen && !o.seen.has(`an${t0}:${i}`)) { o.seen.add(`an${t0}:${i}`); petBanner(`${A.label}!`); }
+  }
+}
 const PET_COMBO_ORDER = ['neutro', 'brasa', 'folha', 'rocha', 'raio', 'mare', 'sombra'];
 function petComboKey(a, b) {  // o mesmo nome curto do servidor (`petpower.key`): "brasa+mare"
   const fix = e => PET_COMBO_ORDER.includes(e) ? e : 'neutro';
@@ -12982,6 +13251,16 @@ function petDefenseDraw(c, W, t, things) {  // a rodada na cena: a entrada, a ca
     if (!petLive(`p${pt}:${slot}`, pt, time, 1.3, (c2, p2, tk2) => petVeil(c2, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, p2, tk2, ps, from, chain))))
       things.push({ y: ay + 3, draw: () => petVeil(c, pk, c3 => petPowerFx(el, el2, sp)(c3, ax, ay, pp, tick, ps, from, chain)) });
   }
+  // as habilidades da build (`petAbilityLayer`, o mesmo desenho da Arena e da Reunião): o pé de quem soltou, o alvo do tiro pelo
+  // golpe dele naquela hora e o ponto do Meteoro pelo registro (o x no caminho e quem ele pegou)
+  petAbilityLayer(things, c, rp.skills, time, tick, {
+    foot: i => { const a = actorOf(i); return a && petDefFootAt(D, road, W, i, time, a).map(Math.round).map((v, k) => k ? v - 1 : v); },
+    top: i => { const a = actorOf(i); return a && Math.round(a.y) + petTopRow(a.sprite); },
+    foe: ([t, i]) => { const sh = rp.shots.find(([st, slot]) => slot === i && Math.abs(st - t) < .3); const at = sh && spot(sh[2], t); return at && [Math.round(at[0]), Math.round(at[1]) - 8]; },
+    land: ev => ev.length > 4 ? petDefPowerSpot(D, road, W, [ev[0], ev[1], ev[4], null, ev[5]]).map(Math.round) : null,
+    el: i => d.team[i]?.element, mine: i => !!d.team[i]?.mine, dir: i => actorOf(i)?.flip ? -1 : 1,
+    shake: (el, i) => { if (d.team[i]?.mine) petScreen(el); }, seen: D.shook,
+  });
   // os combos: os feixes de quem soltou junto até o meio, o estouro nas duas cores e o nome embaixo da cena
   for (const [ct, group, cx, key, hops, tie, boom] of rp.combos_log || []) {
     if (time < ct || time >= ct + 1.6) continue;
@@ -15489,6 +15768,14 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .5 && rp.cracks && (L[g]?.B.key === 'golem' || L[g]?.Q?.front === 'golem')) things.push({ y: 998, draw: () => petReuGlance(c, tx, ty, q - .25, PET_GOLEM.ST[4], n + i) });  // o Golem: o golpe de quem bate sozinho resvala na pedra (o tique cinza, sem fenda; só a reprise com `cracks`, a da casca)
     if (g < 10 && (kind === 0 || kind === 1) && q >= .25 && q < .7 && (L[g]?.B.key === 'escorpiao' || L[g]?.Q?.front === 'escorpiao')) things.push({ y: 998, draw: () => petEscorpiaoChip(c, tx, ty, (q - .25) / (kind === 1 ? .45 : .25), n + i, kind === 1) });  // a carapaça: o miúdo resvala, o crítico racha
   });
+  // as habilidades da build (`petAbilityLayer`, o mesmo desenho da Arena e da defesa): o alvo do tiro é o irmão do golpe dele, e o
+  // Meteoro cai no ponto do registro
+  petAbilityLayer(things, c, rp.skills, time, tick, {
+    foot, top, el: i => d.team[i]?.element, mine: me, dir: i => actorOf(i)?.flip ? -1 : 1,
+    foe: ([t, i]) => { const sh = rp.shots.find(([st, who]) => who === i && Math.abs(st - t) < .3); return sh && aimAt(sh[2], t); },
+    land: ev => ev.length > 5 ? pt(ev[4], ev[5]).map(Math.round) : null,
+    shake: (el, i) => { if (me(i)) petScreen(el); }, seen: D.shook,
+  });
   // o poder: o do seu sempre e grande; o dos outros menor, meio transparente, e só os quatro mais novos (com muita gente,
   // a cena virava uma nuvem de poder em cima do Curandeiro)
   const others = powers.filter(sh => !me(sh[1])).slice(-2);
@@ -15497,7 +15784,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
     const [fx, fy] = foot(i), sd = petHitSeed(st, i, kind), hit = aimAt(g, st, sd);
     if (!hit) continue;
     if (q < 0) { things.push({ y: fy + 1, draw: () => petCharge(c, fx, fy, el, (q + .35) / .35, tick) }); continue; }
-    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2 + spreadL(g, sd)[1], big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .55 : big ? .6 : .45;  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
+    const gx = hit[0], gy = g >= 10 ? hit[1] + 6 : L[g]?.fy + 2 + spreadL(g, sd)[1], big = me(i), dur = big ? 1.1 : .8, pp = q / dur, ps = g >= 10 ? .3 : big ? .5 : .35, keep = g >= 10 ? .65 : big ? .75 : .55, ckeep = g >= 10 ? .55 : big ? .6 : .45;  // o poder subiu (21/12/2026, o dono: "pode subir um pouco mais a opacidade de novo"); o combo fica como ele aprovou  // na cria, menor e meio transparente, como no irmão: ela continua à vista debaixo do poder
     const flip = petFaceDir(fx, gx, a.flip ? -1 : 1) < 0, from = el === 'raio' ? null : petLayers.projectile(a.sprite, 2, fx, fy, flip) || [fx + (flip ? -5 : 5), fy - PET_S + 8];
     let mate = null;  // no combo dos bichinhos, o par é quem soltou o poder no mesmo irmão logo antes
     if (kind === 5) petReuWin(rp.shots, st - 1.25, st, x => { if (x[2] === g && x[1] !== i && (x[3] === 2 || x[3] === 5)) mate = x[1]; });
@@ -15521,7 +15808,7 @@ function petReuFreeDraw(c, W, t, things) {  // a rodada da Reunião solta na cen
       const crack = g < 10 && (rp.cracks || []).some(([ct, ck, ci]) => ck === g && ci === i && Math.abs(ct - st) < .06);  // o Golem: o combo racha a casca e passa inteiro
       things.push({ y: 997, draw: () => {
         if (pp < .35) { petRay(c, fx, fy - 12, gx, gy - 6, petK(e1)[3]); if (mf) petRay(c, mf[0], mf[1] - 12, gx, gy - 6, petK(e2b)[3]); }
-        petVeil(c, keep, c3 => petComboFx(c3, gx, gy, Math.min(.999, pp), tick, e1, e2b, big || me(mate) ? .75 : .5));
+        petVeil(c, ckeep, c3 => petComboFx(c3, gx, gy, Math.min(.999, pp), tick, e1, e2b, big || me(mate) ? .75 : .5));
         if (crack && q < .6) petGolemSeam(c, hit[0], hit[1], q / .6, tick, Math.round(st * 10) + i);  // por cima do combo: a fenda acesa é o que se lê
         if ((big || (crack && me(mate))) && pp < .6) {
           const ny = gy - 28 - Math.round(pp * 10), txt = `${petDamage(dmg)}`;
@@ -17356,7 +17643,7 @@ function petAbilityHtml(A, mine) {
     const garra = o.garra ? `gasta ${Number.isInteger(o.garra) ? nint(o.garra) : petDec(o.garra)} ${o.garra === 1 ? 'poder' : 'poderes'} de garra` : 'abre sem gastar garra';
     const facts = petSpans([`Recarga de ${Number.isInteger(o.cooldown) ? nint(o.cooldown) : petDec(o.cooldown)} s`, garra]);
     const on = o.chosen;
-    const content = `<b>${esc(o.label)}</b><small>${esc(o.text)}</small><small class="muted">${facts}</small>
+    const content = `<span class="pettalentchoicehead"><span class="petskill petskill-${on ? 'epico' : 'comum'}" aria-hidden="true">${petIcon(null, PET_ABILITY_ICONS[o.key] || PET_SKILL_ICONS.brilho)}</span><b>${esc(o.label)}</b></span><small>${esc(o.text)}</small><small class="muted">${facts}</small>
       ${on ? `<small class="pettalentchosen">${petIcon('feito')} ${A.unlocked ? 'Em uso' : 'Escolhida'}</small>` : ''}`;
     return mine && !on ? `<button type="button" class="pettalentchoice" data-pet-act="habilidade" data-arg="${esc(o.key)}">${content}</button>`
       : `<div class="pettalentchoice${on ? ' on' : ''}">${content}</div>`;
@@ -23591,6 +23878,7 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
     let best = null;
     for (const p of R.powers) if (p[0] <= time && time - p[0] < 2.2) best = { t: p[0], text: `${F[p[1]].name} soltou ${F[p[1]].power_label || 'o poder'}${p[5].length ? ` em ${names(p[5])}` : ''}.` };
     for (const cb of R.combos) if (cb[0] <= time && time - cb[0] < 2.6) best = { t: cb[0] + .01, text: `Combo ${S.pet?.powers?.combos?.[cb[4]]?.label || ''} de ${names(cb[1])}!`.replace('Combo  ', 'Combo ') };
+    for (const [st, i, key] of petAbilityStarts(R.skills, time - 2, time)) if (!best || st >= best.t) best = { t: st, text: `${F[i].name} ${PET_ABILITY[key].say}!` };
     for (const d of R.downs) if (d[0] <= time && time - d[0] < 2.6 && (!best || d[0] >= best.t)) best = { t: d[0], text: `${F[d[1]].name} caiu!${f.cycle && d[0] < R.close ? ' Volta já.' : ''}` };
     for (const u of ups) if (u[0] <= time && time - u[0] < 1.6 && (!best || u[0] >= best.t)) best = { t: u[0], text: `${F[u[1]].name} voltou para a areia.` };
     const help = petSupportLine(R, time, i => F[i].name);
@@ -23720,6 +24008,13 @@ function openArena(f, opt = {}) {  // a luta da arena: a reprise em tempo real (
       const from = el === 'raio' ? null : petLayers.projectile(F[who].sprite, 2, ax, ay, dir < 0) || [ax + dir * 6, ay - 12];
       things.push({ y: gy + 3, draw: () => petPowerFx(el, el2, sp)(c, gx, gy, pp, tick, .65, from, chain) });
     }
+    // as habilidades da build (`petAbilityLayer`, o mesmo desenho da defesa e da Reunião): o Meteoro cai no ponto do poder dele
+    petAbilityLayer(things, c, R.skills, time, tick, {
+      foot: i => hp[i] > 0 ? at(i, time) : null,
+      foe: ([t, i]) => { const sh = R.shots.find(([st, from]) => from === i && Math.abs(st - t) < .3); return sh && (([x, y]) => [x, y - 10])(at(sh[2], t)); },
+      land: ([t, i]) => { const pw = R.powers.find(([pt, who]) => who === i && Math.abs(pt - t) < .05); return pw && px([pw[2], pw[3]]); },
+      el: i => F[i].element, dir: i => at(i, time)[0] > W / 2 ? -1 : 1, burst: false, seen: A.seen,
+    });
     // os combos: os feixes de quem soltou junto até o ponto e o estouro nas duas cores
     for (const [ct, group, cx0, cy0, key] of R.combos) {
       if (time < ct || time >= ct + 1.6) continue;

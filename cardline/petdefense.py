@@ -991,6 +991,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             "lost": 0.0, "uses": Counter()} if model or skilled else None for _, f in posts]
     meteors: list[list] = []  # [hora da queda, posto, o ponto (um monstrinho de mentira, para `mdist`)]
     skill_log: list[list] = []
+    open_modes: dict[int, list] = {}  # o modo aberto de cada posto (a linha dele no `skill_log`): ganha a hora em que acabou, para o desenho
     def slow_at(m: dict) -> float:
         slow = max((s for i, r, s in zones if pdown[i] is None and pdist(i, m) <= r), default=0.0)
         return min(.75, slow * 1.5) if m.get("rush") else slow
@@ -1436,7 +1437,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             petpower.record_charge(charge_tracks[i], t, hits[i], f["every"], hits[i] + sk["garra"])
         if key_ in petskills.MODES:
             st["sk_mode"], st["sk_until"] = key_, t + sk["dur"]
-            skill_log.append([round(t, 1), i, key_, 0])
+            open_modes[i] = [round(t, 1), i, key_, 0]
+            skill_log.append(open_modes[i])
             return "modo"
         if key_ == "tiro":
             st["sk_sure"] = True
@@ -1494,7 +1496,7 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
             if got:
                 effects(petpower.spiced(f["element"], f.get("element2"), f.get("spice", 0.0)), mt[2] | {"id": -1},
                         petpower.POWER_RADIUS * f.get("radius", 1.0) * sk["radius"], f["splash"], i, f, petpower.POWER_LONG * f.get("fx_k", 1.0))
-            skill_log.append([round(t, 1), i, "meteoro", len(got)])
+            skill_log.append([round(t, 1), i, "meteoro", len(got), round(mt[2]["x"], 1), [m["id"] for m in got]])  # e o ponto da queda (o desenho)
         for i, st in enumerate(sks):
             if not st or not st["skill"]:
                 continue
@@ -1510,6 +1512,8 @@ def simulate(place: str, level: int, fighters: list[dict], record: bool = False,
                 st["sk_until"] = min(st["sk_until"], t)
             if st["sk_mode"] and t >= st["sk_until"]:
                 st["sk_mode"] = None
+                if (row := open_modes.pop(i, None)) is not None:
+                    row.append(round(st["sk_until"], 1))
 
     changes = iter(corruption)
     change = next(changes, None)

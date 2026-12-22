@@ -13,6 +13,9 @@ Desenho que dá erro aparece na saída de texto, com a mensagem.
 As partes que andam, poderes (o poder de cada elemento) e combos (os 28 pares), saem em folha (um quadro por coluna) e em
 GIF, a 24 quadros por segundo, como a camada dos efeitos.
 
+A parte habilidades tira as nove habilidades da build (a árvore v2) pelo mesmo caminho da luta (`petAbilityLayer`): o tempo
+inteiro de cada uma em 48 quadros (os modos de 6 s ficam comprimidos), com quem soltou à esquerda e o alvo à direita.
+
 A parte golpes tira, de cada chefão, a folha e o GIF do golpe dele (`PET_BOSS_MOVES`), da carga ao estouro, no tamanho do
 covil e no da Reunião: `golpe-<chefão>.png` e `.gif`.
 
@@ -40,10 +43,10 @@ from qa_shots import COOKIE, session  # noqa: E402
 from cardline import petunique  # noqa: E402
 
 PARTS = ("cenas", "salas", "monstros", "especies", "chefoes", "rainha", "coisas", "rancho", "comidas", "equipamento", "unicos", "itens", "icones", "mapas", "barracas", "obra",
-         "poderes", "combos", "rastros", "emvolta", "golpes")
+         "poderes", "combos", "rastros", "emvolta", "golpes", "habilidades")
 GOLPE_F = 44  # o golpe de cada chefão: 44 quadros a 24 por segundo, do começo da carga em diante
 GOLPE_KEYS = (0, 4, 8, 11, 14, 16, 18, 20, 23, 27, 32, 40)  # os quadros da folha: a carga, a entrega, o acerto e o que fica
-ANIM = {"poderes": 32, "combos": 39, "rastros": 24, "emvolta": 24}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
+ANIM = {"poderes": 32, "combos": 39, "rastros": 24, "emvolta": 24, "habilidades": 48}  # os efeitos que andam: quantos quadros a 24 por segundo, como a camada dos efeitos (o poder dura 1,3 s; o combo, 1,6)
 # o que a página pinta para cada parte: uma lista de {name, url} (ou {name, error})
 PAINT = r"""
 ([part, W, fundo, uniq]) => {
@@ -64,6 +67,28 @@ PAINT = r"""
     PET_VEIL_FX[key](x, px + 12, py + 24, top, t, 'front');
     return c;
   });
+  if (part === 'habilidades') {  // as habilidades da build, pela camada da luta: quem soltou (o volume) à esquerda e o alvo à direita
+    const logs = { furia: [[1, 0, 'furia', 0, 7]], tiro: [[1.8, 0, 'tiro', 1]], cambalhota: [[1, 0, 'cambalhota', 1]],
+      leque: [[1, 0, 'leque', 0, 7]], meteoro: [[2, 0, 'meteoro', 2]], avatar: [[1, 0, 'avatar', 0, 7]],
+      investida: [[1, 0, 'investida', 2]], brado: [[1, 0, 'brado', 3]], carapaca: [[1, 0, 'carapaca', 0], [5, 0, 'carapaca', 2, 120]] };
+    const elOf = { leque: 'raio', meteoro: 'brasa', avatar: 'mare' };
+    for (const [key, log] of Object.entries(logs)) {
+      const span = petAbilitySpan(log, 0), a0 = span[0] - .15, a1 = span[1];
+      for (let k = 0; k < 48; k++) add(`${key} ${k}`, () => {
+        const D = 3, c = mk(110 * D, 84 * D), x = c.getContext('2d'), time = a0 + (a1 - a0) * k / 47;
+        x.setTransform(D, 0, 0, D, 0, 0); x.imageSmoothingEnabled = false;
+        x.fillStyle = fundo === 'escuro' ? '#2a3a2a' : '#6f9c48'; x.fillRect(0, 0, 110, 84);
+        const fx = 34, fy = 70, tx = 82, ty = 70, things = [];
+        for (const [bx, by, col] of [[fx, fy, '#5a5068'], [tx, ty, '#7a3a3a']]) things.push({ y: by, draw: () => {
+          x.globalAlpha = .25; petDisc(x, '#000', bx, by, 7, 1); x.globalAlpha = 1;
+          petPx(x, '#2a2430', bx - 7, by - 21, 14, 21); petPx(x, col, bx - 6, by - 20, 12, 19); } });
+        petAbilityLayer(things, x, log, time, Math.floor(time * 8), { foot: () => [fx, fy], top: () => fy - 21, el: () => elOf[key] || 'brasa',
+          foe: () => [tx, ty - 10], land: () => [tx, ty], dir: () => 1 });
+        things.sort((p, q) => p.y - q.y).forEach(t => t.draw());
+        return c;
+      });
+    }
+  }
   if (part === 'rastros') for (const key of Object.keys(PET_TRAIL_FX)) {  // o rastro andando: o bichinho (a sombra dele) atravessa o chão, na densidade 3 da cena
     const a = { sprite: { trail: key }, moving: true, flip: false };
     for (let t = 0; t < 24; t++) add(`${key} ${t}`, () => {

@@ -365,6 +365,7 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
     skills: list[list] = []  # as habilidades (`petskills`, desligado no jogo): [tempo, quem, a habilidade, quantos pegou] (a Carapaça
     # que estoura leva também o quanto segurou)
     meteors: list[list] = []  # o Meteoro chamado: [quando cai, quem, x, y]
+    open_modes: dict[int, list] = {}  # o modo aberto de cada um (a linha dele em `skills`): ganha a hora em que acabou, para o desenho
     t, decision = 0.0, 0
     end = limit + (CLOSE if last else 0.0)
 
@@ -878,7 +879,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
         f["sk_ready"] = t + sk["cd"]
         if key in petskills.MODES:  # os modos
             f["sk_mode"], f["sk_until"] = key, t + sk["dur"]
-            skills.append([round(t, 1), i, key, 0])
+            open_modes[i] = [round(t, 1), i, key, 0]
+            skills.append(open_modes[i])
             marks.append([round(t, 1), round(t + sk["dur"], 1), key, i])
             return False
         if key == "tiro":  # mira e atira: o próximo golpe não erra e crita
@@ -972,6 +974,8 @@ def brawl(fighters: list[dict], side: list[int], now: float, salt: int, limit: f
                         break
             if f["sk_mode"] and t >= f["sk_until"]:
                 f["sk_mode"] = None
+                if (row := open_modes.pop(i, None)) is not None:
+                    row.append(round(f["sk_until"], 1))
 
     def pick(i: int) -> int | None:
         """O alvo: o que o parceiro acaba de acertar com o poder (para o combo); senão quem desafiou e quem foi desafiado
