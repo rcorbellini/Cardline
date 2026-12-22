@@ -16847,7 +16847,7 @@ function petFocusHtml(d, o) {  // o painel de baixo do bichinho tocado: as barra
     <a class="petround" href="${esc(href)}"><span class="petroundico">${petIcon('perfil')}</span><small>Perfil</small></a></div>`;
   const why = [...new Set([A.play ? '' : A.play_block, A.gift ? '' : A.gift_block, A.fight ? '' : A.fight_block].filter(Boolean))];
   const gifts = PET.gmenu && A.gift ? `<div class="petmenu" role="group" aria-label="O que dar de presente">${g.bag.map(x => `<button type="button" class="petopt${petRar(x.rarity)}" data-pet-gift="${x.key}">
-      ${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${esc(g.name)} come na hora, com todos os efeitos da comida.</small></span>
+      ${petFoodImg(x.key)}<span class="petoptname"><b>${esc(x.label)}</b><small>${!g.asleep ? `${esc(g.name)} come na hora, com todos os efeitos da comida.` : x.wakes ? `${esc(g.name)} acorda, toma e fica acordado.` : `${esc(g.name)} come e volta a dormir.`}</small></span>
       <span class="petoptside">${petRarChip(x.rarity, x.rarity_label)}<span class="num">tem ${nint(x.n)}</span></span></button>`).join('')}
     <p class="petmenufoot">Um presente por dia em cada bichinho. O dono dele recebe o aviso.</p></div>` : '';
   const extra = [`Poder: ${g.power.label}`, ...(g.combo ? [`com ${p.name}, o combo ${g.combo}`] : []), ...(g.bond_label ? [`laço: ${g.bond_label.toLowerCase()}`] : []), ...(g.rival ? ['é rival dele'] : []),

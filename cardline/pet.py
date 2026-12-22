@@ -5924,8 +5924,8 @@ def glance(con: sqlite3.Connection, viewer: auth.User, pet_id: int, now: float |
                     "revenge": bool(mine) and revenge_open(mine, row["id"]),
                     "play": play is None, "play_block": play, "gift": gift is None, "gift_block": gift},
         "bag": [{"key": k, "label": ITEMS[k]["label"], "n": n, "rarity": ITEMS[k].get("rarity", "comum"),
-                 "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")]} for k, n in sorted((mine or {}).get("items", {}).items())
-                if n > 0 and k in ITEMS and k != "racao"],
+                 "rarity_label": RARITY[ITEMS[k].get("rarity", "comum")], "wakes": bool(ITEMS[k].get("energy"))}
+                for k, n in sorted((mine or {}).get("items", {}).items()) if n > 0 and k in ITEMS and k != "racao"],
     }
 
 
@@ -5989,7 +5989,10 @@ def play_with(con: sqlite3.Connection, user: auth.User, pet_id: int, now: float 
 
 def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: float | None = None) -> dict:
     """Dar uma comida para o outro comer na hora, uma vez por dia. O dono é avisado. O cristal de memória não vai de
-    presente (22/12/2026, a sugestão #80 da caixa): é progressão, e nasce só do que a própria conta viveu."""
+    presente (22/12/2026, a sugestão #80 da caixa): é progressão, e nasce só do que a própria conta viveu.
+
+    Quem está dormindo também recebe (22/12/2026, pedido do dono). Com o guaraná ou o açaí ele acorda e fica acordado,
+    como no "Acordar"; com as outras comidas, come e volta a dormir, para o presente não tirar o descanso de ninguém."""
     now = _ts(now)
     row, state = _visible(con, user, pet_id, now)
     found = _living(con, user.id, now)
@@ -6008,12 +6011,19 @@ def gift(con: sqlite3.Connection, user: auth.User, pet_id: int, key: str, now: f
     out: dict = {"pose": "happy", "fx": {"kind": "comprar", "arg": key}}
     shown = False
     with con:
-        if asleep(state, now):
-            raise ValueError(f"{row['name']} está dormindo. Espere ele acordar para dar comida.")
+        sleeping = asleep(state, now)
         before = stage_of(state["xp"])[0]
         state["items"][key] = state["items"].get(key, 0) + 1
         _eat(row, state, key, now, out)
         mine["items"][key] -= 1
+        if sleeping and ITEMS[key].get("energy"):
+            state["sleep_until"] = 0.0
+            out["text"] = f"{row['name']} acordou. {out['text']}"
+            from . import petlive
+            petlive.join(con, row, state, state["place"], now)
+        elif sleeping:
+            out["pose"] = "sleep"
+            out["text"] = f"{out['text']} Depois voltou a dormir."
         petgoals.tick(con, row, state, "cuidado", now)
         _grow(con, row, state, before, now)
         shown = _shown(state, out, now)

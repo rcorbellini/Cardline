@@ -4701,3 +4701,12 @@ atrai metade dos golpes dos chefões, mas o prêmio só via o dano, e a sala sem
 - **A medida** (banco de produção, só leitura): 172 presentes de 17/11 a 20/12, nenhum de cristal. Ninguém perde nada. No
   jogo todo entraram 40 cristais nos últimos 7 dias; uma conta secundária mandando um por dia seria +7.
 - **O degrau:** 1, desligar a ligação. Cristal vinculado ou um por semana criavam regra nova para um uso que ninguém tem.
+
+## O presente chega a quem está dormindo (22/12/2026, pedido do dono)
+
+- **A regra:** o presente não é mais barrado pelo sono. O guaraná e o açaí acordam o bichinho, que fica acordado, como
+  no "Acordar"; com as outras comidas ele come e volta a dormir, para o gesto de um amigo não tirar o descanso de ninguém.
+- **A energia** (a auditoria): nenhuma fonte nova. O item sai da sacola de quem dá, o limite é o mesmo (um presente por
+  dia em cada um), e o dono do bichinho já podia acordá-lo de graça e dar o mesmo item. O que muda é o energético chegar
+  sem esperar ele acordar. Dos 172 presentes até 20/12, 32 foram guaraná ou açaí.
+- **A saúde:** o energético continua cobrando saúde, como no presente a quem está acordado.
