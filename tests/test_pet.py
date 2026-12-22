@@ -1804,13 +1804,15 @@ def test_touching_someone_elses_pet_shows_it_and_what_yours_can_do_with_it(setti
     assert petgear.mats(con, boss.id)["cristal"] == 3
     # dormindo, ele também recebe: a comida comum não interrompe o sono, o energético acorda
     patch_state(con, mine, items={"biscoito": 1, "acai": 1})
-    patch_state(con, theirs, food=50, energy=20, sleep_until=T0 + 2 * DAY + 4 * 3600)
+    # `at`: o estado é de agora; senão, nos dois dias de sono a energia encheria e ele acordaria antes do presente
+    patch_state(con, theirs, food=50, energy=20, sleep_until=T0 + 2 * DAY + 4 * 3600, at=T0 + 2 * DAY)
     out = pet.gift(con, boss, theirs, "biscoito", now=T0 + 2 * DAY)
     assert "voltou a dormir" in out["text"] and state_of(con, theirs)["sleep_until"] > T0 + 2 * DAY
-    patch_state(con, theirs, energy=20, sleep_until=T0 + 3 * DAY + 4 * 3600)
+    patch_state(con, theirs, food=50, energy=20, sleep_until=T0 + 3 * DAY + 4 * 3600, at=T0 + 3 * DAY)
     out = pet.gift(con, boss, theirs, "acai", now=T0 + 3 * DAY)
     st = state_of(con, theirs)
     assert "acordou" in out["text"] and st["sleep_until"] == 0 and st["energy"] == 100
+    patch_state(con, mine, items={"biscoito": 2})  # a sacola que as rotas, abaixo, usam
     assert con.execute("SELECT COUNT(*) FROM notifications WHERE user_id = ?", (third.id,)).fetchone()[0] >= 2
     # as rotas: ver, brincar e dar, com a tela dele de volta
     with TestClient(create_app(settings)) as client:
