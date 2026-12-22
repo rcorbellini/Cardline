@@ -6,6 +6,12 @@ Cloudflare. O uso, a instalação e a API estão no README. Aqui fica o que impo
 das referências está em `docs/` (lista no fim), e a instalação de produção deste PC está em `CLAUDE.local.md`
 (fora do git).
 
+**O bichinho não mora mais aqui.** Desde 22/12/2026, o jogo do bichinho (os pets, a arena, os chefões, a caixa de
+sugestões, os tokens de acesso e os bots) vive no repositório rcorbellini/aidlepets, em aidlepets.com, com o banco e a
+publicação dele. Pedido do dono ao jogo vai para lá, seguindo o `CLAUDE.md` de lá. Aqui ficam só a regra do túnel que leva as
+rotas dele no endereço do cardline para o aidlepets (`deploy/cloudflared.yml`), o `aidlepets_url` (os links antigos abrem
+lá) e as tabelas paradas no banco, até o dono aprovar tirá-las (`docs/decisoes.md`, "O bichinho mudou para o aidlepets").
+
 ## Idioma e tom
 
 - Responda em português do Brasil.
@@ -21,14 +27,7 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    O resto você decide e conta na resposta.
 2. Implemente com testes. O que muda na página segue `docs/design.md` (a skill `layout` traz o roteiro) e você
    confere no navegador, no celular e no computador (`docs/qa.md`, `scripts/qa_shots.py`).
-   Toda função do Bichinho disponível a quem joga pela página também precisa funcionar pelo token do escopo
-   `bichinho`. Teste pelo token e documente no OpenAPI junto com a entrega.
-3. Rode `uv run -q pytest -q`: todos passando (são ~1.200, levam ~5 min; `--bateria arena` roda uma bateria só, e
-   `--bateria todas` lista as 13 de `tests/baterias.py`).
-   Mudou um número ou uma fórmula do bichinho (o balanceamento, a economia de qualquer recurso, o que um prêmio paga ou
-   o que um item faz no bichinho)? Criou um recurso ou um evento (pedido do dono, 20/12/2026: só com a autorização dele)?
-   O teste `tests/numeros/` quebra e diz o que mudou. Se foi de propósito, grave a fotografia nova
-   (`uv run python scripts/ci/numeros.py --gravar`) e suba o `petmetrics.BALANCE`: o PR passa a esperar a aprovação do dono.
+3. Rode `uv run -q pytest -q`: todos passando (a bateria `cartas` de `tests/baterias.py` é a única).
    Mudou o reconhecimento (`scan`, `matcher`, `pile`, `track`, `footer`, `titlelang`)? Rode a bancada de vídeos-chave
    (`scripts/bench/bancada.py`, num worktree de experimento, pelo `scripts/perf/isolado.sh`) e compare com a rodada anterior
    (`scripts/bench/comparar.py`): nenhuma carta a menos. A detecção não se negocia (`docs/roadmap.md`). A bancada só tem
@@ -36,26 +35,18 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 4. Faça um commit por funcionalidade, com título e corpo em PT-BR (o que muda para quem usa e o porquê). Termine a
    mensagem com as linhas de atribuição que a sessão indicar. A pasta `data/` nunca entra (veja Segurança).
    **A main só recebe PR** (desde 19/12/2026, pedido do dono): crie um branch, faça o push dele e abra o PR para a `main`.
-   A esteira (`.github/workflows/testes.yml`) roda as 13 baterias, cada uma num check, e o merge só sai com o check "Testes"
-   verde. O PR que muda a fotografia dos números (`tests/numeros/`), as metas dos chefões e do triângulo ou a própria
-   esteira espera a aprovação do dono (`.github/CODEOWNERS`): nesse caso, não faça o merge; avise o dono e deixe com ele.
+   A esteira (`.github/workflows/testes.yml`) roda a bateria, e o merge só sai com o check "Testes" verde. O PR que
+   muda o que o `.github/CODEOWNERS` lista (a esteira, a publicação em `deploy/`, o `scripts/ci/`) espera a aprovação do
+   dono: nesse caso, não faça o merge; avise o dono e deixe com ele.
    O check "Aprovação do dono" (`scripts/ci/dono.py`) fica vermelho até ele pôr a etiqueta `dono-aprovou`, e um push novo a
    tira. **Nunca ponha nem tire essa etiqueta**: ela é a aprovação dele, e as sessões usam a conta dele.
-   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega. As réguas do jogo (o triângulo,
-   a defesa, o covil, os chefões, a Grande Ruptura, a economia e o jeito, `scripts/ci/reguas.py` e `scripts/ci/jeito.py`) também são checks, com a main contra o PR:
-   só informam, mas leia a tabela antes de entregar uma mudança no bichinho. No PR que mexe no bichinho, nas réguas ou
-   na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
-   mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
+   Nos outros, faça o merge quando o check ficar verde e o dono tiver pedido a entrega.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
    (`docs/operacao.md` e `CLAUDE.local.md`). **Toda publicação passa pelo GitHub** (21/12/2026, o dono: "A main não pode
    ficar divergente, toda publicação local precisa ser feita passando pelo Github, o projeto tá se encaminhando a ficar
    inner source"): só se publica um commit que já está na `origin/main` (o merge do PR), nunca um branch nem um commit
    local. A `main` deste PC nunca fica à frente nem divergente da `origin/main`: nada de commit direto nela, e ela só anda
-   com `git pull --ff-only`. Mexeu no bichinho? Antes de publicar, revise o **contrato das
-   automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
-   subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`). E o
-   **manual do jogador** (`cardline/petmanual.py`, Mais → Manual e `GET /api/pet/manual`): `scripts/manual_bichinho.py
-   --conferir` aponta as seções cujo código mudou; revise, suba a `VERSION` e gere o `docs/manual-bichinho.md`.
+   com `git pull --ff-only`.
 6. A resposta final é curta e organizada: o que mudou para quem usa, o que depende do dono (contas externas,
    decisões) e os commits.
 
@@ -73,10 +64,6 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
 | Playwright | `uv run -q --with playwright python script.py`, com `chromium.launch(channel="chrome")` |
 | Capturas de uma tela (390, 320, 1200 px; escuro e claro) | `uv run -q --with playwright python scripts/qa_shots.py PASTA "#/rota"` |
 | Cópia com dados reais, para olhar (porta 8766) | `uv run python scripts/qa_copia.py PASTA` (apague a pasta no fim) |
-| Jogo do bichinho: o que já existe, o muro, a arena, a economia | `uv run python scripts/bichinho_alavancas.py --busca TERMO`, `scripts/bichinho_muro.py`, `scripts/arena_balance.py`, `scripts/economia_bichinho.py` (o muro e a economia leem o banco só para ler) |
-| O equilíbrio medido no jogo de verdade (a curva da defesa, as builds, quem é carregado, as torneiras e os ralos, o estoque, o uso) | `uv run python scripts/bichinho_painel.py --dias 7` (`--parte defesa`, `--versao` para comparar o antes e o depois) |
-| As contas sintéticas do bichinho (tanque, arcano, golpe) | `uv run python scripts/bichinho_contas.py` (cria; as sessões ficam em `data/bots/`) e `uv run python scripts/bichinho_jogar.py painel tanque` (o painel e as ações, só pelas rotas do jogo); quem joga é o agente `bichinho-jogador` |
-| Arte do bichinho em PNG | `uv run python scripts/bichinho_folha.py PASTA --modo corpos` (os sprites) e `uv run -q --with playwright python scripts/bichinho_vitrine.py PASTA_DO_QA --parte todas` (os desenhos da página, com o servidor de teste no ar) |
 
 - Não existe ffmpeg no sistema: use `from cardline.video import ffmpeg_exe`.
 - O `python3` do sistema não abre as imagens AVIF das cartas de Lorcana: rode tudo com `uv run python`.
@@ -119,62 +106,8 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
   completar e decks), a reserva das cópias que as completam e quem tem o que falta. `storages.py` guarda onde as cartas ficam (o
   fichário, a caixa: o terceiro tipo da aba Listas), com a página e o bolso de cada exemplar no fichário. `notify.py` guarda os avisos do sino
   (pipeline que terminou, mudança numa negociação), e `push.py` os manda para o celular (Web Push, com `web/sw.js`).
-- Para trazer cenários do Asset Factory, use a skill `receber-cena` e [docs/cenas-modulares.md](docs/cenas-modulares.md).
-  A arte segue a Clareira do Ent. O layout da página orienta só o encaixe e a conferência no navegador.
-- Para preparar movimentos, poses e efeitos de atores da fábrica, use a skill `receber-ator` e os scripts `qa_actor.mjs` e `qa_actor.py`.
-- O bichinho (a aba Bichinho do Início): `pet.py` (as regras e o banco: nascer de uma pipeline, os tipos de cada cuidado, o
-  elemento que muda, as formas, o treino com mini jogo, os lugares, as lutas e a morte; o tempo anda quando alguém olha e
-  na varredura da agenda, `sweep`), `petbrain.py` (a rede de neurônios que disparam, em numpy, que decide o que ele faz e
-  aprende com cada cuidado; o gacha das pipelines e a reserva ficam no `pet.py`, em `derive`) e `petart.py` (os sprites de 24×24 no estilo dos 16 bits, com nove corpos), `petgear.py` (o equipamento e o baú
-  da conta), `petdefense.py` (a defesa dos lugares: o tower defense sem fim, que anda sozinho como os jogos idle), `petreport.py` (o boletim da hora no diário: a defesa, a caça, o chefão e a Arena, com os números em `pet_events.data`), `petmetrics.py` (as métricas do equilíbrio: o fluxo de tudo o que entra e sai, as rodadas da defesa com o placar de cada bichinho, a foto do dia e o uso; a leitura é o `scripts/bichinho_painel.py`; suba o `BALANCE` a cada mudança de número ou de regra), `petopenapi.py` (o contrato das automações, em `GET /api/pet/openapi`: revise a cada mudança no bichinho), `petbirth.py` (o Nascimento: os traços de dois lados do ovo, nunca bônus, a terra natal, os tempos e onde o jeito rende em estrelas; a
-  régua em `scripts/bichinho_vocacao.py`), `petmoments.py` (os Momentos Formadores: o detector no desafio e no ciclo da
-  Arena, a escolha sem volta que move os eixos e deixa uma Marca de dois lados, e ele decidindo sozinho quando o prazo acaba), `petlean.py` (o motor
-  das inclinações: os traços e as Marcas mudam a decisão na arena, no desafio, na defesa, nos chefões e na expedição, nunca
-  o dano; a régua em
-  `scripts/bichinho_jeitos.py`), `petbond.py` (o Vínculo: a Confiança, o Afeto, o Respeito e a Autonomia dos últimos
-  dias, a Lealdade e os Costumes; a Confiança e a Autonomia pesam na obediência), `petmind.py` (a Mente: a luta ensina pelo
-  crédito de cada jogada e pelos Instintos dele, pela vantagem sobre os Hábitos, com o resultado pesando pouco, as lições
-  do dia firmando no sono, a fase no tamanho da lição e no esquecimento, o ensino pela reprise e o esquecimento lento; a régua D compara com
-  `--mente velha`), `petsignature.py` (a Assinatura: a Constelação, o Lema e a biografia, só leitura da ficha), `petidentity.py` (quem ele é, a ficha v2: os seis eixos de dois lados, o corpo e a plasticidade; a rede e a
-  `pet.personality` leem dela), `petbehavior.py` (o comportamento à vista, a etapa 1 da Rede Neural v2: o mapa do que pesa nas decisões em cada lugar, a sonda da
-  rede em três camadas e as decisões de luta e o ensino dos últimos dias, em `GET /api/pet/comportamento`; a régua D em
-  `scripts/bichinho_regua_d.py`, `docs/bichinho-rede-v2.md`), `petmanual.py`
-  (o manual do jogador, por seção, com os números tirados das constantes: Mais → Manual na página e `GET /api/pet/manual`
-  para os programas; revise a cada mudança de regra) e `petpower.py`
-  (o poder de cada elemento, os combos de quando dois soltam juntos e os talentos), `petfighter.py` (o lutador, o motor único
-  do jogador: do kit para os números da luta, com um perfil por contexto; desde 14/12/2026 é o único, e a defesa, a arena e os
-  chefões montam o bichinho por ele, `docs/bichinho-motor-unico.md`. **Número do bichinho na luta** (o golpe, o poder, a
-  garra, o ritmo, o alcance, o crítico, a vida, a guarda) **entra só no `petfighter`**; o campo de luta só lê a ficha, e o
-  que muda por contexto é campo do perfil, `Profile`), `petarena.py` (a luta da arena, em tempo real, com o kit da
-  defesa, `petdefense.kit`; a balança em `scripts/arena_balance.py`), `petlook.py` (o visual comprado: tinta, chapéu, rastro), `petlegacy.py`
-  (o que fica de quem se vai: os cristais de memória, a linhagem, a volta rápida e a fusão) `petunique.py` (os itens únicos:
-  o catálogo, o efeito por contexto, PvE, PvM e PvP, e a ressonância) `petshop.py` (a feira que cresce: o nível das barracas, a
-  encomenda, a pedra e a aposta do ferreiro) `petdex.py` (o Monstrodex: as 63 espécies, a pesquisa e os marcos), `petreunion.py` (a Reunião dos Filhos: três
-  chefões juntos toda terça, os papéis, o foco e o prêmio) e `petlive.py` (a luta ao vivo da defesa, da Reunião e dos chefões: uma
-  rodada só por lugar, a mesma para todos, em `pet_live`, com as ações no segundo exato e o aviso por SSE em
-  `GET /api/pet/ao-vivo`) e `petsessions.py` (as sessões de chefão do Admin → Chefões: o evento, a Reunião e a Rainha na hora
-  ou marcadas, com a potência só da sessão; a agenda as lê da memória do processo, `refresh` no começo, a cada mudança e na
-  varredura) e `pethora.py` (a Hora dos Chefes: todo domingo das 21h à meia-noite, os chefões de evento todos ao mesmo tempo, um
-  em cada lugar, com a rota do ativo e o baú da Hora; `petdefense.boss_here` dá o chefão de evento de um lugar e `event_bosses`
-  todos os de agora, porque `boss_at` sozinho vê um só). Os mini jogos, os
-  cenários e a animação de cada cuidado são desenhados na página (`PET_GAMES`, `PET_SCENES`, `PET_FX`).
-  - A caixa de sugestões do rancho (`ideas.py`, tabelas `ideas` e `idea_votes`): quem joga manda ideias, vota gostei ou não
-    gostei, e a equipe responde com a decisão (`PATCH /api/ideas/{id}`, só o administrador). A tela fica no rancho, em `app.js`
-    (`ideasHtml`). **Cada sugestão segue `docs/bichinho-sugestoes/README.md`** (pedido do dono, 20/11/2026): a triagem, a
-    medida nos pontos sensíveis (a economia, o começo, o meio e o fim, a arena, os chefões, a defesa, as builds), a proposta
-    com o dono e o status trocado a cada passo, com resposta (`scripts/sugestoes.py`). Mecânica vai ao `bichinho-design`,
-    arte ao `bichinho-arte`, e "Vamos fazer" não quer dizer fazer exatamente o que foi pedido.
-  - **Mecânica nova no bichinho passa antes pelo agente `bichinho-design`.** Isso vale para sistema, recurso, moeda, loja,
-    chefão, sorteio, coleção ou regra, e também para mexer em números de equilíbrio. Ele sobe a escada do
-    reaproveitamento (`docs/bichinho-mecanicas.md`: ajustar → ligar → recontextualizar → estender → criar) e mede antes
-    e depois. Pedido do dono (18/11/2026): parar de criar algo 100% novo para cada problema.
-  - **O visual do bichinho passa pelo agente `bichinho-arte`** (`docs/bichinho-arte.md`).
-  - **Mudança em chefão passa pelo agente `bichinho-chefoes`** (`docs/bichinho-chefoes-identidade.md`): cada chefão leva o
-    jeito dele, com todos os golpes, para a defesa, o evento (nivelado), o covil (no nível do grau), a Reunião (o tipo
-    potencializado pela fúria) e a Rainha (a versão difícil). Pedido do dono (08/12/2026).
 - Contas:
-  - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento, `prefs` e os tokens de acesso (`TOKEN_SCOPES`:
-    a lista das rotas que cada escopo alcança; o `AuthGate.with_token` confere);
+  - `auth.py`: entrar com o Google, sessões, perfis `@nome`, compartilhamento e `prefs`;
   - `accounts.py`: excluir a conta;
   - `plans.py`: planos, limites do dia e a versão do termo.
 - Dados: `db.py` (esquema e migrações), `jobs.py`, `games.py` (tudo o que muda por jogo),
@@ -275,21 +208,6 @@ Os detalhes e o fluxo completo estão em `docs/arquitetura.md`.
 - `docs/operacao.md`: publicar, backup, migração, fila, logs e problemas comuns.
 - `docs/decisoes.md`: decisões de produto e jurídicas, com o porquê, e o que ainda está em aberto.
 - `docs/aprendizados-cadastro-video.md`: o que deu certo e o que não deu no rastreio do cadastro em vídeo (pilha, mesa, fichário), com os números.
-- `docs/manual-bichinho.md`: o manual do jogador (gerado do `cardline/petmanual.py`; é o que quem joga e os agentes
-  jogadores leem).
-- `docs/bichinho-mecanicas.md`: o mapa das mecânicas do bichinho (os sistemas, os recursos, as famílias, a escada do
-  reaproveitamento, as travas do dono e as réguas). As mecânicas e o equilíbrio passam pelo agente `bichinho-design`.
-- `docs/bichinho-rede-v2.md`: a Rede Neural v2 (a identidade, o aprendizado e os Momentos Formadores): a auditoria do que
-  hoje muda as decisões, o baseline da régua D e as etapas que faltam, com os portões de decisão.
-- `docs/bichinho-sugestoes/`: como se analisa cada sugestão da caixa do rancho (o processo e o registro, no `README.md`)
-  e a análise de cada uma.
-- `docs/bichinho-arte.md`: a bíblia de arte do bichinho (o estilo, as medidas, as paletas, a animação, os efeitos, a
-  conferência e as fontes). O visual do bichinho passa pelo agente `bichinho-arte` (`.claude/agents/`).
-- `docs/bichinho-chefoes-identidade.md`: a ficha de cada chefão (o jeito, as peças, como aparece em cada contexto e os
-  pontos de melhoria). Quem guarda é o agente `bichinho-chefoes`.
-- `docs/bichinho-lore/`: a lore de cada coisa do bichinho que tem nome (o bichinho, os lugares, os chefões, os
-  monstrinhos, os personagens): o ponto inicial, a identidade e as âncoras, escritos antes do desenho e mudados junto com
-  ele.
 - `docs/roadmap.md`: o roadmap do núcleo (todas as cartas, as repetidas, a versão certa), o estado de cada objetivo e as prioridades.
 - `cardline/web/CLAUDE.md` e `tests/CLAUDE.md`: as convenções da página e dos testes.
 - `CLAUDE.local.md` (fora do git): o servidor de produção deste PC, as contas e as pendências do dono.

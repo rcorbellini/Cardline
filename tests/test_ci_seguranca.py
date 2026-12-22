@@ -59,6 +59,6 @@ def test_the_pipelines_that_run_with_main_code_never_check_out_the_pr():
 
 def test_the_publish_files_are_owner_areas():
     owned = dono.touched(dono.owners_file(), ["deploy/publicar.sh", "deploy/runner-guard.sh", "deploy/github-runner.service",
-                                              ".github/workflows/publicar.yml", "cardline/pet.py"])
+                                              ".github/workflows/publicar.yml", "cardline/server.py"])
     assert set(owned) == {"deploy/publicar.sh", "deploy/runner-guard.sh", "deploy/github-runner.service",
                           ".github/workflows/publicar.yml"}

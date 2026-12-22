@@ -12,11 +12,35 @@ from __future__ import annotations
 
 import dataclasses
 import shutil
+import sqlite3
 
-from . import auth, instagram, pet, pipeline, youtube
+from . import auth, instagram, pipeline, youtube
 from .config import Settings
 
 OWNED_ROWS = ("collection", "sealed", "jobs", "user_values", "lists", "storages")  # o que tem dono além das pipelines
+
+
+OLD_PET_TABLES = "name LIKE 'pet%' OR name IN ('ideas', 'idea_votes', 'api_tokens')"
+
+
+def _old_pet_rows(con, user_id: int) -> None:
+    """O bichinho mudou para o aidlepets (22/12/2026), mas as tabelas dele ficam paradas no banco do cardline até o dono
+    aprovar tirá-las: o que é da conta nelas sai junto. Uma tabela que outra aponta sem cascata fica para a passada
+    seguinte, depois das que apontam para ela."""
+    tables = [r[0] for r in con.execute(f"SELECT name FROM sqlite_master WHERE type = 'table' AND ({OLD_PET_TABLES})")]
+    left = [(t, c) for t in tables for c in ("user_id", "a_user", "b_user")
+            if c in {r[1] for r in con.execute(f'PRAGMA table_info("{t}")')}]
+    for _ in range(len(left) + 1):
+        stuck = []
+        for table, col in left:
+            try:
+                con.execute(f'DELETE FROM "{table}" WHERE {col} = ?', (user_id,))
+            except sqlite3.IntegrityError:
+                stuck.append((table, col))
+        if not stuck:
+            return
+        left = stuck
+    raise RuntimeError("Não deu para apagar o bichinho antigo desta conta no banco do cardline.")
 
 
 def delete(settings: Settings, con, user_id: int) -> None:
@@ -50,9 +74,7 @@ def delete(settings: Settings, con, user_id: int) -> None:
         con.execute("DELETE FROM reactions WHERE user_id = ?", (user_id,))  # as reações dela nos cards dos outros
         con.execute("DELETE FROM comments WHERE user_id = ?", (user_id,))  # e os comentários
         con.execute("DELETE FROM events WHERE user_id = ?", (user_id,))  # os cards dela no feed (com as reações)
-        con.execute("DELETE FROM idea_votes WHERE user_id = ?", (user_id,))  # os votos dela na caixa do rancho
-        con.execute("DELETE FROM ideas WHERE user_id = ?", (user_id,))  # as sugestões dela (os votos das outras contas saem junto)
-        pet.forget(con, user_id)  # o bichinho, o diário dele e as lutas
+        _old_pet_rows(con, user_id)
         con.execute("DELETE FROM notifications WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM push_subscriptions WHERE user_id = ?", (user_id,))
         con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

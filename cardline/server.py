@@ -7,10 +7,8 @@ banco e a página acompanha por polling. Se o servidor cair, os runs em andament
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import io
-import contextlib
 import dataclasses
 import functools
 import hashlib
@@ -31,38 +29,19 @@ import urllib.request
 import uuid
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal
 
 from http.cookies import SimpleCookie
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
-from starlette.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from . import accounts, auth, captions, db, music as music_mod, feed, follows, games, instagram, jobs as job_log, logo, narration, notify, photo as photos, pipeline, plans, push, rankings, rarity, sealed, social, tcgdex, youtube
-from . import ideas as ideas_mod
-from . import botsflag, petchat, petmetrics
-from . import pet as pet_mod
-from . import petcall as petcall_mod
-from . import petdefense as pet_defense_mod
-from . import petintent as pet_intent_mod
-from . import petlair as pet_lair_mod
-from . import petnoite as pet_noite_mod
-from . import petreunion as pet_reunion_mod
-from . import petagenda as pet_agenda_mod
-from . import petrupture, petrupture_live, petsessions
-from . import petlive as pet_live_mod
-from . import petchest as pet_chest_mod
-from . import petleague as pet_league_mod
-from . import petopenapi
-from . import petmanual
-from . import petlegacy
 from . import clips as clips_mod, collection as col_mod, foilvision, lists as lists_mod, media as media_mod, packs as packs_mod, trades
 from . import storages as storages_mod
 from . import templates as templates_mod
@@ -82,10 +61,7 @@ from .video import ffmpeg_exe, probe
 WEB = Path(__file__).parent / "web"
 # cada parte do envio de um vídeo: o Cloudflare (plano grátis) recusa requisições com mais de 100 MB
 UPLOAD_CHUNK = 32 * 1024 * 1024
-# a luta ao vivo por SSE (`/api/pet/ao-vivo`): quanto uma conexão dura (o navegador volta sozinho), o comentário que a
-# mantém viva no Cloudflare (que corta em 100 s parada), de quanto em quanto tempo ela olha a versão e o lugar
-LIVE_STREAM, LIVE_BEAT, LIVE_TICK, LIVE_PLACE = 600.0, 25.0, .5, 15.0
-ASSETS = ("app.css", "glass.css", "app.js", "petlayers.js", "petbundles.js", "petscenery.js", "petsquare.js", "petintent.js")  # os arquivos da página, que ganham a versão no endereço
+ASSETS = ("app.css", "glass.css", "app.js")  # os arquivos da página, que ganham a versão no endereço
 ICONS = ("/favicon.ico", "/favicon-32.png", "/favicon-64.png", "/icon-180.png", "/icon-192.png", "/icon-512.png",
          "/icon-maskable-192.png", "/icon-maskable-512.png", "/badge-96.png")
 
@@ -370,19 +346,6 @@ class Task:
             job_log.finish(db.connect(self.settings.db_path), job, status, message, result)
 
 
-class IdeaBody(BaseModel):
-    text: str = ""
-
-
-class IdeaVote(BaseModel):
-    up: bool  # gostei (true) ou não gostei (false); votar de novo no mesmo tira o voto
-
-
-class IdeaDecision(BaseModel):
-    status: str  # aberta | analise | fazer | feita | nao (ideas.STATUS)
-    reply: str = ""
-
-
 class SealedBody(BaseModel):
     set_code: str
     product_id: int  # produto no TCGplayer (da lista /api/sealed/products)
@@ -504,211 +467,6 @@ class CommentBody(BaseModel):
     text: str
 
 
-class PetChatBody(BaseModel):
-    text: str = Field(max_length=petchat.MAX_TEXT)
-
-
-class PetChatItem(BaseModel):
-    id: int
-    name: str
-    kind: str
-    part: str
-    level: int
-    refine: int
-    stars: int | None = None
-    rarity: str
-    rarity_label: str
-    shape: int
-    colors: list[str]
-    element: str | None = None
-    relic: str | None = None
-    unique: dict | None = None
-    effect: dict | None = None
-    set: dict | None = None
-    bonus: list[dict]
-    rating: int
-
-
-class PetChatMention(BaseModel):
-    tag: str
-    label: str
-    kind: Literal["Bichinho", "Lugar", "Chefão", "Item"]
-    pet_id: int | None = None
-    sprite: dict | None = None
-    place: str | None = None
-    text: str | None = None
-    item_id: int | None = None
-    item: PetChatItem | None = None
-
-
-class PetChatSpeaker(BaseModel):
-    id: int
-    name: str
-    sprite: dict | None = Field(default=None, description="O retrato. Pelo token, só com `sprite=1`.")
-
-
-class PetChatMessage(BaseModel):
-    id: int
-    author: str | None = Field(default=None, description="Nome do bichinho no momento do envio.")
-    speaker: PetChatSpeaker | None = Field(default=None, description="Identidade e retrato do bichinho no momento do envio.")
-    mine: bool = Field(description="A conta autenticada escreveu a mensagem.")
-    text: str
-    at: float = Field(description="Horário do envio em segundos Unix.")
-    can_delete: bool
-    mentions: dict[str, PetChatMention]
-    to_me: bool = Field(description="Outra conta mencionou um bichinho seu (`@bicho-ID`).")
-
-
-class PetChatHistory(BaseModel):
-    messages: list[PetChatMessage]
-    last_id: int = Field(description="Guarde e mande em `after` na próxima leitura.")
-    more: bool = Field(description="Havia mais mensagens novas que o `limit`: as mais antigas ficaram de fora.")
-    removed: list[int] | None = Field(default=None, description="Com `after`: as mensagens já lidas que foram apagadas.")
-
-
-class PetChatSuggestions(BaseModel):
-    mentions: list[PetChatMention]
-
-
-class PetChatSent(BaseModel):
-    sent: bool
-    id: int
-
-
-class PetChangelogEntry(BaseModel):
-    date: date
-    changes: list[str]
-
-
-class PetBody(BaseModel):
-    name: str
-    run_id: int | None = None  # a pipeline que vira o monstrinho (as cartas, quem escolhe é o cardline); vazio: o ovo do rancho
-
-
-class PetPick(BaseModel):
-    pet_id: int  # o monstrinho da reserva
-
-
-class PetSwap(PetPick):
-    cost: int | None = None  # o preço da troca que a pessoa viu (`swap_cost`); com preço, a troca só sai se bater
-
-
-class PetEggOpen(BaseModel):
-    egg_id: int  # o ovo guardado (`pet_eggs`)
-    name: str | None = None  # o nome do bichinho que nasce (sem ele, o sugerido)
-
-
-class PetEggName(BaseModel):
-    pet_id: int  # o que nasceu na reserva
-    name: str
-
-
-class PetFuse(BaseModel):
-    a: int  # os dois do salão (ou da reserva) que viram um ovo
-    b: int
-    name: str
-
-
-class PetPatch(BaseModel):
-    name: str
-
-
-class PetMoment(BaseModel):
-    choice: str  # a resposta ao Momento Formador aberto (as chaves vêm em `pet.moments.open.choices`)
-    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
-
-
-class PetTeach(BaseModel):
-    fight: str  # a luta (`pet.mind_day.teach.fights[].id`)
-    move: int  # a jogada (`moves[].i`)
-    verdict: str  # elogio ou bronca
-    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
-
-
-class PetOath(BaseModel):
-    oath: str  # o Juramento (as chaves vêm em `pet.moments.oath.choices`)
-    pet: int | None = None  # outro bichinho vivo da conta (sem ele, o ativo)
-
-
-class PetGift(BaseModel):
-    item: str  # a comida da sacola que vai de presente
-
-
-class AccessTokenBody(BaseModel):
-    name: str
-    scope: str = "bichinho"
-    days: int = 90
-
-
-class PetChest(BaseModel):
-    place: str  # o lugar dos baús a abrir
-    chest_id: int | None = None  # o atalho do relatório abre apenas o próprio baú
-
-
-class PetRuptureHold(BaseModel):
-    place: str  # a frente que pode segurar a última leva
-
-
-class PetRuptureLineup(BaseModel):
-    order: list[str] = Field(default_factory=list, max_length=7)  # as frentes, da primeira à última; vazia tira a escalação
-
-
-class PetPost(BaseModel):
-    pet: int | None = None  # sem ele, o bichinho de quem entrou
-    slot: int
-
-
-class PetIntentComplete(BaseModel):
-    round: float
-
-
-class PetMilestone(BaseModel):
-    place: str
-    level: int
-
-
-class PetReunionLineup(BaseModel):
-    on: bool = True  # true escala o ativo na Reunião dos Filhos; false tira a escalação
-
-
-class PetFocus(BaseModel):
-    focus: str  # auto, escudo, cura ou golpe
-
-
-class PetLair(BaseModel):
-    place: str  # o lugar do chefão (o seu precisa estar lá)
-    tier: int  # o grau, até o limite de salto acima do melhor
-    use_cake: bool = False  # permite usar um Bolo de festa para cobrir as raras que faltarem
-
-
-class PetCall(BaseModel):
-    pets: list[int]  # os bichinhos dos amigos marcados
-    ver: str | None = None  # a marca da prévia que a pessoa viu
-    understood: bool = False  # o "entendi": eles quase não ajudam
-    defense: bool = False  # usa o Berrante de reforço no muro da defesa
-    ranch: bool = False  # usa o Berrante do rancho: `pets` são os moradores da conta
-
-
-class PetAct(BaseModel):
-    action: str  # comer | carinho | bronca | brincar | descansar | acordar | ir | comprar | treinar (sem o mini jogo)
-    #              | vestir | tirar | forjar | desmontar (o equipamento)
-    arg: str | None = None  # o tipo: a comida, o carinho, a bronca, a brincadeira, o lugar, o que comprar, a força, o item
-
-
-class PetTrain(BaseModel):
-    stat: str  # a força a treinar
-    solo: bool = False  # sem o mini jogo: a nota sai do foco dele
-
-
-class PetSpar(BaseModel):
-    mode: str  # o que validar com o treinador: "ataque" ou "defesa"
-
-
-class PetTrainEnd(BaseModel):
-    token: str  # o que o começo do treino devolveu
-    score: float  # a nota do mini jogo, de 0 a 1
-
-
 class AccountDeleteBody(BaseModel):
     confirm: str  # o endereço do perfil, digitado para confirmar
 
@@ -773,19 +531,6 @@ class PackBody(BaseModel):
 
 class PlanBody(BaseModel):
     plan: str  # "free" ou "premium"
-
-
-class BotsBody(BaseModel):
-    pausado: bool
-
-
-class BossSessionBody(BaseModel):
-    kind: str  # evento | reuniao | rainha | arena | ruptura | hora
-    place: str = "praca"
-    starts_at: str | None = None  # ISO 8601 com o fuso; vazio: agora
-    minutes: float | None = None  # a duração; vazio: a de sempre do tipo
-    queen: bool = False  # na Reunião, chama a Rainha depois dos três
-    power: float = 1.0  # a potência só desta sessão: a vida e o golpe do chefão
 
 
 class QueueOrderBody(BaseModel):
@@ -962,7 +707,7 @@ def session_cookie(header: str | None) -> str | None:
 
 
 # o que um perfil público mostra para quem não entrou: a página, a coleção, os selados, as estatísticas e as pipelines
-PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|pet|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
+PUBLIC_READ = re.compile(r"/api/(meta|collection|runs|runs/\d+|sealed|history|activity|sets|lists|lists/\d+/browse|cards/[\w.-]+/prices)")
 # os arquivos de uma pipeline que quem não é o dono pode abrir (o resto, como o log e o vídeo enviado, é só do dono)
 SHOWN_FILES = re.compile(r"(overlay\.mp4|narrado\.mp4|overlay\.jpg|deck\.jpg|crops/[\w-]+\.jpg|carrossel/\d{2}\.png|carrossel\.zip)")
 
@@ -971,8 +716,8 @@ class AuthGate:
     """Toda a API, menos /api/auth, exige uma sessão. O cabeçalho X-Cardline-Owner mostra os dados de quem
     compartilhou com o usuário, e aí só leitura: qualquer ação é recusada.
 
-    Com `Authorization: Bearer`, quem entra é um token de acesso (`with_token`): vale mais que o cookie, e fora do
-    escopo dele a resposta é 403, inclusive no /api/auth."""
+    `Authorization: Bearer` (os tokens de acesso, que eram só do bichinho) responde 401 apontando o aidlepets.com: os bots
+    jogam lá, e as rotas do bichinho no endereço do cardline vão para lá pela regra do túnel."""
 
     def __init__(self, app, settings: Settings):
         self.app, self.settings = app, settings
@@ -982,8 +727,9 @@ class AuthGate:
         if scope["type"] != "http" or not path.startswith("/api/"):
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
-        if headers.get("authorization", "")[:7].lower() == "bearer ":  # um token de acesso: antes de tudo, até do /api/auth
-            return await self.with_token(scope, receive, send, path, headers)
+        if headers.get("authorization", "")[:7].lower() == "bearer ":  # os tokens de acesso eram do bichinho, que mudou
+            return await JSONResponse({"detail": "Os tokens de acesso e o bichinho mudaram para o aidlepets.com: use o "
+                                                 "token por lá."}, 401)(scope, receive, send)
         if path.startswith(("/api/auth/", "/api/profiles/")):
             return await self.app(scope, receive, send)
         con = db.connect(self.settings.db_path)
@@ -1006,27 +752,6 @@ class AuthGate:
         try:
             await self.app(scope, receive, send)
         finally:
-            auth.CURRENT.reset(token)
-
-    async def with_token(self, scope, receive, send, path: str, headers: dict):
-        """Um programa agindo pela pessoa: só nas rotas do escopo do token, e só na conta dela."""
-        found = auth.token_user(db.connect(self.settings.db_path), headers["authorization"][7:].strip())
-        if found is None:
-            return await JSONResponse({"detail": "Token inválido, vencido ou revogado. Crie outro no Perfil."},
-                                      401)(scope, receive, send)
-        user, scope_name = found
-        if not auth.token_allows(scope_name, path):
-            return await JSONResponse({"detail": f"Este token é do escopo {scope_name} e não alcança {path}."},
-                                      403)(scope, receive, send)
-        view = headers.get("x-cardline-owner", "")
-        if view and view != str(user.id):
-            return await JSONResponse({"detail": "Um token age só na conta de quem o criou."}, 403)(scope, receive, send)
-        token = auth.CURRENT.set(auth.Viewer(user, user.id, scope_name))
-        acting = auth.API_ACTION.set(scope["method"] not in ("GET", "HEAD"))
-        try:
-            await self.app(scope, receive, send)
-        finally:
-            auth.API_ACTION.reset(acting)
             auth.CURRENT.reset(token)
 
 
@@ -1084,9 +809,6 @@ class CanonicalHost:
         self.app = app
         public = settings.public_url if settings else ""
         self.canonical = urllib.parse.urlparse(public).hostname if public else None
-        # o aidlepets também atende as rotas do bichinho que chegam pelo endereço do cardline (a regra do túnel): elas ficam
-        # onde chegaram, porque os bots não seguem o redirecionamento
-        self.pets_any_host = bool(settings) and settings.site == "aidlepets"
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -1095,19 +817,11 @@ class CanonicalHost:
         visitor, host = headers.get("cf-visitor", ""), headers.get("host", "")
         insecure = '"http"' in visitor.replace(" ", "")
         target_host = self.canonical or host.removeprefix("www.")
-        if self.pets_any_host and not insecure and PET_ROUTES.fullmatch(scope.get("path", "")):
-            target_host = host
         if visitor and (insecure or host != target_host):
             query = scope.get("query_string", b"").decode("latin-1")
             target = f"https://{target_host}{scope.get('path', '/')}{'?' + query if query else ''}"
             return await RedirectResponse(target, 308)(scope, receive, send)
         await self.app(scope, receive, send)
-
-
-# as rotas do bichinho: as que o túnel do Cloudflare manda para o aidlepets quando chegam pelo endereço do cardline (os bots
-# jogam por lá). São as do escopo `bichinho` dos tokens (`auth.TOKEN_SCOPES`), menos os avisos do sino, que são das duas
-# páginas. A regra do túnel (`deploy/cloudflared.yml`) usa a mesma expressão
-PET_ROUTES = re.compile(r"/api/(pet(/.*)?|pet-chat(/.*)?|ideas(/.*)?|bots/estado)")
 
 
 class PostJobs:
@@ -1176,7 +890,6 @@ def edited(options: dict) -> bool:
 
 
 def create_app(settings: Settings) -> FastAPI:
-    pet_mod.ART_DIR = settings.images_dir  # a cor da arte das cartas de origem dos bichinhos
     push_job = push.PushJob(settings)
     runner = Runner(settings, on_notice=push_job.wake)
     sync_job = SyncJob(settings)
@@ -1193,23 +906,8 @@ def create_app(settings: Settings) -> FastAPI:
     settings.runs_dir.mkdir(parents=True, exist_ok=True)
     ollama = {"checked": 0.0, "available": False}
 
-    # os dois sites no mesmo PC e no mesmo banco (`config.for_site`): o processo do aidlepets só cuida do bichinho, e o do
-    # cardline, com o `pets_on_aidlepets`, deixa o bichinho para ele (o túnel leva as rotas do bichinho para lá). Cada
-    # trabalho de fundo roda num processo só: a memória da luta ao vivo e das sessões de chefão é do processo, e a pipeline
-    # interrompida só se recupera no cardline
-    cards_here = settings.site != "aidlepets"
-    pets_here = not cards_here or not settings.pets_on_aidlepets
-
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        if pets_here:
-            petsessions.refresh(con())  # as sessões de chefão do painel (a agenda dos chefões as lê da memória)
-        if not cards_here:  # o aidlepets: só a agenda do bichinho
-            stop = threading.Event()
-            threading.Thread(target=agenda, args=(stop,), name="aidlepets-agenda", daemon=True).start()
-            yield
-            stop.set()
-            return
         auth.adopt(con(), settings)  # o que não tem dono (de antes das contas) fica com o administrador
         col_mod.link_uids(settings, con())  # as cópias de antes da coleção editável ganham a carta do scan
         col_mod.backfill_crops(con(), settings.root)  # e o recorte dela, para a foto da cópia
@@ -1228,8 +926,7 @@ def create_app(settings: Settings) -> FastAPI:
         yield
         stop.set()
 
-    # sem o /openapi.json e o /docs automáticos: eles mostravam a todos as rotas do administrador; o contrato das
-    # automações é o recortado, em /api/pet/openapi (petopenapi)
+    # sem o /openapi.json e o /docs automáticos: eles mostravam a todos as rotas do administrador
     app = FastAPI(title="cardline", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
     app.add_middleware(AuthGate, settings=settings)
     app.add_middleware(CacheRules)  # por fora: vale também para as recusas do porteiro
@@ -1533,8 +1230,8 @@ def create_app(settings: Settings) -> FastAPI:
         return {
             "currency": settings.currency if settings.currency in rates else "USD",
             "rates": rates, "rate_day": fx[1] if fx else None, "pack_size": settings.pack_size,
-            # qual site é este e, no cardline sem o bichinho, para onde ele foi (a página tira a aba e leva os links para lá)
-            "site": settings.site, "pets_url": "" if pets_here else (settings.aidlepets_url or "").rstrip("/"),
+            # o bichinho mudou para o aidlepets: os links dele que sobraram (avisos antigos, favoritos) abrem lá
+            "pets_url": (settings.aidlepets_url or "").rstrip("/"),
             "steps": [{"name": n, "label": label} for n, label in pipeline.STEPS],
             "kinds": [{"name": k, "label": label, "steps": names} for k, (label, names) in pipeline.KINDS.items()],
             "games": [game_json(g, c) for g in games.GAMES.values()],
@@ -1759,548 +1456,6 @@ def create_app(settings: Settings) -> FastAPI:
         if target is None:
             raise HTTPException(404, "Esse perfil não existe.")
         return target
-
-    # --- o bichinho (pet.py) ---
-
-    def pet_call(fn, *args):
-        """As regras do bichinho falam por exceção: o que falta fazer (400), o que não existe para quem pede (404) e o
-        limite do dia (429). A rota vira a origem do que o bichinho ganha e gasta (`petmetrics.source`) e o uso do dia."""
-        mod = fn.__module__.rsplit(".", 1)[-1]
-        name = fn.__name__.lstrip("_") if mod == "pet" else f"{mod.removeprefix('pet')}.{fn.__name__.lstrip('_')}"  # "act", "defense.view"
-        if name == "act" and len(args) > 2 and isinstance(args[2], str):
-            name = f"act:{args[2]}"  # o cuidado, a compra, a ida: a ação que a página mandou
-        petmetrics.set_source(name)
-        who = args[1] if len(args) > 1 else None
-        uid = who if isinstance(who, int) else getattr(who, "id", None)
-        if uid:
-            petmetrics.visit(uid, name)
-        try:
-            return fn(*args)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-        except pet_mod.Limit as e:
-            raise HTTPException(429, str(e)) from e
-
-    @app.get("/api/pet")
-    def pet_view():
-        """O bichinho da conta mostrada. Na do próprio dono, a leitura passa para ele as pipelines que terminaram."""
-        who = viewer().user
-        petmetrics.set_source("ver")
-        if who.id:
-            petmetrics.visit(who.id, "ver")
-        return pet_mod.view(con(), owner(), who)
-
-    @app.get(petopenapi.PATH)
-    def pet_openapi():
-        """O contrato das automações do bichinho (OpenAPI 3.1): as rotas que o token do escopo alcança, o que cada uma
-        faz e quando usar, o catálogo das ações e os números do boletim."""
-        return petopenapi.spec(app)
-
-    @app.get(petmanual.PATH)
-    def pet_manual(formato: str = "json"):
-        """O manual do jogador do bichinho, por seção (o texto em Markdown e em HTML, e o que um programa precisa saber).
-        Com `formato=md`, o manual inteiro em Markdown. A página mostra em Mais → Manual."""
-        if formato == "md":
-            return Response(petmanual.markdown(), media_type="text/markdown; charset=utf-8")
-        if formato != "json":
-            raise HTTPException(400, "Use formato=json ou formato=md.")
-        return petmanual.data()
-
-    @app.post("/api/pet", status_code=201)
-    def pet_hatch(body: PetBody):
-        """O gacha: o cardline escolhe as cartas da pipeline e elas viram um monstrinho (com um ativo, ele vai para a
-        reserva). Devolve a tela e, em `result`, o que saiu (as cartas, a raridade, as estrelas, o brilho e o desenho da
-        revelação)."""
-        c = con()
-        result = pet_call(pet_mod.derive, c, me(), body.run_id, None, body.name)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/eggs/open", status_code=201)
-    def pet_egg_open(body: PetEggOpen):
-        """A chocadeira do rancho: abre um ovo guardado. Devolve a tela e, em `result`, o que nasceu (como o gacha da
-        pipeline: a raridade, as estrelas, o brilho e o desenho da revelação) e de onde o ovo veio."""
-        c = con()
-        result = pet_call(pet_mod.open_egg, c, me(), body.egg_id, body.name)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/eggs/name")
-    def pet_egg_name(body: PetEggName):
-        """O nome do bichinho que acabou de nascer na reserva (a chocadeira e a fusão: o nome vem depois da revelação)."""
-        c = con()
-        pet_call(pet_mod.rename_reserve, c, me(), body.pet_id, body.name)
-        return pet_mod.view(c, me(), viewer().user)
-
-    @app.post("/api/pet/swap")
-    def pet_swap(body: PetSwap):
-        """Troca de lugar: o monstrinho vira o ativo, e o ativo fica no lugar dele (a reserva, a vaga do rancho ou a Arena).
-        A primeira troca de cada um no dia é grátis; depois, `cost` precisa ser o `swap_cost` da hora (409 se mudou)."""
-        c = con()
-        try:
-            done = pet_call(pet_mod.swap, c, me(), body.pet_id, None, body.cost)
-        except pet_mod.PriceChanged as e:
-            raise HTTPException(409, str(e)) from e
-        return pet_mod.view(c, me(), viewer().user) | {"swap": done}
-
-    @app.post("/api/pet/release")
-    def pet_release(body: PetPick):
-        """A despedida de um monstrinho da reserva (ou do rancho): ele vai para o salão e deixa cristais pelo que viveu."""
-        c = con()
-        crystals = pet_call(pet_mod.release, c, me(), body.pet_id)
-        return pet_mod.view(c, me(), viewer().user) | {"result": {"crystals": crystals}}
-
-    @app.post("/api/pet/fuse", status_code=201)
-    def pet_fuse(body: PetFuse):
-        """A fusão: dois do salão (ou da reserva) viram um ovo, por fragmentos de chefões."""
-        c = con()
-        res = pet_call(petlegacy.fuse, c, me(), body.a, body.b, body.name)
-        return pet_mod.view(c, me(), viewer().user) | {"result": res}
-
-    @app.patch("/api/pet")
-    def pet_rename(body: PetPatch):
-        c = con()
-        pet_call(pet_mod.rename, c, me(), body.name)
-        return pet_mod.view(c, me(), viewer().user)
-
-    @app.post("/api/pet/act")
-    def pet_act(body: PetAct):
-        """Um cuidado (comer, carinho, bronca, brincar, descansar, acordar), uma ida a um lugar ou uma compra na loja.
-        Devolve a tela de novo, com o que aconteceu em `result`."""
-        c = con()
-        result = pet_call(pet_mod.act, c, me(), body.action, body.arg)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/train")
-    def pet_train(body: PetTrain):
-        """Manda treinar. Se ele obedece, `result.game` traz o mini jogo, que a página joga e termina em
-        `/api/pet/train/finish`; se teima, acabou."""
-        c = con()
-        result = pet_call(pet_mod.train, c, me(), body.stat, body.solo)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/spar")
-    def pet_spar(body: PetSpar):
-        """Validar o ataque ou a defesa com o treinador do campo: a rodada é simulada na hora (não gasta nem rende nada)
-        e volta em `result`, com a reprise e a medida de segundo em segundo."""
-        c = con()
-        result = pet_call(pet_mod.spar, c, me(), body.mode)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/train/finish")
-    def pet_train_finish(body: PetTrainEnd):
-        """O fim do mini jogo: a nota decide o quanto a força sobe e o que a rede dele aprende."""
-        c = con()
-        result = pet_call(pet_mod.train_finish, c, me(), body.token, body.score)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/retire")
-    def pet_retire():
-        """A despedida do ativo: ele vai para o salão e deixa os cristais, a linhagem e a herança para o próximo."""
-        c = con()
-        pet_call(pet_mod.retire, c, me())
-        return pet_mod.view(c, me(), viewer().user)
-
-    @app.get("/api/pet/defense")
-    def pet_defense(reprise: str | None = Query(None, max_length=40, pattern=r"^chefao:-?\d+$")):
-        """A defesa de onde o bichinho de quem entrou está: o nível, o time, o que rendeu e a rodada de agora. Com `reprise`
-        (a luta do chamado, `chefao:<slot>`), a luta dele do começo se ele caiu antes de a página pedir."""
-        return pet_call(pet_defense_mod.view, con(), viewer().user, time.time(), reprise)
-
-    @app.get("/api/pet/changelog", response_model=list[PetChangelogEntry])
-    def pet_changelog():
-        """As notas de publicação de Mais → Changelog, da mais recente à mais antiga."""
-        return json.loads((WEB / "bichinho-changelog.json").read_text(encoding="utf-8"))
-
-    @app.get("/api/pet-chat", response_model=PetChatHistory, response_model_exclude_none=True)
-    def pet_chat(after: int | None = Query(None, ge=0, lt=2**63), limit: int | None = Query(None, ge=1, le=petchat.HISTORY),
-                 sprite: bool | None = None):
-        """O histórico recente do chat geral, lido com a sessão ou o token. O token lê pouco e sem os retratos."""
-        v = viewer()
-        token = v.scope is not None
-        with contextlib.closing(con()) as c:
-            admin = not token and auth.is_admin(c, settings, v.user)
-            return petchat.recent(c, v.user.id, admin, after=after,
-                                  limit=limit or (petchat.TOKEN_HISTORY if token else petchat.HISTORY),
-                                  sprites=not token if sprite is None else sprite)
-
-    @app.get("/api/pet-chat/mentions", response_model=PetChatSuggestions, response_model_exclude_none=True)
-    def pet_chat_mentions(q: str = ""):
-        """Sugere bichinhos, lugares, chefões ou peças da conta pelo prefixo da menção."""
-        if not q or q[0] not in "@#!%" or len(q) > 60:
-            return {"mentions": []}
-        with contextlib.closing(con()) as c:
-            return {"mentions": petchat.suggest(c, q, me())}
-
-    @app.get("/api/pet-chat/{message_id}/items/{item_id}", response_model=PetChatItem, response_model_exclude_none=True)
-    def pet_chat_item(message_id: int, item_id: int):
-        """A ficha atual de uma peça que ainda está disponível na mensagem que a compartilhou."""
-        try:
-            with contextlib.closing(con()) as c:
-                return petchat.shared_item(c, message_id, item_id)
-        except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-
-    @app.post("/api/pet-chat", status_code=201, response_model=PetChatSent)
-    def pet_chat_send(body: PetChatBody):
-        """Publica uma mensagem no chat geral em nome de quem entrou."""
-        try:
-            with contextlib.closing(con()) as c:
-                message_id = petchat.send(c, me(), body.text)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        except PermissionError as e:
-            raise HTTPException(429, str(e)) from e
-        return {"sent": True, "id": message_id}
-
-    @app.delete("/api/pet-chat/{message_id}")
-    def pet_chat_remove(message_id: int) -> dict[str, bool]:
-        """Apaga a mensagem de quem escreveu ou pela moderação."""
-        v = viewer()
-        try:
-            with contextlib.closing(con()) as c:
-                admin = v.scope is None and auth.is_admin(c, settings, v.user)
-                petchat.remove(c, message_id, v.user.id, admin)
-        except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-        except PermissionError as e:
-            raise HTTPException(403, str(e)) from e
-        return {"deleted": True}
-
-    @app.get("/api/pet/ao-vivo")
-    async def pet_live_stream(request: Request, lugar: str | None = None):
-        """A luta ao vivo do lugar onde o bichinho de quem entrou está, por SSE (`text/event-stream`): um evento `luta` a cada
-        mudança (uma ação ao vivo, uma rodada que fechou, a mudança de lugar), com a versão, e a página busca a defesa de
-        novo (`GET /api/pet/defense`). Um evento `cena` quando outro bichinho do lugar cuidou, treinou, vestiu ou aprendeu
-        um talento: a página busca o bichinho de novo (`GET /api/pet`) e toca a animação dele (`scene.others[].shown`). Com `lugar=arena`, a Arena (o ciclo de agora, onde pode lutar um morador): a página
-        busca o ciclo de novo (`GET /api/pet/battles/{id}`). Fecha sozinho depois de `LIVE_STREAM` segundos (o navegador volta
-        sozinho) e manda um comentário a cada `LIVE_BEAT`: o Cloudflare corta a conexão parada em 100 s."""
-        uid = me()
-
-        def where() -> str | None:
-            if lugar == pet_mod.ARENA:
-                return lugar
-            with contextlib.closing(con()) as c:
-                with c:
-                    petrupture_live.advance(c, time.time())
-                petrupture.drive(c, time.time())
-                r = pet_mod.active(c, uid)
-                return r["place"] if r else None
-
-        def settle(place: str) -> None:
-            c = con()
-            try:
-                pet_live_mod.settle(c, place, time.time())
-            finally:
-                c.close()
-
-        async def events():
-            start = beat = looked = time.monotonic()
-            place, last, seen, rupture = await run_in_threadpool(where), None, None, None
-            yield "retry: 3000\n\n"
-            while time.monotonic() - start < LIVE_STREAM:
-                if await request.is_disconnected():
-                    return
-                now_m = time.monotonic()
-                if now_m - looked > LIVE_PLACE:  # ele pode ter mudado de lugar
-                    place, looked = await run_in_threadpool(where), now_m
-                if pet_live_mod.due(place, time.time()):  # o chefão caiu agora: a rodada fecha na queda, e a versão sobe
-                    await run_in_threadpool(settle, place)
-                ver = (place, pet_live_mod.version(place) if place else 0)
-                scene = (place, pet_mod.scene_version(place))  # alguém do lugar cuidou, treinou ou vestiu: a cena mostra a animação
-                if ver != last:
-                    last, beat = ver, now_m
-                    yield f"event: luta\ndata: {json.dumps({'place': place, 'ver': ver[1]})}\n\n"
-                rupture_ver = pet_live_mod.version(petrupture.KIND)
-                if rupture != rupture_ver and lugar != pet_mod.ARENA:
-                    rupture, beat = rupture_ver, now_m
-                    yield f"event: ruptura\ndata: {rupture}\n\n"
-                if scene != seen and lugar != pet_mod.ARENA:
-                    seen, beat = scene, now_m
-                    yield f"event: cena\ndata: {json.dumps({'place': place, 'ver': scene[1]})}\n\n"
-                elif now_m - beat > LIVE_BEAT:
-                    beat = now_m
-                    yield ": ping\n\n"
-                await asyncio.sleep(LIVE_TICK)
-
-        return StreamingResponse(events(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
-
-    @app.post("/api/pet/defense/post")
-    def pet_defense_post(body: PetPost):
-        """Arruma o time na defesa de onde o bichinho de quem entrou está: leva `pet` (sem ele, o próprio) para o posto
-        `slot`, e quem estava lá troca de lugar com ele. Só nos lugares com posto (o caminho e o Forte). Devolve a defesa
-        de novo, com o time arrumado, e o que mudou em `result`."""
-        c, now = con(), time.time()
-        result = pet_call(pet_defense_mod.set_post, c, me(), body.pet, body.slot, now)
-        return pet_call(pet_defense_mod.view, c, viewer().user, now) | {"result": result}
-
-    @app.post("/api/pet/defense/intent")
-    def pet_defense_intent(body: PetIntentComplete):
-        """Conclui a interação que a defesa sorteou para este intervalo da Praça."""
-        return {"result": pet_call(pet_intent_mod.complete, con(), viewer().user, body.round, time.time())}
-
-    @app.post("/api/pet/defense/claim")
-    def pet_defense_claim(body: PetMilestone):
-        """Resgata a peça lendária de um nível vencido na defesa da conta."""
-        return pet_call(pet_defense_mod.claim_milestone, con(), me(), body.place, body.level, time.time())
-
-    @app.post("/api/pet/chests/open")
-    def pet_chest_open(body: PetChest):
-        """Abre os baús do lugar (o caixote da defesa e as arcas dos chefões): devolve o que cada um tinha. O prêmio já
-        estava no bolso; abrir só mostra e tira o baú do chão."""
-        return {"chests": pet_chest_mod.open_place(con(), me(), body.place, time.time(), body.chest_id)}
-
-    @app.get("/api/pet/lair")
-    def pet_lair():
-        """O covil dos chefões: a mecânica da semana e, de cada chefão, o grau aberto, os vencidos, os chamados, o chefão no campo e a relíquia."""
-        c = con()
-        found = pet_mod._living(c, me(), time.time())
-        return pet_call(pet_lair_mod.view, c, me(), found[1]["place"] if found else "", time.time())
-
-    @app.get("/api/pet/eventos")
-    def pet_events_agenda():
-        """A agenda dos eventos, a mesma para todo mundo (com a sessão ou o token): o que está acontecendo agora (o chefão de
-        evento, a Trombeta, a Reunião dos Filhos, a Noite da Arena e os chefões chamados no covil, com a vida e quem chamou) e o
-        que vem nos próximos sete dias, com o lugar de cada um. As sessões do painel do administrador vêm com `experimental` e a
-        potência."""
-        c, now, who = con(), time.time(), viewer().user
-        with c:
-            petrupture_live.advance(c, now)
-        petrupture.drive(c, now)
-        petrupture.settle_ready(c, now, who.id)
-        return pet_agenda_mod.view(c, now, who)
-
-    @app.post("/api/pet/ruptura/segurar")
-    def pet_rupture_hold(body: PetRuptureHold):
-        """Vota para adiar em 100 s a última leva da frente."""
-        c, now, uid = con(), time.time(), me()
-        with c:
-            message = pet_call(petrupture_live.hold, c, uid, body.place, now)
-        return {"message": message, "rupture": petrupture.view(c, uid, now)}
-
-    @app.post("/api/pet/ruptura/escalar")
-    def pet_rupture_lineup(body: PetRuptureLineup):
-        """Salva a ordem das frentes para o ativo da conta (a lista vazia tira a escalação)."""
-        c, now, uid = con(), time.time(), me()
-        with c:
-            petrupture_live.advance(c, now)
-            message = pet_call(petrupture.lineup, c, uid, body.order, now)
-        return {"message": message, "rupture": petrupture.view(c, uid, now)}
-
-    @app.post("/api/pet/lair")
-    def pet_lair_fight(body: PetLair):
-        """Chama o chefão do lugar onde o seu está, no grau escolhido: ele chega no campo e fica uma hora; devolve a tela de novo."""
-        c = con()
-        result = pet_call(pet_lair_mod.summon, c, viewer().user, body.place, body.tier, time.time(), body.use_cake)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/reuniao/foco")
-    def pet_reunion_focus(body: PetFocus):
-        """Escolhe em quem os bichinhos da conta batem na Reunião dos Filhos (a de agora ou a próxima); devolve a tela de novo."""
-        c = con()
-        pet_mod.view(c, me(), viewer().user)  # a luta anda até agora antes da troca: o alvo novo vale só daqui em diante
-        pet_call(pet_reunion_mod.set_focus, c, me(), body.focus, time.time())
-        return pet_mod.view(c, me(), viewer().user)
-
-    @app.post("/api/pet/reuniao/escalar")
-    def pet_reunion_lineup(body: PetReunionLineup):
-        """Escala o ativo na Reunião dos Filhos anunciada ou na de agora (`on: true`), ou tira a escalação (`on: false`): na hora
-        do começo, ele vai sozinho para o lugar dela. Devolve a tela de novo, com o `result`."""
-        c = con()
-        text = pet_call(pet_reunion_mod.lineup, c, me(), body.on, time.time())
-        return pet_mod.view(c, me(), viewer().user) | {"result": {"text": text, "pose": "happy"}}
-
-    @app.post("/api/pet/reuniao/comando")
-    def pet_reunion_command(body: PetFocus):
-        c = con()
-        result = pet_call(pet_live_mod.set_command, c, me(), body.focus, time.time())
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/reuniao/oferenda")
-    def pet_reunion_offering():
-        """Oferece as doze relíquias de chefão com todas as estrelas à Reunião dos Filhos de agora (ou à próxima, com o selo
-        no mapa): só com a oferenda a Rainha das Doze desce depois dos três. Uma por Reunião (a primeira vale); as relíquias
-        só vão se ela cair. Devolve a tela de novo, com o `result`."""
-        c = con()
-        result = pet_call(pet_reunion_mod.offer, c, viewer().user, time.time())
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.get("/api/pet/gear")
-    def pet_gear():
-        """O baú de equipamentos de quem entrou (vestir, forjar e desmontar vão pelo `/api/pet/act`)."""
-        return pet_call(pet_mod.chest, con(), me())
-
-    @app.get("/api/pet/talentos/valor")
-    def pet_talent_values():
-        """O valor de verdade de cada talento do bichinho ativo de quem entrou: os números da Ficha sem os graus dele e com eles
-        (`now`) e com o próximo grau (`next`), depois das faixas e da potência da arena. O texto do talento diz o que ele promete;
-        isto diz o que muda na luta. Só leitura."""
-        return pet_call(pet_mod.talent_values, con(), me())
-
-    @app.get("/api/pet/comportamento")
-    def pet_behavior(pet: int | None = None):
-        """O comportamento do bichinho ativo de quem entrou (ou, com `pet`, de outro da conta): o que pesa nas decisões em cada
-        lugar, a sonda da rede (o gêmeo neutro, a natureza e o agora), as decisões de luta e o ensino dos últimos dias. Só
-        leitura."""
-        return pet_call(pet_mod.behavior, con(), me(), pet)
-
-    @app.post("/api/pet/momento")
-    def pet_moment(body: PetMoment):
-        """Responde ao Momento Formador aberto: vale uma vez e não tem volta. A resposta move os eixos de Quem ele é e deixa
-        uma Marca. Sem resposta em três dias, ele decide sozinho. Devolve a tela de novo, com o que ficou em `result`."""
-        c = con()
-        result = pet_call(pet_mod.moment, c, me(), body.choice, body.pet)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/ensinar")
-    def pet_teach(body: PetTeach):
-        """O ensino pela reprise: o elogio ou a bronca numa jogada de uma luta das últimas 48 horas (até 3 por dia, uma vez
-        por jogada, e cada vez menos na mesma situação). Entra no rascunho do dia e firma quando ele dorme. Devolve a tela
-        de novo, com o que ficou em `result`."""
-        c = con()
-        result = pet_call(pet_mod.teach, c, me(), body.fight, body.move, body.verdict, body.pet)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.post("/api/pet/juramento")
-    def pet_oath(body: PetOath):
-        """O Juramento do adulto: uma vez e sem volta. Muda o que ele valoriza e, com isso, o jeito dele na luta e fora dela.
-        Devolve a tela de novo, com o que ficou em `result`."""
-        c = con()
-        result = pet_call(pet_mod.oath, c, me(), body.oath, body.pet)
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.get("/api/pet/looks")
-    def pet_looks():
-        """A vitrine do visual do bichinho de quem entrou (comprar, usar e tirar vão pelo `/api/pet/act`, com `estilo`)."""
-        return pet_call(pet_mod.wardrobe, con(), me())
-
-    @app.get("/api/pet/chamado")
-    def pet_call_preview(pets: str | None = None, defense: bool = False, ranch: bool = False):
-        """A prévia do chamado de amigos no chefão do evento (só leitura, de quem entrou): quem viria, o que cada um larga, quanto
-        ajuda e se o time derruba o chefão. `pets` são os amigos marcados, separados por vírgula (sem ele, os melhores). Com
-        `ranch`, a do Berrante do rancho: os moradores da conta no lugar dos amigos."""
-        try:
-            picks = [int(x) for x in pets.split(",") if x.strip()] if pets is not None else None
-        except ValueError:
-            raise HTTPException(400, "Os amigos marcados vêm pelo número do bichinho.") from None
-        fn = petcall_mod.reinforce_preview if defense else petcall_mod.ranch_preview if ranch else petcall_mod.preview
-        return pet_call(fn, con(), me(), None, picks)
-
-    @app.post("/api/pet/chamado")
-    def pet_call_go(body: PetCall):
-        """Toca o Berrante: chama os amigos marcados, tudo ou nada. Se o que a pessoa viu mudou, responde 409 com a prévia nova e
-        não gasta nada."""
-        c = con()
-        try:
-            if body.defense:
-                result = pet_call(petcall_mod.reinforce, c, me(), body.pets, body.ver)
-            elif body.ranch:
-                result = pet_call(petcall_mod.ranch_call, c, me(), body.pets, body.ver, body.understood)
-            else:
-                result = pet_call(petcall_mod.call, c, me(), body.pets, body.ver, body.understood)
-        except petcall_mod.Stale as e:
-            raise HTTPException(409, {"message": str(e), "preview": e.preview}) from e
-        push_job.wake()  # o aviso dos amigos chamados vai para o celular deles
-        return pet_mod.view(c, me(), viewer().user) | {"result": result}
-
-    @app.get("/api/pet/feira")
-    def pet_market():
-        """A feira de quem entrou: as barracas, o que cada uma vende e o estoque do dia do ferreiro (comprar vai pelo
-        `/api/pet/act`, com `comprar`, `estilo` ou `ferreiro`, e só com o bichinho lá)."""
-        return pet_call(pet_mod.market, con(), me())
-
-    def who_writes() -> auth.User:
-        """A caixa de sugestões é para quem tem conta: quem só olha não manda nem vota."""
-        who = viewer().user
-        if not who.id:
-            raise HTTPException(401, "Entre com a sua conta do Google para mandar sugestões.")
-        return who
-
-    @app.get("/api/ideas")
-    def ideas_list(order: str = "votos"):
-        """A caixa de sugestões do rancho: as ideias de todas as contas, com o voto de quem entrou. O token do escopo
-        `bichinho` lê a caixa para não repetir uma ideia que já está lá."""
-        c, who = con(), who_writes()
-        return ideas_mod.view(c, who, auth.is_admin(c, settings, who), order)
-
-    @app.post("/api/ideas", status_code=201)
-    def ideas_send(body: IdeaBody):
-        """Manda uma sugestão para a caixa (10 a 400 caracteres, até 5 por dia por conta); devolve a caixa de novo.
-        Também é a porta dos agentes de IA, pelo token do escopo `bichinho`."""
-        c, who = con(), who_writes()
-        pet_call(ideas_mod.create, c, who, body.text)
-        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
-
-    @app.post("/api/ideas/{idea_id}/vote")
-    def ideas_vote(idea_id: int, body: IdeaVote):
-        c, who = con(), who_writes()
-        pet_call(ideas_mod.vote, c, who, idea_id, body.up)
-        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
-
-    @app.patch("/api/ideas/{idea_id}")
-    def ideas_decide(idea_id: int, body: IdeaDecision):
-        """A decisão da equipe (status e resposta): só o administrador. Quem mandou recebe um aviso."""
-        c, who = con(), who_writes()
-        require_admin("decide as sugestões")
-        pet_call(ideas_mod.decide, c, who, idea_id, body.status, body.reply)
-        return ideas_mod.view(c, who, True)
-
-    @app.delete("/api/ideas/{idea_id}")
-    def ideas_delete(idea_id: int):
-        c, who = con(), who_writes()
-        pet_call(ideas_mod.delete, c, who, idea_id, auth.is_admin(c, settings, who))
-        return ideas_mod.view(c, who, auth.is_admin(c, settings, who))
-
-    @app.get("/api/pet/ranch")
-    def pet_ranch():
-        """Os bichinhos das contas que quem entrou pode ver."""
-        c, who = con(), viewer().user
-        return {"pets": pet_mod.ranch(c, who), "league": pet_league_mod.view(c, who, time.time()) if who.id else None}
-
-    @app.post("/api/pet/{pet_id}/cheer")
-    def pet_cheer(pet_id: int):
-        pet_call(pet_mod.cheer, con(), viewer().user, pet_id)
-        push_job.wake()
-        return {"ok": True}
-
-    @app.post("/api/pet/{pet_id}/battle", status_code=201)
-    def pet_battle(pet_id: int):
-        """Desafia o bichinho de outra conta: a luta é simulada na hora e fica guardada para a reprise."""
-        c = con()
-        battle_id = pet_call(pet_mod.battle, c, viewer().user, pet_id)
-        push_job.wake()
-        return pet_mod.battle_json(c, battle_id, viewer().user)
-
-    @app.get("/api/pet/arena/noite")
-    def pet_arena_night():
-        """O resultado da última Noite da Arena que acabou: o painel de cada conta (o dano dado, o levado, o curado, os
-        poderes, os combos, as quedas) e os rankings de quem causou mais dano, quem levou mais e quem curou mais."""
-        return pet_call(pet_noite_mod.report, con(), me(), time.time())
-
-    @app.get("/api/pet/battles/{battle_id}")
-    def pet_battle_view(battle_id: int):
-        return pet_call(pet_mod.battle_json, con(), battle_id, viewer().user)
-
-    @app.post("/api/pet/{pet_id}/play")
-    def pet_play(pet_id: int):
-        """Brincar junto com o bichinho de outra conta (no mesmo lugar, uma vez por dia em cada par)."""
-        c = con()
-        result = pet_call(pet_mod.play_with, c, viewer().user, pet_id)
-        push_job.wake()
-        return pet_call(pet_mod.glance, c, viewer().user, pet_id) | {"result": result}
-
-    @app.post("/api/pet/{pet_id}/gift")
-    def pet_gift(pet_id: int, body: PetGift):
-        """Dar uma comida da sua sacola para o bichinho de outra conta (um presente por dia em cada um)."""
-        c = con()
-        result = pet_call(pet_mod.gift, c, viewer().user, pet_id, body.item)
-        push_job.wake()
-        return pet_call(pet_mod.glance, c, viewer().user, pet_id) | {"result": result}
-
-    @app.get("/api/pet/{pet_id}")
-    def pet_glance(pet_id: int):
-        """O bichinho de outra conta, tocado na cena: o que dá para ver dele e o que o seu pode fazer com ele."""
-        return pet_call(pet_mod.glance, con(), viewer().user, pet_id)
 
     @app.get("/api/feed")
     def feed_list(scope: str = "seguindo", offset: int = 0):
@@ -3192,18 +2347,6 @@ def create_app(settings: Settings) -> FastAPI:
             "users": users, "partner_videos": partner,
         }
 
-    @app.get("/api/bots/estado")
-    def bots_state():
-        """O sinal das contas de teste: o script delas lê aqui se deve jogar. Qualquer conta logada ou token do escopo
-        bichinho lê; só o `pausado`, nada mais."""
-        return {"pausado": botsflag.paused(settings.data_dir)}
-
-    @app.put("/api/admin/bots")
-    def admin_bots_set(body: BotsBody):
-        """O administrador pausa (`true`) ou retoma (`false`) as contas de teste."""
-        require_admin("pausa os bots de teste")
-        return {"pausado": botsflag.set_paused(settings.data_dir, body.pausado)}
-
     @app.patch("/api/admin/users/{user_id}")
     def admin_set_plan(user_id: int, body: PlanBody):
         """O administrador muda o plano de uma conta (grátis ou premium)."""
@@ -3214,47 +2357,6 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(404, str(e))
         except (ValueError, PermissionError) as e:
             raise HTTPException(400, str(e))
-
-    # as sessões manuais de chefão (petsessions): o chefão de evento, a Reunião dos Filhos e a Rainha das Doze, na hora ou
-    # numa hora marcada, com a potência só daquela sessão. Para os testes e a calibragem; não entram no contrato do bichinho
-    @app.get("/api/admin/chefoes")
-    def admin_boss_sessions():
-        require_admin("chama os chefões")
-        return petsessions.view(con(), time.time())
-
-    @app.post("/api/admin/chefoes", status_code=201)
-    def admin_boss_session_new(body: BossSessionBody):
-        require_admin("chama os chefões")
-        start = None
-        if body.starts_at:
-            try:
-                when = datetime.fromisoformat(body.starts_at)
-            except ValueError:
-                raise HTTPException(400, "O horário veio num formato que não dá para ler: escolha de novo no campo.") from None
-            if when.tzinfo is None:
-                when = when.replace(tzinfo=timezone(timedelta(hours=pet_reunion_mod.TZ)))  # sem o fuso: o horário de Brasília
-            start = when.timestamp()
-        c, now = con(), time.time()
-        try:
-            made = petsessions.create(c, me(), body.kind, body.place, start, body.minutes, body.power, now, body.queen)
-        except petsessions.Invalid as e:
-            raise HTTPException(400, str(e)) from e
-        pet_live_mod.bump(made["place"])
-        return petsessions.view(c, now)
-
-    @app.delete("/api/admin/chefoes/{session_id}")
-    def admin_boss_session_stop(session_id: int):
-        require_admin("chama os chefões")
-        c, now = con(), time.time()
-        try:
-            petsessions.stop(c, session_id, now)
-        except petsessions.Invalid as e:
-            raise HTTPException(400, str(e)) from e
-        except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-        r = c.execute("SELECT place FROM pet_sessions WHERE id = ?", (session_id,)).fetchone()
-        pet_live_mod.bump(r["place"])
-        return petsessions.view(c, now)
 
     # os modelos do vídeo em chroma key (as mãos de um vídeo feito com IA, com as cartas verdes num fundo liso): os do
     # realista e os de desenho (o estilo desenho); o administrador envia, dá nome, deixa só para ele e apaga
@@ -4428,30 +3530,13 @@ def create_app(settings: Settings) -> FastAPI:
                 social.set_schedule(c, run_id, network, "failed", e.detail)
 
     def agenda(stop: threading.Event) -> None:
-        """A cada 30 s, publica as programações que chegaram na hora. A cada 10 min, passa pelos bichinhos: enterra
-        quem morreu e avisa o dono da fome, da doença e da velhice. A cada 30 s também sai a rodada da arena, se estiver na hora
-        (`pet.ROUND_EVERY`)."""
-        turn = 0
+        """A cada 30 s, publica as programações que chegaram na hora. (A parte do bichinho, a varredura e a arena, mudou
+        com ele para o aidlepets.)"""
         while True:
             try:
-                if cards_here:
-                    publish_due()
-                if pets_here:  # a parte do bichinho roda só no processo onde ele mora (o aidlepets, ou o cardline de antes)
-                    c, when = con(), time.time()
-                    petrupture.reserve(c, when)
-                    with c:
-                        petrupture_live.advance(c, when)
-                    petrupture.drive(c, when)  # a escalação: quem vai sozinho para a próxima frente
-                    pet_reunion_mod.drive(c, when)  # e o escalado da Reunião dos Filhos, quando ela começa
-                    if petrupture.settle_ready(c, when):
-                        push_job.wake()
-                    if turn % 20 == 0 and pet_mod.sweep(c):
-                        push_job.wake()
-                    elif turn % 20:
-                        pet_mod.arena_round(con())
+                publish_due()
             except Exception as e:  # noqa: BLE001 - o laço não pode parar
                 print(f"agenda: {e}", file=sys.stderr, flush=True)
-            turn += 1
             if stop.wait(30):
                 return
 
@@ -5065,27 +4150,6 @@ def create_app(settings: Settings) -> FastAPI:
             raise HTTPException(403, "Os tokens se gerenciam só pela página, no Perfil.")
         return v.user.id
 
-    @app.get("/api/tokens")
-    def tokens_list():
-        """Os tokens de acesso de quem entrou (o nome, o escopo, a validade e o último uso; o valor nunca)."""
-        return {"tokens": auth.tokens(con(), page_only()), "scopes": list(auth.TOKEN_SCOPES), "days": list(auth.TOKEN_DAYS)}
-
-    @app.post("/api/tokens", status_code=201)
-    def token_create(body: AccessTokenBody):
-        """Cria um token. O valor vem só nesta resposta: o banco guarda a impressão digital dele (sha256)."""
-        try:
-            token, meta = auth.new_token(con(), page_only(), body.name, body.scope, body.days)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
-        return {"token": token, **meta}
-
-    @app.delete("/api/tokens/{token_id}")
-    def token_revoke(token_id: int):
-        """Revoga: o token para de valer na hora."""
-        if not auth.revoke_token(con(), page_only(), token_id):
-            raise HTTPException(404, "Token não encontrado.")
-        return {"tokens": auth.tokens(con(), viewer().user.id)}
-
     @app.get("/api/shares")
     def shares_list():
         c, user = con(), viewer().user
@@ -5230,14 +4294,10 @@ def create_app(settings: Settings) -> FastAPI:
         return HTMLResponse(index_html(handle.strip().lstrip("@")), headers={"Cache-Control": "no-cache"})
 
     def index_html(profile: str = "") -> str:
-        """A página, com o perfil do endereço (`data-profile`) e, no aidlepets, o site (`data-site`): a mesma página abre
-        só o bichinho, com a entrada e o título dele."""
+        """A página, com o perfil do endereço (`data-profile`)."""
         page, attrs = page_html(WEB / "index.html"), ""
         if profile:
             attrs += f' data-profile="{html.escape(profile, quote=True)}"'
-        if not cards_here:
-            attrs += ' data-site="aidlepets"'
-            page = page.replace("<title>Cardline</title>", "<title>aidlepets</title>", 1)
         return page.replace("<body>", f"<body{attrs}>", 1)
 
     app.mount("/img", StaticFiles(directory=settings.images_dir, check_dir=False), name="img")

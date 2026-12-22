@@ -10,7 +10,7 @@ body:
       value: |
         Ao abrir, a esteira **Publicar** leva o **último commit da main** para a produção, pela rotina de `deploy/publicar.sh`:
         - extrai o commit em `~/cardline-releases/<commit>`;
-        - roda a suíte e confere o contrato das automações dentro da cópia (~20 min);
+        - roda a suíte dentro da cópia;
         - espera a fila de pipelines e atualizações esvaziar, por até 1 h; se não esvaziar, não publica;
         - faz o backup se o esquema do banco sobe, reinicia e confere;
         - se a versão nova não subir, volta para a anterior.

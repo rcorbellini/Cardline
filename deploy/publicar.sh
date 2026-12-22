@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publica um commit na produção, pela rotina da versão isolada (`CLAUDE.local.md` e `docs/operacao.md`):
 #   1. extrai o commit em ~/cardline-releases/<commit> (`git archive`, da pasta onde o script roda);
-#   2. roda a suíte DENTRO da cópia e confere o contrato das automações (`scripts/openapi_bichinho.py --conferir`);
+#   2. roda a suíte DENTRO da cópia;
 #   3. espera a fila (`runs` e `jobs`) esvaziar: reiniciar no meio de uma pipeline a deixa interrompida;
 #   4. se o SCHEMA_VERSION subiu, faz o backup do banco pela API do SQLite em data/cardline-antes-v<N>.db;
 #   5. aponta o drop-in para a cópia, `daemon-reload`, `restart` e confere (serviço ativo, página 200, esquema);
@@ -83,14 +83,13 @@ rm -rf "$DEST"
 mv "$TMP" "$DEST"
 echo "Cópia em $DEST"
 
-# ---------- 2. a suíte e o contrato, dentro da cópia ----------
-passo "2. Testes e contrato das automações na cópia"
+# ---------- 2. a suíte, dentro da cópia ----------
+passo "2. Testes na cópia"
 (
   cd "$DEST"
   # em UTC, como as baterias da esteira (ubuntu-latest): a fotografia dos números guarda datas, e no fuso da máquina
   # (-03) elas saem diferentes e a suíte falha sem nada ter mudado
   TZ=UTC PYTHONPATH="$DEST" PYTHONSAFEPATH=1 "$PY" -m pytest -q -p no:cacheprovider
-  PYTHONPATH="$DEST" PYTHONSAFEPATH=1 "$PY" scripts/openapi_bichinho.py --conferir
 )
 
 # ---------- 3. a fila vazia ----------
