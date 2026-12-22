@@ -675,6 +675,8 @@ def take_semana(place: str, seeds: int) -> dict | None:
 def metrics_semana(r: dict) -> dict:
     import math
     w = sum(x for x, _, _ in r["rooms"])
+    if any(math.isinf(off) or math.isinf(on) for _, off, on in r["rooms"]):  # uma sala que não o derruba: sem medida
+        return {"queda": math.inf, "desvio": math.inf}
     # a sala sem a garra e sem o pacote 1: a de agora sem a garra ÷ o que o pacote mudou nela (`MOTOR_SEMANA`)
     q = math.exp(sum(x * math.log(on * r["hp_k"] * r.get("motor_k", 1.0) / off) for x, off, on in r["rooms"]) / w) * 100
     return {"queda": q, "desvio": abs(q - 100)}

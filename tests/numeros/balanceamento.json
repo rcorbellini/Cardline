@@ -2528,7 +2528,7 @@
    "regen": 0.01,
    "skill": "some",
    "speed": 3.2,
-   "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, no escuro, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."
+   "text": "Some no escuro (só o poder e o combo acertam), fecha as feridas e come quem cai perto dele. Gigante, o escuro o tira de cena (ninguém o acha, nem o poder) e, de lá, morde quem mais ameaça: arranca um pedaço da vida (a casca não segura), que vira vida dele, e deixa a fome, e quem foi mordido não se cura."
   },
   "bosque": {
    "armor": 0.3,
@@ -2875,12 +2875,10 @@
  "petdefense.MOMENTS": {
   "avetrovao": {
    "answer": "tanque",
-   "block": {
-    "hit": 0.0
-   },
    "end": {
     "taunt": 8
    },
+   "gone": true,
    "label": "Tempestade",
    "len": 10.0,
    "strike": {
@@ -2890,7 +2888,7 @@
     "target": "rand",
     "taunt": true
    },
-   "text": "Sobe e some da tela: o golpe não alcança, só o poder e o combo. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta.",
+   "text": "Sobe e some da tela: ninguém a alcança, e a garra não enche nela. Lá de cima, um raio por segundo atordoa um bichinho (quem provoca puxa os raios). Oito raios em quem provoca a cansam, e ela volta.",
    "window": [
     4.0,
     0.5
@@ -2962,6 +2960,7 @@
    "end": {
     "pass": 3
    },
+   "gone": true,
    "label": "Enterrado",
    "len": 10.0,
    "pass": "weak",
@@ -2971,7 +2970,7 @@
     "splash": true,
     "target": "strong"
    },
-   "text": "Se enterra: só quem vence a Brasa o acha na areia, e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão.",
+   "text": "Se enterra: só quem vence a Brasa o acha na areia (os outros nem batem), e três acertos o arrancam. Se ninguém achar, sai debaixo do mais forte com o ferrão.",
    "window": [
     4.0,
     0.5
@@ -6320,6 +6319,7 @@
    "drain": 0.7,
    "every": 7.0,
    "fx": "hide",
+   "gone": true,
    "k": 0.0,
    "label": "o escuro e a boca",
    "pierce": true,
