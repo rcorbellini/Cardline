@@ -47,7 +47,11 @@ das referências está em `docs/` (lista no fim), e a instalação de produção
    na esteira, cada régua e a fotografia comentam no próprio PR, conforme terminam, só as linhas em que algum número
    mudou (`scripts/ci/comentar.py`); sem mudança, não comentam.
 5. Publique no servidor de verdade, com a fila vazia, fazendo o backup do banco antes se o esquema mudou
-   (`docs/operacao.md` e `CLAUDE.local.md`). Mexeu no bichinho? Antes de publicar, revise o **contrato das
+   (`docs/operacao.md` e `CLAUDE.local.md`). **Toda publicação passa pelo GitHub** (21/12/2026, o dono: "A main não pode
+   ficar divergente, toda publicação local precisa ser feita passando pelo Github, o projeto tá se encaminhando a ficar
+   inner source"): só se publica um commit que já está na `origin/main` (o merge do PR), nunca um branch nem um commit
+   local. A `main` deste PC nunca fica à frente nem divergente da `origin/main`: nada de commit direto nela, e ela só anda
+   com `git pull --ff-only`. Mexeu no bichinho? Antes de publicar, revise o **contrato das
    automações** (`cardline/petopenapi.py`, servido em `GET /api/pet/openapi`): o texto ainda é verdade, a `VERSION`
    subiu e o `docs/openapi-bichinho.json` foi gerado de novo (`scripts/openapi_bichinho.py`, `docs/operacao.md`). E o
    **manual do jogador** (`cardline/petmanual.py`, Mais → Manual e `GET /api/pet/manual`): `scripts/manual_bichinho.py
