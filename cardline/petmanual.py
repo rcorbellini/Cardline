@@ -19,7 +19,7 @@ import re
 from . import pet, petarena, petcall, pethora, petlive, petnoite, petreunion, petsessions, petchest, petdefense, petdex, petgear, petgoals, petlair, petlegacy, petleague, petpower
 from . import petbehavior, petbond, petidentity, petlean, petmind, petmoments, petranch, petreunion, petshop, petskills, pettalents
 
-VERSION = "2026.12.21.16"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
+VERSION = "2026.12.22.1"  # suba a cada revisão do texto (os programas usam para saber que precisam reler)
 PATH = "/api/pet/manual"
 
 
