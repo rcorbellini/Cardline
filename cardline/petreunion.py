@@ -886,6 +886,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                      surplus=0.0, tguard=(0.0, 0.0), splash0=p["splash"], stance="especial", lost=0.0)
     meteors: list[list] = []  # [hora da queda, bichinho, x, y]
     skill_log: list[list] = []  # [tempo, bichinho, a habilidade, quantos pegou] (a reprise, como na arena)
+    open_modes: dict[int, list] = {}  # o modo aberto de cada bichinho (a linha dele): ganha a hora em que acabou, para o desenho
     capacity = [p["every"] for p in P]
     S: list[dict] = []  # as crias (a ninhada da Gosmatriz)
     rec = {"cracks": [], "breaths": [], "shots": [], "hits": [], "heals": [], "taunts": [], "tells": [], "fx": [], "downs": [], "ups": [], "hides": [], "eats": [],
@@ -1273,7 +1274,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
         log["hab:" + key_] += 1
         if key_ in petskills.MODES:
             p["sk_mode"], p["sk_until"] = key_, t + sk["dur"]
-            skill_log.append([round(t, 1), p["i"], key_, 0])
+            open_modes[p["i"]] = [round(t, 1), p["i"], key_, 0]
+            skill_log.append(open_modes[p["i"]])
             return "modo"
         if key_ == "tiro":
             p["sk_sure"] = True
@@ -1332,7 +1334,7 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
             sk = p["skill"]
             size = p["splash0"] * petpower.POWER_K * (sk["k"] + petskills.take_surplus(p))  # a sobra da garra: o Meteoro maior (o I12)
             n = blast(p, m_[2], m_[3], size, SPLASH_R * sk["radius"], sk["k"])
-            skill_log.append([round(t, 1), p["i"], "meteoro", n])
+            skill_log.append([round(t, 1), p["i"], "meteoro", n, round(m_[2], 1), round(m_[3], 1)])  # e o ponto da queda (o desenho)
         for p in P:
             if not p.get("skill"):
                 continue
@@ -1351,6 +1353,8 @@ def fight(pets: list[dict], aim: list[int], auto: list[bool], bros: list[dict], 
                 p["sk_until"] = min(p["sk_until"], t)  # acabou a garra: a fúria acaba
             if p["sk_mode"] and t >= p["sk_until"]:
                 p["sk_mode"] = None
+                if (row := open_modes.pop(p["i"], None)) is not None:
+                    row.append(round(p["sk_until"], 1))
 
     while t < length - 1e-9 and alive():
         t = round(t + DT, 6)

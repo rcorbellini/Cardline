@@ -8961,6 +8961,26 @@ def test_the_garra_stays_between_zero_and_the_top_with_every_skill(skills_on, mo
         assert seen and all(-1e-9 <= charge <= top * cost + 1e-9 for charge, cost in seen), key
 
 
+def test_the_skill_log_carries_what_the_drawing_needs(skills_on, monkeypatch):
+    """O desenho de cada habilidade é um só (`petAbilityLayer` no app.js) e lê o registro da luta: o modo (a Fúria, o Leque, o Avatar)
+    leva a hora em que acabou de verdade, e a página tem o desenho e o ícone das nove."""
+    skills_on.petpower.V2["decide"] = "sempre"
+    for key in ("furia", "leque", "avatar"):
+        me = _sturdy(petarena.fighter(ROW, _skilled(petskills.SKILLS[key]["build"], 30, key), [], T0))
+        foes = 1 if key == "furia" else 2
+        others = [_sturdy(petarena.fighter(ROW | {"id": 2 + k, "seed": 8 + k}, _skilled("golpe", 0), [], T0)) for k in range(foes)]
+        _, rp = petarena.brawl([me] + others, [0] + [1] * foes, T0, 5)
+        rows = [s for s in rp.get("skills", []) if s[1] == 0 and s[2] == key]
+        assert rows, key
+        closed = [s for s in rows if len(s) > 4]
+        assert closed and all(s[0] < s[4] <= s[0] + me["skill"]["dur"] + 1e-6 for s in closed), key  # a ficha (os graus mexem na duração)
+    js = (__import__("pathlib").Path(__file__).resolve().parents[1] / "cardline" / "web" / "app.js").read_text()
+    for key in petskills.SKILLS:
+        for table in ("PET_ABILITY = {", "PET_ABILITY_ICONS = {", "PET_ABILITY_FX = {"):
+            body = js.split(table, 1)[1].split("\n};", 1)[0]
+            assert f"\n  {key}" in body or f" {key}: " in body or f"  {key}(" in body, (table, key)
+
+
 def test_the_branch_points_count_grades_attribute_nodes_and_stones(skills_on):
     """Os pontos do galho que destravam a habilidade e as pedras (G7) são os da árvore na página: os graus, os nós de atributo e o
     custo das pedras. Antes, a habilidade contava só os graus, e as pedras contavam tudo."""
