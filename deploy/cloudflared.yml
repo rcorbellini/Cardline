@@ -3,7 +3,7 @@
 tunnel: ID-DO-TUNEL
 credentials-file: /home/USUARIO/.cloudflared/ID-DO-TUNEL.json
 ingress:
-  # o bichinho no domínio próprio (deploy/aidlepets.service, porta 8001). As rotas dele que chegam pelo endereço do
+  # o bichinho no domínio próprio: o aidlepets (rcorbellini/aidlepets, porta 8001). As rotas dele que chegam pelo endereço do
   # cardline (os bots jogam por lá) vão para o aidlepets sem redirecionar; é a mesma expressão do `PET_ROUTES` do server.py
   - hostname: seu-dominio.com.br
     path: ^/api/(pet(/.*)?|pet-chat(/.*)?|ideas(/.*)?|bots/estado)$
